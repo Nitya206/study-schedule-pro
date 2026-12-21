@@ -1,0 +1,133 @@
+// Checks for row ids, streak, sync merge, device store, keys, facts and reordering.
+const assert = require('node:assert/strict');
+const { open, chromium } = require('./walk.cjs');
+(async () => {
+    const browser = await chromium.launch(), page = await open(browser, 1440, 'dark'), errors = [], results = [];
+    page.setDefaultTimeout(4000);
+    page.on('pageerror', e => errors.push(e.message));
+    const run = (fn, arg) => page.evaluate(fn, arg);
+    const check = async (name, fn) => {
+        try { await fn(); results.push(true); console.log('PASS', name); }
+        catch (error) { results.push(false); console.log('FAIL', name, error.message.split('\n').slice(0, 10).join(' | ')); }
+    };
+    await run(() => {
+        localStorage.clear();
+        const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+        const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+        set('study_subjects_v1', [{ code: 'CSE205', weeklyHours: 6 }]);
+        set('todosState_v4', { todos: [{ id: 11, task: 'Trees', subject: 'CSE205', subtasks: [{ text: 'a', completed: false }, { text: 'a', completed: false }] }, { id: 12, task: 'Two', subject: 'CSE205' }, { id: 13, task: 'Three', subject: 'CSE205' }] });
+        set('exams_v1', [{ id: 21, subject: 'CSE205', name: 'MTE', date: '2027-02-01', topics: [{ name: 'Trees', done: false }] }]);
+        set('scheduleState_v4', { currentDay: 'monday', slotsByDay: { monday: [{ time: '9:00-10:00', activity: 'CSE205', type: 'study', extra: 7 }] } });
+        const goals = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(d => [d, 2])); goals[ago(2).getDay()] = 0;
+        set('settings_v4', { dailyGoalByDay: goals, dailyGoal: 2 });
+        set('analyticsState_v4', { currentWeekSessions: [], dailyHistory: [5, 4, 3, 1].map(n => ({ date: localDate(ago(n)), hours: n === 5 ? .5 : 2 })) });
+    });
+    await page.reload(); await page.waitForTimeout(700);
+
+    await check('rows get ids once, duplicates stay apart and unknown fields stay', async () => {
+        const read = () => run(() => ({ s: todos[0].subtasks.map(x => x.id), t: exams[0].topics[0].id, b: JSON.parse(localStorage.scheduleState_v4).slotsByDay.monday[0] }));
+        const a = await read();
+        assert.notEqual(a.s[0], a.s[1]); assert.ok(a.t && a.b.id); assert.equal(a.b.extra, 7);
+        await run(() => { saveTodosState(); saveExams(); });
+        await page.reload(); await page.waitForTimeout(700);
+        assert.deepEqual(await read(), a);
+    });
+    await check('undo of one subtask keeps a later edit to its sibling', async () => {
+        const r = await run(() => {
+            const u = Study.undo.run('Tick', () => { todos[0].subtasks[0].completed = true; saveTodosState(); });
+            todos[0].subtasks[1].text = 'b'; saveTodosState(); u.undo();
+            return todos[0].subtasks.map(x => [x.text, x.completed]);
+        });
+        assert.deepEqual(r, [['a', false], ['b', false]]);
+    });
+    await check('a rest day neither ends nor extends the streak', async () => {
+        const s = await run(() => Study.streak());
+        assert.deepEqual([s.current, s.todayMet], [3, false]);
+    });
+    await check('undo runs its linked step only when undone', async () => {
+        assert.deepEqual(await run(() => {
+            let n = 0; const u = Study.undo.run('Paid', () => { todos[1].completed = true; saveTodosState(); }, { also: () => n++ });
+            const before = n; u.undo(); return [before, n];
+        }), [0, 1]);
+    });
+    await check('a remote copy cannot drop a session it never saw', async () => {
+        const r = await run(async () => {
+            const wait = ms => new Promise(r => setTimeout(r, ms)), key = 'study_sessions_v1';
+            const replace = raw => { const old = localStorage.getItem(key); localStorage.setItem(key, raw); dispatchEvent(new StorageEvent('storage', { key, oldValue: old, newValue: raw })); };
+            const row = commitStats('CSE205', 600), out = [];
+            replace('[]'); await wait(60); out.push(Study.sessions.get(row.id)?.durationSec);
+            replace(localStorage.getItem(key)); await wait(60);
+            replace('[]'); await wait(60); out.push(Study.sessions.get(row.id));
+            const gone = commitStats('CSE205', 60); localStorage.setItem(key, '[]'); replace('[]'); await wait(60); out.push(Study.sessions.get(gone.id));
+            return out;
+        });
+        assert.deepEqual(r, [600, null, null]);
+    });
+    await check('device values survive a reload and never enter localStorage', async () => {
+        const id = await run(() => Study.device.id());
+        await page.reload(); await page.waitForTimeout(700);
+        assert.equal(await run(() => Study.device.id()), id);
+        assert.equal(await run(i => JSON.stringify({ ...localStorage }).includes(i), id), false);
+    });
+    await check('timed dismissal ends after its date', async () => {
+        assert.deepEqual(await run(() => {
+            Study.links.dismiss('a', { until: localDate() }); Study.links.dismiss('b', { until: '2020-01-01' }); Study.links.dismiss('c');
+            return ['a', 'b', 'c', 'd'].map(k => Study.links.dismissed(k));
+        }), [true, false, true, false]);
+    });
+    await check('settings change in place and undo', async () => {
+        assert.deepEqual(await run(() => {
+            Study.settings.set('dailyGoalByDay.1', 5, 'Goal changed'); const a = [settings.dailyGoalByDay[1], JSON.parse(localStorage.settings_v4).dailyGoalByDay[1]];
+            Study.undo.last(); return [...a, settings.dailyGoalByDay[1]];
+        }), [5, 5, await run(() => settings.dailyGoalByDay[1])]);
+    });
+    await check('the narrowest key scope wins and fields keep their keys', async () => {
+        await run(() => {
+            window.hits = []; jump('todos');
+            Study.keys.register({ key: 'q', label: 'Global', run: () => hits.push('global') });
+            Study.keys.register({ key: 'q', scope: 'todos', label: 'Tasks', run: () => hits.push('todos') });
+            document.activeElement.blur();
+        });
+        await page.keyboard.press('q');
+        await run(() => { jump('exams'); document.activeElement.blur(); });
+        await page.keyboard.press('q');
+        await run(() => { jump('todos'); document.getElementById('todoInput').focus(); });
+        await page.keyboard.type('q');
+        assert.deepEqual(await run(() => hits), ['todos', 'global']);
+        assert.deepEqual(await run(() => Study.keys.clashes), []);
+    });
+    await check('actions and facts from two features meet on one record', async () => {
+        assert.deepEqual(await run(() => {
+            Study.actions.register('task', t => ({ id: 'x', label: 'Open ' + t.task, run() {} }));
+            Study.facts.register('task', 'exam', () => ({ text: 'Exam soon', tone: 'warn', open: 'exam:21' }));
+            Study.facts.register('task', 'broken', () => { throw Error('x'); });
+            return [Study.actions.for('task', 12)[0].label, Study.facts.for('task', 12).map(f => f.text), Study.facts.html('task', 12).includes('data-open="exam:21"')];
+        }), ['Open Two', ['Exam soon'], true]);
+    });
+    await check('rows reorder by drag, by key and by menu', async () => {
+        await run(() => {
+            const host = document.createElement('div'); host.id = 'order'; host.style.cssText = 'position:fixed;top:90px;left:20px;z-index:99999;background:#234'; document.body.append(host);
+            window.order = ['a', 'b', 'c'];
+            const draw = () => { host.innerHTML = order.map(x => `<div data-id="${x}" tabindex="0" style="height:44px"><button data-handle>=</button><button data-move>Move ${x}</button></div>`).join(''); };
+            draw(); Study.ui.reorder(host, { onMove(id, to) { order.splice(order.indexOf(id), 1); order.splice(to, 0, id); draw(); } });
+        });
+        const at = async n => { const b = await page.locator('#order [data-handle]').nth(n).boundingBox(); return [b.x + 5, b.y + 5]; };
+        await page.mouse.move(...await at(0)); await page.mouse.down(); const [x, y] = await at(2); await page.mouse.move(x, y + 35, { steps: 6 }); await page.mouse.up();
+        assert.deepEqual(await run(() => order), ['b', 'c', 'a']);
+        await page.locator('#order [data-id=a]').press('Alt+ArrowUp');
+        assert.deepEqual(await run(() => order), ['b', 'a', 'c']);
+        await page.getByRole('button', { name: 'Move c' }).click(); await page.getByRole('menuitem', { name: 'Move to top' }).click();
+        assert.deepEqual(await run(() => order), ['c', 'b', 'a']);
+        await run(() => document.getElementById('order').remove());
+    });
+    await check('the side panel docks right on a desktop', async () => {
+        await run(() => { window.sheet = Study.ui.sheet({ title: 'Plan', kind: 'panel', content: '<button>x</button>' }); });
+        await page.waitForTimeout(260);
+        const box = await page.locator('dialog[open]').boundingBox();
+        assert.ok(Math.abs(box.x + box.width - 1440) < 2 && box.height > 900, JSON.stringify(box));
+        await run(() => window.sheet.close());
+    });
+    await check('no page errors', async () => assert.deepEqual(errors, []));
+    await browser.close();
+    process.exit(results.every(Boolean) ? 0 : 1);
+})();

@@ -43,10 +43,73 @@ for(const name of ['setItem','removeItem']){
   return result
  }
 }
+// Sync replaces a whole key. Rows made here that no remote copy has seen yet are put back.
+let pending={}
+const merges=['study_sessions_v1','study_links_v1','study_reviews_v1']
+const savePending=()=>S.device.set('pending',pending)
+function track(key,id){(pending[key]??={})[id]=Date.now();savePending()}
+function mergeRemote(key,oldRaw,newRaw){
+ const mine=pending[key]
+ if(!mine||!Object.keys(mine).length)return
+ const now=parse(newRaw,[]),had=new Set(now.map(x=>x.id)),was=new Map(parse(oldRaw,[]).map(x=>[x.id,x]))
+ const lost=[]
+ for(const id of Object.keys(mine)){
+  if(had.has(id)||!was.has(id)||Date.now()-mine[id]>30*864e5)delete mine[id]
+  else lost.push(was.get(id))
+ }
+ savePending()
+ if(lost.length)setTimeout(()=>{const list=read(key,[]);write(key,[...list,...lost.filter(x=>!list.some(y=>y.id===x.id))]);S.refresh([key],'remote')})
+}
+S.track=track
 addEventListener('storage',e=>{
+ if(e.key&&!e.isTrusted&&merges.includes(e.key))mergeRemote(e.key,e.oldValue,e.newValue)
  if(e.key&&studyKeys.includes(e.key)&&!e.isTrusted)setTimeout(()=>emit([e.key],'remote'),250)
  else if(e.key&&studyKeys.includes(e.key))S.refresh([e.key],'remote')
 })
+
+// ---------- Device store and clock ----------
+
+// Values here belong to one device and never sync.
+let database
+const openDevice=()=>database??=new Promise(resolve=>{
+ try{
+  const req=indexedDB.open('study_device_v1',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('values')
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=req.onblocked=()=>resolve(null)
+ }catch{resolve(null)}
+})
+const deviceCall=async(mode,fn)=>{
+ const db=await openDevice()
+ if(!db)return null
+ return new Promise(resolve=>{
+  try{
+   const req=fn(db.transaction('values',mode).objectStore('values'))
+   req.onsuccess=()=>resolve(req.result??null)
+   req.onerror=()=>resolve(null)
+  }catch{resolve(null)}
+ })
+}
+S.device={
+ get:name=>deviceCall('readonly',store=>store.get(name)),
+ set:(name,value)=>deviceCall('readwrite',store=>value===null?store.delete(name):store.put(value,name)),
+ async id(){
+  let id=await S.device.get('id')
+  if(!id){id=uid('dv-');await S.device.set('id',id)}
+  return id
+ }
+}
+S.device.get('pending').then(saved=>{if(saved)for(const[key,ids]of Object.entries(saved))pending[key]={...ids,...pending[key]}})
+
+const ticks=new Set()
+const runTicks=()=>{const now=new Date();for(const fn of ticks)try{fn(now)}catch(error){console.warn('[Study] tick failed',error)}}
+S.tick=fn=>{ticks.add(fn);queueMicrotask(()=>fn(new Date()));return()=>ticks.delete(fn)}
+try{
+ // A worker keeps time while the tab is in the background.
+ const clock=new Worker(URL.createObjectURL(new Blob(['const next=()=>setTimeout(()=>{postMessage(0);next()},60000-Date.now()%60000);next()'],{type:'text/javascript'})))
+ clock.onmessage=runTicks
+}catch{setInterval(runTicks,60000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)runTicks()})
 
 // ---------- In-place refresh ----------
 
@@ -131,6 +194,7 @@ function undoEntry(entry){
  }
  try{S.quietly(()=>studyBackup.apply(next))}
  catch{plainToast('Could not undo. Check available storage.','error');return false}
+ if(entry.also)try{entry.also()}catch(error){console.warn('[Study] linked undo failed',error)}
  const i=history.indexOf(entry)
  if(i>=0)history.splice(i,1)
  S.refresh(entry.keys,'undo')
@@ -144,7 +208,7 @@ function finish(label,before,options={}){
  const message=held
  if(!running)held=null
  if(!keys.length){if(message&&!running)plainToast(message.message,message.type);return{ok:false,undo:()=>false}}
- const entry={label,keys,before,after,at:Date.now(),notice:''}
+ const entry={label,keys,before,after,at:Date.now(),notice:'',also:options.also}
  history.push(entry)
  if(history.length>30)history.shift()
  const undo=()=>undoEntry(entry)
@@ -172,6 +236,21 @@ document.addEventListener('keydown',e=>{
  e.preventDefault()
  S.undo.last()
 })
+
+// ---------- Settings ----------
+
+S.settings={
+ get:path=>path.split('.').reduce((v,k)=>v?.[k],settings),
+ set:(path,value,label='Setting changed',options)=>S.undo.run(label,()=>{
+  const keys=path.split('.'),last=keys.pop()
+  let at=settings
+  for(const k of keys)at=at[k]=Array.isArray(at[k])?[...at[k]]:{...at[k]}
+  if(value===undefined)delete at[last]
+  else at[last]=value
+  write('settings_v4',settings)
+  S.quietly(()=>updateSettingsUI())
+ },options)
+}
 
 // ---------- Subjects ----------
 
@@ -418,15 +497,18 @@ function saveViews(){
 }
 const sessions=S.sessions={
  add(fields){
+  const stored=fields.id&&allRows().find(s=>s.id===fields.id)
+  if(stored)return stored
   const durationSec=Math.round(+fields.durationSec)
   if(!(durationSec>0))return null
   const found=subjects.resolve(fields.subjectId?subjects.get(fields.subjectId)?.code:fields.subject||'Other')
   const known=['exact','alias'].includes(found.match)?found.subject:null
-  const row={id:uid('ss-'),subjectId:known?.id||OTHER.id,subject:known?.code||'Other',start:Math.round(fields.start??Date.now()-durationSec*1000),
+  const row={id:fields.id||uid('ss-'),subjectId:known?.id||OTHER.id,subject:known?.code||'Other',start:Math.round(fields.start??Date.now()-durationSec*1000),
    durationSec,source:fields.source||'log',createdAt:Date.now()}
   if(!known)row.subjectText=fields.subject
-  for(const k of ['taskId','examId','blockId','rating','note','distractions','plannedSec'])if(fields[k]!=null&&fields[k]!=='')row[k]=fields[k]
+  for(const k of ['taskId','examId','topicId','blockId','groupId','segments','fromPlan','markers','rating','note','distractions','plannedSec'])if(fields[k]!=null&&fields[k]!=='')row[k]=fields[k]
   write(LEDGER,[...allRows(),row])
+  track(LEDGER,row.id)
   project(null,row)
   saveViews()
   return row
@@ -440,8 +522,8 @@ const sessions=S.sessions={
    const x=fields.subjectId?subjects.get(fields.subjectId):subjects.byCode(fields.subject)
    if(x){next.subject=x.code;next.subjectId=x.id;delete next.subjectText}
   }
-  for(const k of ['start','durationSec','taskId','examId'])if(fields[k]!==undefined)next[k]=fields[k]
-  for(const k of ['subject','start','durationSec','taskId','examId'])if(next[k]!==row[k])was[k]=row[k]??null
+  for(const k of ['start','durationSec','taskId','examId','topicId','blockId','distractions'])if(fields[k]!==undefined)next[k]=fields[k]
+  for(const k of ['subject','start','durationSec','taskId','examId','topicId','blockId','distractions'])if(!same(next[k],row[k]))was[k]=row[k]??null
   for(const k of ['rating','note'])if(fields[k]!==undefined)next[k]=fields[k]
   if(!(next.durationSec>0)||endOf(next)>Date.now()+60000)return{ok:false,problem:'A session has to end before now'}
   if(Object.keys(was).length)next.corrections=[...(row.corrections||[]),{at:Date.now(),was}]
@@ -532,6 +614,7 @@ const links=S.links={
   const old=links.all().find(l=>!l.off&&l.type===type&&same(l.from,from)&&same(l.to,to))
   if(old)return{ok:true,link:old}
   const link={id:uid('ln-'),type,from,to,createdAt:Date.now()}
+  track(LINKS,link.id)
   return{...S.undo.run('Linked',()=>write(LINKS,[...links.all(),link]),options),link}
  },
  remove:(id,options)=>S.undo.run('Unlinked. Both records were kept.',()=>write(LINKS,links.all().filter(l=>l.id!==id)),options),
@@ -539,9 +622,77 @@ const links=S.links={
   const hit=e=>e.kind===kind&&String(e.id)===String(id)
   return links.all().filter(l=>!l.off&&(!type||l.type===type)&&(hit(l.from)||hit(l.to))).map(l=>({...l,other:hit(l.from)?l.to:l.from}))
  },
- dismiss:key=>write(LINKS,[...links.all(),{id:uid('ln-'),type:'dismissed',off:true,key}]),
- dismissed:key=>links.all().some(l=>l.off&&l.key===key)
+ // Without a date the suggestion stays hidden for good.
+ /** @param {string} key @param {{until?: string}} [options] */
+ dismiss(key,{until}={}){
+  const row={id:uid('ln-'),type:'dismissed',off:true,key,createdAt:Date.now(),...(until&&{until})}
+  track(LINKS,row.id)
+  write(LINKS,[...links.all().filter(l=>!(l.off&&(l.key===key||l.until&&l.until<localDate()))),row])
+ },
+ restore:key=>write(LINKS,links.all().filter(l=>!(l.off&&l.key===key))),
+ dismissed:key=>links.all().some(l=>l.off&&l.key===key&&(!l.until||l.until>=localDate()))
 }
+
+// ---------- Streak ----------
+
+// A day counts when it reaches its goal, or the minimum minutes when that setting is on.
+// A day with a goal of 0 is a rest day. It neither adds to a streak nor ends it.
+S.streak=()=>{
+ const min=+settings.streakMinutes||0,byDay=settings.dailyGoalByDay||{}
+ const need=d=>{const goal=byDay[d.getDay()];return goal!=null&&+goal===0?0:min?min/60:getTodayGoal(undefined,d.getDay())}
+ const hours=new Map(dailyHistory.map(d=>[d.date,+d.hours||0]))
+ const first=dailyHistory.reduce((a,d)=>d.date<a?d.date:a,localDate())
+ const met=d=>need(d)>0&&(hours.get(localDate(d))||0)>=need(d)-1e-6
+ const day=new Date();day.setHours(12,0,0,0)
+ const todayMet=met(day)
+ let current=0,reached=true
+ for(let i=0;localDate(day)>=first;i++,day.setDate(day.getDate()-1)){
+  if(met(day))current++
+  else if(i&&need(day)>0){reached=false;break}
+ }
+ // Records older than the stored history keep the count they had.
+ const last=studyStreak.lastStudyDate&&new Date(studyStreak.lastStudyDate)
+ if(reached&&current&&last&&Date.now()-last.getTime()<2*DAY)current=Math.max(current,studyStreak.current||0)
+ return{current,longest:Math.max(current,studyStreak.longest||0),todayMet,rule:min?min+' min a day':'Daily goal met'}
+}
+window.updateStreak=()=>{
+ const{current,longest,todayMet}=S.streak()
+ Object.assign(studyStreak,{current,longest},todayMet&&{lastStudyDate:new Date().toDateString()})
+ updateTopStats()
+}
+window.calculateStreakOnLoad=window.updateStreak
+
+// ---------- Row ids ----------
+
+// Undo reverses single rows, so each stored row needs an id. The first id comes from the row's content.
+function giveIds(){
+ const changed=[]
+ const tag=(list,prefix,seed)=>{
+  if(!Array.isArray(list))return list
+  const used=new Set(list.map(x=>x?.id).filter(v=>v!=null))
+  return list.map((x,i)=>{
+   if(!isObject(x)||x.id!=null)return x
+   let id=prefix+hash(seed+'|'+JSON.stringify(x));if(used.has(id))id+='-'+i
+   used.add(id)
+   return{...x,id}
+  })
+ }
+ const each=(key,fn)=>{
+  const raw=localStorage.getItem(key);if(raw===null)return
+  const next=JSON.stringify(fn(JSON.parse(raw)))
+  if(next!==JSON.stringify(JSON.parse(raw))){localStorage.setItem(key,next);changed.push(key)}
+ }
+ const map=(obj,fn)=>Object.fromEntries(Object.entries(obj||{}).map(([k,v])=>[k,fn(v,k)]))
+ each('todosState_v4',v=>v.todos?{...v,todos:v.todos.map(t=>t.subtasks?{...t,subtasks:tag(t.subtasks,'st-',t.id)}:t)}:v)
+ each('exams_v1',v=>v.map(x=>x.topics?{...x,topics:tag(x.topics.map(t=>typeof t==='string'?{name:t,done:false}:t),'tp-',x.id)}:x))
+ each('scheduleState_v4',v=>v.slotsByDay?{...v,slotsByDay:map(v.slotsByDay,(slots,day)=>tag(slots,'bk-',day))}:v)
+ each('attendanceState_v1',v=>({...v,subjects:(v.subjects||[]).map(x=>x.history?{...x,history:tag(x.history,'ah-',x.id)}:x),
+  ...(v.dayLog&&{dayLog:map(v.dayLog,(day,key)=>day?.classes?{...day,classes:tag(day.classes,'dc-',key)}:day)})}))
+ each('distractions_v1',v=>v.log?{...v,log:tag(v.log,'ds-','')}:v)
+ each('dailyReviews_v1',v=>tag(v,'dr-',''))
+ return changed
+}
+S.giveIds=giveIds
 
 // ---------- Startup ----------
 
@@ -556,10 +707,15 @@ function migrate(){
  }
 }
 S.start=()=>{
- try{S.quietly(migrate);S.quietly(rollWeek)}catch(error){console.warn('[Study] migration stopped. Saved records are unchanged.',error)}
+ try{
+  S.quietly(migrate)
+  const tagged=S.quietly(giveIds)
+  if(tagged.length)S.quietly(()=>legacyRefresh(tagged))
+  S.quietly(rollWeek)
+ }catch(error){console.warn('[Study] migration stopped. Saved records are unchanged.',error)}
  S.quietly(syncSubjects)
  S.on(SUBJECTS,()=>{if(!same(rows(),withIds(rows())))commitSubjects(withIds(rows()))})
- setInterval(()=>{if(!document.hidden)rollWeek()},60000)
+ S.tick(rollWeek)
 }
 S.start()
 return S

@@ -242,6 +242,8 @@ S.records={
  card:{label:'Card',feature:'srs',list:()=>Object.entries(window.v7?.srs||{}).flatMap(([subject,deck])=>Object.values(deck).map(x=>({...x,subject}))),title:x=>x.front,subject:x=>x.subject,detail:x=>x.back},
  course:{label:'Attendance',feature:'attendance',list:()=>attendanceState.subjects||[],title:x=>x.name,subject:x=>code(x.name),detail:x=>x.total?Math.round(x.present/x.total*100)+'% attended':'Attendance'},
  mark:{label:'Marks',feature:'marks',list:()=>(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).map(x=>({...x,term:t.name}))),title:x=>x.name,subject:x=>code(x.name),detail:x=>x.term},
+ topic:{label:'Topic',feature:'exams',list:()=>exams.flatMap(x=>(x.topics||[]).map(t=>({...t,examId:x.id,examSubject:x.subject,examDate:x.date}))),title:x=>x.name,subject:x=>x.examSubject,date:x=>x.examDate,detail:x=>x.done?'Done':'To study'},
+ term:{label:'Term',feature:'marks',list:()=>marksState.semesters||[],title:x=>x.name,subject:()=>'',detail:x=>plural((x.subjects||[]).length,'course')},
  session:{label:'Session',feature:'logs',list:()=>S.sessions.list(),title:x=>x.subject+' · '+ui.hours(x.durationSec),subject:x=>x.subject,date:x=>S.sessions.day(x),detail:x=>ui.date(S.sessions.day(x))}
 }
 S.record=(kind,id)=>S.records[kind]?.list().find(x=>String(x.id)===String(id))||null
@@ -318,6 +320,117 @@ document.addEventListener('click',e=>{
  const el=e.target instanceof Element&&e.target.closest('[data-unlink]')
  if(el instanceof HTMLElement){S.links.remove(el.dataset.unlink);S.refresh(['study_links_v1'])}
 })
+
+// ---------- Actions, facts and commands ----------
+
+const actions={},facts={}
+S.actions={
+ register:(kind,fn)=>{(actions[kind]??=[]).push(fn)},
+ for(kind,id){
+  const record=S.record(kind,id)
+  return record?(actions[kind]||[]).flatMap(fn=>fn(record,id)||[]).filter(Boolean):[]
+ },
+ menu:(anchor,kind,id)=>ui.menu(anchor,S.actions.for(kind,id))
+}
+// Markup: <button data-more="task:12">.
+document.addEventListener('click',e=>{
+ const el=e.target instanceof Element&&e.target.closest('[data-more]')
+ if(!(el instanceof HTMLElement))return
+ const[kind,...id]=el.dataset.more.split(':')
+ S.actions.menu(el,kind,id.join(':'))
+})
+S.facts={
+ register:(kind,name,fn)=>{(facts[kind]??={})[name]=fn},
+ for(kind,id){
+  const record=S.record(kind,id)
+  return record?Object.values(facts[kind]||{}).flatMap(fn=>{try{return fn(record)||[]}catch(error){console.warn('[Study] fact failed',error);return[]}}):[]
+ },
+ html:(kind,id)=>S.facts.for(kind,id).map(f=>'<button type="button" class="st-fact '+esc(f.tone||'')+'"'+(f.open?' data-open="'+esc(f.open)+'"':'')+(f.why?' title="'+esc(f.why)+'"':'')+'>'+esc(f.text)+'</button>').join('')
+}
+const commands=new Map()
+S.commands={register:c=>{commands.set(c.id,c)},list:()=>[...commands.values()],get:id=>commands.get(id)}
+
+// ---------- Keys ----------
+
+const keymap=new Map(),clashes=[]
+const chord=e=>(e.ctrlKey||e.metaKey?'Mod+':'')+(e.altKey?'Alt+':'')+(e.shiftKey&&e.key.length>1?'Shift+':'')+(e.key.length===1?e.key.toLowerCase():e.key)
+S.keys={
+ clashes,
+ register({key,scope='global',label,run,when}){
+  const at=scope+' '+(key.length===1?key.toLowerCase():key)
+  if(keymap.has(at)){clashes.push(at);console.error('[Study] key used twice',at);return}
+  keymap.set(at,{key,scope,label,run,when})
+ },
+ list:()=>[...keymap.values()],
+ // The run scope is open while a flashcard run is on screen.
+ scopes:()=>[document.body.dataset.keyScope,document.body.classList.contains('focus-mode-active')&&'focus',document.body.dataset.activeSub,'global'].filter(Boolean)
+}
+document.addEventListener('keydown',e=>{
+ const t=e.target
+ if(e.defaultPrevented||!(t instanceof HTMLElement)||t.matches('input:not([type=checkbox],[type=radio]),textarea,select')||t.isContentEditable)return
+ if(document.querySelector('dialog[open],.st-popover'))return
+ const plainPress=['Enter',' '].includes(e.key)&&t.closest('button,a,summary,[role=button]')
+ if(plainPress)return
+ for(const scope of S.keys.scopes()){
+  const hit=keymap.get(scope+' '+chord(e))
+  if(!hit||hit.when&&!hit.when(e))continue
+  e.preventDefault();e.stopImmediatePropagation()
+  hit.run(e)
+  return
+ }
+},true)
+
+// ---------- Reordering ----------
+
+// Rows carry data-id. A row can hold a [data-handle] to drag and a [data-move] menu button.
+ui.reorder=(list,{onMove,axis='y'})=>{
+ const items=()=>/** @type {HTMLElement[]} */([...list.children].filter(x=>x instanceof HTMLElement&&x.dataset.id))
+ const move=(item,to)=>{
+  const all=items(),from=all.indexOf(item),index=Math.max(0,Math.min(all.length-1,to))
+  if(from===index)return
+  const id=item.dataset.id
+  onMove(id,index,from)
+  requestAnimationFrame(()=>{const el=list.querySelector('[data-id="'+CSS.escape(id)+'"]');(el?.querySelector('[data-handle]')||el)?.focus({preventScroll:true})})
+ }
+ list.addEventListener('keydown',e=>{
+  if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return
+  const item=e.target.closest('[data-id]')
+  if(!item||item.parentElement!==list)return
+  e.preventDefault();e.stopPropagation()
+  move(item,items().indexOf(item)+(e.key==='ArrowUp'?-1:1))
+ })
+ list.addEventListener('click',e=>{
+  const button=e.target.closest('[data-move]'),item=button?.closest('[data-id]')
+  if(!item)return
+  const i=items().indexOf(item),last=items().length-1
+  ui.menu(button,[{label:'Move up',disabled:!i,run:()=>move(item,i-1)},{label:'Move down',disabled:i===last,run:()=>move(item,i+1)},{label:'Move to top',disabled:!i,run:()=>move(item,0)},{label:'Move to bottom',disabled:i===last,run:()=>move(item,last)}],'Move')
+ })
+ list.addEventListener('pointerdown',e=>{
+  const handle=e.target.closest('[data-handle]'),item=handle?.closest('[data-id]')
+  if(!item||e.button)return
+  e.preventDefault()
+  // Rows slide with transforms. Moving the element itself would end the pointer capture.
+  const all=items(),from=all.indexOf(item),boxes=all.map(x=>x.getBoundingClientRect()),y=axis==='y'
+  const lo=y?'top':'left',size=y?'height':'width',origin=y?e.clientY:e.clientX,scrolled=scrollY
+  const step=boxes[from][size]+(all.length>1?Math.max(0,boxes[1][lo]-boxes[0][lo]-boxes[0][size]):0)
+  let to=from
+  handle.setPointerCapture(e.pointerId)
+  item.classList.add('st-dragging')
+  const shift=(el,by)=>{el.style.transform=by?'translate'+(y?'Y':'X')+'('+by+'px)':''}
+  const drag=ev=>{
+   const by=(y?ev.clientY:ev.clientX)-origin+(y?scrollY-scrolled:0),middle=boxes[from][lo]+boxes[from][size]/2+by
+   to=boxes.filter((box,i)=>i!==from&&middle>box[lo]+box[size]/2).length
+   all.forEach((x,i)=>shift(x,i===from?by:i>from&&i<=to?-step:i<from&&i>=to?step:0))
+  }
+  const end=ev=>{
+   handle.removeEventListener('pointermove',drag);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end)
+   item.classList.remove('st-dragging')
+   all.forEach(x=>shift(x,0))
+   if(ev.type==='pointerup')move(item,to)
+  }
+  handle.addEventListener('pointermove',drag);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end)
+ })
+}
 
 // ---------- Search ----------
 
