@@ -1,42 +1,10 @@
-// Only roll back keys that were changed by this action and have not been edited again.
+// Named actions run inside the shared undo, which restores records in place.
 function recoverableAction(name){
  const fn=window[name]
  if(typeof fn!=='function')return
- window[name]=function(...args){
-  const keys=studyKeys.filter(k=>!k.startsWith('v8_last_'))
-  const read=()=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]))
-  const before=read()
-  const result=fn.apply(this,args)
-  const after=read()
-  const changed=keys.filter(k=>before[k]!==after[k])
-  if(changed.length){
-   const undo=()=>{
-    if(changed.some(k=>localStorage.getItem(k)!==after[k]))return showToast('These records have changed since the edit. Your latest changes are safe.','warning')
-    try{
-     studyBackup.apply(Object.fromEntries(changed.map(k=>[k,before[k]])))
-     location.reload()
-    }catch{showToast('Unable to restore the records. Check available storage.','error')}
-   }
-   if(name==='saveSubjects'){
-    try{sessionStorage.setItem('previousSubjects',JSON.stringify([before.study_subjects_v1,after.study_subjects_v1]))}catch{}
-   }else showToast('Changes saved','info',{label:'Undo',fn:undo})
-  }
-  return result
- }
+ Reflect.set(window,name,function(...args){return Study.undo.run('Changes saved',()=>fn.apply(this,args)).result})
 }
-for(const name of ['deleteSemester','deleteMarksSubject','deleteComponent','deleteExam','removeExamTopic','marksScenarioDelete','v7DeleteDeadline','ttRemoveClass','ttRemoveMakeup','attRemoveResult','deleteSubject','deleteArchivedSubject','archiveSubject','deleteCustomTemplate','deleteSubtask','clearArchive','removeLink','confirmWeeklyReset','resetSettings','saveSubjects','copyDaySchedule'])recoverableAction(name)
-try{
- const prev=sessionStorage.getItem('previousSubjects')
- if(prev){
-  const [before,after]=JSON.parse(prev)
-  sessionStorage.removeItem('previousSubjects')
-  addEventListener('load',()=>showToast('Subjects saved','success',{label:'Undo',fn:()=>{
-   if(localStorage.getItem('study_subjects_v1')!==after)return showToast('Your subjects have changed again','warning')
-   localStorage.setItem('study_subjects_v1',before||'[]')
-   location.reload()
-  }}))
- }
-}catch{}
+for(const name of ['deleteSemester','deleteMarksSubject','deleteComponent','deleteExam','removeExamTopic','marksScenarioDelete','v7DeleteDeadline','ttRemoveClass','ttRemoveMakeup','attRemoveResult','deleteSubject','deleteArchivedSubject','archiveSubject','deleteCustomTemplate','deleteSubtask','clearArchive','removeLink','confirmWeeklyReset','resetSettings','executeCopyDay'])recoverableAction(name)
 function updatePreferences(){
  const accent=document.getElementById('accentColor').value
  const palette={purple:['#7041bf','#beabff'],green:['#087655','#62dbab'],pink:['#ab295d','#ff94c9'],orange:['#ad460a','#ffb681']}

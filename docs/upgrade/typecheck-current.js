@@ -51,15 +51,17 @@ if ('serviceWorker' in navigator) {
 (function () {
     const arrays = ['study_subjects_v1','exams_v1','quickNotes_v1','timerHistory_v1','achievements_v1',
         'dailyReviews_v1','customTemplates_v1','lobdellSessions_v1','sessionRatings_v1',
-        'studypro_v7_session_history','studypro_v7_deadlines'];
+        'studypro_v7_session_history','studypro_v7_deadlines','study_sessions_v1','study_links_v1'];
     const objects = ['settings_v4','todosState_v4','scheduleState_v4','attendanceState_v1','lobdellState_v4',
         'analyticsState_v4','activeTimer','collapsedSections_v5','smartFeatures_v5','accessibilitySettings_v5',
         'hourlyStudyData_v1','distractions_v1','subjectColors_v1','scheduleAccuracy_v1','subjectGrades_v1',
         'weeklyGoals_v1','marksState_v1','studypro_v7_srs','studypro_v7_planned','v8_nav_prefs',
-        'sectionLayout_v1','study_custom_timer','exam_view_v1'];
+        'sectionLayout_v1','study_custom_timer','exam_view_v1','study_ledger_meta_v1'];
     const literals = ['lastDailyReview','hapticsEnabled','theme','timerSound','sessionGoal','fontSize','viewMode',
         'pomodoroVariant','v8_last_tab','v8_last_sub_plan','v8_last_sub_review','v8_last_sub_more','studypro_v7_state'];
     const keys = Object.freeze([...arrays,...objects,...literals]);
+    // Stores added after version 6 shipped. Older backups restore without them and rebuild them.
+    const newer = ['study_sessions_v1','study_links_v1','study_ledger_meta_v1'];
     const quarantineKey = 'study_data_recovery_v1';
     window.studyKeys = keys;
     /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -101,6 +103,7 @@ if ('serviceWorker' in navigator) {
             case 'analyticsState_v4': return object(value) && optional(value.currentWeekSessions,records) && optional(value.dailyHistory,records) && optional(value.weeklyReview,object);
             case 'studypro_v7_srs': return object(value) && Object.values(value).every(deck => object(deck) && Object.values(deck).every(card =>
                 object(card) && string(card.front) && string(card.back)));
+            case 'study_sessions_v1': return records(value) && value.every(session => string(session.id) && string(session.subject) && Number.isFinite(session.start) && Number.isFinite(session.durationSec));
             case 'studypro_v7_planned': return object(value) && Object.values(value).every(Array.isArray);
             case 'sectionLayout_v1': return object(value) && Array.isArray(value.hidden) && Array.isArray(value.order);
             case 'v8_nav_prefs': return object(value) && validFields(value,['off','order']) &&
@@ -207,13 +210,13 @@ if ('serviceWorker' in navigator) {
         let values;
         if (data.format === 'study-schedule-pro' && data.version === 6) {
             const candidate = data.storage;
-            if (!object(candidate) || !keys.every(key => Object.hasOwn(candidate,key))) {
+            if (!object(candidate) || !keys.every(key => newer.includes(key) || Object.hasOwn(candidate,key))) {
                 throw new Error('The backup is incomplete');
             }
             const stored = candidate;
             values = Object.fromEntries(keys.map(key => {
                 const raw = stored[key];
-                if (raw !== null && !string(raw)) throw new Error('Invalid saved record: ' + key);
+                if (raw != null && !string(raw)) throw new Error('Invalid saved record: ' + key);
                 return [key,string(raw) ? raw : null];
             }));
         } else if (['4.0','5.0',4,5].some(version => version === data.version)) {
@@ -446,7 +449,7 @@ if ('serviceWorker' in navigator) {
         function renderSubjectsEditor() {
             const host = document.getElementById('subjectsEditor');
             if (!host) return;
-            const rows = subjectDraft || subjectList.map(x => ({ code: x.code, weeklyHours: x.weeklyHours || 0 }));
+            const rows = subjectDraft || subjectList.map(x => ({ id: x.id, code: x.code, weeklyHours: x.weeklyHours || 0 }));
             const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             const total = rows.reduce((sum, r) => sum + (+r.weeklyHours || 0), 0);
             host.innerHTML = `
@@ -472,9 +475,9 @@ if ('serviceWorker' in navigator) {
                               placeholder="One subject per line, with weekly hours after it:&#10;MATH101 10&#10;PHYS102 8"></textarea>
                     <button class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="applySubjectPaste()">Use this list</button>
                 </div>
-                <small class="setting-hint" style="display:block;margin-top:10px;">Renaming a subject starts its study time for the week fresh. The page reloads when you save.</small>`;
+                <small class="setting-hint" style="display:block;margin-top:10px;">Renaming a subject updates its tasks, exams, marks, cards and study time too.</small>`;
         }
-        function subjectDraftStart() { if (!subjectDraft) subjectDraft = subjectList.map(x => ({ code: x.code, weeklyHours: x.weeklyHours || 0 })); }
+        function subjectDraftStart() { if (!subjectDraft) subjectDraft = subjectList.map(x => ({ id: x.id, code: x.code, weeklyHours: x.weeklyHours || 0 })); }
         function subjectDraftEdit(i, field, value) {
             subjectDraftStart();
             subjectDraft[i][field] = field === 'weeklyHours' ? (parseFloat(value) || 0) : value;
@@ -502,17 +505,7 @@ if ('serviceWorker' in navigator) {
             if(subjectDraft?.some(r=>!Number.isFinite(+r.weeklyHours)||+r.weeklyHours<0||+r.weeklyHours>60)){
                 showToast('Choose 0–60 hours per subject.','error');return
             }
-            const seen = new Set(), list = [];
-            (subjectDraft || []).forEach(r => {
-                const code = String(r.code || '').trim();
-                if (!code || code.toLowerCase() === 'other' || seen.has(code.toUpperCase())) return;
-                seen.add(code.toUpperCase());
-                list.push({ code, weeklyHours: Math.max(0, +r.weeklyHours || 0) });
-            });
-            localStorage.setItem(SUBJECTS_KEY, JSON.stringify(list));
-            try { if (typeof saveTodosState === 'function') saveTodosState(); } catch (_) {}
-            
-            setTimeout(() => location.reload(), 300);    // give sync a moment to send it
+            Study.subjects.replaceAll(subjectDraft || []);
         }
         renderSubjectsEditor();
 
@@ -2746,8 +2739,9 @@ if ('serviceWorker' in navigator) {
             }
             
             modal.remove();
+            const rating = currentSessionRating;
             currentSessionRating = 0;
-            finalizeStopTimer(todo, totalSeconds);
+            finalizeStopTimer(todo, totalSeconds, {rating:rating || undefined, note:notes.trim()});
         }
         
         function skipSessionNotes() {
@@ -2760,7 +2754,8 @@ if ('serviceWorker' in navigator) {
             finalizeStopTimer(todo, totalSeconds);
         }
         
-        function finalizeStopTimer(todo, totalSeconds) {
+        /** @param {any} todo @param {number} totalSeconds @param {{rating?: number, note?: string}} [details] */
+        function finalizeStopTimer(todo, totalSeconds, details) {
             if (lobdellState.isRunning && lobdellState.linkedTodoId === todo.id) {
                 updateLobdellClock();
                 lobdellState.logged = Math.max(0,lobdellState.totalTime-lobdellState.timeRemaining);
@@ -2769,7 +2764,7 @@ if ('serviceWorker' in navigator) {
             }
             // Commit stats to allocation
             if (totalSeconds > 0) {
-                commitStats(todo.subject, totalSeconds);
+                commitStats(todo.subject, totalSeconds, {source:'task', taskId:todo.id, ...details});
                 todo.accumulatedSeconds = 0; // Reset after committing
                 
                 // Part 3: Add to timer history
@@ -2933,7 +2928,8 @@ if ('serviceWorker' in navigator) {
             }
         }
 
-        function commitStats(subject, durationSeconds) {
+        /** @param {string} subject @param {number} durationSeconds @param {object} [fields] @returns {any} */
+        function commitStats(subject, durationSeconds, fields) {
             if (allocation[subject]) {
                 allocation[subject].studied += durationSeconds;
                 todayStats.studied += durationSeconds; // BUG FIX: Store seconds, not hours
@@ -3608,8 +3604,8 @@ if ('serviceWorker' in navigator) {
         function logLobdellPhase() {
             if (lobdellState.linkedTodoId || activeTimerId || lobdellState.currentStep === 3) return;
             const elapsed = Math.max(0, Math.floor(lobdellState.totalTime - lobdellState.timeRemaining - (lobdellState.logged || 0)));
-            if (elapsed > 0 && allocation[lobdellState.subject]) {
-                commitStats(lobdellState.subject, elapsed);
+            if (elapsed > 0) {
+                commitStats(lobdellState.subject, elapsed, {source:'focus'});
                 updateTopStats();
             }
         }
@@ -13955,7 +13951,7 @@ if ('serviceWorker' in navigator) {
                         const d = new Date(s.timestamp);
                         v7.history.push({
                             subject: s.subject || 'Other',
-                            durationSec: (s.duration || 0) * 60,
+                            durationSec: s.duration || 0,
                             ts: s.timestamp,
                             dayOfWeek: d.getDay(),
                             hourOfDay: d.getHours(),
@@ -14849,6 +14845,8 @@ if ('serviceWorker' in navigator) {
 
             // ----- Public API -----
             window.v7 = v7;
+            window.v7Reload = () => { load(); renderAll(); };
+            window.v7Persist = save;
             window.v7AddDeadline = v7AddDeadline;
             window.v7DeleteDeadline = v7DeleteDeadline;
             window.v7StartSuggested = v7StartSuggested;
@@ -14870,7 +14868,6 @@ if ('serviceWorker' in navigator) {
             function boot() {
                 load();
                 migrate();
-                hookCommitStats();
                 hookTodoRender();
                 injectSmartFilterBar();
                 upgradeCommandPalette();
@@ -16310,45 +16307,13 @@ function deskInit(){
 }
 deskInit()
 
-// Only roll back keys that were changed by this action and have not been edited again.
+// Named actions run inside the shared undo, which restores records in place.
 function recoverableAction(name){
  const fn=Reflect.get(window,String(name))
  if(typeof fn!=='function')return
- Reflect.set(window,name,function(...args){
-  const keys=studyKeys.filter(k=>!k.startsWith('v8_last_'))
-  const read=()=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]))
-  const before=read()
-  const result=fn.apply(this,args)
-  const after=read()
-  const changed=keys.filter(k=>before[k]!==after[k])
-  if(changed.length){
-   const undo=()=>{
-    if(changed.some(k=>localStorage.getItem(k)!==after[k]))return showToast('These records have changed since the edit. Your latest changes are safe.','warning')
-    try{
-     studyBackup.apply(Object.fromEntries(changed.map(k=>[k,before[k]])))
-     location.reload()
-    }catch{showToast('Unable to restore the records. Check available storage.','error')}
-   }
-   if(name==='saveSubjects'){
-    try{sessionStorage.setItem('previousSubjects',JSON.stringify([before.study_subjects_v1,after.study_subjects_v1]))}catch{}
-   }else showToast('Changes saved','info',{label:'Undo',fn:undo})
-  }
-  return result
- })
+ Reflect.set(window,name,function(...args){return Study.undo.run('Changes saved',()=>fn.apply(this,args)).result})
 }
-for(const name of ['deleteSemester','deleteMarksSubject','deleteComponent','deleteExam','removeExamTopic','marksScenarioDelete','v7DeleteDeadline','ttRemoveClass','ttRemoveMakeup','attRemoveResult','deleteSubject','deleteArchivedSubject','archiveSubject','deleteCustomTemplate','deleteSubtask','clearArchive','removeLink','confirmWeeklyReset','resetSettings','saveSubjects','copyDaySchedule'])recoverableAction(name)
-try{
- const prev=sessionStorage.getItem('previousSubjects')
- if(prev){
-  const [before,after]=JSON.parse(prev)
-  sessionStorage.removeItem('previousSubjects')
-  addEventListener('load',()=>showToast('Subjects saved','success',{label:'Undo',fn:()=>{
-   if(localStorage.getItem('study_subjects_v1')!==after)return showToast('Your subjects have changed again','warning')
-   localStorage.setItem('study_subjects_v1',before||'[]')
-   location.reload()
-  }}))
- }
-}catch{}
+for(const name of ['deleteSemester','deleteMarksSubject','deleteComponent','deleteExam','removeExamTopic','marksScenarioDelete','v7DeleteDeadline','ttRemoveClass','ttRemoveMakeup','attRemoveResult','deleteSubject','deleteArchivedSubject','archiveSubject','deleteCustomTemplate','deleteSubtask','clearArchive','removeLink','confirmWeeklyReset','resetSettings','executeCopyDay'])recoverableAction(name)
 function updatePreferences(){
  const accent=document.getElementById('accentColor').value
  const palette={purple:['#7041bf','#beabff'],green:['#087655','#62dbab'],pink:['#ab295d','#ff94c9'],orange:['#ad460a','#ffb681']}
@@ -16443,6 +16408,569 @@ function studyPulse(el,offset=6,duration=290){
   }
   previous=sub
  })
+})()
+
+// Shared layer. Features read and write each other through window.Study.
+window.Study=(()=>{
+/** @type {any} */
+const S={}
+const parse=(raw,fallback)=>{try{const v=JSON.parse(raw);return v??fallback}catch{return fallback}}
+const read=(key,fallback)=>parse(localStorage.getItem(key),fallback)
+const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value))
+const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+const uid=prefix=>prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,7)
+const hash=text=>{let h=5381;for(const c of text)h=((h*33)^c.codePointAt(0))>>>0;return h.toString(36)}
+Object.assign(S,{read,write,uid})
+
+// ---------- Change events ----------
+
+const listeners=new Set()
+let queued=new Set(),quiet=0,source='local'
+function emit(keys,origin){
+ for(const l of [...listeners])if(!l.keys||keys.some(k=>l.keys.has(k))){
+  try{l.fn({keys,source:origin})}catch(error){console.warn('[Study] listener failed',error)}
+ }
+ document.dispatchEvent(new CustomEvent('study:change',{detail:{keys,source:origin}}))
+}
+function note(key){
+ if(quiet||!studyKeys.includes(key))return
+ if(!queued.size)queueMicrotask(()=>{const keys=[...queued];queued=new Set();if(keys.length)emit(keys,source)})
+ queued.add(key)
+}
+S.on=(keys,fn)=>{
+ const l={keys:keys&&new Set([].concat(keys)),fn}
+ listeners.add(l)
+ return()=>listeners.delete(l)
+}
+S.quietly=fn=>{quiet++;try{return fn()}finally{quiet--}}
+const proto=Storage.prototype
+for(const name of ['setItem','removeItem']){
+ const original=proto[name]
+ proto[name]=function(key,...rest){
+  if(this!==localStorage)return original.call(this,key,...rest)
+  const before=this.getItem(key)
+  const result=original.call(this,key,...rest)
+  if(before!==this.getItem(key))note(String(key))
+  return result
+ }
+}
+addEventListener('storage',e=>{
+ if(e.key&&studyKeys.includes(e.key)&&!e.isTrusted)setTimeout(()=>emit([e.key],'remote'),250)
+ else if(e.key&&studyKeys.includes(e.key))S.refresh([e.key],'remote')
+})
+
+// ---------- In-place refresh ----------
+
+const blank={
+ todosState_v4:()=>{todos=[];todayStats={studied:0,tasksDone:0,date:new Date().toDateString()};studyStreak={current:0,lastStudyDate:null,longest:0}},
+ exams_v1:()=>{exams=[]},
+ quickNotes_v1:()=>{quickNotes=[]},
+ timerHistory_v1:()=>{timerHistory=[]},
+ analyticsState_v4:()=>{currentWeekSessions=[];dailyHistory=[];weeklyReview={workedWell:'',improve:'',focus:''}},
+ marksState_v1:()=>{marksState=getDefaultMarksSeed()},
+ hourlyStudyData_v1:()=>{hourlyStudyData={}}
+}
+const extra=[]
+S.onRefresh=(keys,fn)=>extra.push({keys:new Set([].concat(keys)),fn})
+S.refresh=(keys,origin='local')=>{
+ S.quietly(()=>{
+  for(const key of keys)if(localStorage.getItem(key)===null)try{blank[key]?.()}catch{}
+  if(keys.includes('study_subjects_v1'))syncSubjects()
+  if(keys.includes('todosState_v4'))for(const a of Object.values(allocation))a.studied=0
+  legacyRefresh(keys.filter(k=>k!=='study_subjects_v1'))
+  if(keys.some(k=>k.startsWith('studypro_v7_')))window.v7Reload?.()
+  if(keys.includes('study_subjects_v1')){try{renderTodos();renderSchedule();renderAllocation()}catch{}}
+  if(keys.some(k=>['analyticsState_v4','todosState_v4','study_sessions_v1'].includes(k)))for(const fn of ['renderSessionLog','updateCharts','updateDailyGoalProgress'])try{window[fn]?.()}catch{}
+  if(keys.includes('quickNotes_v1'))try{renderSubjectNotes()}catch{}
+  if(keys.includes('timerHistory_v1'))try{renderTimerHistory()}catch{}
+ })
+ for(const item of extra)if(keys.some(k=>item.keys.has(k)))try{item.fn(keys)}catch(error){console.warn('[Study] refresh failed',error)}
+ emit(keys,origin)
+}
+const legacyRerender=window.TRACKERS_SYNC_RERENDER
+const legacyRefresh=keys=>{if(keys.length)legacyRerender?.(keys)}
+window.TRACKERS_SYNC_RERENDER=keys=>S.refresh(keys?.length?keys:[...studyKeys],'remote')
+
+// ---------- Undo ----------
+
+// Reverses one action and keeps unrelated edits made since then.
+const CLASH=Symbol('clash')
+function revert(before,after,now){
+ if(same(after,now))return before
+ if(same(before,after))return now
+ if(isObject(after)&&isObject(now)&&isObject(before)){
+  const out={...now}
+  for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
+   const v=revert(before[key],after[key],now[key])
+   if(v===CLASH)return CLASH
+   if(v===undefined)delete out[key]
+   else out[key]=v
+  }
+  return out
+ }
+ if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&x.id!=null))){
+  const map=list=>new Map(list.map(x=>[String(x.id),x]))
+  const b=map(before),a=map(after),n=map(now),merged=new Map()
+  for(const id of new Set([...b.keys(),...n.keys()])){
+   const v=revert(b.get(id),a.get(id),n.get(id))
+   if(v===CLASH)return CLASH
+   if(v!==undefined)merged.set(id,v)
+  }
+  const order=[...b.keys()].filter(id=>merged.has(id))
+  for(const id of n.keys())if(merged.has(id)&&!b.has(id))order.push(id)
+  return order.map(id=>merged.get(id))
+ }
+ return CLASH
+}
+const untracked=key=>key.startsWith('v8_last_')||key==='activeTimer'
+const snapshot=()=>Object.fromEntries(studyKeys.filter(k=>!untracked(k)).map(k=>[k,localStorage.getItem(k)]))
+const history=[]
+let running=0,held=null
+const plainToast=window.showToast
+window.showToast=function(message,type,action){
+ if(running&&!action&&type!=='error'){held={message,type};return}
+ return plainToast.apply(this,arguments)
+}
+function undoEntry(entry){
+ const next={}
+ for(const key of entry.keys){
+  const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
+  if(n===a){next[key]=b;continue}
+  const value=n===null||b===null||a===null?CLASH:revert(parse(b,b),parse(a,a),parse(n,n))
+  if(value===CLASH){plainToast('This was edited again, so it was left as it is.','warning');return false}
+  next[key]=typeof value==='string'?value:JSON.stringify(value)
+ }
+ try{S.quietly(()=>studyBackup.apply(next))}
+ catch{plainToast('Could not undo. Check available storage.','error');return false}
+ const i=history.indexOf(entry)
+ if(i>=0)history.splice(i,1)
+ S.refresh(entry.keys,'undo')
+ plainToast('Undone · '+entry.label,'info')
+ return true
+}
+function finish(label,before,options={}){
+ const after=snapshot()
+ const keys=Object.keys(before).filter(k=>before[k]!==after[k])
+ const message=held
+ if(!running)held=null
+ if(!keys.length){if(message&&!running)plainToast(message.message,message.type);return{ok:false,undo:()=>false}}
+ const entry={label,keys,before,after,at:Date.now()}
+ history.push(entry)
+ if(history.length>30)history.shift()
+ const undo=()=>undoEntry(entry)
+ if(options.toast!==false&&!running)plainToast(options.message||message?.message||label,'success',{label:'Undo',fn:undo})
+ return{ok:true,undo}
+}
+S.undo={
+ run(label,fn,options){
+  if(running)return{ok:true,result:fn(),undo:()=>false}
+  const before=snapshot()
+  let result
+  running++
+  try{result=fn()}finally{running--}
+  return{...finish(label,before,options),result}
+ },
+ last:()=>history.length?undoEntry(history.at(-1)):(plainToast('Nothing to undo','info'),false),
+ list:()=>[...history].reverse().map(e=>({label:e.label,at:e.at,undo:()=>undoEntry(e)}))
+}
+document.addEventListener('keydown',e=>{if(!(e.target instanceof HTMLElement))return; 
+ if(!(e.metaKey||e.ctrlKey)||e.shiftKey||e.key.toLowerCase()!=='z')return
+ if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable=true]'))return
+ e.preventDefault()
+ S.undo.last()
+})
+
+// ---------- Subjects ----------
+
+const SUBJECTS='study_subjects_v1'
+const norm=text=>String(text??'').trim().replace(/\s+/g,' ').toLowerCase()
+const tight=text=>norm(text).replace(/[^a-z0-9]/g,'')
+const lead=name=>String(name??'').split(':')[0].trim()
+const OTHER={id:'s-other',code:'Other',name:'Other',weeklyHours:0,color:'#8a94a6',reserved:true}
+const rows=()=>{const list=read(SUBJECTS,[]);return Array.isArray(list)?list.filter(x=>x?.code):[]}
+
+// The first id comes from the code, so two devices that migrate separately agree.
+function withIds(list){
+ const used=new Set(list.map(x=>x.id).filter(Boolean))
+ return list.map((x,i)=>{
+  if(x.id&&x.color)return x
+  let id=x.id||'s-'+(tight(x.code)||hash(x.code))
+  if(!x.id&&used.has(id))id=uid('s-')
+  used.add(id)
+  return{...x,id,color:x.color||read('subjectColors_v1',{})[x.code]||SUBJECT_PALETTE[i%SUBJECT_PALETTE.length]}
+ })
+}
+function syncSubjects(){
+ const list=rows(),live=list.filter(x=>!x.archived)
+ subjectList.splice(0,subjectList.length,...live)
+ const total=live.reduce((n,x)=>n+(+x.weeklyHours||0),0)
+ for(const code of Object.keys(allocation))if(code!=='Other'&&!live.some(x=>x.code===code))delete allocation[code]
+ for(const x of live){
+  const h=+x.weeklyHours||0
+  allocation[x.code]={percent:total?Math.round(h/total*100):0,weeklyHours:h,studied:allocation[x.code]?.studied||0}
+ }
+ const other=allocation.Other
+ delete allocation.Other
+ allocation.Other=other||{percent:0,weeklyHours:0,studied:0}
+ if(typeof subjectDraft!=='undefined')subjectDraft=null
+ injectSubjectCSS()
+ fillSubjectPickers()
+ renderSubjectsEditor()
+ window.refreshSubjectAliases?.()
+}
+function commitSubjects(list){write(SUBJECTS,list);S.quietly(syncSubjects)}
+
+// Every place a subject code is stored, as [key, rewrite(value, map)].
+const swapField=field=>(list,map)=>list.map(x=>x&&map(x[field])!==x[field]?{...x,[field]:map(x[field])}:x)
+const swapKeys=(obj,map,join)=>{
+ const out={}
+ for(const[k,v]of Object.entries(obj)){const to=map(k);out[to]=to in out?join(out[to],v):v}
+ return out
+}
+const swapName=(x,map)=>{const code=lead(x.name),to=map(code);return to===code?x:{...x,name:to+String(x.name).slice(String(x.name).indexOf(code)+code.length)}}
+const places={
+ todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),allocation:swapKeys(v.allocation||{},m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))}),
+ exams_v1:swapField('subject'),
+ studypro_v7_deadlines:swapField('subject'),
+ studypro_v7_session_history:swapField('subject'),
+ quickNotes_v1:swapField('subject'),
+ timerHistory_v1:swapField('subject'),
+ study_sessions_v1:swapField('subject'),
+ analyticsState_v4:(v,m)=>({...v,currentWeekSessions:swapField('subject')(v.currentWeekSessions||[],m)}),
+ studypro_v7_srs:(v,m)=>swapKeys(v,m,(a,b)=>({...a,...b})),
+ subjectColors_v1:(v,m)=>swapKeys(v,m,a=>a),
+ subjectGrades_v1:(v,m)=>swapKeys(v,m,a=>a),
+ customTemplates_v1:(v,m)=>v.map(t=>({...t,tasks:swapField('subject')(t.tasks||[],m)})),
+ lobdellState_v4:(v,m)=>({...v,subject:m(v.subject)}),
+ attendanceState_v1:(v,m)=>({...v,subjects:(v.subjects||[]).map(x=>swapName(x,m))}),
+ marksState_v1:(v,m)=>({...v,semesters:(v.semesters||[]).map(s=>({...s,subjects:(s.subjects||[]).map(x=>swapName(x,m))}))})
+}
+function rewrite(from,to,fromId,toId){
+ const map=v=>v===from?to:v
+ const touched=[]
+ const swapId=v=>Array.isArray(v)?v.map(swapId):isObject(v)?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='subjectId'&&x===fromId?toId:swapId(x)])):v
+ for(const key of studyKeys){
+  const raw=localStorage.getItem(key)
+  if(raw===null||key===SUBJECTS)continue
+  let value=parse(raw,null)
+  if(value===null||typeof value!=='object')continue
+  if(places[key])value=places[key](value,map)
+  if(fromId!==toId)value=swapId(value)
+  const next=JSON.stringify(value)
+  if(next!==raw){localStorage.setItem(key,next);touched.push(key)}
+ }
+ return touched
+}
+const codeProblem=(code,list,id)=>{
+ const text=String(code??'').trim()
+ if(!text)return'Enter a subject code'
+ if(text.length>24)return'Use 24 characters or fewer'
+ if(/['"<>`\\\n\r]/.test(text))return'Leave out quotes, brackets and backslashes'
+ if(['other','constructor','__proto__','prototype'].includes(text.toLowerCase()))return text+' is a reserved name'
+ return list.some(x=>x.id!==id&&norm(x.code)===norm(text))?text+' already exists':''
+}
+const subjects=S.subjects={
+ list:({archived=false,other=false}={})=>[...withIds(rows()).filter(x=>archived||!x.archived),...(other?[OTHER]:[])],
+ get:id=>id===OTHER.id?OTHER:subjects.list({archived:true}).find(x=>x.id===id)||null,
+ byCode:code=>norm(code)==='other'?OTHER:subjects.list({archived:true}).find(x=>norm(x.code)===norm(code))||null,
+ resolve(text){
+  const all=subjects.list({archived:true}),exact=subjects.byCode(text)
+  if(exact)return{id:exact.id,subject:exact,match:'exact'}
+  const alias=all.find(x=>x.aliases?.some(a=>norm(a)===norm(text))||x.name&&norm(x.name)===norm(text))
+  if(alias)return{id:alias.id,subject:alias,match:'alias'}
+  const t=tight(lead(text)),near=t.length>1&&all.find(x=>tight(x.code)===t||tight(x.name)===t)
+  return near?{id:near.id,subject:near,match:'near'}:{id:null,subject:null,match:'none'}
+ },
+ problem:(code,id)=>codeProblem(code,rows(),id),
+ color:code=>{const x=subjects.byCode(code);return x?.color||OTHER.color},
+ add(fields,options){
+  const list=withIds(rows()),problem=codeProblem(fields.code,list)
+  if(problem)return{ok:false,problem}
+  const base='s-'+(tight(fields.code)||hash(fields.code))
+  const taken=new Set(list.map(x=>x.color))
+  const subject={weeklyHours:0,...fields,code:fields.code.trim(),
+   id:list.some(x=>x.id===base||x.aliases?.some(a=>tight(a)===tight(fields.code)))?uid('s-'):base,
+   color:fields.color||SUBJECT_PALETTE.find(c=>!taken.has(c))||SUBJECT_PALETTE[list.length%SUBJECT_PALETTE.length]}
+  return{...S.undo.run('Added '+subject.code,()=>commitSubjects([...list,subject]),options),subject}
+ },
+ update(id,fields,options){
+  const{code,id:_,...rest}=fields
+  if(code!==undefined&&code.trim()!==subjects.get(id)?.code)return subjects.rename(id,code,options)
+  const label=subjects.get(id)?.code+' updated'
+  return S.undo.run(label,()=>commitSubjects(withIds(rows()).map(x=>x.id===id?{...x,...rest}:x)),options)
+ },
+ rename(id,code,options){
+  const list=withIds(rows()),subject=list.find(x=>x.id===id),to=String(code).trim()
+  const problem=!subject?'Subject not found':codeProblem(to,list,id)
+  if(problem)return{ok:false,problem}
+  const from=subject.code
+  return S.undo.run(from+' is now '+to,()=>{
+   const touched=S.quietly(()=>{
+    write(SUBJECTS,list.map(x=>x.id===id?{...x,code:to,aliases:[...new Set([...(x.aliases||[]),from])]}:x))
+    return rewrite(from,to,id,id)
+   })
+   S.refresh([SUBJECTS,...touched])
+  },options)
+ },
+ archive:(id,on=true)=>S.undo.run((subjects.get(id)?.code||'Subject')+(on?' archived':' restored'),()=>{
+  commitSubjects(withIds(rows()).map(x=>x.id===id?{...x,archived:on}:x))
+  S.refresh([SUBJECTS])
+ }),
+ move(fromId,toId){
+  const from=subjects.get(fromId),to=subjects.get(toId)
+  if(!from||!to||from===to||from.reserved)return{ok:false}
+  return S.undo.run(from.code+' merged into '+to.code,()=>{
+   const touched=S.quietly(()=>{
+    write(SUBJECTS,withIds(rows()).filter(x=>x.id!==fromId).map(x=>x.id===toId?{...x,aliases:[...new Set([...(x.aliases||[]),from.code])]}:x))
+    return rewrite(from.code,to.code,fromId,toId)
+   })
+   S.refresh([SUBJECTS,...touched])
+  })
+ },
+ remove:id=>S.undo.run((subjects.get(id)?.code||'Subject')+' removed. Its records were kept.',()=>{
+  commitSubjects(withIds(rows()).filter(x=>x.id!==id))
+  S.refresh([SUBJECTS])
+ }),
+ replaceAll:draft=>S.undo.run('Subjects saved',()=>{
+  const old=withIds(rows()),used=new Set(),renames=[]
+  const next=draft.filter(r=>String(r.code).trim()).map(r=>{
+   const code=String(r.code).trim(),was=old.find(x=>r.id?x.id===r.id:norm(x.code)===norm(code))
+   const weeklyHours=Math.max(0,+r.weeklyHours||0)
+   if(!was||used.has(was.id))return{code,weeklyHours}
+   used.add(was.id)
+   if(was.code===code)return{...was,weeklyHours}
+   renames.push([was.code,code,was.id])
+   return{...was,code,weeklyHours,aliases:[...new Set([...(was.aliases||[]),was.code])]}
+  })
+  const touched=S.quietly(()=>{
+   write(SUBJECTS,withIds([...next,...old.filter(x=>x.archived&&!used.has(x.id))]))
+   // Two steps, so subjects that swap names stay separate.
+   return[...renames.map(([a,,id])=>rewrite(a,'\u0001'+id,id,id)),...renames.map(([,b,id])=>rewrite('\u0001'+id,b,id,id))].flat()
+  })
+  S.refresh([SUBJECTS,...new Set(touched)])
+ }),
+ reorder:ids=>S.undo.run('Subject order changed',()=>{
+  const list=withIds(rows())
+  commitSubjects([...ids.map(id=>list.find(x=>x.id===id)).filter(Boolean),...list.filter(x=>!ids.includes(x.id))])
+ }),
+ usage(id){
+  const x=subjects.get(id);if(!x)return{}
+  const mine=r=>r.subjectId===id||r.subject===x.code
+  const named=r=>r.subjectId===id||norm(lead(r.name))===norm(x.code)
+  return{
+   tasks:read('todosState_v4',{}).todos?.filter(mine).length||0,
+   exams:read('exams_v1',[]).filter(mine).length,
+   cards:Object.keys(read('studypro_v7_srs',{})[x.code]||{}).length,
+   notes:read('quickNotes_v1',[]).filter(mine).length,
+   sessions:S.sessions.list({subject:x.code}).length,
+   attendance:(read('attendanceState_v1',{}).subjects||[]).filter(named).length,
+   marks:(read('marksState_v1',{}).semesters||[]).flatMap(s=>s.subjects||[]).filter(named).length,
+   blocks:Object.values(read('scheduleState_v4',{}).slotsByDay||{}).flat().filter(b=>b.subjectId===id).length
+  }
+ }
+}
+window.subjectColorFor=code=>subjects.color(code)
+
+// ---------- Session ledger ----------
+
+const LEDGER='study_sessions_v1',META='study_ledger_meta_v1'
+const DAY=864e5
+const endOf=s=>s.start+s.durationSec*1000
+const dayOf=s=>localDate(new Date(endOf(s)))
+const stamp=ms=>{const d=new Date(ms);return localDate(d)+'T'+d.toTimeString().slice(0,8)}
+const timeOf=v=>typeof v==='number'?v:new Date(v).getTime()
+const parseDay=key=>{const[y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d)}
+S.week=(date=new Date())=>{
+ const start=new Date(date);start.setHours(0,0,0,0)
+ start.setDate(start.getDate()-(start.getDay()-(settings.weekStart==='sunday'?0:1)+7)%7)
+ const end=new Date(start);end.setDate(end.getDate()+7)
+ return{from:localDate(start),to:localDate(new Date(end.getTime()-DAY/2)),start,end}
+}
+S.parseDay=parseDay
+const allRows=()=>read(LEDGER,[])
+
+// The older stores are views of the ledger. Hub apps and charts still read them.
+function project(old,now){
+ const today=localDate(),week=S.week()
+ const inWeek=s=>{const d=dayOf(s);return d>=week.from&&d<=week.to}
+ for(const[s,sign]of[[old,-1],[now,1]]){
+  if(!s||s.removed)continue
+  const day=dayOf(s),bucket=allocation[s.subject]||allocation.Other
+  if(inWeek(s))bucket.studied=Math.max(0,bucket.studied+sign*s.durationSec)
+  if(day===today)todayStats.studied=Math.max(0,todayStats.studied+sign*s.durationSec)
+  const entry=dailyHistory.find(d=>d.date===day)
+  if(entry)entry.hours=Math.max(0,entry.hours+sign*s.durationSec/3600)
+  else if(sign>0)dailyHistory.push({date:day,hours:s.durationSec/3600})
+ }
+ dailyHistory.sort((a,b)=>a.date<b.date?-1:1)
+ const mark=s=>s.subject+'|'+stamp(endOf(s))+'|'+s.durationSec
+ if(old){
+  const gone=mark(old),i=currentWeekSessions.findIndex(s=>(s.sid?s.sid===old.id:s.subject+'|'+s.timestamp+'|'+s.duration===gone))
+  if(i>=0)currentWeekSessions.splice(i,1)
+ }
+ if(now&&!now.removed&&inWeek(now))currentWeekSessions.push({subject:now.subject,duration:now.durationSec,timestamp:stamp(endOf(now)),sid:now.id})
+ if(window.v7){
+  v7.history=v7.history.filter(h=>!old||(h.sid?h.sid!==old.id:!(h.subject===old.subject&&Math.abs(timeOf(h.ts)-endOf(old))<2000)))
+  if(now&&!now.removed)v7.history.push(v7Row(now))
+  v7.history.sort((a,b)=>timeOf(a.ts)-timeOf(b.ts))
+ }
+}
+const v7Row=s=>{const d=new Date(endOf(s));return{subject:s.subject,durationSec:s.durationSec,ts:endOf(s),dayOfWeek:d.getDay(),hourOfDay:d.getHours(),completed:true,sid:s.id}}
+function saveViews(){
+ updateStreak()
+ saveAnalyticsState()
+ saveTodosState()
+ window.v7Persist?.()
+ for(const fn of ['renderSessionLog','updateCharts','updateTopStats','updateDailyGoalProgress','renderAllocation','v8RenderProgress'])try{window[fn]?.()}catch{}
+}
+const sessions=S.sessions={
+ add(fields){
+  const durationSec=Math.round(+fields.durationSec)
+  if(!(durationSec>0))return null
+  const found=subjects.resolve(fields.subjectId?subjects.get(fields.subjectId)?.code:fields.subject||'Other')
+  const known=['exact','alias'].includes(found.match)?found.subject:null
+  const row={id:uid('ss-'),subjectId:known?.id||OTHER.id,subject:known?.code||'Other',start:Math.round(fields.start??Date.now()-durationSec*1000),
+   durationSec,source:fields.source||'log',createdAt:Date.now()}
+  if(!known)row.subjectText=fields.subject
+  for(const k of ['taskId','examId','blockId','rating','note','distractions','plannedSec'])if(fields[k]!=null&&fields[k]!=='')row[k]=fields[k]
+  write(LEDGER,[...allRows(),row])
+  project(null,row)
+  saveViews()
+  return row
+ },
+ // The first values stay in corrections[]. Totals use the current ones.
+ correct(id,fields,options){
+  const row=allRows().find(s=>s.id===id)
+  if(!row)return{ok:false}
+  const next={...row},was={}
+  if(fields.subjectId||fields.subject){
+   const x=fields.subjectId?subjects.get(fields.subjectId):subjects.byCode(fields.subject)
+   if(x){next.subject=x.code;next.subjectId=x.id;delete next.subjectText}
+  }
+  for(const k of ['start','durationSec','taskId','examId'])if(fields[k]!==undefined)next[k]=fields[k]
+  for(const k of ['subject','start','durationSec','taskId','examId'])if(next[k]!==row[k])was[k]=row[k]??null
+  for(const k of ['rating','note'])if(fields[k]!==undefined)next[k]=fields[k]
+  if(!(next.durationSec>0)||endOf(next)>Date.now()+60000)return{ok:false,problem:'A session has to end before now'}
+  if(Object.keys(was).length)next.corrections=[...(row.corrections||[]),{at:Date.now(),was}]
+  return S.undo.run('Session corrected',()=>{
+   write(LEDGER,allRows().map(s=>s.id===id?next:s))
+   project(row,next)
+   saveViews()
+  },options)
+ },
+ remove:id=>S.undo.run('Session removed',()=>{
+  const row=allRows().find(s=>s.id===id)
+  if(!row)return
+  write(LEDGER,allRows().map(s=>s.id===id?{...s,removed:Date.now()}:s))
+  project(row,null)
+  saveViews()
+ }),
+ get:id=>allRows().find(s=>s.id===id)||null,
+ /** @param {StudySessionFilter} [filter] */
+ list({from,to,subject,subjectId,taskId,examId,source,removed=false}={}){
+  return allRows().filter(s=>(removed||!s.removed)&&(!subject||s.subject===subject)&&(!subjectId||s.subjectId===subjectId)&&
+   (taskId==null||s.taskId===taskId)&&(!examId||s.examId===examId)&&(!source||s.source===source)&&
+   (!from||dayOf(s)>=from)&&(!to||dayOf(s)<=to)).sort((a,b)=>endOf(b)-endOf(a))
+ },
+ /** @param {StudySessionFilter} [filter] */
+ totals({by='subject',...filter}={}){
+  const out={}
+  for(const s of sessions.list(filter)){
+   const key=by==='day'?dayOf(s):by==='hour'?new Date(s.start).getHours():by==='all'?'all':s[by]
+   out[key]=(out[key]||0)+s.durationSec
+  }
+  return out
+ },
+ total:filter=>sessions.totals({...filter,by:'all'}).all||0,
+ day:dayOf,
+ end:endOf
+}
+window.commitStats=(subject,durationSeconds,fields)=>sessions.add({subject,durationSec:durationSeconds,...fields})
+
+function backfill(){
+ const found=[]
+ const add=(subject,end,sec,extra)=>{
+  if(!(sec>0)||!Number.isFinite(end))return
+  const twin=found.find(s=>s.subject===subject&&Math.abs(endOf(s)-end)<5000&&Math.abs(s.durationSec-sec)<=2)
+  if(twin){for(const[k,v]of Object.entries(extra||{}))twin[k]??=v;return}
+  found.push({id:'bf-'+hash(subject+'|'+Math.round(end/1000)+'|'+Math.round(sec)),subject,subjectId:subjects.byCode(subject)?.id||OTHER.id,
+   start:Math.round(end-sec*1000),durationSec:Math.round(sec),source:'backfill',createdAt:Date.now(),...extra})
+ }
+ const analytics=read('analyticsState_v4',{}),timers=read('timerHistory_v1',[]),v7rows=read('studypro_v7_session_history',[])
+ const taskId=name=>(read('todosState_v4',{}).todos||[]).find(t=>t.task===name)?.id
+ for(const s of analytics.currentWeekSessions||[])if(s?.timestamp)add(s.subject||'Other',timeOf(s.timestamp),+s.duration)
+ for(const s of timers)if(s?.timestamp)add(s.subject||'Other',timeOf(s.timestamp),+s.duration,{taskText:s.task,...(taskId(s.task)!=null&&{taskId:taskId(s.task)})})
+ for(const h of v7rows){
+  if(!h?.ts)continue
+  const end=timeOf(h.ts),subject=h.subject||'Other'
+  let sec=+h.durationSec
+  // An older import stored seconds multiplied by 60 on rows with text timestamps.
+  if(typeof h.ts==='string'){
+   const known=found.find(s=>s.subject===subject&&Math.abs(endOf(s)-end)<5000)
+   if(known)continue
+   if(sec%60===0)sec/=60
+  }
+  add(subject,end,sec)
+ }
+ const existing=allRows(),ids=new Set(existing.map(s=>s.id))
+ const isNew=s=>!ids.has(s.id)&&!existing.some(e=>e.subject===s.subject&&Math.abs(endOf(e)-endOf(s))<5000)
+ return[...existing,...found.filter(isNew)].sort((a,b)=>a.start-b.start)
+}
+
+// A new week starts from the ledger, so nothing has to be reset by hand.
+function rollWeek(){
+ const meta=read(META,{}),week=S.week().from
+ if(meta.week===week)return
+ if(meta.week){
+  const totals=sessions.totals({from:week})
+  for(const code of Object.keys(allocation))allocation[code].studied=totals[code]||0
+  currentWeekSessions=currentWeekSessions.filter(s=>String(s.timestamp).slice(0,10)>=week)
+  saveAnalyticsState();saveTodosState()
+ }
+ write(META,{...meta,week})
+}
+
+// ---------- Links ----------
+
+const LINKS='study_links_v1'
+const links=S.links={
+ all:()=>read(LINKS,[]),
+ add(type,from,to,options){
+  const old=links.all().find(l=>!l.off&&l.type===type&&same(l.from,from)&&same(l.to,to))
+  if(old)return{ok:true,link:old}
+  const link={id:uid('ln-'),type,from,to,createdAt:Date.now()}
+  return{...S.undo.run('Linked',()=>write(LINKS,[...links.all(),link]),options),link}
+ },
+ remove:(id,options)=>S.undo.run('Unlinked. Both records were kept.',()=>write(LINKS,links.all().filter(l=>l.id!==id)),options),
+ for(kind,id,type){
+  const hit=e=>e.kind===kind&&String(e.id)===String(id)
+  return links.all().filter(l=>!l.off&&(!type||l.type===type)&&(hit(l.from)||hit(l.to))).map(l=>({...l,other:hit(l.from)?l.to:l.from}))
+ },
+ dismiss:key=>write(LINKS,[...links.all(),{id:uid('ln-'),type:'dismissed',off:true,key}]),
+ dismissed:key=>links.all().some(l=>l.off&&l.key===key)
+}
+
+// ---------- Startup ----------
+
+function migrate(){
+ const list=rows(),next=withIds(list)
+ if(!same(list,next))write(SUBJECTS,next)
+ const meta=read(META,{})
+ if(!meta.v){
+  const merged=backfill()
+  if(merged.length)write(LEDGER,merged)
+  write(META,{...meta,v:1,week:S.week().from})
+ }
+}
+S.start=()=>{
+ try{S.quietly(migrate);S.quietly(rollWeek)}catch(error){console.warn('[Study] migration stopped. Saved records are unchanged.',error)}
+ S.quietly(syncSubjects)
+ S.on(SUBJECTS,()=>{if(!same(rows(),withIds(rows())))commitSubjects(withIds(rows()))})
+ setInterval(()=>{if(!document.hidden)rollWeek()},60000)
+}
+S.start()
+return S
 })()
 
 ;(()=>{

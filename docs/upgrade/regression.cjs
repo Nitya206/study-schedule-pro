@@ -32,7 +32,9 @@ async function suite(browser, width, theme){
       await click('#subjectsEditor button[onclick="subjectDraftAdd()"]')
       await page.locator('#subjectsEditor input[type=text],#subjectsEditor input[placeholder="e.g. MATH101"]').first().fill('CHEM')
       await page.locator('#subjectsEditor input[type=number]').first().fill('7')
-      await Promise.all([page.waitForEvent('load',{timeout:12000}),click('#subjectsSaveBtn')])
+      await click('#subjectsSaveBtn')
+      assert.equal(await page.evaluate(()=>subjectList.some(s=>s.code==='CHEM')),true)
+      await page.reload()
       await page.waitForFunction(()=>typeof subjectList!=='undefined'&&typeof window.v8Render==='function')
       assert.equal(await page.evaluate(()=>subjectList.some(s=>s.code==='CHEM'&&s.weeklyHours===7)),true)
       assert.equal(await page.evaluate(()=>document.documentElement.dataset.mode),theme)
@@ -157,7 +159,7 @@ async function suite(browser, width, theme){
 
 ;(async()=>{
   const browser=await chromium.launch()
-  const combos=['dark','light'].flatMap(theme=>[390,820,1440].map(w=>[w,theme]))
+  const combos=['dark','light'].flatMap(theme=>(process.env.WIDTHS?process.env.WIDTHS.split(',').map(Number):[390,820,1440]).map(w=>[w,theme]))
   const selection=process.env.REGRESSION_ONE?combos.slice(0,1):combos
   try{
     const results=[]

@@ -74,6 +74,7 @@ interface StudyCard {
     lapses: number;
 }
 interface StudyReviewState {
+    history: {subject: string; durationSec: number; ts: number | string; dayOfWeek: number; hourOfDay: number; completed: boolean; sid?: string}[];
     srs: Record<string, Record<string, StudyCard>>;
 }
 interface StudyCommand {
@@ -173,4 +174,67 @@ interface ParentNode {
 }
 interface Element {
     closest(selector: '.todo-item' | '[data-slot-key], .time-slot, .schedule-block'): HTMLElement | null;
+}
+
+/** Shared layer in src/connect.js. */
+interface StudySubject {
+    id: string; code: string; weeklyHours: number; color: string;
+    name?: string; aliases?: string[]; archived?: boolean; reserved?: boolean;
+    [field: string]: any;
+}
+interface StudySession {
+    id: string; subjectId: string; subject: string; start: number; durationSec: number; source: string; createdAt: number;
+    taskId?: number | string; examId?: number | string; blockId?: string; rating?: number; note?: string; distractions?: unknown[];
+    plannedSec?: number; subjectText?: string; taskText?: string; removed?: number;
+    corrections?: {at: number; was: Record<string, unknown>}[];
+}
+interface StudySessionInput {
+    durationSec: number; start?: number; subject?: string; subjectId?: string; source?: string;
+    taskId?: number | string; examId?: number | string; blockId?: string; rating?: number; note?: string; distractions?: unknown[]; plannedSec?: number;
+}
+interface StudySessionFilter {
+    from?: string; to?: string; subject?: string; subjectId?: string; taskId?: number | string; examId?: number | string; source?: string; removed?: boolean;
+    by?: 'subject' | 'subjectId' | 'taskId' | 'examId' | 'day' | 'hour' | 'all';
+}
+interface StudyUndoResult { ok: boolean; undo?: () => boolean; result?: any; problem?: string }
+interface StudyUndoOptions { toast?: boolean; message?: string }
+interface StudyLinkEnd { kind: string; id: number | string }
+interface StudyLink { id: string; type: string; from?: StudyLinkEnd; to?: StudyLinkEnd; createdAt?: number; off?: boolean; key?: string }
+interface StudyAPI {
+    read(key: string, fallback?: any): any;
+    write(key: string, value: unknown): void;
+    uid(prefix: string): string;
+    on(keys: string | string[] | null, fn: (event: {keys: string[]; source: string}) => void): () => void;
+    quietly<T>(fn: () => T): T;
+    onRefresh(keys: string | string[], fn: (keys: string[]) => void): number;
+    refresh(keys: string[], origin?: string): void;
+    start(): void;
+    week(date?: Date): {from: string; to: string; start: Date; end: Date};
+    parseDay(key: string): Date;
+    undo: {
+        run(label: string, fn: () => any, options?: StudyUndoOptions): StudyUndoResult;
+        last(): boolean;
+        list(): {label: string; at: number; undo: () => boolean}[];
+    };
+    subjects: Record<string, any>;
+    sessions: {
+        add(fields: StudySessionInput): StudySession | null;
+        correct(id: string, fields: Partial<StudySessionInput>, options?: StudyUndoOptions): StudyUndoResult;
+        remove(id: string): StudyUndoResult;
+        get(id: string): StudySession | null;
+        list(filter?: StudySessionFilter): StudySession[];
+        totals(filter?: StudySessionFilter): Record<string, number>;
+        total(filter?: StudySessionFilter): number;
+        day(session: StudySession): string;
+        end(session: StudySession): number;
+    };
+    links: Record<string, any>;
+    [area: string]: any;
+}
+declare var Study: StudyAPI;
+interface Window {
+    Study: StudyAPI;
+    v7Reload(): void;
+    v7Persist(): void;
+    refreshSubjectAliases?(): void;
 }

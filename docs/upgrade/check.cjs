@@ -73,7 +73,7 @@ const lint = file => {
   const code = scripts(fs.readFileSync(file,'utf8')).map(p=>p.text).join('\n');
   const exposed = Object.fromEntries([...code.matchAll(/\bwindow\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)].map(m=>[m[1],'writable']));
   return linter.verify(code, {
-  languageOptions:{ecmaVersion:2023, sourceType:'script',globals:{...browserGlobals,...exposed}},
+  languageOptions:{ecmaVersion:2023, sourceType:'script',globals:{...browserGlobals,queueMicrotask:'readonly',Storage:'readonly',...exposed}},
   rules
 });
 };

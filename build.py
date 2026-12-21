@@ -39,7 +39,7 @@ function preferredMode(){try{return localStorage.getItem('theme')||JSON.parse(lo
 function syncMode(){const mode=preferredMode();document.documentElement.dataset.mode=mode==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode}
 syncMode()
 </script>''',1)
-for name in ['tasks','timework','academic','home','review','data','finalize','verification']:
+for name in ['tasks','timework','academic','home','review','data','finalize','verification','connect']:
  if (S/(name+'.py')).exists():s=importlib.import_module('src.'+name).patch(s)
 icons={}
 for i in 'book-open sun moon calendar-days panels-top-left settings-2 layers search bell layout-grid graduation-cap circle-check flame timer play plus arrow-right arrow-up-right clock-3 chevron-right chevron-down zap target notebook-pen chart-no-axes-column calendar-check list-checks command x circle-help watch maximize audio-lines waves cloud-rain volume-x sparkle coffee pencil-line equal settings library book-marked alarm-clock circle-play cards activity trending-up chart-column check folder-open keyboard'.split():
@@ -47,7 +47,7 @@ for i in 'book-open sun moon calendar-days panels-top-left settings-2 layers sea
  if p.exists():icons[i]=p.read_text().split('-->')[-1].strip().replace('<svg','<svg aria-hidden="true"').replace('width="24"','width="20"').replace('height="24"','height="20"')
 import json
 css='@font-face{font-family:InterPro;src:url(data:font/woff2;base64,'+base64.b64encode((N/'@fontsource-variable/inter/files/inter-latin-wght-normal.woff2').read_bytes()).decode()+') format("woff2");font-weight:100 900;font-display:swap}\n'
-parts=['vision'] if os.environ.get('STUDY_FOUNDATION') else ['vision','daily','records','journal','desk','preferences','focus','ledger','taskfinish','chartfinish','plannercraft','academiccraft','reviewcraft']
+parts=['vision','connect'] if os.environ.get('STUDY_FOUNDATION') else ['vision','connect','daily','records','journal','desk','preferences','focus','ledger','taskfinish','chartfinish','plannercraft','academiccraft','reviewcraft']
 css+='\n'.join(p.read_text() for p in [S/'foundation.css',S/'home.css',S/'polish.css',*[S/(part+'.css') for part in parts]] if p.exists())
 js='const icons='+json.dumps(icons)+';const icon=name=>icons[name]||"";\n'+'\n'.join(p.read_text() for p in [S/'shell.js',S/'home.js',S/'safety.js',*[S/(part+'.js') for part in parts]] if p.exists())
 s=s.replace('</head>','<style>'+css+'</style></head>',1)

@@ -21,7 +21,7 @@ def patch(s):
         "if (extra[field] !== undefined) result[field] = extra[field];": "if (string(extra[field])) result[field] = extra[field];",
         "function prepare(data) {": "/** @param {unknown} data @returns {StudyStorageRecords} */\n    function prepare(data) {",
         "let values;\n        if (data.format": "/** @type {StudyStorageRecords} */\n        let values;\n        if (data.format",
-        "values = Object.fromEntries(keys.map(key => [key,data.storage[key]]));": "const stored = data.storage;\n            values = Object.fromEntries(keys.map(key => {\n                const raw = stored[key];\n                if (raw !== null && !string(raw)) throw new Error('Invalid saved record: ' + key);\n                return [key,string(raw) ? raw : null];\n            }));",
+        "values = Object.fromEntries(keys.map(key => [key,data.storage[key]]));": "const stored = data.storage;\n            values = Object.fromEntries(keys.map(key => {\n                const raw = stored[key];\n                if (raw != null && !string(raw)) throw new Error('Invalid saved record: ' + key);\n                return [key,string(raw) ? raw : null];\n            }));",
         "['4.0','5.0',4,5].includes(data.version)": "['4.0','5.0',4,5].some(version => version === data.version)",
         "function apply(values) {": "/** @param {StudyStorageRecords} values */\n    function apply(values) {",
         "const file = input.files[0];": "const file = input.files?.[0];",
@@ -36,7 +36,7 @@ def patch(s):
     # Treat parsed input as unknown until the relevant schema has validated it.
     script=script.replace("let value;\n        try { value = JSON.parse(raw); }",
         "/** @type {unknown} */\n        let value;\n        try { value = JSON.parse(raw); }")
-    array_cases=['study_subjects_v1','quickNotes_v1','customTemplates_v1']
+    array_cases=['study_subjects_v1','study_sessions_v1','quickNotes_v1','customTemplates_v1']
     record_cases=['todosState_v4','scheduleState_v4','attendanceState_v1','marksState_v1','analyticsState_v4',
                   'studypro_v7_srs','studypro_v7_planned','sectionLayout_v1','v8_nav_prefs','distractions_v1']
     for key in array_cases+record_cases:
@@ -49,6 +49,6 @@ def patch(s):
     script=script.replace("Object.values(value.slotsByDay || {})","Object.values(object(value.slotsByDay) ? value.slotsByDay : {})")
     script=script.replace("Object.values(value.order || {})","Object.values(object(value.order) ? value.order : {})")
     script=script.replace("keys.includes(entry.key) && typeof entry.raw === 'string'","typeof entry.key === 'string' && keys.includes(entry.key) && typeof entry.raw === 'string'")
-    script=script.replace("if (!object(data.storage) || !keys.every(key => Object.hasOwn(data.storage,key)))","const candidate = data.storage;\n            if (!object(candidate) || !keys.every(key => Object.hasOwn(candidate,key)))")
+    script=script.replace("if (!object(data.storage) || !keys.every(key => newer.includes(key) || Object.hasOwn(data.storage,key)))","const candidate = data.storage;\n            if (!object(candidate) || !keys.every(key => newer.includes(key) || Object.hasOwn(candidate,key)))")
     script=script.replace("const stored = data.storage;","const stored = candidate;")
     return s[:a]+script+s[b:]

@@ -1,0 +1,21 @@
+#!/bin/bash
+# Runs the named checks five at a time, or every check when none are named.
+# "name:390" limits a check to one viewport width.
+cd "$(dirname "$0")" || exit 1
+export PYTHON="${PYTHON:-python3}" PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers"
+export LOGS="${LOGS:-$(mktemp -d)}"
+
+if [ "$1" = --one ]; then
+  name="${2%%:*}"; width=""; flag=""
+  [ "$name" = "$2" ] || width="${2#*:}"
+  [ "$name" = check ] && flag=--strict-types
+  log="$LOGS/${2/:/-}.log"
+  if WIDTHS="$width" node "$name.cjs" $flag >"$log" 2>&1; then echo "ok   $2"; exit 0; fi
+  echo "FAIL $2"; tail -8 "$log" | cut -c1-240; exit 1
+fi
+
+[ $# -gt 0 ] || set -- regression:390 regression:820 regression:1440 check connect signatures focus file-open tasks timework academic review data compat chaos usability reopen keyboard offline desk
+printf '%s\n' "$@" | xargs -P 5 -n 1 ./run-all.sh --one
+status=$?
+echo "logs in $LOGS"
+exit $status
