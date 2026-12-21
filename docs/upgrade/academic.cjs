@@ -9,7 +9,7 @@ const path = require('node:path');
         const page = await open(browser, 390, 'light');
         if (process.env.PATCH_ACADEMIC) {
             const root = path.resolve(__dirname, '../..');
-            const html = execFileSync('python3', ['-c', "from src.academic import patch;from pathlib import Path; print(patch(Path('outputs/Study-Schedule-Pro.html').read_text()))"], {cwd: root, maxBuffer: 8e6});
+            const html = execFileSync(process.env.PYTHON||'python3', ['-c', "from src.academic import patch;from pathlib import Path; print(patch(Path('outputs/Study-Schedule-Pro.html').read_text()))"], {cwd: root, maxBuffer: 8e6});
             await page.route('**/Study-Schedule-Pro.html', route => route.fulfill({contentType:'text/html', body:html}));
             await page.reload();
             await page.waitForTimeout(900);

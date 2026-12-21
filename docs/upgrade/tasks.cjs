@@ -7,7 +7,7 @@ const {execFileSync}=require('child_process')
   const p=await open(browser,390)
   // Isolated pre-integration runs can render the patch without modifying the output.
   if(process.env.PATCH_TASKS) {
-   const html=execFileSync('python3',['-c','from src.tasks import patch;from pathlib import Path;print(patch(Path("outputs/Study-Schedule-Pro.html").read_text()))'],{cwd:require('path').resolve(__dirname,'../..'),maxBuffer:10*1024*1024}).toString()
+   const html=execFileSync(process.env.PYTHON||'python3',['-c','from src.tasks import patch;from pathlib import Path;print(patch(Path("outputs/Study-Schedule-Pro.html").read_text()))'],{cwd:require('path').resolve(__dirname,'../..'),maxBuffer:10*1024*1024}).toString()
    await p.route(url,r=>r.fulfill({contentType:'text/html',body:html}))
    await p.reload()
    await p.waitForTimeout(1000)

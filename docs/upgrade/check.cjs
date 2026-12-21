@@ -27,7 +27,7 @@ try {
   fs.mkdirSync(path.join(buildDir,'outputs'));
   fs.copyFileSync(original,path.join(buildDir,'docs','upgrade','original.html'));
   fs.symlinkSync(path.join(__dirname,'node_modules'),path.join(buildDir,'docs','upgrade','node_modules'),'dir');
-  cp.execFileSync('python3',[path.join(buildDir,'build.py')],{cwd:buildDir,stdio:'inherit'});
+  cp.execFileSync(process.env.PYTHON||'python3',[path.join(buildDir,'build.py')],{cwd:buildDir,stdio:'inherit'});
   const rebuilt=fs.readFileSync(path.join(buildDir,'outputs','Study-Schedule-Pro.html'));
   const exact=rebuilt.equals(fs.readFileSync(current));
   console.log('Assembly: isolated build succeeds; published HTML matches source:',exact);

@@ -11,7 +11,7 @@ async function main(){
     const app=path.join(root,'outputs/Study-Schedule-Pro.html')
     let html=fs.readFileSync(app,'utf8')
     if(!html.includes('function updateLobdellClock()')) {
-      html=execFileSync('python3',['-c','from src.timework import patch; import sys; sys.stdout.write(patch(sys.stdin.read()))'],{cwd:root,input:html,maxBuffer:8*1024*1024}).toString()
+      html=execFileSync(process.env.PYTHON||'python3',['-c','from src.timework import patch; import sys; sys.stdout.write(patch(sys.stdin.read()))'],{cwd:root,input:html,maxBuffer:8*1024*1024}).toString()
     }
     await context.route('**/*',route=>route.request().url()===url?route.fulfill({contentType:'text/html',body:html}):route.request().url().startsWith('http://127.0.0.1:8472/')?route.continue():route.abort())
     const page=await context.newPage()

@@ -8,7 +8,7 @@ const path = require('node:path');
     try {
         const page = await open(browser,390,'light');
         if (process.env.PATCH_DATA) {
-            const html = execFileSync('python3',['-c',"from src.data import patch;from pathlib import Path; print(patch(Path('outputs/Study-Schedule-Pro.html').read_text()))"],{cwd:path.resolve(__dirname,'../..'),maxBuffer:8e6});
+            const html = execFileSync(process.env.PYTHON||'python3',['-c',"from src.data import patch;from pathlib import Path; print(patch(Path('outputs/Study-Schedule-Pro.html').read_text()))"],{cwd:path.resolve(__dirname,'../..'),maxBuffer:8e6});
             await page.route('**/Study-Schedule-Pro.html',route => route.fulfill({contentType:'text/html',body:html}));
             await page.reload();
             await page.waitForTimeout(900);

@@ -3,7 +3,7 @@ const [name,...subs]=process.argv.slice(2),dir='future/'+name
 fs.mkdirSync(dir,{recursive:true})
 const read=ext=>fs.readFileSync('../../src/'+name+'.'+ext,'utf8')
 ;(async()=>{
-const html=require('child_process').execFileSync('python3',['-c',`from pathlib import Path
+const html=require('child_process').execFileSync(process.env.PYTHON||'python3',['-c',`from pathlib import Path
 __file__="build.py"
 exec(Path("build.py").read_text().replace("Path('outputs/Study-Schedule-Pro.html').write_text(s)","print(s)"))`],{cwd:'../..',encoding:'utf8',maxBuffer:8000000})
 const b=await chromium.launch()
