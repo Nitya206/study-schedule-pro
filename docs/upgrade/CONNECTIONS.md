@@ -266,7 +266,7 @@ Two devices can migrate before they sync. The first `id` must therefore be deter
 - Store D has counts without subjects, so it stays as legacy history and never creates sessions.
 - Week totals derive from `settings_v4.weekStart`. `resetWeek` stops being required for a new week and stops deleting history (F10-4).
 
-`CLAUDE.md` locks records of what happened, but F04-9 and F10-1 ask for correction. The proposal is an append-only correction. The original values stay in `corrections[]`, the row shows "Corrected", and totals use the corrected values. The coordinator needs to confirm this reading before wave work starts.
+`CLAUDE.md` locks records of what happened, but F04-9 and F10-1 ask for correction. The proposal is an append-only correction. The original values stay in `corrections[]`, the row shows "Corrected", and totals use the corrected values. The user confirmed on 2026-12-22 that corrections are allowed.
 
 ### C-3 Schedule → attendance check-in (must)
 
@@ -899,4 +899,4 @@ study.open({ feature, subjectId, kind, id, date, action })
 | How do practical subjects handle retakes? | Keep current behaviour |
 | How many reappear attempts are allowed? | Keep the current default |
 | Are GPAs rounded or truncated, and how are boundary totals graded? | Keep current behaviour |
-| Can a student correct a logged session? | Append-only correction, pending confirmation (C-2) |
+| Can a student correct a logged session? | Yes, confirmed by the user on 2026-12-22. Append-only correction (C-2) |
