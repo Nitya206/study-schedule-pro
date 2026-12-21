@@ -1,0 +1,7 @@
+const L=require('./f04_lib.cjs')
+;(async()=>{const b=await L.chromium.launch();const p=await L.fresh(b)
+await L.go(p,'plan','todos')
+console.log(await p.evaluate(()=>Object.keys(allocation).join(',')))
+console.log((await p.locator('body').innerText()).slice(0,1500))
+console.log(await p.evaluate(()=>[...document.querySelectorAll('button,input,select,textarea')].filter(e=>e.offsetWidth).map(e=>e.id+'|'+(e.getAttribute('onclick')||'')+'|'+(e.placeholder||e.textContent||'').trim().slice(0,25)).join('\n')))
+await b.close()})()

@@ -1,0 +1,11 @@
+const w=require('../../../walk.cjs'),fs=require('fs'),S='/private/tmp/claude-501/s/415007735428/scratchpad/'
+const snap=JSON.parse(fs.readFileSync(S+'snapshot.json'))
+;(async()=>{const b=await w.chromium.launch();const p=await w.open(b,1440,'dark')
+p.on('dialog',d=>d.accept(d.type()==='prompt'?'DELETE':undefined))
+p.context().on('page',()=>{})
+await p.evaluate(s=>{for(const[k,v]of Object.entries(s))localStorage.setItem(k,v)},snap);await p.reload();await p.waitForTimeout(1200)
+await w.go(p,'more','settings');await p.locator('#tideGroups h3 button',{hasText:'Data Management'}).click()
+await Promise.all([p.waitForEvent('download').catch(()=>{}),p.getByRole('button',{name:'Clear All Data'}).click()])
+await p.waitForLoadState('load');await p.waitForTimeout(1500)
+for(const k of ['marksState_v1','studypro_v7_srs','studypro_v7_session_history','studypro_v7_deadlines','studypro_v7_state','studypro_v7_planned'])console.log(k,(await p.evaluate(k=>localStorage.getItem(k),k)||'').slice(0,160))
+await b.close()})()

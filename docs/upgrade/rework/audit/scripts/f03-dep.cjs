@@ -1,0 +1,18 @@
+const {w,fresh,M,T,iso}=require('./f03lib.cjs')
+;(async()=>{const b=await w.chromium.launch()
+const p=await fresh(b,1440,'x2',{video:false,todos:[T('Alpha','CSE205',{dueDate:iso(0)}),T('Bravo','MTH166',{dueDate:iso(0)})]})
+await p.locator('.todo-item:has-text("Bravo") .todo-action-btn[onclick^="showDependencyPicker"]').click()
+await p.locator('#dependencyModal div[onclick*="setTodoDependency"]').nth(1).click();await p.waitForTimeout(300)
+console.log('dependsOn',await p.evaluate(()=>JSON.stringify(todos.map(t=>[t.task,t.dependsOn,typeof t.dependsOn]))),'toasts',await p.locator('.toast').allInnerTexts())
+// template ids + drag
+await p.locator('details.task-advanced summary').click()
+await p.locator('button:has-text("Templates")').click()
+await p.locator('#templateModal .template-item').first().click({position:{x:20,y:10}});await p.waitForTimeout(300)
+console.log('ids',await p.evaluate(()=>todos.map(t=>t.id)))
+const before=await p.locator('.todo-text').allInnerTexts()
+await p.locator('.todo-item:has-text("Review yesterday") .todo-drag-handle').dragTo(p.locator('.todo-item:has-text("Read next chapter")'));await p.waitForTimeout(400)
+console.log('drag template rows before',before.join('|'));console.log('after',(await p.locator('.todo-text').allInnerTexts()).join('|'))
+// reload: do ids survive?
+await p.reload();await p.waitForTimeout(800)
+console.log('post reload ids',await p.evaluate(()=>todos.map(t=>t.id)))
+await b.close()})()

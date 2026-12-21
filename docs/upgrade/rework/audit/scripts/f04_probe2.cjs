@@ -1,0 +1,7 @@
+const w=require('../../../walk.cjs')
+;(async()=>{const b=await w.chromium.launch();const p=await w.open(b,1440,'dark')
+console.log(await p.evaluate(()=>Object.keys(allocation).join(',')))
+console.log(await p.evaluate(()=>JSON.stringify(todos.slice(0,3))+' n='+todos.length))
+console.log(await p.evaluate(()=>document.body.innerText.slice(0,1800)))
+await p.screenshot({path:'rework/audit/video/F04-today-1440.png'})
+await b.close()})()

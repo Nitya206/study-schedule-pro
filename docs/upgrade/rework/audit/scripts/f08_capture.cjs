@@ -1,0 +1,18 @@
+const {chromium,url}=require('../../../walk.cjs')
+const subj=[{code:'CSE205',weeklyHours:6}]
+;(async()=>{const b=await chromium.launch()
+const c=await b.newContext({viewport:{width:1440,height:960},colorScheme:'dark',serviceWorkers:'block',recordVideo:{dir:'rework/audit/video/F08/add-card-capture2'}})
+await c.addInitScript(s=>{if(!localStorage.getItem('__s')){localStorage.setItem('__s','1');localStorage.setItem('study_subjects_v1',JSON.stringify(s))}},subj)
+await c.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8472/')?r.continue():r.abort())
+const p=await c.newPage();await p.goto(url);await p.waitForTimeout(800)
+console.log('capture visible',await p.locator('#v8CaptureInput').isVisible())
+await p.locator('#v8CaptureInput').click()
+await p.keyboard.type('card CSE205 | What is a stack? | LIFO structure');await p.waitForTimeout(500)
+console.log('preview',(await p.locator('#v8CapturePreview, .v8-capture-preview, [id*=aptur]').allInnerTexts()).join(' // ').slice(0,300))
+await p.keyboard.press('Enter');await p.waitForTimeout(500)
+console.log('stored',await p.evaluate(()=>JSON.stringify(Object.values(v7.srs.CSE205||{}).map(c=>[c.front,c.back]))))
+console.log('toast',(await p.locator('#toastContainer').innerText()).replace(/\n/g,' | '))
+// exams topics + settings subject add
+await p.locator('#v8Nav [data-tab=plan]').click();await p.locator('#v8SubNav [data-sub=exams]').click();await p.waitForTimeout(300)
+console.log('exam section buttons',await p.locator('#examSection button:visible, #examsSection button:visible').allInnerTexts())
+await p.context().close();await b.close()})()

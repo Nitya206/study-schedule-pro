@@ -1,0 +1,11 @@
+const {w,fresh,M,T,iso}=require('./f03lib.cjs')
+;(async()=>{const b=await w.chromium.launch()
+const p=await fresh(b,1440,'x',{video:false})
+console.log('default subject value',await p.locator('#todoSubject').inputValue(),'kind',await p.locator('#todoKind').inputValue(),'options',await p.locator('#todoSubject option').allInnerTexts())
+await p.locator('#todoInput').fill('Quick one');await p.keyboard.press('Enter');await p.waitForTimeout(400)
+console.log('saved',await p.evaluate(()=>JSON.stringify(todos.map(t=>[t.task,t.subject,t.kind,t.dueDate,t.priority]))))
+console.log('after add, subject select',await p.locator('#todoSubject').inputValue(),'details open',await p.locator('#taskDetails').evaluate(e=>e.open))
+// Today-capture / on Today screen
+await p.locator('#todoInput').fill('Second');await p.locator('#todoSubject').selectOption('CSE205');await p.keyboard.press('Enter');await p.waitForTimeout(400)
+console.log('subject after second add',await p.locator('#todoSubject').inputValue())
+await b.close()})()

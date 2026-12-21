@@ -1,0 +1,28 @@
+const L=require('./f04_lib.cjs');const fs=require('fs')
+const st=p=>p.evaluate(()=>JSON.stringify({run:lobdellState.isRunning,paused:lobdellState.isPaused,subj:lobdellState.subject,step:lobdellState.currentStep,rem:lobdellState.timeRemaining,tot:lobdellState.totalTime,linked:lobdellState.linkedTodoId,at:activeTimerId,sessionsToday:lobdellState.sessionsToday}))
+;(async()=>{const b=await L.chromium.launch()
+// Path 1: Timer tab -> subject -> Focus view -> 25 min -> Start
+let p=await L.fresh(b,1440,'dark','rework/audit/video/F04/tmp')
+let c=0;const click=async(sel,l)=>{c++;await p.locator(sel).first().click();console.log('click',l||sel)}
+await L.go(p,'plan','timer');c+=2 // nav clicks (plan, timer)
+await p.selectOption('#lobdellSubject','MTH166');c++
+await click('#enterFocus','Focus view')
+await p.waitForTimeout(500)
+console.log('focus vis',await p.locator('#focusScene').isVisible(), 'sceneOptions',await p.locator('#sceneOptions').innerText())
+console.log('task select opts',await p.evaluate(()=>[...document.querySelectorAll('#sceneTask option')].map(o=>o.text)))
+console.log('subject select in focus?',await p.evaluate(()=>!![...document.querySelectorAll('#focusOverlay select')].find(s=>s.id==='lobdellSubject')))
+await click('#sceneOptions button:nth-child(3)','25 min')
+await click('#focusBegin','Start')
+await p.waitForTimeout(600)
+console.log(await st(p));console.log('clicks',c)
+await p.screenshot({path:'rework/audit/video/F04/focus-running-1440.png'})
+console.log(await p.locator('#focusScene').innerText())
+await p.waitForTimeout(500)
+// path 1b: without picking subject in timer tab: what subject does Focus assign
+await p.context().close()
+p=await L.fresh(b,1440,'dark')
+await p.keyboard.press('f');await p.waitForTimeout(400)
+console.log('F key overlay:',await p.locator('#focusOverlay.active').count())
+await p.click('#sceneOptions button:nth-child(3)');await p.click('#focusBegin');await p.waitForTimeout(500)
+console.log('no-subject path',await st(p))
+await b.close()})()

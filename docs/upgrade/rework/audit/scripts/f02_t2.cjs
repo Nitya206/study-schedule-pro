@@ -1,0 +1,17 @@
+const {session}=require('./f02_lib.cjs')
+;(async()=>{const W=+process.argv[2]||1440
+// T2 copy Monday to Wednesday (Wednesday seeded with one block to test overwrite)
+const s=await session('T2_copy_monday_to_wednesday',W,'dark',['monday'],'monday');const {p,C,click}=s
+await p.evaluate(()=>{scheduleData.wednesday.slots=[{time:'08:00-09:00',type:'study',activity:'MY EXISTING WED BLOCK',adjustable:true,skippable:true}];saveScheduleState();renderDayNav()})
+await p.evaluate(()=>{skippedSlots['monday-0']=true;adjustments['monday-3']=15;saveScheduleState();renderSchedule()})
+await click(p.locator('button[onclick="switchDay(\'monday\')"]'))
+await click(p.locator('summary:has-text("Day tools")'))
+await p.screenshot({path:s.SP+'t2a'+W+'.png'})
+await click(p.locator('button[onclick="copyDaySchedule(currentDay)"]'))
+await p.screenshot({path:s.SP+'t2b'+W+'.png'})
+await click(p.locator('#copyDayModal button:has-text("Wednesday")'))
+await p.waitForTimeout(500)
+await p.screenshot({path:s.SP+'t2c'+W+'.png'})
+console.log(C,'toast:',await p.locator('.toast, [class*=toast]').allInnerTexts())
+console.log(await p.evaluate(()=>JSON.stringify({wed:scheduleData.wednesday.slots.map(x=>x.activity),skipped:skippedSlots,adj:adjustments,cur:currentDay})))
+await s.finish();await s.b.close().catch(()=>{})})()

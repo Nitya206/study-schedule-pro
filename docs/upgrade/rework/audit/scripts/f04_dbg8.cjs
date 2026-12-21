@@ -1,0 +1,11 @@
+const L=require('./f04_lib.cjs')
+;(async()=>{const b=await L.chromium.launch();const p=await L.fresh(b);await p.reload();await p.waitForTimeout(1500)
+await L.go(p,'plan','timer');await p.click('text=Timer method');await p.waitForTimeout(400)
+console.log(await p.evaluate(()=>[...document.querySelectorAll('.pomodoro-variant')].filter(e=>e.offsetWidth).map(e=>e.textContent.trim().replace(/\s+/g,' ')+'['+(e.getAttribute('onclick')||'')+']')))
+await p.screenshot({path:'rework/audit/video/F04/timer-method-open.png'})
+let c=0
+const pom=p.locator('.pomodoro-variant:visible',{hasText:'Pomodoro'}).first();await pom.click();await p.waitForTimeout(300)
+console.log('after Pomodoro variant:',await p.evaluate(()=>currentPomodoroVariant+' '+LOBDELL_STEPS[1].duration+' idle label '+document.getElementById('lobdellTimerCircular')?.textContent))
+await p.selectOption('#lobdellSubject','PHY110');await p.click('#lobdellStartBtn');await p.waitForTimeout(400)
+console.log('state',await p.evaluate(()=>JSON.stringify([lobdellState.subject,lobdellState.durations])))
+await b.close()})()

@@ -1,0 +1,124 @@
+{
+ "T01-start-recommended": {
+  "subject": "CSE205",
+  "landed": "plan/timer",
+  "running": true,
+  "runSub": "CSE205",
+  "latencyMs": 78,
+  "minutes": 30,
+  "clicks": 1,
+  "keys": 0,
+  "ms": 316,
+  "errs": []
+ },
+ "T01b-quick25": {
+  "landed": "plan/timer",
+  "dur": "25/0/0",
+  "clicks": 1,
+  "keys": 0,
+  "ms": 320,
+  "errs": []
+ },
+ "T01c-change-subject": {
+  "shown": "PHY110",
+  "running": "PHY110",
+  "clicks": 3,
+  "keys": 0,
+  "ms": 894,
+  "errs": []
+ },
+ "T02-capture-task-due": {
+  "preview": "+ todo on CSE205: \"Finish Unit 2 assignment\" [medium] · due Dec 25 2026",
+  "saved": [
+   [
+    null,
+    "CSE205",
+    "2026-12-25",
+    "Medium"
+   ]
+  ],
+  "toast": "✓ Task added btns=0",
+  "clicks": 2,
+  "keys": 40,
+  "ms": 929,
+  "errs": []
+ },
+ "T03-log-45min": {
+  "goal": "Daily goal | 9% | 45m / 8h | 7h 15m left | 0 | day streak | 0 | sessions",
+  "toast": "✓ Logged 45min on CSE205 btns=0",
+  "recStillSays": "5.0h behind",
+  "sessionsKey": 1,
+  "clicks": 2,
+  "keys": 17,
+  "ms": 1135,
+  "errs": []
+ },
+ "T04-card-via-capture": {
+  "review": "Review queue | 1 | 1 card ready to review | open review",
+  "srs": "[[\"What is a stack?\",\"LIFO\"]]",
+  "clicks": 2,
+  "keys": 37,
+  "ms": 508,
+  "errs": []
+ },
+ "T05a-marks-via-nav": {
+  "landed": "plan/marks",
+  "visibleWithoutScroll": true,
+  "clicks": 2,
+  "keys": 0,
+  "ms": 1050,
+  "errs": []
+ },
+ "T05b-marks-via-palette": {
+  "error": "page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#studyCommands')\n    - locator resolved to <button id=\"studyCommands\" aria-label=\"Study commands\" title=\"Study commands (Ctrl o",
+  "clicks": 1,
+  "keys": 0,
+  "ms": 30056,
+  "errs": []
+ },
+ "T05c-marks-via-hub-search": {
+  "afterEnterOnly": "today/today",
+  "afterArrowEnter": "plan/marks",
+  "overlayStillOpen": true,
+  "clicks": 1,
+  "keys": 8,
+  "ms": 1444,
+  "errs": []
+ },
+ "T06-palette-exams": {
+  "error": "page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#studyCommands')\n    - locator resolved to <button id=\"studyCommands\" aria-label=\"Study commands\" title=\"Study commands (Ctrl o",
+  "clicks": 1,
+  "keys": 0,
+  "ms": 30041,
+  "errs": []
+ },
+ "T06b-palette-exams-by-arrows": {
+  "error": "page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#studyCommands')\n    - locator resolved to <button id=\"studyCommands\" aria-label=\"Study commands\" title=\"Study commands (Ctrl o",
+  "clicks": 1,
+  "keys": 0,
+  "ms": 30010,
+  "errs": []
+ },
+ "T07-hide-reorder-section": {
+  "order1": "schedule,todos,exams,timer,attendance,marks",
+  "order2": "schedule,todos,timer,attendance,marks,exams(off)",
+  "toast": "i Exams switched off — it's greyed at the end of the strip btns=",
+  "prefs": "{\"off\":{\"exams\":true},\"order\":{\"plan\":[\"schedule\",\"todos\",\"exams\",\"timer\",\"attendance\",\"marks\"]}}",
+  "reenableDialog": "confirm: Exams is switched off. Start using it again?",
+  "prefsAfter": "{\"off\":{},\"order\":{\"plan\":[\"schedule\",\"todos\",\"exams\",\"timer\",\"attendance\",\"marks\"]}}",
+  "clicks": 7,
+  "keys": 0,
+  "ms": 2294,
+  "errs": []
+ },
+ "T08-reload-last-view": {
+  "before": "plan/marks",
+  "after": "plan/marks",
+  "reviewTabThenReload": "review/srs",
+  "afterReviewReload": "review/srs",
+  "keys": 0,
+  "clicks": 4,
+  "ms": 2540,
+  "errs": []
+ }
+}

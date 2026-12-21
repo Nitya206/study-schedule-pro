@@ -1,0 +1,13 @@
+const {ctx,chromium}=require('./lib.cjs')
+;(async()=>{
+const b=await chromium.launch();const p=await ctx(b,{})
+const where=async()=>p.evaluate(()=>document.body.dataset.activeTab+'/'+document.body.dataset.activeSub+' ov='+document.getElementById('hn-search-overlay').className)
+await p.locator('.hn-injected[aria-label=Search]').click();await p.waitForTimeout(300)
+await p.keyboard.type('marks');await p.waitForTimeout(300)
+console.log(await p.evaluate(()=>[...document.querySelectorAll('#hn-search-overlay [class*=hn-]')].map(e=>e.className+(e.matches('.hn-sel,.hn-active,.selected')?'*':'')).slice(0,12).join(' ; ')))
+console.log('focus',await p.evaluate(()=>document.activeElement.tagName+'#'+document.activeElement.id+'.'+document.activeElement.className))
+await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');await p.waitForTimeout(600);console.log('arrow+enter',await where())
+await p.reload();await p.waitForTimeout(800)
+await p.locator('.hn-injected[aria-label=Search]').click();await p.waitForTimeout(300);await p.keyboard.type('marks');await p.waitForTimeout(300)
+await p.getByText('Marks',{exact:true}).last().click();await p.waitForTimeout(700);console.log('click result',await where())
+await b.close()})()

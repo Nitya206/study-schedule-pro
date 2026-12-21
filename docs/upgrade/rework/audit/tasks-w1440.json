@@ -1,0 +1,121 @@
+{
+ "T01-start-recommended": {
+  "subject": "CSE205",
+  "landed": "plan/timer",
+  "running": true,
+  "runSub": "CSE205",
+  "latencyMs": 79,
+  "minutes": 30,
+  "clicks": 1,
+  "keys": 0,
+  "ms": 457,
+  "errs": []
+ },
+ "T01b-quick25": {
+  "landed": "plan/timer",
+  "dur": "25/0/0",
+  "clicks": 1,
+  "keys": 0,
+  "ms": 244,
+  "errs": []
+ },
+ "T01c-change-subject": {
+  "shown": "PHY110",
+  "running": "PHY110",
+  "clicks": 3,
+  "keys": 0,
+  "ms": 1092,
+  "errs": []
+ },
+ "T02-capture-task-due": {
+  "preview": "+ todo on CSE205: \"Finish Unit 2 assignment\" [medium] · due Dec 25 2026",
+  "saved": [
+   [
+    null,
+    "CSE205",
+    "2026-12-25",
+    "Medium"
+   ]
+  ],
+  "toast": "✓ Task added btns=0",
+  "clicks": 0,
+  "keys": 42,
+  "ms": 1450,
+  "errs": []
+ },
+ "T03-log-45min": {
+  "goal": "Daily goal | 9% | 45m / 8h | 7h 15m left | 0 | day streak | 0 | sessions",
+  "toast": "✓ Logged 45min on CSE205 btns=0",
+  "recStillSays": "5.0h behind",
+  "sessionsKey": 1,
+  "clicks": 0,
+  "keys": 19,
+  "ms": 932,
+  "errs": []
+ },
+ "T04-card-via-capture": {
+  "review": "Review queue | 1 | 1 card ready to review | open review",
+  "srs": "[[\"What is a stack?\",\"LIFO\"]]",
+  "clicks": 0,
+  "keys": 39,
+  "ms": 571,
+  "errs": []
+ },
+ "T05a-marks-via-nav": {
+  "landed": "plan/marks",
+  "visibleWithoutScroll": true,
+  "clicks": 2,
+  "keys": 0,
+  "ms": 1028,
+  "errs": []
+ },
+ "T05b-marks-via-palette": {
+  "landed": "plan/marks",
+  "paletteOpen": false,
+  "clicks": 0,
+  "keys": 7,
+  "ms": 674,
+  "errs": []
+ },
+ "T05c-marks-via-hub-search": {
+  "afterEnterOnly": "today/today",
+  "afterArrowEnter": "plan/marks",
+  "overlayStillOpen": true,
+  "clicks": 1,
+  "keys": 8,
+  "ms": 1534,
+  "errs": []
+ },
+ "T06-palette-exams": {
+  "landed": "plan/exams",
+  "clicks": 0,
+  "keys": 7,
+  "ms": 683,
+  "errs": []
+ },
+ "T06b-palette-exams-by-arrows": {
+  "arrowsNeeded": 4,
+  "landed": "plan/exams",
+  "clicks": 0,
+  "keys": 6,
+  "ms": 1038,
+  "errs": []
+ },
+ "T07-hide-reorder-section": {
+  "error": "page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#v8NavTools button.off')\n    - locator resolved to <button class=\"v8nt-btn off\" onclick=\"v8NavDisable('exams')\" title=\"Switch t",
+  "clicks": 5,
+  "keys": 0,
+  "ms": 31635,
+  "errs": []
+ },
+ "T08-reload-last-view": {
+  "before": "plan/marks",
+  "after": "plan/marks",
+  "reviewTabThenReload": "review/srs",
+  "afterReviewReload": "review/srs",
+  "keys": 0,
+  "clicks": 4,
+  "ms": 2516,
+  "errs": []
+ }
+}

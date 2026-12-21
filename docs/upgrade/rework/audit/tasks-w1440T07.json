@@ -1,0 +1,14 @@
+{
+ "T07-hide-reorder-section": {
+  "order1": "schedule,todos,exams,timer,attendance,marks",
+  "order2": "schedule,todos,timer,attendance,marks,exams(off)",
+  "toast": "i Exams switched off — it's greyed at the end of the strip btns=",
+  "prefs": "{\"off\":{\"exams\":true},\"order\":{\"plan\":[\"schedule\",\"todos\",\"exams\",\"timer\",\"attendance\",\"marks\"]}}",
+  "reenableDialog": "confirm: Exams is switched off. Start using it again?",
+  "prefsAfter": "{\"off\":{},\"order\":{\"plan\":[\"schedule\",\"todos\",\"exams\",\"timer\",\"attendance\",\"marks\"]}}",
+  "clicks": 7,
+  "keys": 0,
+  "ms": 2506,
+  "errs": []
+ }
+}

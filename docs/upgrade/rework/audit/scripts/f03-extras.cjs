@@ -1,0 +1,40 @@
+const {w,fresh,M,T,iso}=require('./f03lib.cjs')
+const S='/private/tmp/claude-501/s/415007735428/scratchpad/'
+;(async()=>{const b=await w.chromium.launch()
+// pin, dependency modal, subtask toggle, focus
+{const p=await fresh(b,1440,'x2',{video:false,todos:[T('Alpha','CSE205',{dueDate:iso(0)}),T('Bravo','MTH166',{dueDate:iso(0)}),T('Charlie','PHY110',{dueDate:iso(0)})]})
+ await p.locator('.todo-item:has-text("Charlie") .pin-btn').click();await p.waitForTimeout(300)
+ console.log('after pin C order',await p.locator('.todo-text').allInnerTexts())
+ await p.locator('.todo-item:has-text("Bravo") .todo-action-btn[onclick^="showDependencyPicker"]').click();await p.waitForTimeout(200)
+ await p.screenshot({path:S+'dep.png'})
+ console.log('dep modal',(await p.locator('#dependencyModal').innerText()).replace(/\n/g,'|'))
+ await p.locator('#dependencyModal div[onclick*="setTodoDependency"]').nth(1).click();await p.waitForTimeout(300)
+ console.log('B row',(await p.locator('.todo-item:has-text("Bravo")').first().innerText()).replace(/\n/g,'|'),'| tick disabled?',await p.locator('.todo-item:has-text("Bravo") .todo-mark.tick').first().isDisabled())
+ await p.locator('.todo-item:has-text("Alpha") .todo-action-btn[onclick^="setAsFocusTodo"]').click();await p.waitForTimeout(300)
+ await p.screenshot({path:S+'focusset.png'})
+ console.log('focus set; row',(await p.locator('.todo-item:has-text("Alpha")').first().innerText()).replace(/\n/g,'|'),'toast',await p.locator('.toast').allInnerTexts())
+ // click row body completes
+ await p.locator('.todo-item:has-text("Charlie") .todo-text').click();await p.waitForTimeout(300)
+ console.log('click on title text -> C state',await p.locator('.todo-item:has-text("Charlie")').first().getAttribute('data-state'))
+ // templates modal
+ await p.locator('details.task-advanced summary').click()
+ await p.locator('button:has-text("Templates")').click();await p.waitForTimeout(200)
+ await p.screenshot({path:S+'tmpl.png'})
+ console.log('templates',(await p.locator('#templateModal').innerText()).replace(/\n/g,'|').slice(0,500))
+ await p.locator('#templateModal .template-item').first().click({position:{x:20,y:10}});await p.waitForTimeout(300)
+ console.log('after template list',await p.locator('.todo-text').allInnerTexts())
+ await p.evaluate(()=>filterTodos('all'))
+ console.log('after all',await p.locator('.todo-text').allInnerTexts(),await p.evaluate(()=>JSON.stringify(todos.slice(0,2).map(t=>[t.id,t.subject,t.dueDate]))))
+ await p.context().close()}
+// archive + restore
+{const p=await fresh(b,1440,'x3',{video:false,todos:[T('Alpha','CSE205',{dueDate:iso(0)}),T('Bravo','MTH166',{dueDate:iso(0)})]})
+ await p.locator('details.task-advanced summary').click()
+ await p.locator('#bulkSelectBtn').click();await p.locator('.todo-item:has-text("Alpha")').first().click()
+ await p.locator('.bulk-btn:has-text("Archive")').click();await p.waitForTimeout(300)
+ console.log('archive toast',await p.locator('.toast').allInnerTexts())
+ await p.locator('button:has-text("Archive")').first().click({timeout:2000}).catch(e=>console.log('archive btn:',e.message.slice(0,60)));await p.waitForTimeout(300)
+ console.log('archive modal',(await p.locator('#archiveModal').innerText().catch(()=>'none')).replace(/\n/g,'|'))
+ await p.locator('#archiveModal button:has-text("Restore")').click().catch(()=>{});await p.waitForTimeout(300)
+ console.log('modal after restore exists?',await p.locator('#archiveModal').count(), 'rows',await p.locator('.todo-text').allInnerTexts())
+ await p.context().close()}
+await b.close()})()

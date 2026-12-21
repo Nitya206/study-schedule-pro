@@ -1,0 +1,16 @@
+const {ctx,chromium}=require('./lib.cjs')
+const S='/private/tmp/claude-501/s/415007735428/scratchpad/'
+;(async()=>{
+const b=await chromium.launch();const p=await ctx(b,{})
+console.log('utilities',await p.evaluate(()=>[...document.querySelectorAll('#utilities > *, #v8Nav > *')].map(e=>e.tagName+'#'+e.id+'.'+e.className+' "'+(e.getAttribute('aria-label')||e.title||e.innerText).slice(0,30)+'"').join('\n')))
+await p.keyboard.press('Shift+?');await p.waitForTimeout(300)
+console.log('? ->',await p.evaluate(()=>document.getElementById('shortcutsDialog').className+' | '+document.getElementById('shortcutsDialog').innerText.replace(/\n+/g,' | ').slice(0,900)))
+await p.screenshot({path:S+'help.png'})
+await p.keyboard.press('Escape');await p.waitForTimeout(200)
+console.log('after esc',await p.evaluate(()=>document.getElementById('shortcutsDialog').className))
+await p.click('#v8Nav [data-tab=plan]');await p.waitForTimeout(300)
+console.log('subnav',await p.evaluate(()=>[...document.querySelectorAll('#v8SubNav button')].map(e=>e.innerText+(e.classList.contains('v8-sub-off')?'(off)':'')).join(',')))
+console.log('tools',await p.evaluate(()=>document.getElementById('v8NavTools')?.innerText.replace(/\n+/g,' | ')+' vis:'+getComputedStyle(document.getElementById('v8NavTools')).display))
+await p.click('#arrangeSections');await p.waitForTimeout(300);await p.screenshot({path:S+'arrange.png'})
+console.log('tools after arrange',await p.evaluate(()=>[...document.querySelectorAll('#v8NavTools button')].map(e=>e.innerText+'/'+e.title+'/'+(e.disabled?'dis':'')).join(' ; ')))
+await b.close()})()

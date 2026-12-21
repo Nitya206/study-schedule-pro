@@ -1,0 +1,6 @@
+const L=require('./f04_lib.cjs')
+;(async()=>{const b=await L.chromium.launch();const p=await L.fresh(b);await p.reload();await p.waitForTimeout(1500)
+await L.go(p,'plan','timer');await p.click('#lobdellStartBtn');await p.waitForTimeout(400);await L.go(p,'today');await p.waitForTimeout(300)
+await p.locator('button:visible',{hasText:/^\s*Focus\s*$/}).first().click();await p.waitForTimeout(500)
+console.log('overlay',await p.locator('#focusOverlay.active').count(),'running',await p.evaluate(()=>lobdellState.isRunning+' '+lobdellState.totalTime),'toasts',await p.evaluate(()=>[...document.querySelectorAll('#toastContainer .toast')].map(e=>e.textContent.trim())))
+await b.close()})()

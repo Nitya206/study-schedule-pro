@@ -1,0 +1,15 @@
+const L=require('./f04_lib.cjs')
+const vis=(p,sel)=>p.evaluate(s=>[...document.querySelectorAll(s)].filter(e=>e.offsetWidth).map(e=>(e.id||'')+':'+e.textContent.trim().replace(/\s+/g,' ').slice(0,28)+(e.getAttribute('onclick')?'['+e.getAttribute('onclick').slice(0,30)+']':'')),sel)
+;(async()=>{const b=await L.chromium.launch();const p=await L.fresh(b);await p.reload();await p.waitForTimeout(1500)
+await L.go(p,'plan','timer')
+await p.click('text=Session goal');await p.waitForTimeout(300);console.log('goal now',await p.evaluate(()=>sessionGoal))
+await p.click('text=Stopwatch');await p.waitForTimeout(400)
+console.log('SW buttons',await vis(p,'#stopwatchModal button'));console.log('SW text',(await p.locator('#stopwatchModal').innerText()).replace(/\n/g,' | '))
+await p.screenshot({path:'rework/audit/video/F04/stopwatch-1440.png'});await p.evaluate(()=>document.getElementById('stopwatchModal').remove())
+// Today hero while running
+await p.click('#lobdellStartBtn');await p.waitForTimeout(400)
+await L.go(p,'today');await p.waitForTimeout(400)
+console.log('Today hero buttons',await vis(p,'#v8Today button, main button'))
+const ch=p.locator('button:visible',{hasText:/Change subject/});console.log('change subject count',await ch.count())
+if(await ch.count()){await ch.first().click();await p.waitForTimeout(400);console.log('after change subject click: dialogs',await vis(p,'[role=dialog] button, .auth-modal button, #v8Today select'));console.log('state',await p.evaluate(()=>lobdellState.subject+' run '+lobdellState.isRunning));await p.screenshot({path:'rework/audit/video/F04/today-change-subject.png'})}
+await b.close()})()

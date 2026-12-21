@@ -1,0 +1,11 @@
+const L=require('./f04_lib.cjs')
+;(async()=>{const b=await L.chromium.launch();for(const th of ['dark','light']){const p=await L.fresh(b,390,th);await p.reload();await p.waitForTimeout(1500)
+await L.go(p,'plan','todos');await p.fill('#todoInput','Solve BST problems ch.4');await p.selectOption('#todoSubject','CSE205');await p.click('button[onclick="addTodo()"]');await p.waitForTimeout(300)
+await L.go(p,'plan','timer');await p.screenshot({path:`rework/audit/video/F04/m390-${th}-timer-idle.png`})
+await p.click('#enterFocus');await p.waitForTimeout(500);await p.screenshot({path:`rework/audit/video/F04/m390-${th}-focus-idle.png`})
+await p.selectOption('#sceneTask',{index:1});await p.click('#sceneOptions button:nth-child(3)');await p.click('#focusBegin');await p.waitForTimeout(600)
+await p.screenshot({path:`rework/audit/video/F04/m390-${th}-focus-running.png`})
+const small=await p.evaluate(()=>[...document.querySelectorAll('#focusOverlay button,#focusOverlay select')].filter(e=>e.offsetWidth).map(e=>{const r=e.getBoundingClientRect();return e.id+':'+Math.round(r.width)+'x'+Math.round(r.height)+(r.bottom>innerHeight?' OFFSCREEN':'')}))
+console.log(th,small.join(' '));console.log('overflowX',await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))
+await p.context().close()}
+await b.close()})()

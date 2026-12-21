@@ -1,0 +1,8 @@
+const w=require('../../../walk.cjs')
+;(async()=>{const b=await w.chromium.launch();const p=await w.open(b,1440,'dark')
+await w.go(p,'plan','timer')
+console.log((await p.locator('body').innerText()).slice(0,2500))
+const btns=await p.evaluate(()=>[...document.querySelectorAll('button,select,input,a[onclick]')].filter(e=>e.offsetWidth&&e.closest('#timer,[id*=timer i],[id*=lobdell i]')).map(e=>(e.id||'')+'|'+(e.getAttribute('onclick')||'')+'|'+(e.textContent||e.value||'').trim().slice(0,30)))
+console.log(btns.join('\n'))
+await p.screenshot({path:'rework/audit/video/F04-timer-1440.png'})
+await b.close()})()

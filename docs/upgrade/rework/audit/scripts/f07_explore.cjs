@@ -1,0 +1,10 @@
+const {open,go,chromium}=require('../../../walk.cjs')
+;(async()=>{
+const b=await chromium.launch()
+const p=await open(b,1440,'dark')
+const dialogs=[];p.on('dialog',async d=>{dialogs.push(d.type()+': '+d.message().slice(0,80));await d.accept(d.type()==='prompt'?'Term 1':undefined)})
+await go(p,'plan','marks')
+console.log((await p.locator('#marksSection').innerText()).slice(0,1500))
+console.log(await p.locator('#marksSection button:visible').evaluateAll(es=>es.map(e=>e.textContent.trim().slice(0,40)+' | '+(e.getAttribute('onclick')||'').slice(0,50))))
+await p.screenshot({path:'rework/audit/scripts/f07_empty.png'})
+await b.close()})()

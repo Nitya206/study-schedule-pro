@@ -1,0 +1,7 @@
+const w=require('../../../walk.cjs')
+;(async()=>{const b=await w.chromium.launch();const p=await w.open(b,1440,'dark');await w.go(p,'plan','schedule')
+await p.screenshot({path:'/private/tmp/claude-501/s/415007735428/scratchpad/f02a.png'})
+console.log((await p.locator('#scheduleContent').innerText()).slice(0,2500))
+console.log(await p.evaluate(()=>[...document.querySelectorAll('#scheduleContent button, #scheduleContent select, #scheduleContent input')].map(e=>(e.id||'')+'|'+(e.getAttribute('onclick')||'')+'|'+(e.innerText||e.value||e.title||'').trim().slice(0,30)).join('\n')))
+console.log(await p.evaluate(()=>localStorage.getItem('scheduleState_v4')))
+await b.close()})()
