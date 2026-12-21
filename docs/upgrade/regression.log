@@ -1,0 +1,60 @@
+FAIL dark-390 F11 create subject and persist theme locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F11 create subject and persist theme locator.click: Timeout 4500ms exceeded.
+FAIL dark-1440 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL dark-820 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL light-820 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL light-1440 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL dark-390 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F03 create direct task locator.click: Timeout 4500ms exceeded.
+FAIL dark-390 F03 create direct task locator.click: Timeout 4500ms exceeded.
+FAIL dark-1440 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL light-1440 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL dark-820 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL light-820 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL dark-390 F04 quick session and pause locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F04 quick session and pause locator.click: Timeout 4500ms exceeded.
+FAIL dark-390 F05 exam dialog to saved record locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F05 exam dialog to saved record locator.click: Timeout 4500ms exceeded.
+dark-1440 23/25
+light-820 23/25
+dark-820 23/25
+light-1440 23/25
+FAIL dark-390 F06 track course attendance locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F06 track course attendance locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F07 create semester locator.click: Target page, context or browser has been closed
+FAIL light-390 F08 capture and review flashcard locator.click: Target page, context or browser has been closed
+FAIL light-390 F09 analytics renders with data locator.click: Target page, context or browser has been closed
+FAIL light-390 F10 save note locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 keyboard command navigates keyboard.press: Target page, context or browser has been closed
+FAIL light-390 F11 reload retains feature data and active timer page.reload: Target page, context or browser has been closed
+FAIL light-390 F12 route today and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route schedule and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route todos and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route timer and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route exams and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route attendance and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route marks and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route srs and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route analytics and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route logs and capture locator.click: Target page, context or browser has been closed
+FAIL light-390 F12 route settings and capture locator.click: Target page, context or browser has been closed
+light-390 2/25
+FAIL dark-390 F07 create semester locator.click: Target page, context or browser has been closed
+FAIL dark-390 F08 capture and review flashcard locator.click: Target page, context or browser has been closed
+FAIL dark-390 F09 analytics renders with data locator.click: Target page, context or browser has been closed
+FAIL dark-390 F10 save note locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 keyboard command navigates keyboard.press: Target page, context or browser has been closed
+FAIL dark-390 F11 reload retains feature data and active timer page.reload: Target page, context or browser has been closed
+FAIL dark-390 F12 route today and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route schedule and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route todos and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route timer and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route exams and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route attendance and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route marks and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route srs and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route analytics and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route logs and capture locator.click: Target page, context or browser has been closed
+FAIL dark-390 F12 route settings and capture locator.click: Target page, context or browser has been closed
+dark-390 2/25

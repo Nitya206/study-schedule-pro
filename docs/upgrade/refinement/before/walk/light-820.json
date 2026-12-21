@@ -1,0 +1,127 @@
+[
+  {
+    "id": "F11",
+    "name": "create subject and persist theme",
+    "pass": true
+  },
+  {
+    "id": "F01",
+    "name": "capture task and find it",
+    "pass": true
+  },
+  {
+    "id": "F02",
+    "name": "create schedule block",
+    "pass": true
+  },
+  {
+    "id": "F03",
+    "name": "create direct task",
+    "pass": true
+  },
+  {
+    "id": "F04",
+    "name": "quick session and pause",
+    "pass": true
+  },
+  {
+    "id": "F05",
+    "name": "exam dialog to saved record",
+    "pass": true
+  },
+  {
+    "id": "F06",
+    "name": "track course attendance",
+    "pass": true
+  },
+  {
+    "id": "F07",
+    "name": "create semester",
+    "pass": true
+  },
+  {
+    "id": "F08",
+    "name": "capture and review flashcard",
+    "pass": true
+  },
+  {
+    "id": "F09",
+    "name": "analytics renders with data",
+    "pass": true
+  },
+  {
+    "id": "F10",
+    "name": "save note",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "keyboard command navigates",
+    "pass": true
+  },
+  {
+    "id": "F11",
+    "name": "reload retains feature data and active timer",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route today and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route schedule and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route todos and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route timer and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route exams and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route attendance and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route marks and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route srs and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route analytics and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route logs and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "route settings and capture",
+    "pass": true
+  },
+  {
+    "id": "F12",
+    "name": "page exception check",
+    "pass": true
+  }
+]

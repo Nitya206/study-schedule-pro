@@ -1,0 +1,18 @@
+const fs=require('fs')
+let script=fs.readFileSync('regression.cjs','utf8')
+const check=(marker,code)=>{
+ if(!script.includes(marker))throw new Error(marker)
+ script=script.replace(marker,marker+'\n'+code)
+}
+check("await route('plan','schedule')","await page.locator('.week-load-heading').waitFor()")
+check("await route('plan','todos')","assert.ok(await page.locator('.craft-filter-count').count())")
+check("await route('plan','exams')","await page.locator('.record-calendar [data-prepare-start]').first().waitFor({timeout:3000})")
+check("await page.locator('#goalPercent').fill('80')","await page.locator('.academic-projection').filter({hasText:'81.8'}).first().waitFor({timeout:3000})")
+check("await route('review','srs')","assert.equal(await page.locator('.craft-recall-forecast .craft-day').count(),7)")
+check("await route('review','analytics')","assert.ok(await page.locator('.craft-chart-readings').isVisible())")
+check("await route('review','logs')","await page.locator('.craft-activity button').first().click();assert.equal(await page.locator('.craft-activity button').first().getAttribute('aria-pressed'),'true');await page.locator('.craft-activity button').last().click()")
+check("await route('plan','marks')",`const inputs=page.locator('.record-plan-row input')
+ await inputs.nth(0).fill('3');await inputs.nth(1).fill('8');await page.locator('.record-plan-add').click()
+ await inputs.nth(2).fill('4');await inputs.nth(3).fill('10')
+ await page.locator('.academic-credit-bars>span').nth(1).waitFor()`)
+eval(script)

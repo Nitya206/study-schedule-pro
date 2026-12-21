@@ -1,0 +1,163 @@
+/* Academic records share a restrained measurement surface and readable input rows. */
+@layer vision {
+  #main-content #marksSection .record-grade-planner {
+    border-radius: 22px !important;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+
+  #main-content #marksSection .record-grade-planner summary {
+    padding: 16px 18px !important;
+    gap: 10px;
+    align-items: center;
+  }
+
+  #main-content #marksSection .record-plan-layout {
+    padding: 0 16px 16px !important;
+    gap: 20px !important;
+  }
+
+  #main-content #marksSection .record-plan-instrument {
+    background: radial-gradient(ellipse at 96% 0%, var(--academic-glow), transparent 73%), var(--well) !important;
+    border: 1px solid var(--line) !important;
+    padding: 20px !important;
+  }
+
+  #main-content #marksSection .record-plan-reading {
+    margin-block: 8px 16px !important;
+  }
+
+  #main-content #marksSection .record-plan-reading strong {
+    color: var(--blue) !important;
+    font-size: clamp(44px, 5vw, 62px) !important;
+  }
+
+  #main-content #marksSection .record-plan-meter {
+    height: 10px;
+    border-radius: 6px;
+  }
+
+  #main-content #marksSection .record-plan-calculator {
+    align-self: stretch;
+    padding: 10px 0 !important;
+  }
+
+  #main-content #marksSection :is(.record-plan-head, .record-plan-row) {
+    grid-template-columns: 44px minmax(0, .85fr) minmax(0, 1fr) 40px !important;
+    gap: 9px !important;
+  }
+
+  #main-content #marksSection .record-plan-head {
+    margin-bottom: 8px !important;
+  }
+
+  #main-content #marksSection .record-plan-course {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  #main-content #marksSection .record-plan-row {
+    padding-bottom: 9px;
+    margin-bottom: 9px !important;
+    border-bottom: 1px solid var(--line);
+  }
+
+  #main-content #marksSection .record-plan-remove {
+    width: 40px !important;
+    min-height: 44px !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    color: var(--muted) !important;
+  }
+
+  #main-content #marksSection .record-plan-remove:hover {
+    background: var(--well) !important;
+    border-color: var(--line) !important;
+  }
+
+  #main-content #marksSection .record-plan-add {
+    min-height: 44px !important;
+  }
+
+  #main-content #marksSection .record-plan-note {
+    color: var(--muted) !important;
+    font-size: 13px !important;
+    margin-top: 12px !important;
+  }
+
+  #main-content #attendanceSection .tt-checkin {
+    background: var(--panel) !important;
+    border: 1px solid var(--line) !important;
+    box-shadow: var(--lift) !important;
+  }
+
+  #main-content #attendanceSection .tt-checkin .tt-head {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  #main-content #attendanceSection .tt-checkin .tt-sub {
+    color: var(--muted) !important;
+    font-size: 12px;
+  }
+
+  #main-content #attendanceSection .tt-checkin :is(.tt-nav-btn, .tt-actions button) {
+    min-height: 36px !important;
+  }
+
+  #main-content #attendanceSection .tt-checkin .tt-nav-btn:not(.tt-nav-today) {
+    min-width: 34px;
+  }
+
+  #main-content #attendanceSection .tt-checkin .tt-empty {
+    color: var(--muted) !important;
+  }
+
+  @media (max-width: 760px) {
+    #main-content #marksSection .record-grade-planner summary {
+      padding: 13px 14px !important;
+    }
+
+    #main-content #marksSection .record-plan-layout {
+      padding: 0 12px 13px !important;
+      gap: 8px !important;
+    }
+
+    #main-content #marksSection .record-plan-instrument {
+      padding: 14px !important;
+    }
+
+    #main-content #marksSection .record-plan-reading {
+      margin-block: 8px 12px !important;
+    }
+
+    #main-content #marksSection .record-plan-calculator {
+      padding: 5px 0 0 !important;
+    }
+
+    #main-content #attendanceSection .tt-checkin .tt-head {
+      gap: 6px !important;
+      margin-bottom: 9px !important;
+      padding-bottom: 7px;
+    }
+
+    #main-content #attendanceSection .tt-checkin .tt-actions {
+      gap: 5px;
+    }
+
+    #main-content #attendanceSection .tt-checkin .tt-actions button {
+      font-size: 12px !important;
+      padding-inline: 10px !important;
+    }
+
+    #main-content #attendanceSection .tt-checkin .tt-empty {
+      font-size: 13px !important;
+      line-height: 1.45 !important;
+    }
+
+    #main-content #attendanceSection .tt-checkin .tt-empty > div:has(button) {
+      margin-top: 6px !important;
+    }
+  }
+}

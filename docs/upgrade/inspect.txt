@@ -1,0 +1,199 @@
+[ 'if', 'openManageSubjectsModal' ]
+today [
+  390,
+  [],
+  [
+    'v8-hero',
+    'v8ProgressStrip',
+    'v8-cards',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected'
+  ]
+]
+schedule [
+  390,
+  [
+    'v8-sub-item  ',
+    'v8-sub-item  ',
+    'v8-sub-label',
+    'day-btn  ',
+    'day-btn-label',
+    'day-btn-count'
+  ],
+  [
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'scheduleContent'
+  ]
+]
+todos [
+  390,
+  [
+    'v8-sub-item  ',
+    'v8-sub-item  ',
+    'v8-sub-label',
+    'filter-btn',
+    'filter-btn',
+    'bulkSelectBtn'
+  ],
+  [
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'todosContent'
+  ]
+]
+timer [
+  390,
+  [ 'v8-sub-item  ', 'v8-sub-item  ', 'v8-sub-label' ],
+  [
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'lobdellContent'
+  ]
+]
+exams [
+  390,
+  [ 'v8-sub-item  ', 'v8-sub-item  ', 'v8-sub-label' ],
+  [
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'examsContent'
+  ]
+]
+attendance [
+  390,
+  [],
+  [
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'attendanceContent'
+  ]
+]
+marks [
+  390,
+  [],
+  [
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'marksContent'
+  ]
+]
+srs [
+  390,
+  [],
+  [
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'srsContent'
+  ]
+]
+analytics [
+  390,
+  [],
+  [
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'analyticsContent'
+  ]
+]
+logs [
+  390,
+  [
+    'streakHeatmap',
+    'heatmap-tooltip',
+    'heatmap-day level-0 ',
+    'heatmap-tooltip',
+    'heatmap-day level-0 ',
+    'heatmap-tooltip'
+  ],
+  [
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'logsContent'
+  ]
+]
+settings [
+  390,
+  [ 'setting-item', 'setting-label', 'setting-hint', '', '', '' ],
+  [
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item',
+    'v8-nav-item active',
+    'v8-nav-item tsync-navdot',
+    'v8-nav-item tpush-navbell',
+    'v8-nav-item hn-injected',
+    'v8-nav-item hn-injected',
+    'section-header-collapsible',
+    'settingsContent'
+  ]
+]

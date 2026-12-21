@@ -1,0 +1,110 @@
+@layer vision {
+:root, :root body {
+  --paper:#111c25!important;--panel:#1a2933!important;--well:#263943!important;
+  --ink:#eefaf9!important;--muted:#b5cecd!important;--line:#405a61!important;
+  --blue:#94e4d9!important;--wash:#29494d!important;--action:#266e69!important;
+  --corner:28px!important;--gap:18px!important;--shade:0 12px 30px #080f1940!important;
+  --material:linear-gradient(145deg,#293c46b0,#16242edb);
+  --hero:linear-gradient(108deg,#20343f 6%,#254c53 62%,#54677a);
+  --brim:#98ead4;--edge:#a4eada8c;--glass:#d8fff012;--void:#101d26;
+}
+:root[data-mode=light],:root[data-mode=light] body {
+  --paper:#eaf2ef!important;--panel:#f8fbf9!important;--well:#dfebe7!important;
+  --ink:#1e3f41!important;--muted:#4c686b!important;--line:#bbd0cc!important;
+  --blue:#246e68!important;--wash:#d2e9e2!important;--action:#1e6860!important;
+  --shade:0 12px 28px #4f787023!important;--material:linear-gradient(145deg,#ffffffeb,#e0eeea87);
+  --hero:linear-gradient(108deg,#dbece5 6%,#b9dad0 65%,#b8cbdc);
+  --brim:#397c73;--edge:#fff9;--glass:#ffffff56;--void:#d1e2dc;
+}
+body.v8-active {
+  background:radial-gradient(ellipse at 75% 12%,#6bc2c51c,transparent 50%),radial-gradient(ellipse at 10% 85%,#a6b7ee15,transparent 40%),var(--paper)!important;
+  background-attachment:fixed!important;
+}
+#mast {
+  background:color-mix(in srgb,var(--panel) 82%,transparent)!important;backdrop-filter:blur(24px) saturate(1.35)!important;
+  border-bottom:1px solid var(--line)!important;
+}
+#mast button.brand i {background:linear-gradient(135deg,#90dfca,#387e85)!important; color:#133b3f!important;border-radius:14px!important;box-shadow:inset 0 1px 2px #f0fffc9c,0 4px 12px #05252a30!important;}
+#mast nav button.active {background:var(--wash)!important;box-shadow:inset 0 1px 1px #b8fbeb30,0 3px 6px #101e2420!important;border-radius:24px!important;}
+#v8Today .salute {padding:30px 2px 25px!important}
+#v8Today .salute h1 {font-size:clamp(30px,3.6vw,49px)!important;font-weight:470!important;letter-spacing:-.06em!important}
+#v8Today .salute h1 i {filter:saturate(.6)!important;opacity:.88!important}
+#v8Today .deskPair:not(.trends) {grid-template-columns:minmax(0,1.83fr) minmax(0,1fr)!important;}
+#v8Today article,#v8Today .deskCards button,.captureDesk,#main-content #lobdellCard {
+  background:var(--material)!important;
+  border:1px solid var(--line)!important;
+  box-shadow:inset 0 1px 1px var(--glass),var(--shade)!important;
+  border-radius:var(--corner)!important;
+}
+#v8Today .vista {background:var(--hero)!important;min-height:298px!important;display:flex!important;align-items:center!important;box-shadow:inset 0 1px 1px var(--edge),0 12px 35px #0d373e30!important;}
+#v8Today .vista .horizon {display:none!important}
+#v8Today .vista .sessionCopy {position:relative!important;z-index:2!important;width:100%!important;color:var(--ink)!important;padding:31px 35px!important;}
+#v8Today .vista h2 {font-size:clamp(38px,4vw,58px)!important;font-weight:510!important;letter-spacing:-.07em!important;color:var(--ink)!important;margin-top:12px!important;}
+#v8Today #v8SuggestedReason,#v8Today #allocationHint {color:var(--muted)!important;}
+#v8Today .kicker {color:var(--blue)!important;letter-spacing:.13em!important;}
+#v8Today .beacon {background:var(--brim)!important;box-shadow:0 0 12px #8affdb90,0 0 0 4px #afead736!important;}
+#v8Today .switchRow button {color:var(--ink)!important;}
+#v8Today .startRow button {border-radius:40px!important;box-shadow:inset 0 1px 1px #ffffff57,0 6px 12px #17362e20!important;}
+#v8Today .startRow .mainStart {background:linear-gradient(150deg,#b3f4df,#77ccbf)!important;color:#133d3a!important;border:1px solid #bdf1df!important;}
+#v8Today .mainStart svg {fill:#133d3a!important}
+#v8Today .startRow .quickStart {background:color-mix(in srgb,var(--panel) 78%,transparent)!important;border:1px solid var(--edge)!important;backdrop-filter:blur(15px)!important;color:var(--ink)!important;}
+.vision-tide {position:absolute!important;inset:0!important;overflow:hidden!important;z-index:0!important;pointer-events:none!important;}
+.vision-shell {position:absolute!important;width:350px!important;height:350px!important;right:-18px!important;top:-29px!important;transform:rotate(-34deg) scale(1.1,.75)!important;filter:drop-shadow(8px 22px 15px #051e2e65)!important;animation:vision-swell 12s ease-in-out infinite alternate!important;}
+.vision-petal {position:absolute!important;inset:0!important;border-radius:50% 44% 56% 45% / 42% 57% 40% 60%!important;
+  background:radial-gradient(ellipse at 35% 5%,#f4ffe890,transparent 38%),conic-gradient(from 40deg at 48% 53%,#cad9f6,#597d93,#789b99,#b0eee0,#7abaab,#e4f9e2,#b8c4e1,#cad9f6)!important;
+  box-shadow:inset 2px 2px 4px #eefffbc0,inset -8px -8px 28px #254d6480,0 5px 7px #1e535d70!important;transform:rotate(var(--twist)) scale(var(--size))!important;
+}
+.vision-petal:nth-child(2n) {background:radial-gradient(ellipse at 20% 17%,#f6ffe5,transparent 47%),conic-gradient(from 150deg,#9ee3c6,#89b7c5,#eedffb,#476d84,#cbf7e9,#9ee3c6)!important;}
+.vision-pearl {position:absolute!important;inset:37%!important;border-radius:55% 45% 47% 53%!important;background:radial-gradient(circle at 35% 25%,#fffff0,#c8f6d8 30%,#79beb4 64%,#436582 95%)!important;box-shadow:inset 0 2px 3px #fff,0 7px 12px #143b4a6c,0 0 35px #b8fff598!important;}
+.vision-tide:after {content:""!important;position:absolute!important;inset:0!important;background:linear-gradient(90deg,color-mix(in srgb,var(--panel) 92%,transparent),color-mix(in srgb,var(--panel) 25%,transparent) 47%,transparent 71%)!important;opacity:.48!important;}
+@keyframes vision-swell {to {transform:rotate(-26deg) scale(1.15,.79) translate(-3px,-8px)}}
+#v8Today #v8GoalBarFill {width:132px!important;background:conic-gradient(from 0deg,var(--brim) var(--pct,0%),var(--well) 0)!important;box-shadow:inset 0 2px 8px #29384064,0 1px 1px var(--edge)!important;font-size:29px!important;}
+#v8Today #v8GoalBarFill:before {inset:11px!important;background:var(--material),var(--panel)!important;box-shadow:inset 0 2px 2px var(--glass),0 4px 9px #163c3838!important;}
+#v8Today .goalTime strong {font-weight:530!important;}
+#v8Today .deskCards button {position:relative!important;overflow:hidden!important;min-height:142px!important;}
+#v8Today .deskCards button:after {content:""!important;position:absolute!important;right:-30px!important;bottom:-49px!important;width:115px!important;height:115px!important;border-radius:50%!important;background:radial-gradient(circle at 30% 25%,#c4eed450,#4aa7a015 68%,transparent)!important;pointer-events:none!important;}
+#v8Today .deskCards button>span i:first-child {border-radius:50%!important;box-shadow:inset 0 1px 1px #ddffed6b,0 5px 8px #29494324!important;}
+#v8Today .deskCards button strong {font-weight:560!important}
+#v8Today .captureDesk {border-radius:40px!important;}
+#main-content #v8SubNav {border-radius:26px!important;background:var(--material)!important;box-shadow:var(--shade)!important;}
+#v8SubNav button.active {border-radius:30px!important;background:var(--wash)!important;box-shadow:inset 0 1px 1px var(--edge)!important;}
+#main-content #lobdellCard {position:relative!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 29%,#7dbba51c,transparent 55%),var(--material)!important;padding:22px!important;}
+#main-content #lobdellCard .lobdell-header {border-color:var(--line)!important;}
+#main-content #lobdellCard .lobdell-status {color:var(--blue)!important;}
+#main-content #lobdellCard .lobdell-timer-display {background:none!important;padding:10px 0!important;}
+#main-content #lobdellCard .circular-timer-wrapper {height:244px!important;width:244px!important;margin:9px auto 12px!important;isolation:isolate!important;border-radius:50%!important;background:conic-gradient(from 30deg,#a6dbc6,#477984,#b1cde4,#aedfcf,#d9f3df,#477984,#a6dbc6)!important;padding:15px!important;box-shadow:inset 0 1px 3px #e1f8e9c0,0 0 60px #80c2b736,0 18px 30px #102e3f35!important;}
+#main-content #lobdellCard .circular-timer-wrapper:before {content:""!important;position:absolute!important;inset:9px!important;border-radius:50%!important;background:repeating-conic-gradient(#d5f2e2aa 0deg 1deg,transparent 1deg 6deg),var(--void)!important;z-index:-1!important;box-shadow:inset 0 3px 5px #253e454f!important;}
+#main-content #lobdellCard .circular-timer-wrapper:after {content:""!important;position:absolute!important;inset:22px!important;z-index:-1!important;border-radius:50%!important;background:radial-gradient(ellipse at 30% 0%,var(--glass),transparent 80%),var(--panel)!important;box-shadow:inset 0 5px 14px #1c424440,0 3px 4px #122e3c60!important;}
+#main-content #lobdellCard .circular-timer-svg {height:100%!important;width:100%!important;transform:rotate(-90deg)!important;filter:drop-shadow(0 0 4px #6dc1b850)!important;}
+#main-content #lobdellCard .timer-track {stroke:#899f9f40!important;stroke-width:3px!important}
+#main-content #lobdellCard .timer-progress {stroke:var(--brim)!important;stroke-width:7px!important}
+#main-content #lobdellCard #lobdellTimerCircular {font-size:58px!important;font-weight:430!important;letter-spacing:-.08em!important;color:var(--ink)!important}
+#main-content #lobdellCard #lobdellTimerPhaseLabel {font-size:12px!important;color:var(--blue)!important;letter-spacing:.19em!important}
+#main-content #lobdellCard .lobdell-progress-bar {height:5px!important;width:min(440px,100%)!important;margin:5px auto!important;background:var(--well)!important}
+#main-content #lobdellCard .lobdell-progress-fill {background:linear-gradient(90deg,#74b6ae,#d2ffdc)!important}
+#main-content #lobdellControls button {border-radius:40px!important;padding:11px 20px!important;background:var(--material)!important;box-shadow:inset 0 1px 1px var(--glass),0 4px 12px #142e381e!important;}
+#main-content #lobdellControls :is(#lobdellPauseBtn,#lobdellResumeBtn,#lobdellStartBtn) {background:linear-gradient(145deg,#b2edde,#73c9b9)!important;color:#173f3b!important;border:1px solid #b8f0e4!important;font-weight:700!important;}
+#main-content #lobdellCard .lobdell-step {background:var(--well)!important;border-radius:24px!important;border:1px solid var(--line)!important;color:var(--ink)!important}
+#main-content #lobdellCard .lobdell-step.active {background:var(--wash)!important;border:1px solid var(--blue)!important;box-shadow:inset 0 1px 3px var(--glass)!important}
+#main-content #lobdellCard .timer-tools button {border-radius:30px!important}
+@media(max-width:800px) {#mast {backdrop-filter:none!important;} }
+@media(max-width:760px) {
+  #mast nav#v8Nav {background:color-mix(in srgb,var(--panel) 94%,transparent)!important;backdrop-filter:blur(24px)!important;}
+  #v8Today .salute {padding:19px 1px 17px!important}
+  #v8Today .deskPair:not(.trends) {grid-template-columns:1fr!important}
+  #v8Today .vista {min-height:245px!important;}
+  #v8Today .vista .sessionCopy {padding:22px 17px 15px!important;}
+  #v8Today .vista h2 {font-size:40px!important;max-width:100%!important;}
+  #v8Today #v8SuggestedReason {max-width:100%!important;}
+  .vision-shell {width:215px!important;height:215px!important;right:-57px!important;top:-58px!important;opacity:.75!important;}
+  .vision-tide:after {background:linear-gradient(100deg,var(--panel),transparent 90%)!important;opacity:.56!important}
+  #v8Today #v8GoalBarFill {width:74px!important;font-size:18px!important}
+  #v8Today #v8GoalBarFill:before {inset:7px!important}
+  #v8Today .deskCards button {min-height:110px!important}
+  #main-content #lobdellCard {padding:14px!important}
+  #main-content #lobdellCard .circular-timer-wrapper {height:185px!important;width:185px!important;}
+  #main-content #lobdellCard #lobdellTimerCircular {font-size:48px!important}
+  #main-content #lobdellControls button {padding:9px 13px!important;}
+}
+@media(prefers-reduced-motion:reduce) {.vision-shell {animation:none!important}}
+}

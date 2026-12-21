@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tide Glass • Study Schedule Pro</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e191e;color:#f1fbfb;font:15px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}main{width:min(1520px,94vw);margin:30px auto}header,.nav,nav,form,figcaption{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.nav,figcaption{justify-content:space-between}h1{font-size:clamp(26px,3vw,43px);font-weight:560;letter-spacing:-.045em;margin:4px 0}p{margin:0;color:#b1ccc8}a{color:#a3f0da;text-decoration-thickness:1px;text-underline-offset:4px}
+button,select{font:inherit;border:1px solid #3c585e;padding:8px 14px;color:#dff6f0;background:#172931;border-radius:22px;cursor:pointer}button[aria-selected=true],button:hover{background:#a3ead6;color:#103231}nav{gap:6px;margin:24px 0 12px}form{gap:8px}figure{margin:0;min-width:0}figcaption{color:#b1ccc8;margin:0 0 9px;font-size:14px}img,video{display:block;border:1px solid #364b52;border-radius:15px;width:100%;height:auto}#pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;justify-content:center;margin:20px auto}#pair.phone{max-width:800px}#pair.tablet{max-width:1340px}h2{margin:24px 0 5px;letter-spacing:-.025em}section{border-top:1px solid #314b50;margin-top:30px;display:grid;grid-template-columns:1fr minmax(180px,300px) minmax(180px,300px);gap:25px;padding:24px 0}small{letter-spacing:.15em;color:#99decf;font-weight:600}.nav{margin-top:18px}button:focus-visible,select:focus-visible{outline:3px solid #fff}video{max-height:600px;background:#101d23}#feature{font-size:18px;font-weight:530}
+@media(max-width:820px){#pair,section{grid-template-columns:1fr}main{margin:18px auto}nav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:8px}button{white-space:nowrap}nav button,select{font-size:14px;padding:8px 11px}#pair.phone,video{max-width:390px;margin-inline:auto}}
+</style>
+<main><header><div><small>STUDY SCHEDULE PRO</small><h1>Tide Glass</h1><p>Compare the two builds at the same screen size. Select a screenshot to see it in full.</p></div><a href="../../../Study-Schedule-Pro.html" id="launch">Open planner ↗</a></header>
+<nav id="routes" aria-label="Feature"></nav><div class="nav"><div id="feature" aria-live="polite"></div><form><select id="theme" aria-label="Theme"><option>Dark</option><option>Light</option></select><select id="width" aria-label="Screen size"><option value="1440">Desktop · 1440</option><option value="820">Tablet · 820</option><option value="390">Phone · 390</option></select><select id="data" aria-label="Record state"><option value="screens">First visit</option><option value="walk">With records</option></select></form></div>
+<div id="pair"><figure><figcaption>Previous build</figcaption><a id="old"><img alt="Previous build"></a></figure><figure><figcaption>Futuristic pass</figcaption><a id="recent"><img alt="Tide Glass build"></a></figure></div>
+<section id="focus"><div><small>FOCUS MODE</small><h2>Study by the lake</h2><p>The previous and current idle screens at 474 × 700. Press F in the planner to enter Focus and Escape to return.</p><p><a href="../refinement/focus/light-1440-running.png">Daylight desktop</a> · <a href="../refinement/focus/dark-474-task-linked.png">Linked task</a></p></div>
+<figure><figcaption>Previous Focus</figcaption><img alt="Previous Focus mode" src="../refinement/focus/dark-474-previous.png"></figure>
+<figure><figcaption>Current Focus · press play</figcaption><video controls playsinline preload="metadata" poster="../refinement/focus/dark-474-idle.png" src="../refinement/focus/dark-474-focus.webm"></video></figure></section>
+<section><div><small>IN MOTION</small><h2>From setup to review</h2><p>Watch the same study flow with standard and reduced motion. The recordings include theme switching, capture, scheduling, task completion, a focus session, exams, attendance, projected grades, flashcards, study trends, notes and keyboard navigation.</p></div>
+<figure><figcaption>Standard motion</figcaption><video controls playsinline preload="metadata" src="film/dark-390.webm"></video></figure>
+<figure><figcaption>Reduced motion</figcaption><video controls playsinline preload="metadata" src="film/dark-390-reduced.webm"></video></figure></section>
+</main>
+<script>
+const names=['Today','Schedule','Tasks','Timer','Exams','Attendance','Marks','Flashcards','Analytics','Logs','Settings']
+const slugs='today schedule todos timer exams attendance marks srs analytics logs settings'.split(' ')
+const titles=['Capture study work from one place','Choose an hour to start planning','Track completion across lists','Choose an interval and keep the timer in reach','Preview time left before an exam','See your margin against the attendance goal','Explore grades without changing your record','Reveal answers and schedule the next review','Compare the week against your daily targets','Save a note beside your session history','Adjust the study week and appearance']
+const el=id=>document.getElementById(id)
+let active=0
+function render(){
+ const size=el('width').value, mode=el('data').value, slug=slugs[active],suffix=el('theme').value.toLowerCase()+'-'+size+'-'+slug+'.png'
+ el('pair').className=size==='390'?'phone':size==='820'?'tablet':''
+ el('feature').textContent=titles[active]
+ for (const which of ['old','recent']){
+ const link=el(which),img=link.querySelector('img')
+ link.href=(which==='old'?'baseline/':'')+mode+'/'+suffix
+ img.src=link.href;img.alt=names[active]+(which==='old'?' before':' after')
+ }
+ Array.from(el('routes').children).forEach((b,i)=>b.setAttribute('aria-selected',String(active===i)))
+}
+names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{active=i;render()};el('routes').append(b)})
+if(location.pathname.includes('/verification/'))el('launch').href='../../Study-Schedule-Pro.html'
+else el('launch').href='../../../outputs/Study-Schedule-Pro.html'
+document.querySelector('form').onchange=render;render()
+</script></html>

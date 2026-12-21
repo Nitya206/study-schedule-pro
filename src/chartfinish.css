@@ -1,0 +1,162 @@
+/* Study insights: show the target and measured work as distinct visual layers. */
+@layer vision {
+  #main-content #smartContent {
+    --chart-target: #80aaa8;
+    --chart-grid: #35474d;
+    --chart-actual: #92ead0;
+    --chart-critical: #ffc0bd;
+    --chart-warning: #ffd998;
+  }
+
+  html[data-mode="light"] #main-content #smartContent {
+    --chart-target: #4f817d;
+    --chart-grid: #d0dddc;
+    --chart-actual: #116457;
+    --chart-critical: #9d3935;
+    --chart-warning: #7a4b06;
+  }
+
+  #main-content #smartContent > .journal-week-profile {
+    background: radial-gradient(ellipse at 93% 7%, color-mix(in srgb, var(--wash) 50%, transparent), transparent 57%), var(--panel) !important;
+  }
+
+  #main-content #smartContent > .journal-week-profile #weekTides {
+    background: repeating-linear-gradient(0deg, var(--chart-grid) 0 1px, transparent 1px 24%) !important;
+    border-bottom: 1px solid var(--chart-grid);
+  }
+
+  #main-content #smartContent > .journal-week-profile #weekTides button i {
+    border: 1px solid var(--chart-target) !important;
+    background: repeating-linear-gradient(
+      -45deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--chart-target) 12%, transparent) 5px 6px
+    ) !important;
+  }
+
+  #main-content #smartContent > .journal-week-profile #weekTides button b {
+    background: linear-gradient(0deg, var(--action), var(--chart-actual)) !important;
+    box-shadow: inset 0 1px 0 var(--chart-actual) !important;
+  }
+
+  #main-content #smartContent > .journal-week-profile #weekTides button span {
+    color: var(--ink) !important;
+    font-size: 12px !important;
+  }
+
+  #main-content #smartContent .hoursLegend {
+    color: var(--ink) !important;
+  }
+
+  #main-content #smartContent .hoursLegend span:first-child::before {
+    border-radius: 2px;
+    background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--chart-target) 3px 4px);
+    box-shadow: 0 0 0 1px var(--chart-target);
+  }
+
+  #main-content #smartContent .hoursLegend span:nth-child(2)::before {
+    border-radius: 2px;
+    background: var(--chart-actual);
+  }
+
+  #main-content #smartContent > .journal-week-profile #weekOverview .week-day-card {
+    border-radius: 0 0 10px 10px !important;
+  }
+
+  #main-content #smartContent > .journal-week-profile #weekOverview .week-day-card.today {
+    background: var(--wash) !important;
+    border: 1px solid var(--chart-target) !important;
+    box-shadow: inset 0 -2px var(--chart-actual) !important;
+  }
+
+  #main-content #smartContent .smart-card .health-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 7px 12px !important;
+    padding: 12px 0 !important;
+    align-items: center;
+  }
+
+  #main-content #smartContent .health-row .h-subj {
+    grid-column: 1;
+    min-width: 0 !important;
+    overflow-wrap: anywhere;
+  }
+
+  #main-content #smartContent .health-row .h-pct {
+    grid-column: 2;
+    grid-row: 1;
+    color: var(--ink) !important;
+    min-width: 0 !important;
+    font-size: 12px !important;
+  }
+
+  #main-content #smartContent .health-row .h-status {
+    grid-column: 3;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+
+  #main-content #smartContent .health-row .h-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    height: 6px !important;
+    border: 1px solid var(--chart-target) !important;
+    background: var(--well) !important;
+  }
+
+  #main-content #smartContent .health-row.ontrack .h-status {
+    background: var(--wash) !important;
+    color: var(--chart-actual) !important;
+  }
+
+  #main-content #smartContent .health-row.crit .h-status {
+    color: var(--chart-critical) !important;
+  }
+
+  #main-content #smartContent .health-row.behind .h-status {
+    color: var(--chart-warning) !important;
+  }
+
+  #main-content #smartContent .suggest-list-row {
+    min-height: 42px;
+    gap: 12px;
+    background: var(--well) !important;
+    border: 1px solid var(--line) !important;
+    font-size: 13px !important;
+  }
+
+  #main-content #smartContent .suggest-list-row > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  #main-content #smartContent .suggest-list-row .score-bar {
+    height: 6px;
+    background: var(--chart-grid) !important;
+  }
+
+  #main-content #smartContent .suggest-list-row .score-bar > span {
+    background: var(--chart-actual) !important;
+  }
+
+  #main-content #smartContent .suggest-list-row:hover,
+  #main-content #smartContent .suggest-list-row:focus-visible {
+    border-color: var(--chart-target) !important;
+    background: var(--wash) !important;
+  }
+
+  #main-content #smartContent .fq-stat-val {
+    color: var(--chart-actual) !important;
+  }
+
+  @media (max-width: 760px) {
+    #main-content #smartContent > .journal-week-profile #weekTides button span {
+      font-size: 11px !important;
+    }
+    #main-content #smartContent .smart-card .health-row {
+      gap: 7px 8px !important;
+    }
+  }
+}

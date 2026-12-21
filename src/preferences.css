@@ -1,0 +1,87 @@
+@layer vision {
+#main-content #settingsContent #tideControls .tideAppearance{
+ display:block!important;position:relative!important;padding:22px!important;
+ min-height:0!important;border-radius:22px!important;
+ background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--blue) 9%,transparent),transparent 70%),var(--panel)!important;
+ box-shadow:none!important;border:1px solid var(--line)!important;
+}
+#main-content #tideControls .tideAppearance>div:first-child{width:100%!important;display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px}
+#main-content #tideControls .tideAppearance .glassSample{display:none!important}
+#main-content #tideControls .preferenceAppearanceTitle{font-size:19px!important;line-height:1.2!important;font-weight:580!important;margin:0!important;letter-spacing:-.035em!important;}
+#main-content #tideControls #tideMode{color:var(--muted)!important;font-size:12px!important;font-weight:540!important;white-space:nowrap;line-height:1.4!important;margin:0!important;letter-spacing:0!important}
+#main-content #tideControls #tideModes{width:100%!important;grid-column:1/-1;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;padding:0!important;background:none!important}
+#main-content #tideControls #tideModes button{
+ display:grid!important;place-content:stretch;grid-template-rows:auto auto;gap:8px;
+ background:transparent!important;border:1px solid transparent!important;border-radius:13px!important;color:var(--ink)!important;
+ padding:5px!important;min-width:0!important;min-height:100px!important;box-shadow:none!important;line-height:1.4!important;
+}
+#main-content #tideControls #tideModes button:hover{background:var(--well)!important}
+#main-content #tideControls #tideModes button[aria-pressed=true]{color:var(--blue)!important;background:var(--wash)!important;border-color:var(--blue)!important}
+#main-content #tideControls #tideModes button .preferenceCaption{font-size:12px!important;color:inherit!important;display:block;text-align:center;font-weight:620}
+.preferencePreview{--high:#0c1f3d;--low:#75dec7;--far:#366589;--near:#102b42;overflow:hidden;display:block;aspect-ratio:1.15;position:relative;border-radius:9px}
+[value=light]>.preferencePreview{--high:#97dff4;--low:#ffefc5;--far:#7db7bd;--near:#336772}
+[value=auto]>.preferencePreview{--high:#413f71;--low:#ffbb90;--far:#8b7999;--near:#303553}
+#main-content #tideModes button .preferencePreview svg{display:block!important;width:100%!important;height:100%!important;transition:transform .38s cubic-bezier(.2,.85,.26,1)}
+#main-content #tideModes button[aria-pressed=true] .preferencePreview::after{content:"✓";position:absolute;bottom:5px;right:5px;background:white;color:#143e45;border-radius:50%;width:18px;line-height:18px;text-align:center;font-size:12px;font-weight:800}
+@media(prefers-reduced-motion:no-preference){body:not(.reduce-motion,.reduced-motion) #main-content #tideModes button:hover .preferencePreview svg{transform:scale(1.09)}}
+#main-content #tideIndex{padding:0!important}
+#main-content #tideControls #tideIndex button{gap:12px!important;padding:0 14px!important;min-height:44px!important;color:var(--muted)!important;font-size:14px!important;font-weight:550!important;border-radius:9px!important;}
+#main-content #tideIndex button svg{width:18px!important;color:inherit!important}
+#main-content #tideIndex button[aria-current]{color:var(--blue)!important;background:var(--wash)!important;border-inline-start:3px solid var(--blue)!important}
+#main-content #tideControls #tideIndex button[aria-current]::after{display:none!important}
+#main-content #tideGroups>.card{background:var(--panel)!important;box-shadow:none!important;border:1px solid var(--line)!important;border-radius:20px!important}
+#main-content #tideGroups>.card:not(.foldGroup)>h3{font-size:clamp(20px,2vw,25px)!important;margin-bottom:16px!important;letter-spacing:-.04em!important;font-weight:620!important}
+#main-content #tideGroups>.card .preferenceGroupName{display:grid;gap:4px;text-align:start;font-weight:590}
+#main-content #tideGroups>.card .preferenceGroupDetail{font-size:12px!important;color:var(--muted)!important;font-weight:450!important}
+#main-content #tideGroups>.foldGroup.foldClosed>h3>button{min-height:66px!important}
+#main-content #tideGroups>.foldGroup>h3>button{align-items:center;gap:16px}
+#main-content #tideGroups .preferenceGoalTitle{font-size:16px!important;letter-spacing:-.015em!important;font-weight:590;}
+#main-content #tideGroups #goalReadout{font-size:clamp(22px,3vw,32px)!important;font-weight:600!important;letter-spacing:-.055em!important;margin:12px 0!important}
+#main-content #tideGroups .goalSwell{width:55%!important;background:var(--well)!important;border-radius:5px!important}
+#main-content #tideGroups .goalSwell i{border-radius:5px!important;background:linear-gradient(180deg,var(--blue),color-mix(in srgb,var(--blue) 48%,var(--panel)))!important}
+#main-content #tideGroups .goalDays>div{gap:5px!important}
+#main-content #tideGroups .goalDays input{border:1px solid var(--line)!important;border-radius:7px!important;background:var(--paper)!important}
+#main-content #tideGroups .settings-grid>.setting-item:not(:first-child){border-top:1px solid var(--line)!important}
+#main-content #tideGroups .setting-input{box-shadow:none!important}
+@media(max-width:969px){
+ #main-content #settingsContent #tideControls .tideAppearance{padding:16px!important}
+ #main-content #tideControls .tideAppearance>div:first-child{gap:10px}
+ #main-content #tideControls #tideModes button{min-height:0!important}
+ #main-content #tideControls #tideModes button .preferencePreview{aspect-ratio:1.55}
+}
+@media(max-width:420px){
+ #main-content #tideControls .preferenceAppearanceTitle{font-size:17px!important}
+ #main-content #tideControls #tideModes{gap:4px!important}
+ #main-content #tideControls #tideModes button{padding:4px!important;gap:6px!important}
+ #main-content #tideGroups>.card{border-radius:17px!important}
+ #main-content #tideControls #tideMode{font-size:11px!important}
+}
+}
+@layer vision {
+#main-content #tideGroups #subjectsEditor button{min-height:39px!important;border-radius:9px!important}
+#main-content #tideGroups #subjectsEditor button[onclick="subjectDraftAdd()"]{background:var(--action)!important;color:white!important;border-color:transparent!important;font-weight:620!important}
+#main-content #tideGroups #subjectsEditor button[onclick="subjectDraftAdd()"]:hover{filter:brightness(1.12)}
+#main-content #tideGroups #subjectsEditor:has(#subjectsSaveBtn:not([style*="display:none"])) button[onclick="subjectDraftAdd()"]{background:var(--well)!important;color:var(--ink)!important}
+#main-content #tideGroups #subjectsEditor .setting-hint{font-size:12px!important;line-height:1.5!important;padding-top:11px;border-top:1px solid var(--line)}
+@media(max-width:640px) {
+ #main-content #tideGroups>.card[data-preference-group="0"]{padding:16px!important}
+ #main-content #tideGroups>.card[data-preference-group="0"]>h3{margin-bottom:8px!important}
+ #main-content #tideGroups #subjectsEditor .setting-hint{padding-top:8px}
+ #main-content #tideGroups>.card[data-preference-group="0"]>.setting-hint{font-size:13px!important;line-height:1.45!important;margin-bottom:11px!important}
+}
+}
+@layer vision{
+ #courseLoad:not([hidden]){display:flex;gap:3px;height:8px;border-radius:12px;overflow:hidden;margin:12px 0 16px}
+ #courseLoad span{flex-basis:0;min-width:2px}
+ @media(prefers-reduced-motion:no-preference){body:not(.reduce-motion,.reduced-motion) #courseLoad span{transition:flex-grow .24s ease-out}}
+}
+@layer vision {
+ #settingsSection #settingsJump,#settingsSection .shortcutHelp svg{display:none!important}
+ @media(max-width:760px){
+  body #main-content #settingsSection .section-header-collapsible:has(#settingsJump){display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;justify-content:space-between!important}
+  body #main-content #settingsSection .section-header-actions:has(#settingsJump){display:flex!important;align-items:center!important;gap:6px!important;flex:none!important;width:auto!important}
+  body #main-content #settingsSection #settingsJump{display:block!important;width:107px!important;min-width:0!important;height:40px!important;padding:0 8px!important;font-size:13px!important;border-radius:14px!important;background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+  body #main-content #settingsSection button.shortcutHelp{display:grid!important;place-items:center!important;font-size:0!important;width:40px!important;min-width:40px!important;padding:0!important;gap:0!important;line-height:0!important}
+  body #main-content #settingsSection button.shortcutHelp svg{display:block!important;width:22px!important;height:22px!important}
+ }
+}

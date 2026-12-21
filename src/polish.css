@@ -1,0 +1,145 @@
+@layer studio {
+#v8Today h2{font-size:19px!important;letter-spacing:-.035em!important}
+#v8Today .glance h2{font-size:22px!important}
+#v8Today .vista h2{font-size:clamp(32px,3vw,42px)!important;letter-spacing:-.048em!important}
+#v8Today .deskCards button{align-items:flex-start!important}
+#v8Today .salute{align-items:center!important}
+#v8Today .deskCards button>span i:first-child{border-radius:11px!important}
+#v8Today .switchRow button{color:var(--copy)!important}
+#v8Today .switchRow button+button:before{height:14px!important}
+#v8Today .captureLine label{white-space:nowrap}
+#v8Today .captureLine i svg{flex-shrink:0}
+#v8Today .trends article{gap:8px!important}
+#v8Today .trends .balanceStart{color:var(--muted)!important;font-size:14px!important;line-height:1.6}
+#v8Today .trends .balanceStart button{margin-top:8px!important}
+#v8Today .goalFoot i svg{stroke-width:2}
+#v8Today #v8SuggestedReason{color:var(--copy)!important}
+#v8Today .goalFoot strong{font-variant-numeric:tabular-nums}
+#main-content .day-stats-grid .day-stat :is(.day-stat-value,.day-stat-label),#main-content #weekDiff{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;opacity:1!important}
+#main-content .day-stat-label{font-size:12px!important;letter-spacing:.04em!important}
+#main-content .day-stat-value{font-size:20px!important}
+#main-content .schedule-empty{display:flex!important;align-items:center!important;flex-direction:column!important;gap:10px!important;padding:32px 12px!important}
+#main-content .schedule-empty p{color:var(--muted)!important;margin:0 auto 6px!important}
+#main-content #timeSlots:has(.schedule-empty){display:block!important}
+#scheduleSection .day-nav{justify-content:space-between!important}
+#scheduleSection .day-btn{flex:1 0 105px!important;max-width:none!important}
+#main-content :is(.subject-switch-btn.active,#todoKinds .on,.theme-btn.active,.view-mode-btn.active,.sound-btn.active,.week-view-btn.active,.recovery-action,.distraction-btn,#settingsSection button.active,#analyticsSection button.active){color:white!important;background:var(--action)!important}
+#main-content .day-header-buttons{flex-wrap:wrap!important;gap:6px!important}
+body.v8-active .toast-container{top:calc(78px + env(safe-area-inset-top))!important;right:14px!important;max-width:calc(100vw - 28px)!important}
+#toastContainer .toast{background:var(--panel)!important;color:var(--ink)!important;box-shadow:0 6px 30px #13275921!important;border:1px solid var(--line)!important;border-left:4px solid var(--blue)!important}
+#toastContainer .toast-message{color:var(--ink)!important;overflow-wrap:anywhere}
+#toastContainer .toast-action{background:var(--wash)!important;color:var(--blue)!important;min-height:36px}
+#main-content .card-section .section-content .btn-primary{color:#fff!important}
+body .auth-modal-content,body .sched-modal,body .srs-modal-inner,body .shortcuts-content,body .modal-content{background:var(--panel)!important;color:var(--ink)!important;max-height:88dvh!important;overflow:auto!important}
+#mast .brand i{flex-shrink:0}
+#mast #utilities .tsync-navdot{width:32px!important}
+#mast #utilities .tsync-dot{display:block!important;width:9px!important;height:9px!important}
+#main-content .card-section .section-header-collapsible{flex-wrap:wrap!important;gap:10px!important}
+#main-content .card-section .section-header-actions{flex-wrap:wrap!important}
+#main-content .card-section .section-content :is(button,select){max-width:100%;white-space:normal}
+#main-content .card-section .section-content .btn-primary:disabled{opacity:.6!important}
+body.high-contrast{--ink:#fff;--muted:#fff;--paper:#000;--panel:#000;--well:#141414;--line:#fff}
+[data-mode=light] body.high-contrast{--ink:#000;--muted:#000;--paper:#fff;--panel:#fff;--well:#eee;--line:#000}
+@media(max-width:760px){
+ #v8Today .salute{align-items:flex-start!important}
+ #v8Today .vista h2{font-size:32px!important}
+ #v8Today .salute>div i{display:none!important}
+ #v8Today .glance h2{font-size:20px!important}
+ #v8Today .deskCards button{display:grid!important}
+ #v8Today .goalPanel .panelTitle{margin-bottom:5px}
+ #v8Today .goalPanel .goalFoot{gap:8px}
+ #v8Today .captureLine #v8CaptureInput{font-size:16px!important}
+ #v8Today .startRow button{min-height:44px!important}
+ #v8Today .switchRow button{min-height:40px!important}
+ #mast #utilities .tsync-navdot{width:26px!important}
+ #mast #utilities button{width:36px!important}
+ #main-content .day-header-buttons{justify-content:start!important}
+ #main-content #v8NavTools{margin-top:8px!important}
+ #main-content .card-section .section-content>.card{padding:14px!important}
+ #main-content .card-section .section-title{line-height:1.25!important}
+}
+@media(max-width:500px){
+ #v8Today .horizon{height:100%;width:128%;left:-5%;mask-image:linear-gradient(100deg,transparent 15%,#000 80%)}
+ #v8Today .vista{background:var(--air)!important}
+ #v8Today .sessionCopy{background:linear-gradient(to right,var(--air),transparent 91%)}
+ #v8Today .switchRow button{padding:0 6px;background:var(--air)!important}
+ #v8Today .switchRow{gap:5px}
+ #v8Today .switchRow button+button:before{display:none}
+ #v8Today #allocationHint{color:var(--copy);font-size:12px;font-weight:590}
+ #v8Today .vista h2{max-width:100%}
+ #v8Today .glance button{font-size:13px}
+}
+@media print{#mast,#v8SubNavWrap,.day-header-buttons,#toastContainer,#daySelector,.slot-actions,.skip-link{display:none!important}body.v8-active #main-content{padding:0!important}}
+}
+@layer studio{
+body[data-active-sub=todos] #focusTodoSection[style*="block"]{display:block!important}
+body[data-active-sub=analytics] #main-content #smartSection{display:block!important;scroll-margin-top:90px;visibility:visible!important;opacity:1!important}
+#smartSection .smart-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important}
+#smartSection .smart-card{min-width:0!important;padding:18px!important;border-radius:16px!important;background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+#smartSection .smart-card-title,#smartSection .smart-card-body{color:var(--ink)!important}
+#smartSection .deadline-add{display:flex!important;flex-wrap:wrap!important}
+#smartSection .deadline-add>*{flex:1 1 130px!important}
+#main-content .smart-card .deadline-add button{background:var(--action)!important;color:white!important;border-radius:10px!important;min-height:40px}
+@media(max-width:680px){#smartSection .smart-grid{grid-template-columns:minmax(0,1fr)!important}#smartSection .smart-grid>*{grid-column:1!important}}
+#main-content #smartSection #suggestNext{display:none!important}
+#main-content .card-section .section-header-actions:has(button){display:flex!important}
+#main-content .section-header-actions .btn{display:inline-flex!important;align-items:center!important;gap:8px}
+#commandOverlay .command-item.selected{background:var(--wash)!important;color:var(--blue)!important}
+#commandOverlay .command-item-title{color:var(--ink)!important}
+#commandOverlay :is(.command-item-desc,.command-footer,.command-group-label){color:var(--muted)!important}
+body.compact-mode #main-content .card-section .section-content>.card{padding:12px!important;margin-bottom:10px!important}
+body.compact-mode #v8Today{--gap:12px}
+body.compact-mode #v8Today .salute{padding:18px 0!important}
+body.font-size-large #main-content :is(button,small,label){font-size:1rem!important}
+}
+@layer studio{
+body.v8-active #toastContainer{pointer-events:none!important;bottom:auto!important;max-height:fit-content!important}
+#toastContainer .toast{pointer-events:none!important}
+#toastContainer .toast button{pointer-events:auto!important}
+@media(max-width:800px){body.v8-active #toastContainer{top:auto!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;left:12px!important;right:12px!important;width:auto!important}}
+}
+@layer studio{
+#trackedSubjectsList>div,#main-content #marksSection span[style*="color:#60a5fa"],#main-content #fqDaysActive{color:var(--blue)!important}
+#settingsSection .settings-grid,#settingsSection .setting-item,#settingsSection .goalDays>*{min-width:0!important;max-width:100%!important}
+#settingsSection .goalDays{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+#settingsSection .goalDays input{width:100%!important;min-width:0!important;text-align:center!important}
+#main-content #dayStats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;background:var(--well)!important;border-radius:12px!important;margin-top:14px!important;padding:12px!important}
+#main-content #dayStats .day-stat:nth-child(2),#daySelector .day-short{display:none!important}
+#dayStats .day-stat{text-align:center!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:3px!important}
+#main-content #dayStats .day-stat-label{font-size:11px!important}
+#srsSection .newCard{margin:8px 0 14px!important}
+body.studying #lobdellContent{display:flex!important;flex-direction:column!important}
+body.studying #lobdellCard{order:-1!important}
+body.studying #lobdellContentInner{display:flex!important;flex-direction:column!important}
+body.studying .lobdell-timer-display{order:-3!important}
+body.studying #lobdellControls{order:-2!important;display:flex!important;flex-wrap:wrap!important;justify-content:center!important;margin:8px 0 14px!important}
+body.studying #lobdellControls button{min-height:44px!important;padding:8px 14px!important}
+body.studying #lobdellCard .lobdell-header{margin:0!important}
+body.studying .lobdell-timer-display{margin:6px auto!important;padding:0!important;width:100%!important}
+#main-content #lobdellTimerCircular{font-family:InterPro,sans-serif!important;color:var(--ink)!important;font-size:34px!important;letter-spacing:-.05em!important;font-variant-numeric:tabular-nums}
+@media(max-width:880px){
+ #main-content #daySelector{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:3px!important;overflow:visible!important;padding:0!important}
+ #main-content #daySelector .day-btn{padding:8px 0!important;width:auto!important;min-width:0!important;min-height:44px!important;height:auto!important}
+ #main-content #daySelector .day-btn-label{font-size:12px!important}
+ #main-content #daySelector .day-full,#main-content #daySelector .day-btn-count{display:none!important}
+ #daySelector .day-short{display:block!important}
+ #main-content #scheduleContent>.schedule-nav-card{padding:6px!important}
+ #settingsSection .settings-grid{grid-template-columns:minmax(0,1fr)!important}
+ #settingsSection .setting-item{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;padding:10px 0!important}
+ #settingsSection .setting-item:has(input[type=checkbox]){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important}
+ #settingsSection .setting-item:has(input[type=checkbox]) small{grid-column:1!important}
+ #settingsSection .setting-item input[type=checkbox]{grid-column:2!important;grid-row:1/3!important}
+ #settingsSection .setting-item .setting-hint{white-space:normal!important;line-height:1.5!important}
+ #settingsSection .goalDays{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+ #main-content #scheduleContent .day-header{margin-bottom:4px!important;gap:8px!important}
+ #main-content #scheduleContent .day-header-buttons{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%!important}
+ #main-content #scheduleContent .day-header-buttons button{font-size:12px!important;padding:4px!important;white-space:normal!important}
+ #main-content #scheduleContent .schedule-empty{padding:10px!important}
+ #main-content #scheduleContent .schedule-empty p{font-size:14px!important;line-height:1.4!important}
+ #main-content #scheduleContent .schedule-empty button{order:-1!important}
+ #main-content #dayStats{margin-top:8px!important;padding:7px!important}
+ body.studying #main-content #lobdellControls .btn{padding:6px 9px!important;font-size:13px!important}
+}
+@media(prefers-reduced-motion:reduce){html body.v8-active *:not(#no-motion-id),html body.v8-active *::before,html body.v8-active *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+html body.v8-active.reduce-motion *:not(#no-motion-id){transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}

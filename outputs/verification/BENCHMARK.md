@@ -1,0 +1,7 @@
+# Interaction references · 2026
+- F01 F03 F11 F12 · [Todoist Quick Add](https://www.todoist.com/help/todoist/product-updates/2026-changelog-HD3jJAtLd) and [getting started](https://www.todoist.com/help/todoist/get-started/get-started-with-todoist-OgNNJR) teach capture in context. Keep one input, reveal parsed intent as typing starts, preserve text on failure and allow immediate work without subjects.
+- F02 F03 · [Todoist filters](https://www.todoist.com/help/todoist/features/introduction-to-filters-V98wIH) and [recurrence](https://www.todoist.com/help/todoist/features/introduction-to-recurring-dates-YUYVJJAV) shorten repeat workflows. Make date, priority and recurrence legible and easy to retrieve.
+- F01 F02 F03 F05 · [MyStudyLife](https://mystudylife.com/dashboard-school-planner/) combines classes, exams and outstanding work. Show the next actionable item with a direct route to manage it.
+- F01 F02 F03 F06 · [Structured](https://structured.app/) anchors plans to time. [Move previews](https://help.structured.app/en/articles/338306) suggest clear drop feedback and recoverable edits.
+- F01 F08 F09 F10 · [Anki](https://docs.ankiweb.net/manual/studying) gives explicit queue totals, front-first reveal, intervals and keyboard rating. Keep review and progress feedback tightly linked.
+- F03 F04 F05 F07 F08 F11 F12 · [Things](https://culturedcode.com/things/features/) expands detail in context and supports type-ahead. Use concise rows, stable controls, brief optional motion and direct search.

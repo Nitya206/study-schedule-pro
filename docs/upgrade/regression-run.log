@@ -1,0 +1,30 @@
+FAIL dark-390 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL light-820 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL dark-820 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL light-1440 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL light-390 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL dark-1440 F02 create schedule block locator.click: Timeout 4500ms exceeded.
+FAIL dark-1440 F08 capture and review flashcard locator.click: Timeout 4500ms exceeded.
+FAIL light-820 F08 capture and review flashcard locator.click: Timeout 4500ms exceeded.
+FAIL light-1440 F08 capture and review flashcard locator.click: Timeout 4500ms exceeded.
+FAIL dark-820 F08 capture and review flashcard locator.click: Timeout 4500ms exceeded.
+FAIL dark-1440 F12 keyboard command navigates Expected values to be strictly equal:
+FAIL light-820 F12 keyboard command navigates Expected values to be strictly equal:
+FAIL light-1440 F12 keyboard command navigates Expected values to be strictly equal:
+FAIL light-390 F08 capture and review flashcard locator.click: Timeout 4500ms exceeded.
+FAIL dark-820 F12 keyboard command navigates Expected values to be strictly equal:
+FAIL dark-1440 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL dark-390 F08 capture and review flashcard locator.click: Timeout 4500ms exceeded.
+FAIL light-820 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL light-1440 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL dark-820 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL light-390 F12 keyboard command navigates Expected values to be strictly equal:
+FAIL dark-390 F12 keyboard command navigates Expected values to be strictly equal:
+FAIL light-390 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+FAIL dark-390 F11 reload retains feature data and active timer {"subject":true,"task":true,"exam":true,"attendance":true,"marks":true,"srs":true,"note":true,"paused":true,"schedule":false}
+dark-1440 21/25
+light-820 21/25
+light-1440 21/25
+dark-820 21/25
+light-390 21/25
+dark-390 21/25

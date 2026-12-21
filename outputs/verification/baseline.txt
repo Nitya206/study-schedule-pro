@@ -1,0 +1,61 @@
+{
+  timings: [ 376, 376 ],
+  load: 380,
+  keys: [
+    'marksState_v1',
+    'studypro_v7_session_history',
+    'todosState_v4',
+    'v8_last_tab',
+    'studypro_v7_planned',
+    'studypro_v7_state',
+    'studypro_v7_srs',
+    'studypro_v7_deadlines',
+    '__sync_device_v1'
+  ],
+  todos: [
+    [
+      'id',               'task',
+      'subject',          'kind',
+      'priority',         'dueDate',
+      'dueWindow',        'dueTime',
+      'estimatedMinutes', 'recurring',
+      'category',         'completed',
+      'notDone',          'notDoneDate',
+      'archived',         'accumulatedSeconds',
+      'lastStartTime',    'createdAt',
+      'subtasks',         'sessionNotes',
+      'sessionRatings',   'isFocusTodo',
+      'ritual'
+    ],
+    [
+      'id',               'task',
+      'subject',          'kind',
+      'priority',         'dueDate',
+      'dueWindow',        'dueTime',
+      'estimatedMinutes', 'recurring',
+      'category',         'completed',
+      'notDone',          'notDoneDate',
+      'archived',         'accumulatedSeconds',
+      'lastStartTime',    'createdAt',
+      'subtasks',         'sessionNotes',
+      'sessionRatings',   'isFocusTodo',
+      'ritual'
+    ]
+  ],
+  fresh: [
+    '😴 Sleep ≤7h — stayed under today',
+    '🌿 Zen Garden — follow it today'
+  ],
+  nodes: 2030
+}
+today [ 0.20000000298023224, 1440, 980, 1 ]
+schedule [ 0.8999999985098839, 1440, 960, 2 ]
+todos [ 0.8999999985098839, 1440, 1142, 3 ]
+timer [ 0.7999999970197678, 1440, 980, 2 ]
+exams [ 0.7999999970197678, 1440, 960, 2 ]
+attendance [ 0.6999999955296516, 1440, 960, 2 ]
+marks [ 0.7000000029802322, 1440, 960, 2 ]
+srs [ 0.6999999955296516, 1440, 960, 2 ]
+analytics [ 0.7999999970197678, 1440, 1436, 2 ]
+logs [ 0.6999999955296516, 1440, 3224, 2 ]
+settings [ 0.29999999701976776, 1440, 2613, 2 ]

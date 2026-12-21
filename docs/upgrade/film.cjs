@@ -1,0 +1,45 @@
+// Play the same core flows as the regression suite, with time to see each response.
+const fs=require('fs')
+const src=fs.readFileSync('regression.cjs','utf8')
+const start=src.indexOf("    await step('F11','reload")
+const end=src.indexOf("    await step('F12','page exception")
+const playback=(src.slice(0,start)+src.slice(end))
+.replace("process.env.SHOTS || 'future/walk'","'future/film'")
+.replace('open(browser, width, theme)',`open(browser, width, theme,dir)
+  const video=page.video()
+  const pause=(n=570)=>page.waitForTimeout(n)
+  const reduced=process.env.REDUCE==='1'
+  if(reduced)await page.emulateMedia({reducedMotion:'reduce'})
+  const init=()=>{
+    window.timings=[]; window.shifts=[];let last=performance.now()
+    const sample=t=>{if(t>last)window.timings.push([t,t-last]);last=t;requestAnimationFrame(sample)}
+    requestAnimationFrame(sample)
+    new PerformanceObserver(entries=>{for(let e of entries.getEntries())if(!e.hadRecentInput)window.shifts.push([e.startTime,e.value])}).observe({type:'layout-shift'})
+  }
+  await page.addInitScript(init);await page.evaluate(init)`)
+.replace("theme+'-'+width","theme+'-'+width+(reduced?'-reduced':'')")
+.replace('try { await fn(); results.push({id,name,pass:true}); }',`try {
+      const t=await page.evaluate(()=>performance.now())
+      await fn();await pause()
+      const sample=await page.evaluate(t=>{
+        const a=window.timings.filter(f=>f[0]>t).map(f=>f[1]).sort((a,b)=>a-b)
+        return {start:t,p95:a[Math.floor(.95*a.length)],max:a.at(-1),frames:a.length,shifts:window.shifts.filter(f=>f[0]>=t)}
+      },id==='F11'?0:t)
+      results.push({id,name,pass:true,...sample})
+    }`)
+.replace('page.waitForTimeout(200)','pause(520)')
+.replace("await click('#subjectsEditor",`await page.click('#colorSwitch');await pause();await page.click('#colorSwitch');await pause()
+      await click('#subjectsEditor`)
+.replace("await page.locator('#v8CaptureInput').fill('todo: Regression reading due tomorrow')","await page.locator('#v8CaptureInput').pressSequentially('todo: Regression reading due tomorrow',{delay:24});await pause()")
+.replace("await route('plan','schedule')","await route('plan','schedule');await page.click('.day-btn:not(.active)');await pause()")
+.replace("await route('plan','exams')","await route('plan','exams');await page.click('.record-calendar [data-month=\"1\"]');await pause();await page.locator('.record-calendar-grid [data-date]').first().focus();await pause()")
+.replace("await route('review','analytics')","await route('today','today');await page.fill('#v8CaptureInput','logged 45m CHEM');await page.press('#v8CaptureInput','Enter');await pause();await route('review','analytics');await page.click('[onclick*=setWeekView][onclick*=tasks]');await pause();await page.click('[onclick*=setWeekView][onclick*=hours]');await pause()")
+.replace("page.once('dialog',dlg=>dlg.accept('Term QA'))", "await page.fill('.record-plan-row input:first-of-type','3');await page.fill('.record-plan-row input:last-of-type','9');await pause(800);page.once('dialog',dlg=>dlg.accept('Term QA'))")
+.replace("await click('#lobdellPauseBtn')","await pause(1200);await click('#lobdellPauseBtn')")
+.replace("await click('button.task-add')","await click('button.task-add');await pause();await click('.todo-mark.tick')")
+.replace("await click('.track-btn')","await pause();await click('.track-btn')")
+.replace("await page.keyboard.press('Escape')","await pause();await page.keyboard.press('Space');await pause(820);await page.keyboard.press('Escape')")
+.replace("await page.locator('#commandInput').fill('attendance')","await pause();await page.locator('#commandInput').pressSequentially('attendance',{delay:65});await pause()")
+.replace("await page.context().close()","await page.context().close();fs.renameSync(await video.path(),path.join(dir,label+'.webm'))")
+.replace("const selection=process.env.REGRESSION_ONE?combos.slice(0,1):combos","const selection=[[Number(process.env.WIDTH||390),process.env.THEME||'dark']]")
+new Function('require','__dirname',playback)(require,__dirname)

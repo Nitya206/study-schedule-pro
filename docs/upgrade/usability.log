@@ -1,0 +1,40 @@
+320 settings [
+  [ 'dailyGoal_1', '8', 67.421875 ],
+  [ 'dailyGoal_2', '8', 103.84375 ],
+  [ 'dailyGoal_3', '8', 140.28125 ],
+  [ 'dailyGoal_4', '8', 176.703125 ],
+  [ 'dailyGoal_5', '8', 213.140625 ],
+  [ 'dailyGoal_6', '6', 249.5625 ],
+  [ 'dailyGoal_0', '4', 285.984375 ]
+]
+320 pause { x: 41, y: 507.1875, width: 76, height: 45 }
+390 settings [
+  [ 'dailyGoal_1', '8', 77.421875 ],
+  [ 'dailyGoal_2', '8', 123.84375 ],
+  [ 'dailyGoal_3', '8', 170.28125 ],
+  [ 'dailyGoal_4', '8', 216.703125 ],
+  [ 'dailyGoal_5', '8', 263.140625 ],
+  [ 'dailyGoal_6', '6', 309.5625 ],
+  [ 'dailyGoal_0', '4', 355.984375 ]
+]
+390 pause { x: 41, y: 507.1875, width: 99.328125, height: 45 }
+820 settings [
+  [ 'dailyGoal_1', '8', 221.015625 ],
+  [ 'dailyGoal_2', '8', 405 ],
+  [ 'dailyGoal_3', '8', 588.984375 ],
+  [ 'dailyGoal_4', '8', 772.96875 ],
+  [ 'dailyGoal_5', '8', 221.015625 ],
+  [ 'dailyGoal_6', '6', 405 ],
+  [ 'dailyGoal_0', '4', 588.984375 ]
+]
+820 pause { x: 501.453125, y: 555.1875, width: 92.09375, height: 44 }
+1440 settings [
+  [ 'dailyGoal_1', '8', 672 ],
+  [ 'dailyGoal_2', '8', 771 ],
+  [ 'dailyGoal_3', '8', 870 ],
+  [ 'dailyGoal_4', '8', 969 ],
+  [ 'dailyGoal_5', '8', 1068 ],
+  [ 'dailyGoal_6', '6', 1167 ],
+  [ 'dailyGoal_0', '4', 1266 ]
+]
+1440 pause { x: 860.875, y: 610.5625, width: 96.265625, height: 44 }

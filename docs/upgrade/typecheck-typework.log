@@ -1,0 +1,193 @@
+typecheck-typework.js(28,76): error TS2339: Property 'isContentEditable' does not exist on type 'Element'.
+typecheck-typework.js(322,13): error TS2740: Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 131 more.
+typecheck-typework.js(350,49): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'Function' is not assignable to parameter of type 'EventListenerOrEventListenerObject'.
+typecheck-typework.js(351,65): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'Function' is not assignable to parameter of type 'EventListenerOrEventListenerObject'.
+typecheck-typework.js(426,148): error TS2339: Property 'options' does not exist on type 'HTMLInputElement'.
+typecheck-typework.js(1398,35): error TS2447: The '|' operator is not allowed for boolean types. Consider using '||' instead.
+typecheck-typework.js(1398,59): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(1421,121): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(1651,24): error TS2339: Property 'dismissals' does not exist on type '{ todo: any; index: number; }'.
+typecheck-typework.js(1662,32): error TS2339: Property 'dismissals' does not exist on type '{ todo: any; index: number; }'.
+typecheck-typework.js(2060,26): error TS2345: Argument of type 'Date' is not assignable to parameter of type 'number'.
+typecheck-typework.js(2209,49): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(2209,59): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(2676,56): error TS2339: Property 'onclick' does not exist on type 'Element'.
+typecheck-typework.js(2676,175): error TS2304: Cannot find name 'saveTodos'.
+typecheck-typework.js(2677,56): error TS2339: Property 'onclick' does not exist on type 'Element'.
+typecheck-typework.js(2902,52): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(2903,54): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(2971,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(3184,39): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(3184,50): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(3524,63): error TS2339: Property 'BudgetCore' does not exist on type 'Window & typeof globalThis'.
+typecheck-typework.js(3527,78): error TS2339: Property 'BudgetCore' does not exist on type 'Window & typeof globalThis'.
+typecheck-typework.js(3736,25): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(3896,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(3918,33): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(4052,24): error TS2304: Cannot find name 'Chart'.
+typecheck-typework.js(4066,24): error TS2304: Cannot find name 'Chart'.
+typecheck-typework.js(4071,24): error TS2304: Cannot find name 'Chart'.
+typecheck-typework.js(4113,36): error TS2304: Cannot find name 'Chart'.
+typecheck-typework.js(4174,36): error TS2304: Cannot find name 'Chart'.
+typecheck-typework.js(4309,42): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(4309,66): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(4568,32): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(4568,79): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(4725,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(4742,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(4891,34): error TS2339: Property 'onclick' does not exist on type 'Element'.
+typecheck-typework.js(4899,21): error TS2322: Type '() => void' is not assignable to type '() => boolean'.
+  Type 'void' is not assignable to type 'boolean'.
+typecheck-typework.js(5142,9): error TS2630: Cannot assign to 'toggleFocusMode' because it is a function.
+typecheck-typework.js(5152,9): error TS2630: Cannot assign to 'startTimer' because it is a function.
+typecheck-typework.js(5172,29): error TS2339: Property 'matches' does not exist on type 'EventTarget'.
+typecheck-typework.js(5172,142): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(5198,53): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(5233,61): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(5273,13): error TS2304: Cannot find name 'selectDay'.
+typecheck-typework.js(5280,31): error TS2554: Expected 0 arguments, but got 1.
+typecheck-typework.js(6587,42): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(6588,56): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(6589,51): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(6601,32): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(6602,32): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(6706,37): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(6708,86): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(6741,105): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-typework.js(7511,92): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(7615,38): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7615,57): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7651,95): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7692,28): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7692,36): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7693,84): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7775,61): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7775,80): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7776,49): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7776,68): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7790,42): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(7790,53): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(8045,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(8117,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(8257,17): error TS2552: Cannot find name 'showNotification'. Did you mean 'Notification'?
+typecheck-typework.js(8564,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(8565,25): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(8832,69): error TS2339: Property 'value' does not exist on type 'Element'.
+typecheck-typework.js(8833,65): error TS2339: Property 'value' does not exist on type 'Element'.
+typecheck-typework.js(8834,75): error TS2339: Property 'value' does not exist on type 'Element'.
+typecheck-typework.js(8835,67): error TS2339: Property 'value' does not exist on type 'Element'.
+typecheck-typework.js(8836,79): error TS2339: Property 'checked' does not exist on type 'Element'.
+typecheck-typework.js(8837,77): error TS2339: Property 'checked' does not exist on type 'Element'.
+typecheck-typework.js(8838,116): error TS2339: Property 'checked' does not exist on type 'Element'.
+typecheck-typework.js(8841,87): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(9057,21): error TS2552: Cannot find name 'showNotification'. Did you mean 'Notification'?
+typecheck-typework.js(9146,76): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(9458,31): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-typework.js(10059,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(10060,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(10061,29): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(10062,27): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(10433,48): error TS2339: Property 'matches' does not exist on type 'EventTarget'.
+typecheck-typework.js(10660,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(10664,29): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(10712,34): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(10742,37): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(10743,37): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(10817,17): error TS2552: Cannot find name 'todoFilter'. Did you mean 'NodeFilter'?
+typecheck-typework.js(11093,40): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(11093,92): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(11152,24): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(11160,28): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(11164,30): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(11175,24): error TS2339: Property 'checked' does not exist on type 'HTMLElement'.
+typecheck-typework.js(11186,62): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-typework.js(11186,99): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-typework.js(11259,29): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(11292,25): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(11298,32): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(11300,20): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(11397,133): error TS2339: Property 'value' does not exist on type 'Element'.
+typecheck-typework.js(11397,144): error TS2339: Property 'validity' does not exist on type 'Element'.
+typecheck-typework.js(11398,97): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(11398,113): error TS2339: Property 'reportValidity' does not exist on type 'Element'.
+typecheck-typework.js(11407,57): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-typework.js(12448,48): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(13744,50): error TS2339: Property 'click' does not exist on type 'Element'.
+typecheck-typework.js(14262,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(14385,77): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(14507,50): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(14513,27): error TS2339: Property 'dataTransfer' does not exist on type 'Event'.
+typecheck-typework.js(14514,27): error TS2339: Property 'dataTransfer' does not exist on type 'Event'.
+typecheck-typework.js(14522,54): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(14554,64): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(14611,44): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(14650,52): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(14662,44): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(14681,24): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(14692,45): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14692,65): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14698,44): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14698,64): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14705,44): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14705,64): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14709,44): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14709,64): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(14754,225): error TS2339: Property 'click' does not exist on type 'Element'.
+typecheck-typework.js(14778,30): error TS2339: Property 'matches' does not exist on type 'EventTarget'.
+typecheck-typework.js(14779,48): error TS2339: Property 'matches' does not exist on type 'EventTarget'.
+typecheck-typework.js(15238,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(15249,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(15261,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(15266,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(15277,129): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-typework.js(15295,37): error TS2554: Expected 0 arguments, but got 1.
+typecheck-typework.js(15308,43): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(15316,29): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-typework.js(15556,52): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(15581,46): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-typework.js(15601,36): error TS2304: Cannot find name 'renderAll'.
+typecheck-typework.js(15602,35): error TS2304: Cannot find name 'renderAll'.
+typecheck-typework.js(15712,29): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(15712,95): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(15713,25): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(15714,37): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(15757,53): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-typework.js(15760,47): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-typework.js(15760,77): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-typework.js(15760,110): error TS2339: Property 'isContentEditable' does not exist on type 'EventTarget'.
+typecheck-typework.js(15769,47): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-typework.js(15769,77): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-typework.js(15769,110): error TS2339: Property 'isContentEditable' does not exist on type 'EventTarget'.
+typecheck-typework.js(15778,47): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-typework.js(15778,77): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-typework.js(15778,110): error TS2339: Property 'isContentEditable' does not exist on type 'EventTarget'.
+typecheck-typework.js(15791,17): error TS2322: Type '() => "Good afternoon" | "Good evening" | "Good morning" | "Late evening" | "Late night"' is not assignable to type '() => "☀️ Good Morning" | "🌆 Good Evening" | "🌙 Good Night" | "🌙 Late Night" | "🌤️ Good Afternoon"'.
+  Type '"Good afternoon" | "Good evening" | "Good morning" | "Late evening" | "Late night"' is not assignable to type '"☀️ Good Morning" | "🌆 Good Evening" | "🌙 Good Night" | "🌙 Late Night" | "🌤️ Good Afternoon"'.
+    Type '"Good afternoon"' is not assignable to type '"☀️ Good Morning" | "🌆 Good Evening" | "🌙 Good Night" | "🌙 Late Night" | "🌤️ Good Afternoon"'.
+typecheck-typework.js(15932,23): error TS2339: Property '__mfBound' does not exist on type 'HTMLElement'.
+typecheck-typework.js(15933,10): error TS2339: Property '__mfBound' does not exist on type 'HTMLElement'.
+typecheck-typework.js(15994,7): error TS2349: This expression is not callable.
+  Type 'never' has no call signatures.
+typecheck-typework.js(16049,51): error TS2339: Property 'title' does not exist on type 'Element'.
+typecheck-typework.js(16050,7): error TS2339: Property 'title' does not exist on type 'Element'.
+typecheck-typework.js(16068,51): error TS2339: Property 'content' does not exist on type 'Element'.
+typecheck-typework.js(16097,56): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(16099,64): error TS2339: Property 'onclick' does not exist on type 'Element'.
+typecheck-typework.js(16101,10): error TS2339: Property 'hash' does not exist on type 'Element'.
+typecheck-typework.js(16101,43): error TS2339: Property 'hash' does not exist on type 'Element'.
+typecheck-typework.js(16111,56): error TS2339: Property 'focus' does not exist on type 'Element'.
+typecheck-typework.js(16117,45): error TS2339: Property 'matches' does not exist on type 'EventTarget'.
+typecheck-typework.js(16119,12): error TS2339: Property 'click' does not exist on type 'EventTarget'.
+typecheck-typework.js(16136,11): error TS2451: Cannot redeclare block-scoped variable 'opener'.
+typecheck-typework.js(16153,74): error TS2339: Property 'matches' does not exist on type 'Node'.
+typecheck-typework.js(16156,12): error TS2339: Property 'matches' does not exist on type 'Node'.
+typecheck-typework.js(16156,42): error TS2339: Property 'querySelector' does not exist on type 'Node'.
+typecheck-typework.js(16182,78): error TS2339: Property 'dataset' does not exist on type 'Element'.
+typecheck-typework.js(16231,65): error TS2551: Property 'close' does not exist on type 'HTMLInputElement'. Did you mean 'closest'?
+typecheck-typework.js(16248,2): error TS2322: Type '(...args: any[]) => any' is not assignable to type 'Window'.
+typecheck-typework.js(16252,19): error TS2339: Property 'apply' does not exist on type 'never'.
+typecheck-typework.js(16293,52): error TS2339: Property 'closest' does not exist on type 'EventTarget'.

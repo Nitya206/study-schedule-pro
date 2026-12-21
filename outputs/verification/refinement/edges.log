@@ -1,0 +1,20 @@
+PASS 474 start dial position
+PASS 474 live attach preserves deadline
+PASS 474 pause dial position
+PASS 474 short session confirm above focus
+PASS 474 task detached keeps paused interval
+PASS 474 stays in focus after detach
+PASS 474 completion dialog owns topmost control
+PASS 474 Escape dismisses completion
+PASS 474 Continue offers fresh free study
+PASS 474 runtime errors
+PASS 1440 start dial position
+PASS 1440 live attach preserves deadline
+PASS 1440 pause dial position
+PASS 1440 short session confirm above focus
+PASS 1440 task detached keeps paused interval
+PASS 1440 stays in focus after detach
+PASS 1440 completion dialog owns topmost control
+PASS 1440 Escape dismisses completion
+PASS 1440 Continue offers fresh free study
+PASS 1440 runtime errors

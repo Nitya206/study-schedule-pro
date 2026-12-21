@@ -1,0 +1,149 @@
+[
+  {
+    "id": "F11",
+    "name": "create subject and persist theme",
+    "pass": true,
+    "start": 0,
+    "p95": 16.800000000000068,
+    "max": 32.3,
+    "frames": 41,
+    "shifts": [
+      [
+        90.3999999910593,
+        0.029162213099954558
+      ],
+      [
+        126,
+        0.0008748392432496563
+      ],
+      [
+        144.09999999403954,
+        0.019785606792300264
+      ],
+      [
+        309.29999999701977,
+        0.001762348969285022
+      ]
+    ]
+  },
+  {
+    "id": "F01",
+    "name": "capture task and find it",
+    "pass": true,
+    "start": 742.7999999970198,
+    "p95": 16.800000000000182,
+    "max": 16.800000000000182,
+    "frames": 166,
+    "shifts": []
+  },
+  {
+    "id": "F02",
+    "name": "create schedule block",
+    "pass": true,
+    "start": 3521.0999999940395,
+    "p95": 16.700000000000728,
+    "max": 16.799999999999272,
+    "frames": 174,
+    "shifts": []
+  },
+  {
+    "id": "F03",
+    "name": "create direct task",
+    "pass": true,
+    "start": 6411.79999999702,
+    "p95": 16.800000000000182,
+    "max": 33.30000000000018,
+    "frames": 113,
+    "shifts": []
+  },
+  {
+    "id": "F04",
+    "name": "quick session and pause",
+    "pass": true,
+    "start": 8309.29999999702,
+    "p95": 16.799999999999272,
+    "max": 16.80000000000109,
+    "frames": 152,
+    "shifts": []
+  },
+  {
+    "id": "F05",
+    "name": "exam dialog to saved record",
+    "pass": true,
+    "start": 10858,
+    "p95": 16.799999999999272,
+    "max": 33.399999999999636,
+    "frames": 158,
+    "shifts": []
+  },
+  {
+    "id": "F06",
+    "name": "track course attendance",
+    "pass": true,
+    "start": 13528.79999999702,
+    "p95": 16.700000000000728,
+    "max": 16.80000000000109,
+    "frames": 109,
+    "shifts": []
+  },
+  {
+    "id": "F07",
+    "name": "create semester",
+    "pass": true,
+    "start": 15357.199999988079,
+    "p95": 16.700000000000728,
+    "max": 16.80000000000291,
+    "frames": 124,
+    "shifts": []
+  },
+  {
+    "id": "F08",
+    "name": "capture and review flashcard",
+    "pass": true,
+    "start": 17437.5,
+    "p95": 16.799999999999272,
+    "max": 33.400000000001455,
+    "frames": 246,
+    "shifts": []
+  },
+  {
+    "id": "F09",
+    "name": "analytics renders with data",
+    "pass": true,
+    "start": 21589.79999999702,
+    "p95": 16.700000000000728,
+    "max": 16.80000000000291,
+    "frames": 213,
+    "shifts": []
+  },
+  {
+    "id": "F10",
+    "name": "save note",
+    "pass": true,
+    "start": 25147.89999999106,
+    "p95": 16.700000000000728,
+    "max": 16.80000000000291,
+    "frames": 73,
+    "shifts": []
+  },
+  {
+    "id": "F12",
+    "name": "keyboard command navigates",
+    "pass": true,
+    "start": 26372.29999999702,
+    "p95": 33.29999999999927,
+    "max": 33.400000000001455,
+    "frames": 131,
+    "shifts": []
+  },
+  {
+    "id": "F12",
+    "name": "page exception check",
+    "pass": true,
+    "start": 28824,
+    "p95": 16.700000000000728,
+    "max": 16.799999999999272,
+    "frames": 34,
+    "shifts": []
+  }
+]

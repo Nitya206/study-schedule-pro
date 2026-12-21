@@ -1,0 +1,121 @@
+typecheck-original.js(23,76): error TS2339: Property 'isContentEditable' does not exist on type 'Element'.
+typecheck-original.js(80,13): error TS2740: Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 131 more.
+typecheck-original.js(108,49): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'Function' is not assignable to parameter of type 'EventListenerOrEventListenerObject'.
+typecheck-original.js(109,65): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'Function' is not assignable to parameter of type 'EventListenerOrEventListenerObject'.
+typecheck-original.js(184,148): error TS2339: Property 'options' does not exist on type 'HTMLInputElement'.
+typecheck-original.js(1143,35): error TS2447: The '|' operator is not allowed for boolean types. Consider using '||' instead.
+typecheck-original.js(1143,59): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(1765,26): error TS2345: Argument of type 'Date' is not assignable to parameter of type 'number'.
+typecheck-original.js(1914,49): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(1914,59): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(2381,175): error TS2304: Cannot find name 'saveTodos'.
+typecheck-original.js(2676,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(2889,39): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(2889,50): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(3425,25): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(3557,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(3579,33): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(3726,24): error TS2304: Cannot find name 'Chart'.
+typecheck-original.js(3740,24): error TS2304: Cannot find name 'Chart'.
+typecheck-original.js(3745,24): error TS2304: Cannot find name 'Chart'.
+typecheck-original.js(3787,36): error TS2304: Cannot find name 'Chart'.
+typecheck-original.js(3848,36): error TS2304: Cannot find name 'Chart'.
+typecheck-original.js(3983,42): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(3983,66): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(4242,32): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(4242,79): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(4403,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(4420,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(4820,9): error TS2630: Cannot assign to 'toggleFocusMode' because it is a function.
+typecheck-original.js(4830,9): error TS2630: Cannot assign to 'startTimer' because it is a function.
+typecheck-original.js(4858,30): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(4858,62): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(4886,53): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(4961,13): error TS2304: Cannot find name 'selectDay'.
+typecheck-original.js(4968,31): error TS2554: Expected 0 arguments, but got 1.
+typecheck-original.js(6406,105): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-original.js(7280,38): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7280,57): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7316,95): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7357,28): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7357,36): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7358,84): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7440,61): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7440,80): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7441,49): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7441,68): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7455,42): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7455,53): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7652,46): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7652,54): error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(7676,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(7750,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(7890,17): error TS2552: Cannot find name 'showNotification'. Did you mean 'Notification'?
+typecheck-original.js(8197,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(8198,25): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(8667,21): error TS2552: Cannot find name 'showNotification'. Did you mean 'Notification'?
+typecheck-original.js(9068,31): error TS2362: The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+typecheck-original.js(9649,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(9650,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(9651,29): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(9652,27): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(10018,48): error TS2339: Property 'matches' does not exist on type 'EventTarget'.
+typecheck-original.js(10245,17): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(10402,17): error TS2552: Cannot find name 'todoFilter'. Did you mean 'NodeFilter'?
+typecheck-original.js(10678,40): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-original.js(10678,92): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-original.js(10737,24): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-original.js(10745,28): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-original.js(10749,30): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(10760,24): error TS2339: Property 'checked' does not exist on type 'HTMLElement'.
+typecheck-original.js(10771,62): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-original.js(10771,99): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-original.js(10990,57): error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+typecheck-original.js(11220,39): error TS2339: Property 'files' does not exist on type 'EventTarget'.
+typecheck-original.js(11226,49): error TS2345: Argument of type 'string | ArrayBuffer' is not assignable to parameter of type 'string'.
+  Type 'ArrayBuffer' is not assignable to type 'string'.
+typecheck-original.js(13480,32): error TS2304: Cannot find name 'toggleActiveTimer'.
+typecheck-original.js(13480,66): error TS2304: Cannot find name 'toggleActiveTimer'.
+typecheck-original.js(13486,32): error TS2552: Cannot find name 'toggleHideCompleted'. Did you mean 'toggleComplete'?
+typecheck-original.js(13486,68): error TS2552: Cannot find name 'toggleHideCompleted'. Did you mean 'toggleComplete'?
+typecheck-original.js(13489,32): error TS2552: Cannot find name 'navigateToToday'. Did you mean 'navigateDayBy'?
+typecheck-original.js(13489,64): error TS2552: Cannot find name 'navigateToToday'. Did you mean 'navigateDayBy'?
+typecheck-original.js(14042,26): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(14459,45): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14459,65): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14465,44): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14465,64): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14472,44): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14472,64): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14476,44): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14476,64): error TS2339: Property 'closest' does not exist on type 'EventTarget'.
+typecheck-original.js(14584,86): error TS2339: Property 'style' does not exist on type 'Element'.
+typecheck-original.js(15091,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(15102,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(15114,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(15119,21): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(15130,129): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+typecheck-original.js(15160,43): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(15168,29): error TS2322: Type 'number' is not assignable to type 'string'.
+typecheck-original.js(15449,36): error TS2304: Cannot find name 'renderAll'.
+typecheck-original.js(15450,35): error TS2304: Cannot find name 'renderAll'.
+typecheck-original.js(15633,47): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(15633,77): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(15633,110): error TS2339: Property 'isContentEditable' does not exist on type 'EventTarget'.
+typecheck-original.js(15642,47): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(15642,77): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(15642,110): error TS2339: Property 'isContentEditable' does not exist on type 'EventTarget'.
+typecheck-original.js(15651,47): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(15651,77): error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+typecheck-original.js(15651,110): error TS2339: Property 'isContentEditable' does not exist on type 'EventTarget'.
+typecheck-original.js(15664,17): error TS2322: Type '() => "Good afternoon" | "Good evening" | "Good morning" | "Late evening" | "Late night"' is not assignable to type '() => "☀️ Good Morning" | "🌆 Good Evening" | "🌙 Good Night" | "🌙 Late Night" | "🌤️ Good Afternoon"'.
+  Type '"Good afternoon" | "Good evening" | "Good morning" | "Late evening" | "Late night"' is not assignable to type '"☀️ Good Morning" | "🌆 Good Evening" | "🌙 Good Night" | "🌙 Late Night" | "🌤️ Good Afternoon"'.
+    Type '"Good afternoon"' is not assignable to type '"☀️ Good Morning" | "🌆 Good Evening" | "🌙 Good Night" | "🌙 Late Night" | "🌤️ Good Afternoon"'.
+typecheck-original.js(15805,23): error TS2339: Property '__mfBound' does not exist on type 'HTMLElement'.
+typecheck-original.js(15806,10): error TS2339: Property '__mfBound' does not exist on type 'HTMLElement'.
+typecheck-original.js(15867,7): error TS2349: This expression is not callable.
+  Type 'never' has no call signatures.

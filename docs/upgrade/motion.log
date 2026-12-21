@@ -1,0 +1,140 @@
+{
+  "no-preference": {
+    "events": [
+      {
+        "name": "Quick capture",
+        "frames": 31,
+        "p95": 16.700000000000045,
+        "max": 16.800000000000182,
+        "shifts": [
+          {
+            "value": 0.012481822176685274,
+            "hadRecentInput": false,
+            "startTime": 954
+          },
+          {
+            "value": 0.02548123357516677,
+            "hadRecentInput": true,
+            "startTime": 993.7000000029802
+          }
+        ]
+      },
+      {
+        "name": "Quick 25 starts",
+        "frames": 31,
+        "p95": 16.799999999999955,
+        "max": 33.299999999999955,
+        "shifts": [
+          {
+            "value": 0.017587206037600236,
+            "hadRecentInput": true,
+            "startTime": 1523.7000000029802
+          },
+          {
+            "value": 0.0005598049667140658,
+            "hadRecentInput": true,
+            "startTime": 1540.3000000044703
+          }
+        ]
+      },
+      {
+        "name": "Pause countdown",
+        "frames": 27,
+        "p95": 16.799999999999727,
+        "max": 16.799999999999955,
+        "shifts": []
+      },
+      {
+        "name": "Navigate to tasks",
+        "frames": 46,
+        "p95": 16.700000000000273,
+        "max": 16.800000000000182,
+        "shifts": []
+      },
+      {
+        "name": "Return to Today",
+        "frames": 42,
+        "p95": 16.700000000000273,
+        "max": 16.800000000000182,
+        "shifts": [
+          {
+            "value": 0.017587206037600236,
+            "hadRecentInput": true,
+            "startTime": 3191.8000000044703
+          }
+        ]
+      }
+    ],
+    "motion": "0.16s, 0.16s, 0.16s, 0.16s",
+    "animation": "0s"
+  },
+  "reduce": {
+    "events": [
+      {
+        "name": "Quick capture",
+        "frames": 27,
+        "p95": 16.799999999999955,
+        "max": 16.799999999999955,
+        "shifts": [
+          {
+            "value": 0.012481822176685274,
+            "hadRecentInput": false,
+            "startTime": 938.7999999970198
+          },
+          {
+            "value": 0.02548123357516677,
+            "hadRecentInput": true,
+            "startTime": 959.7999999970198
+          }
+        ]
+      },
+      {
+        "name": "Quick 25 starts",
+        "frames": 30,
+        "p95": 16.799999999999955,
+        "max": 33.299999999999955,
+        "shifts": [
+          {
+            "value": 0.017587206037600236,
+            "hadRecentInput": true,
+            "startTime": 1474.2000000029802
+          },
+          {
+            "value": 0.0005598049667140658,
+            "hadRecentInput": true,
+            "startTime": 1538.5
+          }
+        ]
+      },
+      {
+        "name": "Pause countdown",
+        "frames": 27,
+        "p95": 16.700000000000273,
+        "max": 16.700000000000273,
+        "shifts": []
+      },
+      {
+        "name": "Navigate to tasks",
+        "frames": 47,
+        "p95": 16.700000000000273,
+        "max": 16.800000000000182,
+        "shifts": []
+      },
+      {
+        "name": "Return to Today",
+        "frames": 42,
+        "p95": 16.799999999999727,
+        "max": 16.800000000000182,
+        "shifts": [
+          {
+            "value": 0.017587206037600236,
+            "hadRecentInput": true,
+            "startTime": 3146.2999999970198
+          }
+        ]
+      }
+    ],
+    "motion": "0s",
+    "animation": "0s"
+  }
+}

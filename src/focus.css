@@ -1,0 +1,192 @@
+@layer vision {
+body #focusOverlay.active{display:block!important;position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;overflow:auto!important;isolation:isolate;background:var(--depth)!important;opacity:1!important;visibility:visible!important;padding:0!important;z-index:9100!important;transform:none!important;animation:none!important}
+#focusOverlay .fmo-layout,#focusOverlay:before,#focusOverlay:after,#focusOverlay [hidden]{display:none!important}
+#focusOverlay #focusScene{
+ --ridge0:#456484;--ridge1:#305975;--ridge2:#1d4861;--ridge3:#11354b;--ridge4:#081f32;
+ --sky:#081426;--sunlight:#ffdab3;--horizon:#76bab7;--water:#609fa9;--depth:#061323;
+ --surface:#091929dc;--face:#0b2031d4;--bright:#a2f3d5;--letters:#f0fbff;--quiet:#c0d6e6;--key:#0c302e;--rimlight:#b8fcff4d;
+ position:relative;isolation:isolate;min-height:100%;display:grid;grid-template-rows:auto 1fr auto;align-items:center;color:var(--letters);font:500 16px/1.3 InterPro,system-ui,sans-serif;letter-spacing:-.02em;
+ padding:max(16px,env(safe-area-inset-top)) clamp(16px,3vw,48px) max(18px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;background:var(--sky)
+}
+html[data-mode=light] #focusOverlay #focusScene{
+ --sky:#c0e2ee;--horizon:#fff1cc;--sunlight:#fff8da;--ridge0:#aac4c6;--ridge1:#83abb4;--ridge2:#58939c;--ridge3:#32737e;--ridge4:#154958;--water:#a5d5d1;--depth:#204f61;
+ --surface:#faffffe8;--face:#f8ffffd9;--letters:#112d39;--quiet:#365763;--key:#fff;--bright:#106356;--rimlight:#337a8040
+}
+#focusLake{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 70% 28% at 50% 65%,var(--sunlight),transparent 87%),linear-gradient(var(--sky) 0%,color-mix(in srgb,var(--sky) 78%,var(--horizon)) 31%,var(--horizon) 61%,var(--depth) 91%)}
+#focusLake svg{width:100%!important;height:100%!important;position:absolute;inset:0}
+#focusLake:after{content:"";position:absolute;inset:70% 0 0;background:linear-gradient(transparent,var(--depth) 97%)}
+#focusScene header,#focusScene footer{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+#focusScene header strong{display:flex;align-items:center;gap:10px;font-size:19px;letter-spacing:-.04em}
+#focusScene header strong svg{color:var(--bright)}
+#sceneBlock{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--quiet)}
+#focusOverlay #focusScene .focus-exit{position:static!important;display:grid!important;place-items:center;transform:none!important;margin:0!important;width:44px!important;height:44px!important;min-width:44px!important;border-radius:50%!important;box-shadow:none!important}
+#focusScene .focusDock{display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:0;gap:clamp(12px,2.4dvh,28px);padding:12px 0}
+#focusScene #sceneTitle{margin:0!important;color:var(--letters)!important;font:560 clamp(24px,4dvh,40px)/1.15 InterPro,system-ui,sans-serif!important;text-align:center;letter-spacing:-.045em!important;max-width:min(100%,670px);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sceneChoice{max-width:min(88vw,510px)}
+#focusOverlay #sceneTask{max-width:100%;border:1px solid var(--rimlight)!important;border-radius:16px!important;background:var(--surface)!important;color:var(--letters)!important;font-size:18px!important;font-weight:600!important;padding:10px 15px!important;text-overflow:ellipsis}
+#sceneDial{--size:min(78vw,48dvh,474px);width:var(--size);height:var(--size);min-width:220px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;border-radius:50%;background:radial-gradient(ellipse at 48% 10%,color-mix(in srgb,var(--surface) 84%,var(--horizon)),var(--face) 69%,var(--surface));box-shadow:inset 0 2px 3px #ffffff61,inset 0 -4px 16px #11344438,0 22px 46px #001a3240,0 0 0 9px #ccfff412;transition:box-shadow var(--settle);color:var(--bright)}
+#sceneDial svg{width:100%!important;height:100%!important;position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke:currentColor}
+#sceneDial .arcTrack{stroke-width:1;opacity:.27}
+#sceneDial .arcProgress{stroke-dasharray:100;stroke-linecap:round;stroke-width:3;transition:stroke-dashoffset .65s ease-out}
+#sceneDial .arcMarks{stroke-dasharray:.45 29.55;stroke-width:9}
+#sceneDial .arcTicks{stroke-dasharray:.27 5.73;stroke-width:5;opacity:.57}
+#sceneTime{font:480 clamp(50px,calc(var(--size) * .235),110px)/1.22 InterPro,system-ui,sans-serif;letter-spacing:-.065em;font-variant-numeric:tabular-nums;color:var(--letters)}
+#sceneTime.longTime{font-size:calc(var(--size)*.145)}
+#sceneStatus{font-size:clamp(12px,1.65dvh,16px);text-transform:uppercase;letter-spacing:.17em;font-weight:700}
+#sceneFinish{font-size:clamp(13px,1.8dvh,17px);color:var(--quiet);font-variant-numeric:tabular-nums}
+#focusScene[data-state=paused] #sceneDial{color:var(--warm)}
+#sceneButtons,#sceneOptions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px}
+#sceneOptions{background:var(--surface);border-radius:23px;padding:4px;border:1px solid var(--rimlight);box-shadow:0 3px 15px #07172220;gap:2px}
+#focusOverlay #focusScene button{display:inline-flex;justify-content:center;align-items:center;gap:9px;padding:0 20px!important;min-height:46px!important;height:auto!important;width:auto!important;border-radius:26px!important;color:var(--letters)!important;background:var(--surface)!important;border:1px solid var(--rimlight)!important;font:570 15px/1.2 InterPro,system-ui,sans-serif!important;letter-spacing:-.01em!important;text-transform:none!important;box-shadow:0 5px 14px #07182f30!important;transform:none!important;opacity:1!important;animation:none!important}
+#focusOverlay #focusScene button[style*="display: none"]{display:none!important}
+#focusOverlay #focusScene #sceneOptions button{padding-inline:14px!important;min-height:38px!important;font-size:14px!important;border:none!important;box-shadow:none!important;background:none!important}
+#focusOverlay #focusScene #sceneOptions button[aria-pressed=true],#focusOverlay #focusScene #sceneButtons :is(#focusBegin,.fmo-btn-start,.fmo-btn-pause){background:var(--bright)!important;color:var(--key)!important}
+#focusOverlay #focusScene #sceneButtons #focusBegin{min-width:207px!important;min-height:53px!important;font-size:17px!important}
+#focusScene #focusBegin svg{fill:currentColor;width:17px}
+#focusOverlay #focusScene #moreCycles{font-size:14px!important;min-height:40px!important;background:#10293ad9!important;color:white!important}
+#focusScene button:hover{filter:brightness(1.09);outline:1px solid var(--bright)}
+#focusOverlay #focusScene button:active{transform:scale(.97)!important}
+#focusOverlay #focusScene :is(select,button):focus-visible{outline:3px solid var(--letters)!important;outline-offset:3px!important}
+#focusScene footer{font-size:14px;color:#f6ffff;letter-spacing:0;line-height:1.4;min-height:26px}
+#sceneToday{flex-shrink:0}
+#sceneNext{text-align:right;overflow-wrap:anywhere}
+#focusScene #sceneButtons button:before,#focusScene #sceneButtons button:after{display:none!important}
+#fmCyclePicker{background:#0817249c!important;backdrop-filter:blur(10px)!important}
+#fmCyclePicker>div{padding:12px!important}
+#fmCyclePicker>div>div{color:var(--ink)!important;background:var(--panel)!important;border:1px solid var(--line)!important;overflow:auto;max-height:92dvh;padding:21px!important}
+#fmCyclePicker>div>div>div{font-family:InterPro,system-ui,sans-serif!important;color:var(--muted)!important;font-size:13px!important;letter-spacing:.025em!important}
+#fmCyclePicker #fmCycleTaskName{color:var(--ink)!important;font-size:21px!important}
+#fmCyclePicker button{background:var(--well)!important;color:var(--ink)!important;border:1px solid var(--line)!important;min-height:42px;font-size:14px!important}
+#fmCyclePicker button:hover{background:var(--wash)!important;border-color:var(--blue)!important}
+#fmCyclePicker button div{font-size:12px!important;color:var(--muted)!important;opacity:1!important}
+@media(max-width:540px){
+ #focusScene .focusDock{gap:clamp(12px,2dvh,22px)}
+ #focusScene footer{font-size:12px}
+ #focusOverlay #focusScene #sceneOptions button{font-size:13px!important;padding-inline:9px!important}
+ #focusOverlay #focusScene #sceneButtons button{font-size:14px!important;padding-inline:14px!important}
+ #focusLake svg{width:136%!important;left:-18%}
+ #sceneDial{--size:min(77vw,43dvh)}
+}
+@media(max-height:620px){
+ #focusScene .focusDock{gap:8px}
+ #focusScene #sceneDial{--size:226px}
+ #focusOverlay #focusScene{padding-block:6px}
+}
+}
+@layer vision{
+#focusOverlay #focusScene{padding:clamp(16px,3vw,40px)!important;box-sizing:border-box!important}
+#focusOverlay #focusScene #attachTask{max-width:min(300px,84vw);padding:10px 16px!important;background:var(--surface)!important;color:var(--letters)!important;border:1px solid var(--rimlight)!important;border-radius:24px!important;font-size:15px!important}
+#focusOverlay #focusScene #sceneButtons [hidden],#focusOverlay #focusScene [hidden]{display:none!important}
+#focusOverlay #focusScene #sceneButtons button:focus-visible{outline-offset:3px!important;outline-width:2px!important}
+#focusScene #sceneDial{box-shadow:inset 0 2px 3px #ffffff72,inset 0 -4px 16px #11344438,0 22px 46px #001a3240,0 0 0 8px #ccfff412,0 0 80px #a1eee331}
+#focusScene #focusLake{background:radial-gradient(ellipse 62% 32% at 50% 52%,var(--sunlight),transparent 90%),linear-gradient(var(--sky),color-mix(in srgb,var(--sky) 72%,var(--horizon)) 28%,var(--horizon) 52%,var(--depth) 91%)}
+#focusScene footer{padding:0 3px}
+#fmCyclePicker button:disabled{opacity:.58!important}
+#v8Today .deskCards button:is(#v8CardNext,#v8CardTodos):after{border-radius:0!important;inset:18% 0 auto auto!important;width:1px!important;height:64%!important;background:var(--line)!important;transform:none!important}
+#main-content #v8SubNavWrap #v8SubNav .v8-sub-item.active{box-shadow:inset 0 -2px var(--blue)!important;color:var(--blue)!important;background:var(--wash)!important}
+#main-content #lobdellCard .phasePanel .step-time{font-family:InterPro,system-ui,sans-serif!important}
+@media(max-width:760px){
+ #v8Today .deskCards button:is(#v8CardNext,#v8CardTodos):after{inset:auto 5% 0 auto!important;height:1px!important;width:90%!important}
+}
+}
+@layer vision {
+#focusOverlay #focusScene .focusDock{display:grid;justify-items:center;grid-template-rows:48px auto 48px 54px 44px;grid-template-columns:minmax(0,1fr);gap:clamp(12px,2.3dvh,26px)}
+#focusScene :is(#sceneTitle,#sceneChoice){grid-row:1;grid-column:1;line-height:1.12!important}
+#focusScene #sceneTitle{font-size:clamp(22px,3.7dvh,36px)!important}
+#sceneTitle.longTask{font-size:20px!important}
+#sceneDial{grid-row:2}
+#sceneOptions,#sceneJourney{grid-row:3}
+#sceneButtons{grid-row:4}
+#focusScene .sessionExtras{grid-row:5;display:flex;align-items:center;gap:10px;max-width:100%;justify-content:center}
+#sceneJourney{display:flex;align-items:center;background:var(--surface);border:1px solid var(--rimlight);padding:11px 19px!important;border-radius:22px;gap:12px;color:var(--quiet);font-size:14px}
+#sceneJourney span.current{color:var(--bright);font-weight:680}
+#sceneJourney span+span:before{content:'›';color:var(--quiet);margin-right:12px}
+#focusScene #sceneSound{color:#fff!important;background:#10293ad9!important;padding:0 12px!important;font-size:14px!important;border:1px solid #ffffff55!important;border-radius:23px!important;height:41px!important;max-width:160px;width:auto!important}
+#focusOverlay #focusScene #attachTask{max-width:48%!important}
+#focusOverlay #focusScene #sceneButtons button:focus-visible{outline:2px solid var(--bright)!important;outline-offset:3px!important}
+#focusOverlay #focusScene button:focus:not(:focus-visible){outline:none!important}
+#focusOverlay #focusScene #sceneButtons button:hover{outline:none}
+#focusOverlay #focusScene #sceneButtons button{min-height:50px!important}
+#focusScene[data-state=running] #sceneDial{box-shadow:0 0 0 7px #dffff01c,0 0 65px #a1eee337,inset 0 1px 4px #eaffff7a}
+#focusOverlay #fmCompletionCard{background:#0b172575!important;backdrop-filter:blur(13px)!important}
+#focusOverlay #fmCompletionCard>div{background:var(--material);padding:34px 22px!important;border-radius:28px;border:1px solid var(--line);box-shadow:var(--float);max-width:min(92vw,440px)!important}
+#focusOverlay #fmCompletionCard>div>div:first-child{color:var(--blue)!important}
+#focusOverlay #fmCompletionCard button{border-radius:23px!important;padding:12px 18px!important;font-size:15px!important;background:var(--well)!important;border:0!important;color:var(--ink)!important}
+#focusOverlay #fmCompletionCard button:first-child{background:var(--action)!important;color:white!important}
+#focusOverlay #fmCompletionCard>div>div:last-child{opacity:1!important;font-size:13px!important}
+body.focus-mode-active :is(#shortTaskModal,#sessionNotesModal,#customTimerModal){z-index:110000!important}
+#main-content #lobdellCard #lobdellContentInner .phasePanel #lobdellControls{order:0!important;min-height:52px!important;margin:0!important}
+#main-content #lobdellCard #lobdellContentInner .phasePanel .step-time{font:580 19px/1.3 InterPro,system-ui,sans-serif!important;letter-spacing:-.04em!important}
+#main-content #lobdellCard #lobdellContentInner>.lobdell-stats{padding:0 16px 10px!important;margin:0!important;border:none!important}
+#main-content #lobdellCard .lobdell-stat{display:flex!important;align-items:center;justify-content:center;gap:8px;flex-direction:row!important}
+#main-content #lobdellCard .lobdell-stat span{font-size:15px!important;letter-spacing:0!important;text-transform:none!important}
+#main-content #lobdellCard .soundTray button{display:inline-flex!important;align-items:center!important;gap:8px;font-size:14px!important}
+#main-content #lobdellCard .soundTray button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--blue)!important;color:var(--blue)!important}
+#main-content #lobdellCard .soundTray svg{width:17px!important;height:17px!important}
+#mast #utilities .hn-injected{order:2}
+#mast #utilities #studyCommands{order:3}
+#mast #utilities #colorSwitch{order:4}
+#mast #utilities .tpush-navbell{order:5}
+#mast #utilities .tsync-navdot{order:6}
+@media(min-width:1130px){
+ #mast .mast-inner{display:grid!important;grid-template-columns:1fr max-content 1fr}
+ #mast .brand{justify-self:start}
+ #mast #utilities{justify-self:end}
+ #mast #liveFocus{position:absolute!important;left:calc(50% - 338px)!important;padding:0 9px!important;gap:5px!important}
+ #mast #liveFocus span{display:none!important}
+}
+@media(max-width:800px){
+ #main-content #lobdellCard #lobdellContentInner .phasePanel #lobdellControls{order:-1!important}
+ #main-content #lobdellCard #lobdellContentInner .phasePanel .step-time{font-size:16px!important}
+ #v8Today .deskPair article.vista{min-height:0!important}
+ #v8Today .deskPair article.vista .sessionCopy{padding-block:18px 12px!important}
+ #v8Today .deskPair article.vista .startRow{margin-top:16px!important}
+}
+@media(max-width:375px){
+ #focusOverlay #focusScene #sceneButtons button{font-size:12px!important;padding-inline:9px!important}
+ #focusOverlay #focusScene #sceneOptions button{padding-inline:6px!important}
+ #focusOverlay #focusScene #moreCycles{padding-inline:9px!important}
+ #sceneJourney{font-size:13px;padding:9px 12px!important;gap:7px}
+}
+}
+@layer vision{
+#focusOverlay[data-input=pointer] #focusScene #sceneButtons button:focus{outline:0!important}
+#focusOverlay #focusScene .sessionExtras select{appearance:none!important;background-image:linear-gradient(45deg,transparent 50%,currentColor 51%),linear-gradient(135deg,currentColor 50%,transparent 51%)!important;background-position:calc(100% - 16px) center,calc(100% - 11px) center!important;background-size:5px 5px!important;background-repeat:no-repeat!important;padding-right:31px!important}
+html[data-mode=light] #focusOverlay #focusScene .sessionExtras :is(#moreCycles,#sceneSound){background-color:#f8ffffed!important;color:#163542!important;border-color:#d5eeeb!important}
+#focusOverlay #focusScene #sceneJourney{font-weight:540;letter-spacing:0;box-shadow:0 5px 20px #07172222}
+#focusOverlay #focusScene #sceneJourney .current{font-weight:670}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduce-motion,.reduced-motion) #focusScene #sceneJourney:not([hidden]){animation:showPhase .3s cubic-bezier(.2,.85,.25,1.15)}
+}
+@keyframes showPhase{from{transform:translateY(5px) scale(.975)}to{transform:none}}
+}
+
+@layer vision {
+@media(max-aspect-ratio: 4/5){
+ #focusScene #focusLake{top:-12%}
+}
+#focusOverlay #focusScene :is(#sceneOptions,#sceneJourney){border-radius:15px!important}
+#focusOverlay #focusScene #sceneOptions button{border-radius:11px!important}
+#focusOverlay #focusScene .sessionExtras :is(#sceneSound,#moreCycles){border-radius:12px!important}
+}
+@layer vision {
+ @media(max-aspect-ratio: 3/5){#focusScene #focusLake{top:-25%}}
+}
+@layer vision {
+#focusLake .skyLight{position:absolute;left:79%;top:17%;width:clamp(24px,3vw,52px);aspect-ratio:1;border-radius:100%;background:radial-gradient(circle at 34% 30%,#fffcec,#d4eee3);box-shadow:0 0 35px #ecfff999,0 0 90px #a3ffdb91}
+#focusLake .dayClouds,html[data-mode=light] #focusLake .nightBands{display:none}
+html[data-mode=light] #focusLake .dayClouds{display:block}
+html[data-mode=light] #focusLake .skyLight{background:#fffbee;box-shadow:0 0 24px #fffbe0,0 0 85px 43px #ffe6ab6e}
+#focusScene #sceneHand{position:absolute;inset:1.55%;pointer-events:none;border-radius:50%}
+#sceneHand:after{content:"";position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;background:var(--bright);box-shadow:0 0 8px var(--bright),0 0 0 3px var(--surface);border-radius:100%}
+@media(max-aspect-ratio:4/5){#focusLake .skyLight{top:23%;left:84%}}
+@media(max-aspect-ratio:3/5){#focusLake .skyLight{top:30%}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduce-motion,.reduced-motion) #focusScene[data-state=running] .nightBands{animation:liftLights 1.2s cubic-bezier(.2,.75,.25,1)}
+}
+@keyframes liftLights{from{opacity:.25;transform:translateY(-36px)}to{opacity:1;transform:none}}
+}
+@layer vision {
+ #focusOverlay #focusScene #sceneButtons #focusBegin:focus-visible{outline:2px solid var(--key)!important;outline-offset:-5px!important}
+ #focusOverlay[data-input=pointer] #focusScene #sceneButtons #focusBegin:focus{outline:0!important}
+}

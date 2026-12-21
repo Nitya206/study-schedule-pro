@@ -1,0 +1,391 @@
+@layer vision {
+  /* Exam preparation calendar: one continuous ribbon from today to previewed date. */
+  #main-content #examSection .record-calendar {
+    background: linear-gradient(125deg,var(--material),var(--panel)) !important;
+    border-radius: 25px !important;
+  }
+  #main-content #examSection .record-calendar-inner{
+    padding: clamp(11px,1.4vw,22px);
+    background: var(--well)!important;
+    border-radius: 17px;
+    border: 1px solid var(--line);
+  }
+  #main-content #examSection .record-calendar-grid{
+    gap: 4px 2px!important;
+  }
+  #main-content #examSection .record-calendar-grid button[data-prepare]{
+    background:var(--wash)!important;
+    color:var(--blue)!important;
+    border-radius:4px!important;
+  }
+  #main-content #examSection .record-calendar-grid button[data-prepare-start]{
+    border-radius:12px 4px 4px 12px!important;
+  }
+  #main-content #examSection .record-calendar-grid button[data-prepare-end]{
+    border-radius:4px 12px 12px 4px!important;
+  }
+  #main-content #examSection .record-calendar-grid button[aria-current=date]{
+    color:#fff!important;
+    background:var(--action)!important;
+    border-radius:10px!important;
+  }
+  #main-content #examSection .record-calendar-grid button[data-preview]:not([aria-current=date]){
+    box-shadow:inset 0 0 0 2px var(--blue)!important;
+  }
+  #main-content #examSection .record-calendar-start{
+    align-content:center;
+    row-gap:13px!important;
+  }
+  #main-content #examSection .record-calendar-start .record-date-stack{
+    filter:drop-shadow(0 12px 11px #081d2430);
+    max-width:110px!important;
+  }
+  #main-content #examSection .record-calendar-prediction{
+    font-weight:650!important;
+    font-size:clamp(20px,2.4vw,31px)!important;
+  }
+  #main-content #examSection .record-exam-instrument{
+    background:radial-gradient(ellipse at 5% 40%,var(--wash),transparent 66%),var(--material)!important;
+    border-radius:25px!important;
+  }
+  #main-content #examSection .record-exam-read .record-value{font-size:clamp(45px,6vw,82px)!important;letter-spacing:-.065em}
+  #main-content #examSection .record-exam-map{padding:16px;border:1px solid var(--line);background:var(--well);border-radius:15px}
+  #main-content #examSection .record-exam-map .record-destination{border-top:1px solid var(--line);padding-top:12px}
+  /* Every attendance percentage now has an actionable next-class prediction. */
+  .academic-projection{
+    grid-column:1/-1;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:5px 8px;
+    margin-top:10px;
+    padding-top:10px;
+    border-top:1px solid var(--line);
+  }
+  .academic-projection-caption{
+    grid-column:1/-1;color:var(--muted);font-size:11px;font-weight:600;
+  }
+  .academic-projection-reading{
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:3px 5px;
+    min-width:0;
+    align-items:center;
+    border-radius:9px;
+    padding:7px 9px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    font-variant-numeric:tabular-nums;
+  }
+  .academic-projection-reading>span{font-size:12px;color:var(--ink)}
+  .academic-projection-reading>strong{font-size:clamp(15px,1.5vw,21px);letter-spacing:-.04em;font-weight:650;color:var(--ink)}
+  .academic-projection-reading>small{grid-column:1/-1;color:var(--muted);font-size:11px}
+  .academic-projection-reading.reaches>strong{color:var(--blue)}
+  .academic-projection-reading.below{border-left:2px solid var(--warm)}
+  #main-content #attendanceSection .attendance-current{
+    padding:clamp(12px,1.5vw,24px)!important;border-radius:15px!important;
+    background:radial-gradient(ellipse at 95% 0,var(--wash),transparent 80%),var(--well)!important;
+  }
+  #main-content #attendanceSection .record-course-gauge{
+    background:transparent!important;padding:0!important;
+  }
+  #main-content #attendanceSection .record-course-gauge .academic-projection{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #main-content #attendanceSection .tracked-subject-card{
+    border-radius:22px!important;
+    box-shadow:var(--lift)!important;
+  }
+  #main-content #attendanceSection .record-milestones{
+    background:var(--well)!important;
+    border-radius:12px!important;
+    border:1px solid var(--line)!important;
+    padding:10px!important;
+  }
+  /* Width represents course credit weighting, height represents forecast grade. */
+  .academic-credit-graph{margin-top:13px}
+  .academic-credit-graph[hidden]{display:none!important}
+  .academic-credit-caption{color:var(--muted);font-weight:600;font-size:11px;margin-bottom:7px}
+  .academic-credit-bars{display:flex;align-items:stretch;gap:2px;min-height:51px;overflow:hidden}
+  .academic-credit-bars>span{
+    display:flex;flex:var(--weight) 1 0;min-width:0;position:relative;
+    align-items:flex-end;justify-content:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:5px;
+    overflow:hidden;
+  }
+  .academic-credit-bars>span>i{
+    position:absolute;bottom:0;left:0;right:0;height:var(--grade);display:block;
+    background:linear-gradient(0deg,var(--action),var(--blue));
+    opacity:.9;
+    transition:height 320ms cubic-bezier(.22,.9,.3,1);
+  }
+  .academic-credit-bars>span>small{
+    position:relative;background:var(--well);color:var(--ink);font-size:10px;line-height:15px;
+    padding:0 3px;border-radius:3px;margin-bottom:3px;
+  }
+  #main-content #marksSection .record-plan-instrument{
+    background:radial-gradient(ellipse at 80% 0,var(--wash),transparent 77%),var(--well)!important;
+    border:1px solid var(--line)!important;
+    border-radius:17px!important;
+  }
+  #main-content #marksSection .record-plan-reading strong{letter-spacing:-.06em;font-size:clamp(36px,5vw,62px)!important;font-weight:600!important}
+  #main-content #marksSection .record-plan-calculator{min-width:0}
+  #main-content #marksSection .record-plan-meter{height:14px!important;border-radius:5px!important;overflow:hidden}
+  #main-content #marksSection .record-plan-meter span{transition:width 320ms cubic-bezier(.22,.9,.3,1)}
+  #main-content #marksSection .record-grade-plot{
+    border-radius:15px!important;
+    background:radial-gradient(ellipse at 50% 0,var(--wash),transparent 80%),var(--well)!important;
+  }
+  #main-content #marksSection .record-marks-start{
+    grid-template-columns:minmax(110px,160px) minmax(0,1fr)!important;
+    align-items:center!important;gap:20px!important;
+  }
+  #main-content #marksSection .record-marks-start h3,#main-content #marksSection .record-marks-start p{grid-column:2!important}
+  @media (max-width:760px){
+    #main-content #examSection .record-calendar-inner{padding:8px!important}
+    #main-content #examSection .record-calendar-grid button{min-height:38px!important}
+    #main-content #examSection .record-calendar-start{row-gap:8px!important}
+    #main-content #examSection .record-exam-map{padding:10px!important}
+    #main-content #attendanceSection .academic-projection-reading{padding:6px!important}
+    #main-content #marksSection .record-marks-start{grid-template-columns:66px minmax(0,1fr)!important;gap:9px!important}
+    #main-content #marksSection .record-plan-reading strong{font-size:42px!important}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .academic-credit-bars>span>i,#main-content #marksSection .record-plan-meter span{transition:none!important}
+  }
+}
+@layer vision{
+ @media(min-width:761px){
+   #main-content #marksSection .record-marks-start>div:last-child{
+     display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;
+   }
+   #main-content #marksSection .record-marks-start p{margin:0!important}
+ }
+}
+
+@layer vision {
+  /* Give each reading space within the main instrument, rather than another stacked frame. */
+  #main-content #examSection #examToolbar .record-exam-instrument .record-exam-map{
+    padding:18px 22px!important;
+    border:1px solid var(--line)!important;
+    background:color-mix(in srgb,var(--well) 65%,transparent)!important;
+    border-radius:16px!important;
+    box-shadow:none!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+  }
+  #main-content #examSection #examToolbar .record-exam-map :is(.record-map-caption,.record-axis){
+    padding-inline:3px!important;
+    gap:12px!important;
+  }
+  #main-content #examSection #examToolbar .record-exam-map .record-destination{
+    margin-top:10px!important;
+    padding-top:12px!important;
+  }
+  #main-content #examSection #examToolbar .record-calendar .record-calendar-inner{
+    background:transparent!important;
+    border:0!important;
+    padding:7px 4px!important;
+    border-radius:15px!important;
+    box-shadow:none!important;
+  }
+  #main-content #examSection #examToolbar .record-calendar .record-calendar-grid button{
+    transition:background-color 180ms ease,box-shadow 180ms ease!important;
+  }
+  #main-content #examSection #examToolbar .record-calendar .record-calendar-head{
+    padding-inline:5px!important;
+    margin-bottom:14px!important;
+  }
+  #main-content #attendanceSection .tracked-subject-card .attendance-current:has(.record-course-gauge){
+    box-shadow:none!important;
+    border:none!important;
+    padding:20px 24px!important;
+    border-radius:15px!important;
+  }
+  #main-content #attendanceSection .tracked-subject-card .record-course-gauge svg{
+    width:min(100%,350px)!important;
+    max-height:180px!important;
+    height:auto!important;
+    justify-self:center!important;
+  }
+  #main-content #attendanceSection :is(.record-course-gauge,.record-attendance-instrument) .academic-projection{
+    padding-block:12px 2px!important;
+    margin-top:8px!important;
+    gap:8px 12px!important;
+  }
+  #main-content #attendanceSection :is(.record-course-gauge,.record-attendance-instrument) .academic-projection .academic-projection-reading{
+    border-radius:10px!important;
+    padding:10px 13px!important;
+    background:var(--panel)!important;
+    box-shadow:none!important;
+    border:1px solid var(--line)!important;
+    border-left:3px solid var(--blue)!important;
+    align-items:baseline!important;
+  }
+  #main-content #attendanceSection :is(.record-course-gauge,.record-attendance-instrument) .academic-projection .academic-projection-reading.below{
+    border-left-color:var(--warm)!important;
+  }
+  #main-content #attendanceSection .academic-projection .academic-projection-reading strong{
+    font-variant-numeric:tabular-nums;
+    margin-inline-start:4px!important;
+  }
+  /* Empty readings form one compact status line, with the next action immediately below. */
+  #main-content #marksSection #marksOverview .record-grade-main.record-grade-unread{
+    grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-rows:auto auto!important;
+    align-items:center!important;
+    gap:12px 16px!important;
+    padding:24px!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-unread .marks-stat-label{
+    grid-column:1!important;
+    grid-row:1!important;
+    align-self:center!important;
+    font-size:14px!important;
+    color:var(--ink)!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-unread .marks-stat-value{
+    grid-column:2!important;
+    grid-row:1!important;
+    align-self:center!important;
+    font:600 13px/1.35 InterPro,system-ui,sans-serif!important;
+    background:var(--well)!important;
+    border:1px solid var(--line)!important;
+    padding:6px 12px!important;
+    border-radius:8px!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-main.record-grade-unread .record-grade-pending{
+    grid-column:1/-1!important;
+    grid-row:2!important;
+    display:grid!important;
+    grid-template-columns:100px minmax(0,1fr) minmax(120px,.4fr)!important;
+    align-items:center!important;
+    gap:18px!important;
+    padding:22px 24px!important;
+    border:1px solid var(--line)!important;
+    box-shadow:none!important;
+    margin:0!important;
+    border-radius:14px!important;
+    width:auto!important;
+    min-width:0!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-unread .record-grade-pending-copy{
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    gap:4px!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-unread .record-grade-pending-copy strong{
+    font-size:clamp(18px,2vw,25px)!important;
+    line-height:1.2!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-unread .record-grade-pending-copy p{
+    margin:0!important;
+    max-width:48ch!important;
+    line-height:1.5!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-unread .record-semester-key{
+    grid-column:3!important;
+    grid-row:1!important;
+    align-self:center!important;
+    margin:0!important;
+    padding:12px 0 12px 14px!important;
+    border-left:1px solid var(--line)!important;
+    line-height:1.4!important;
+    font-size:13px!important;
+  }
+  #main-content #marksSection #marksOverview .record-grade-unread .record-grade-start-actions{
+    margin:10px 0 0!important;
+  }
+  #main-content #marksSection #marksContent #marksOverallPlan,
+  #main-content #marksSection #marksContent #marksSemesterList,
+  #main-content #marksSection #marksContent #marksSemesterList .marks-semester-card{
+    box-shadow:none!important;
+  }
+  #main-content #marksSection #marksContent #recordLedgerTools.record-ledger-tools{
+    padding:3px 0 0!important;
+    margin-bottom:0!important;
+    min-height:44px!important;
+    background:none!important;
+    border:none!important;
+    box-shadow:none!important;
+    border-radius:0!important;
+    align-items:center!important;
+  }
+  #main-content #marksSection #marksContent #recordLedgerTools.record-ledger-tools strong{
+    font-size:21px!important;
+    font-weight:640!important;
+  }
+  #main-content #marksSection #marksContent #recordLedgerTools .record-ledger-actions{
+    gap:8px!important;
+  }
+  #main-content #marksSection #marksContent #marksSemesterList .marks-semester-card{
+    border:1px solid var(--line)!important;
+    padding:18px!important;
+  }
+  @media(max-width:760px){
+    #main-content #examSection #examToolbar .record-exam-instrument .record-exam-map{
+      padding:11px 12px!important;
+    }
+    #main-content #examSection #examToolbar .record-calendar .record-calendar-inner{
+      padding:6px 3px!important;
+    }
+    #main-content #attendanceSection .tracked-subject-card .attendance-current:has(.record-course-gauge){
+      padding:12px!important;
+    }
+    #main-content #attendanceSection .tracked-subject-card{
+      box-shadow:none!important;
+      border:1px solid var(--line)!important;
+    }
+    #main-content #attendanceSection .tracked-subject-card .record-course-gauge svg{
+      width:100%!important;
+      max-height:97px!important;
+    }
+    #main-content #attendanceSection :is(.record-course-gauge,.record-attendance-instrument) .academic-projection .academic-projection-reading{
+      padding:8px!important;
+    }
+    #main-content #attendanceSection :is(.record-course-gauge,.record-attendance-instrument) .academic-projection{
+      gap:5px!important;
+    }
+    #main-content #marksSection #marksOverview .record-grade-main.record-grade-unread{
+      padding:16px!important;
+      gap:10px!important;
+    }
+    #main-content #marksSection #marksOverview .record-grade-main.record-grade-unread .record-grade-pending{
+      grid-template-columns:56px minmax(0,1fr)!important;
+      padding:14px 11px!important;
+      gap:10px!important;
+    }
+    #main-content #marksSection #marksOverview .record-grade-unread .record-semester-key{
+      grid-column:1/-1!important;
+      grid-row:2!important;
+      border-left:0!important;
+      border-top:1px solid var(--line)!important;
+      padding:9px 0 0!important;
+      margin-top:3px!important;
+    }
+    #main-content #marksSection #marksContent #recordLedgerTools.record-ledger-tools{
+      align-items:start!important;
+      flex-wrap:wrap!important;
+      gap:10px!important;
+      margin-block:6px 9px!important;
+    }
+    #main-content #marksSection #marksContent #recordLedgerTools.record-ledger-tools strong{
+      font-size:18px!important;
+      line-height:1.4!important;
+    }
+    #main-content #marksSection #marksContent #recordLedgerTools .record-ledger-actions{
+      gap:5px!important;
+      margin-left:auto!important;
+    }
+    #main-content #marksSection .section-header-actions{
+      gap:8px!important;
+      flex-wrap:wrap!important;
+      padding-block:5px!important;
+    }
+    #main-content #marksSection .section-header-actions button{
+      min-height:40px!important;
+      padding-inline:11px!important;
+    }
+  }
+  @media(prefers-reduced-motion:reduce){
+    #main-content #examSection #examToolbar .record-calendar .record-calendar-grid button{transition:none!important}
+  }
+}

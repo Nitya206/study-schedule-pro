@@ -1,0 +1,16 @@
+node:internal/process/promises:332
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.click: Timeout 2000ms exceeded.
+Call log:
+[2m  - waiting for locator('#v8Nav [data-tab=today]')[22m
+
+    at go (/Users/ntyamehta/Documents/Codex/2026-12-20/mission-you-are-the-lead-engineer/docs/upgrade/walk.cjs:12:45)
+    at /Users/ntyamehta/Documents/Codex/2026-12-20/mission-you-are-the-lead-engineer/docs/upgrade/walk.cjs:22:7
+    at async /Users/ntyamehta/Documents/Codex/2026-12-20/mission-you-are-the-lead-engineer/docs/upgrade/walk.cjs:19:5 {
+  log: [ "  - waiting for locator('#v8Nav [data-tab=today]')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v25.9.0

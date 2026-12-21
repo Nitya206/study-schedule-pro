@@ -1,0 +1,13 @@
+const {chromium,open,go}=require('./walk.cjs')
+const assert=require('node:assert/strict')
+;(async()=>{const b=await chromium.launch()
+try{for(const w of [390,820,1440])await Promise.all(['light','dark'].map(async t=>{
+const p=await open(b,w,t)
+await go(p,'review','logs')
+await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')})
+const a=await p.evaluate(async()=> (await axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.map(v=>[v.id,v.nodes.map(n=>n.target)]))
+assert.deepEqual(a,[])
+await p.screenshot({path:'future/screens/'+t+'-'+w+'-logs.png'})
+console.log(t,w,'logs clean')
+await p.context().close()
+}))}finally{await b.close()}})()

@@ -1,0 +1,43 @@
+const { chromium, open, go, url } = require('./walk.cjs')
+const assert = require('node:assert/strict')
+const {execFileSync}=require('child_process')
+;(async()=>{
+ const browser=await chromium.launch()
+ try {
+  const p=await open(browser,390)
+  // Isolated pre-integration runs can render the patch without modifying the output.
+  if(process.env.PATCH_TASKS) {
+   const html=execFileSync('python3',['-c','from src.tasks import patch;from pathlib import Path;print(patch(Path("outputs/Study-Schedule-Pro.html").read_text()))'],{cwd:require('path').resolve(__dirname,'../..'),maxBuffer:10*1024*1024}).toString()
+   await p.route(url,r=>r.fulfill({contentType:'text/html',body:html}))
+   await p.reload()
+   await p.waitForTimeout(1000)
+  }
+  const testErrors=[]
+  p.on('pageerror',e=>testErrors.push(e.message))
+  await go(p,'plan','todos')
+  await p.locator('#todoInput').fill('Prepare <b>biology</b>')
+  await p.locator('#taskDetails summary').click()
+  await p.locator('#todoRecurring').selectOption('daily')
+  await p.locator('button.task-add').click()
+  const id=await p.evaluate(()=>todos.find(t=>t.task==='Prepare <b>biology</b>').id)
+  assert.ok(await p.locator('.todo-text').filter({hasText:'Prepare <b>biology</b>'}).count())
+  assert.equal(await p.locator('.todo-text b').count(),0)
+  await p.evaluate(id=>toggleComplete(id),id)
+  assert.equal(await p.evaluate(id=>todos.filter(t=>t.previousRecurringId===id).length,id),1)
+  await p.getByRole('button',{name:'Undo',exact:true}).last().click()
+  assert.equal(await p.evaluate(id=>todos.filter(t=>t.previousRecurringId===id).length,id),0)
+  await p.evaluate(id=>deleteTodo(id),id)
+  assert.equal(await p.evaluate(id=>todos.some(t=>t.id===id),id),false)
+  await p.getByRole('button',{name:'Undo',exact:true}).last().click()
+  assert.equal(await p.evaluate(id=>todos.some(t=>t.id===id),id),true)
+  await go(p,'today','today')
+  await p.locator('#v8CaptureInput').fill('todo: <img src=x onerror=alert(1)> due tomorrow !high')
+  assert.equal(await p.locator('#v8CapturePreview img').count(),0)
+  await p.locator('#v8CaptureGo').click()
+  assert.ok(await p.evaluate(()=>todos.some(t=>t.task==='<img src=x onerror=alert(1)>' && t.kind==='other'&&t.priority==='High')))
+  await p.locator('#v8CaptureInput').fill('todo: test due 2026-02-31')
+  assert.match(await p.locator('#v8CapturePreview').innerText(),/Invalid due date/)
+  assert.deepEqual(testErrors,[])
+  console.log('PASS task form, recurrence, undo, isolated capture and date validation')
+ } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)})

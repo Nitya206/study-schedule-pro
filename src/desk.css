@@ -1,0 +1,526 @@
+@layer vision {
+#main-content #tideControls{display:grid;grid-template-columns:minmax(360px,1.05fr) 1.55fr;gap:16px;background:none!important;box-shadow:none!important;padding:0!important;border:0!important}
+.tideAppearance{position:relative;isolation:isolate;display:flex;align-items:center;overflow:hidden;padding:24px 26px;border-radius:24px;background:linear-gradient(115deg,var(--panel),var(--wash));border:1px solid var(--rim)}
+.tideAppearance span,.tideCommandLabel{color:var(--muted);font-size:13px;font-weight:570}
+#main-content #tideMode{font-size:clamp(24px,2.4vw,34px)!important;font-weight:550;letter-spacing:-.05em;line-height:1.15;margin:6px 0 22px}
+#tideModes{display:flex;gap:3px;background:var(--paper);border-radius:50px;padding:4px;width:fit-content}
+#tideModes button,#tideIndex button{font-weight:560;border:0;color:var(--ink);background:none;border-radius:22px;min-height:38px;padding:0 13px;font-size:14px}
+#tideModes [aria-pressed=true]{background:var(--action);color:white}
+.glassSample{position:absolute;z-index:-1;right:-7%;top:4%;height:105%;aspect-ratio:1;transform:rotate(-24deg)}
+.glassSample i{display:block;position:absolute;inset:12% 5%;border-radius:50%;background:linear-gradient(160deg,#f9ffffcf,#74daca55 30%,#ab93dc44 54%,#87dbcdba);box-shadow:inset 1px 2px 2px #fffe,inset -2px -4px 15px #bbe7ff85,0 14px 22px #18354140}
+.glassSample i:nth-child(2){transform:translateY(-12%) scale(.88)}
+.glassSample i:nth-child(3){transform:translateY(-23%) scale(.73)}
+.glassSample i:nth-child(4){inset:15% 28% 41%;background:radial-gradient(circle at 35% 26%,white,#93f3d9 25%,#3e9d9f 60%,#20445b 90%);transition:transform var(--spring)!important}
+[data-mode=light] .glassSample i:nth-child(4){transform:translateY(35%);background:radial-gradient(circle at 35% 26%,white,#ffe4ab 30%,#ed986b 60%,#d2868a)}
+#tideIndex{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#tideIndex button{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:14px;text-align:left;border:1px solid var(--line);line-height:1.3}
+#tideIndex svg{flex:none;color:var(--blue);width:17px}
+#tideIndex button:hover{background:var(--wash);border-color:var(--rim)}
+#main-content #settingsContent .card>h3{scroll-margin-top:120px!important;font-size:20px!important;font-weight:590!important;letter-spacing:-.035em!important}
+#settingsContent .card>p{font-size:14px!important;color:var(--muted)!important;line-height:1.5!important;font-style:normal!important}
+#settingsContent :is(.setting-item,.setting-row){border-color:var(--line)!important}
+#commandOverlay{background:#04151b80!important;backdrop-filter:blur(6px)}
+#commandOverlay .command-palette{border-radius:24px!important;border:1px solid var(--rim)!important;box-shadow:var(--float)!important;background:var(--panel)!important;max-height:80dvh;overflow:auto}
+#commandOverlay .command-input-wrapper{padding:14px!important;border-bottom:0!important}
+#commandOverlay #commandInput{width:100%!important;min-width:0!important;background:var(--well)!important;border-radius:16px!important;height:50px!important;font-size:16px!important;padding:0 16px!important}
+.command-search-icon{display:none!important}
+.tideCommandLabel{display:flex;justify-content:space-between;padding:0 20px 12px;border-bottom:1px solid var(--line)}
+#commandOverlay .command-item.selected{box-shadow:inset 3px 0 var(--blue)!important;border-radius:12px!important}
+#commandOverlay .command-item.selected:after{content:"↵";font-size:20px;color:var(--blue)}
+#commandOverlay .command-item-icon{background:var(--well)!important;color:var(--blue)!important}
+#commandOverlay .command-results{padding:8px;max-height:50dvh}
+#commandOverlay .command-footer{background:var(--well)!important}
+#main-content #lobdellCard{overflow:hidden!important}
+#main-content #lobdellCard[data-phase=paused] .timer-center-label,#main-content #lobdellCard[data-phase=paused] .lobdell-status{color:var(--warm)!important}
+#main-content .step-icon{color:var(--blue)!important;display:flex;justify-content:center}
+#main-content .timer-center-time{font-variant-numeric:tabular-nums}
+#main-content .lobdell-step{border-radius:16px!important}
+#main-content #lobdellControls{display:flex!important;flex-flow:row wrap!important;gap:10px!important;align-items:center;justify-content:center}
+#main-content #lobdellControls .btn{border-radius:32px!important;min-height:44px!important;padding:10px 20px!important;min-width:0!important;width:auto!important}
+#main-content #lobdellControls :is(#lobdellStartBtn,#lobdellResumeBtn,#lobdellPauseBtn){background:var(--blue)!important;color:var(--paper)!important;font-weight:650!important}
+#main-content #lobdellCard .lobdell-timer-display{margin-inline:auto!important}
+#main-content #lobdellCard .lobdell-info{display:flex!important;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+#main-content #lobdellCard .lobdell-step-label{color:var(--muted)!important;font-size:13px!important;margin:0!important}
+#main-content #lobdellCard .lobdell-status{font-size:17px!important;color:var(--blue)!important}
+#v8Today .captureDesk{position:relative;z-index:4;overflow:visible!important}
+#v8Today #v8CapturePreview:not(:empty){position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:150px;overflow:auto;box-shadow:var(--float);background:var(--panel);padding:12px 18px!important;border:1px solid var(--rim);border-radius:16px;text-align:left}
+#v8Today #v8CapturePreview .ok{color:var(--blue)!important}
+#v8Today #v8CapturePreview .err{color:var(--warm)!important}
+.captureDesk:not(:focus-within) #v8CapturePreview{display:none!important}
+#v8Today .deskCards button:hover{border-color:var(--rim)!important;transform:translateY(-2px)}
+#v8Today #focusLabel{font-size:12px;letter-spacing:.11em}
+@media(max-width:1050px){
+ #main-content #tideControls{grid-template-columns:1fr}
+ #tideIndex button{min-height:46px}
+}
+@media(max-width:880px){
+ #mast #utilities #studyCommands{display:none!important}
+}
+@media(max-width:640px){
+ #tideIndex{display:flex;overflow:auto;gap:7px;padding:4px 2px}
+ #tideIndex button{white-space:nowrap;flex:none}
+ .tideAppearance{padding:18px}
+ #tideModes button{font-size:13px;padding:0 12px}
+ .glassSample{height:86%;right:-8%}
+ #main-content #lobdellControls .btn{font-size:13px!important;flex:1;padding:9px 6px!important;min-height:45px!important}
+ #main-content #lobdellControls{gap:6px!important}
+ #main-content .lobdell-step{padding:10px 3px!important}
+ #main-content .lobdell-step .step-label{letter-spacing:.025em!important}
+ #main-content #lobdellCard .lobdell-info{gap:5px}
+ #main-content .lobdell-timer-display{padding:6px 0!important}
+ #commandOverlay .command-footer{display:none!important}
+}
+}
+@layer vision {
+#main-content .card-section .section-content>.card:not(#lobdellCard,.journal-week-profile),#main-content #settingsContent>.card,#main-content .record-exam-instrument,#main-content .task-instrument,#main-content .recall-station,#main-content #marksOverview,#main-content .journal-week-profile,#main-content .tt-checkin{
+ border-radius:21px!important;box-shadow:var(--lift)!important
+}
+#main-content :is(.task-instrument,.record-exam-instrument,.recall-station,.journal-week-profile,.record-attendance-instrument),#main-content #marksSection #marksOverview .record-grade-main{
+ background:radial-gradient(ellipse at 92% -15%,color-mix(in srgb,var(--blue) 14%,transparent),transparent 68%),linear-gradient(125deg,var(--panel) 10%,color-mix(in srgb,var(--panel) 68%,var(--wash)))!important
+}
+#main-content :is(.record-label,.journal-eyebrow,.journal-date,.record-map-caption,.record-axis,.daily-instrument-heading,.record-goal-label,.record-semester-key,.marks-stat-label){font-family:InterPro,system-ui,sans-serif!important;font-variant-numeric:tabular-nums!important}
+#main-content :is(.record-label,.journal-eyebrow,.journal-date,.marks-stat-label){font-size:12px!important;font-weight:640!important;letter-spacing:.075em!important}
+#main-content :is(.record-grid,.attendance-gauge .record-grid){stroke:color-mix(in srgb,var(--muted) 55%,var(--line))!important}
+#main-content .record-exam-instrument .record-exam-map{align-self:center}
+#main-content .record-exam-instrument .record-value{color:var(--blue)!important}
+#main-content :is(.record-exam-instrument,.recall-station){min-height:250px}
+#main-content .section-header-collapsible{align-items:center!important}
+#main-content .section-content :is(.btn,.day-btn,.pomodoro-variant){border-radius:13px!important}
+#main-content .section-header-actions button,#main-content .section-content .btn-primary{border-radius:24px!important}
+#main-content #v8SubNav{border-radius:28px!important;padding:5px!important;box-shadow:var(--lift)!important}
+#main-content #v8SubNav button{border-radius:24px!important;box-shadow:none!important}
+#main-content #v8SubNav button.active{box-shadow:inset 0 0 0 1px var(--rim)!important}
+#main-content #v8NavTools button{border-radius:18px!important}
+#main-content #v8SubNavWrap{margin-top:20px!important}
+@media(max-width:800px){
+ #main-content #v8SubNavWrap{margin-top:14px!important}
+ #main-content #v8SubNav button{min-height:36px!important;padding:7px 10px!important}
+ #main-content #v8NavTools{margin-top:8px!important}
+ #main-content .section.card-section.v8-show{margin-top:10px!important}
+ #main-content h2.section-title{font-size:28px!important}
+ #main-content .section-subtitle{font-size:13px!important}
+ #main-content .section-header-collapsible{padding-bottom:14px!important}
+ #main-content .record-exam-instrument{min-height:0}
+}
+}
+@layer vision {
+#v8Today .vista .sessionCopy,#v8Today .switchRow button{background:none!important}
+#v8Today .vista h2{letter-spacing:-.055em!important;max-width:57%!important}
+#v8Today .vista #allocationHint,#v8Today .vista #v8SuggestedReason{color:var(--ink)!important;max-width:58%!important}
+#v8Today .vista .startRow .quickStart{background:var(--panel)!important;color:var(--ink)!important}
+#v8Today .switchRow button{font-size:14px!important;gap:6px!important}
+#v8Today .salute h1{font-weight:535!important;letter-spacing:-.052em!important}
+#v8Today .deskCards button:after{display:none!important}
+#v8Today .deskCards button{gap:5px!important;justify-content:center;isolation:isolate}
+#v8Today .deskCards button>span{width:100%;margin-bottom:6px}
+#v8Today .deskCards button>span i:first-child{background:var(--wash)!important;color:var(--blue)!important}
+#v8Today .deskCards button>span b{color:var(--ink)!important;background:var(--well)!important}
+#v8Today .deskCards button strong{font-size:20px!important;letter-spacing:-.035em!important}
+#v8Today .deskCards button small{font-size:14px!important}
+#v8Today .deskCards button:is(#v8CardNext,#v8CardReview){--tint:#bcacf8}
+#v8Today .deskCards button:before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 15% -30%,color-mix(in srgb,var(--tint,var(--blue)) 12%,transparent),transparent 68%)}
+#v8Today #v8CardNext{--tint:#92b9ff!important}
+#v8Today .captureDesk{box-shadow:var(--lift)!important}
+#v8Today .captureDesk:focus-within{box-shadow:0 0 0 2px var(--blue),var(--float)!important}
+#v8Today #v8CaptureGo{border-radius:40px!important;color:var(--blue)!important;background:var(--wash)!important}
+#v8Today #v8GoalBarFill{outline:1px solid var(--rim);outline-offset:4px}
+#v8Today .goalTime strong{letter-spacing:-.045em!important}
+#v8Today .goalLine{font-variant-numeric:tabular-nums}
+#v8Today .captureLine{gap:11px}
+#v8Today .goalFoot>div{font-size:14px}
+#main-content #lobdellCard #lobdellTimerCircular{letter-spacing:-.055em!important;font-weight:485!important}
+#main-content #lobdellCard[data-phase=paused] #lobdellTimerPhaseLabel{color:var(--warm)!important}
+#main-content #lobdellCard[data-phase=paused] .timer-progress{stroke:var(--warm)!important}
+#main-content #lobdellCard .timer-progress{transition:stroke-dashoffset .34s ease-out,stroke .2s!important}
+#main-content #lobdellCard .timer-center-text{text-shadow:none!important}
+#main-content #lobdellCard .circular-timer-wrapper{box-shadow:0 10px 34px #00191b30,inset 0 2px 3px #ffffff66!important}
+#main-content #lobdellCard .lobdell-header{margin-bottom:4px!important;padding-bottom:9px!important}
+#main-content .timer-tools button{font-size:13px!important}
+#main-content .lobdell-content{gap:12px!important}
+#main-content .pomodoro-variant.active{background:var(--wash)!important;border-color:var(--blue)!important}
+@media(min-width:761px) and (max-width:1010px){
+ #v8Today .vision-shell{width:250px!important;height:250px!important;right:-48px!important}
+ #v8Today .vista .sessionCopy{padding:24px!important}
+ #v8Today .deskPair:not(.trends){grid-template-columns:minmax(0,1.55fr) minmax(282px,1fr)!important}
+ #v8Today #v8GoalBarFill{width:94px!important}
+ #v8Today .goalPanel{padding:16px!important}
+ #v8Today .goalFoot>div{font-size:12px}
+ #v8Today .goalLine{gap:14px}
+ #v8Today .startRow button{padding:0 14px}
+}
+@media(max-width:760px){
+ #v8Today .vision-shell{width:clamp(152px,46vw,207px)!important;height:clamp(152px,46vw,207px)!important;right:-10%!important;top:-33px!important;opacity:1!important}
+ #v8Today .vision-tide:after{background:linear-gradient(90deg,var(--panel),transparent 78%),linear-gradient(0deg,var(--panel),transparent 53%)!important;opacity:.72!important}
+ #v8Today .vista h2{font-size:clamp(31px,9.4vw,40px)!important;max-width:65%!important;margin:15px 0 12px!important}
+ #v8Today .vista #allocationHint,#v8Today .vista #v8SuggestedReason{font-size:13px;max-width:98%!important}
+ #v8Today .vista #allocationHint{margin-top:12px}
+ #v8Today .goalFoot>div{font-size:12px}
+ #v8Today .goalLine{padding-left:5px}
+ #v8Today .switchRow{gap:7px}
+ #v8Today .switchRow button{font-size:13px!important}
+ #v8Today .startRow{margin-top:20px}
+ #v8Today .switchRow button+button:before{display:block;margin-right:6px}
+ #v8Today .captureLine{gap:4px}
+ #v8Today .captureDesk{margin-top:14px}
+ #v8Today .deskCards button{gap:2px!important}
+ #v8Today .deskCards button strong{font-size:18px!important}
+ #v8Today .deskCards button>span{margin-bottom:3px}
+ #v8Today .deskPair:not(.trends){gap:14px}
+}
+@media(max-width:360px){
+ #v8Today .goalLine{gap:9px}
+ #v8Today #v8GoalBarFill{width:51px!important;font-size:14px!important}
+ #v8Today .goalTime strong{font-size:22px!important}
+ #v8Today .vision-shell{right:-15%!important}
+ #v8Today .vista .sessionCopy{padding-inline:12px!important}
+}
+}
+@layer vision {
+#main-content #tideControls{gap:16px!important;margin-bottom:16px!important}
+#tideControls .tideAppearance{padding:24px!important;min-height:185px!important}
+#tideControls #tideModes{padding:4px!important}
+#tideControls #tideModes button,#tideControls #tideIndex button{padding:0 14px!important;font-size:14px!important;line-height:1.35!important;font-weight:560!important}
+#tideControls #tideIndex button{min-height:48px!important}
+#tideControls .glassSample{right:-10%!important}
+#tideControls #tideModes button[aria-pressed=true]{color:white!important;background:var(--action)!important}
+#tideControls #tideIndex button:hover{background:var(--wash)!important}
+#tideIndex button svg{width:19px!important}
+.tideCommandLabel{padding:0 18px 10px!important}
+#main-content #tideControls #tideMode{margin:7px 0 19px!important}
+#main-content #lobdellCard .lobdell-controls{margin-top:0!important}
+#main-content #lobdellCard .lobdell-header{margin:0!important}
+#main-content #lobdellCard .lobdell-steps{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+#main-content #lobdellCard .lobdell-step{min-width:0!important;padding:12px 4px!important}
+#main-content #lobdellCard .step-label{font-size:12px!important;text-transform:none!important}
+#main-content #lobdellCard .step-time{font-size:13px!important}
+#main-content #lobdellCard[data-phase=paused] #lobdellTimerPhaseLabel{color:var(--warm)!important}
+@media(max-width:640px){
+ #tideControls .tideAppearance{padding:16px!important;min-height:154px!important}
+ #tideControls #tideModes button,#tideControls #tideIndex button{padding:0 11px!important;font-size:13px!important}
+ #tideControls #tideIndex{padding:3px 0!important}
+ #tideControls .glassSample{top:6%;right:-9%!important}
+ #tideControls #tideIndex button{min-height:42px!important}
+ #v8Today .vision-shell{top:-41px!important;right:-7%!important;width:41vw!important;height:41vw!important;max-width:170px;max-height:170px}
+ #v8Today .vista #allocationHint{margin-top:24px!important}
+ #v8Today .vista .sessionCopy{padding-top:26px!important}
+}
+}
+@layer vision {
+#main-content #v8SubNavWrap{position:relative!important;isolation:isolate;z-index:25}
+#arrangeSections{position:absolute;right:0;top:2px;color:var(--muted);border:1px solid var(--line);background:var(--panel);border-radius:50%;display:grid;place-items:center;width:42px;height:42px}
+#arrangeSections:hover,#arrangeSections[aria-expanded=true]{color:var(--blue);background:var(--wash)}
+#main-content #v8SubNavWrap:not(.arranging) #v8NavTools{display:none!important}
+#main-content #v8SubNavWrap.arranging #v8NavTools{position:absolute!important;top:48px!important;right:0!important;z-index:10!important;width:fit-content!important;padding:9px!important;border:1px solid var(--rim)!important;box-shadow:var(--float)!important;background:var(--panel)!important;border-radius:19px!important}
+#main-content #v8NavTools .v8nt-actions{opacity:1!important}
+#main-content #v8NavTools button{min-height:38px!important;min-width:38px!important}
+#main-content #methodPicker{margin:8px 0 2px!important;text-align:center}
+#methodPicker summary{color:var(--blue);font-size:14px;font-weight:560;cursor:pointer;border-radius:24px;background:var(--wash);display:list-item;width:fit-content;padding:8px 16px!important;margin:auto!important}
+#methodPicker summary::marker{font-size:11px}
+#main-content #methodPicker .card{margin:10px 0!important;padding:5px!important;background:none!important;border:none!important;box-shadow:none!important}
+#main-content #methodPicker .pomodoro-variants{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important}
+#main-content #methodPicker .pomodoro-variant{min-width:0!important;padding:12px 4px!important}
+#main-content #methodPicker .pomodoro-variant-time{font-size:12px!important}
+#main-content #methodPicker .pomodoro-variant-name{font-size:14px!important}
+#main-content #v8SubNav{max-width:calc(100% - 49px)!important}
+@media(max-width:760px){
+ #main-content #v8SubNavWrap #v8SubNav{flex-wrap:wrap!important;overflow:visible!important;max-width:calc(100% - 45px)!important;width:100%!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1px!important;border-radius:20px!important;padding:3px!important}
+ body[data-active-tab=today] #main-content #v8SubNavWrap,body[data-active-tab=more] #main-content #v8SubNavWrap{display:none!important}
+ #main-content #v8SubNavWrap #v8SubNav .v8-sub-item{width:100%!important;padding:5px 0!important;min-width:0!important;min-height:35px!important;font-size:12px!important;justify-content:center!important;letter-spacing:-.02em!important}
+ #main-content #v8SubNavWrap #arrangeSections{width:38px;height:38px;top:50%;transform:translateY(-50%)!important}
+ #main-content #v8SubNavWrap.arranging #v8NavTools{top:100%!important}
+ #main-content #methodPicker .pomodoro-variants{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #main-content #lobdellCard .lobdell-controls{display:flex!important;gap:5px!important}
+ #main-content #lobdellCard #lobdellControls button{padding:10px 5px!important}
+ #main-content .section.card-section.v8-show{margin-top:18px!important}
+}
+@media(min-width:761px) and (max-width:1010px){
+ #v8Today .vision-shell{width:218px!important;height:218px!important;right:-38px!important;top:-32px!important}
+ #v8Today .vista .sessionCopy{padding:28px 20px 20px!important}
+ #v8Today .vista #allocationHint{max-width:56%!important;font-size:13px}
+ #v8Today .vision-tide:after{background:linear-gradient(90deg,var(--panel),transparent 88%)!important}
+}
+}
+@layer vision {
+#main-content #settingsContent #tideGroups{background:none!important;border:0!important;padding:0!important;box-shadow:none!important;min-width:0}
+#main-content #tideGroups>.card{background:var(--material)!important;border:1px solid var(--line)!important;box-shadow:var(--lift)!important;border-radius:22px!important;margin:0 0 16px!important;padding:clamp(17px,2.2vw,29px)!important}
+#main-content #tideGroups .setting-hint{font-style:normal!important;font-size:14px!important;line-height:1.55!important}
+#main-content #tideGroups .setting-item{padding:12px 0!important;background:transparent!important}
+#main-content #tideGroups .setting-item:has(.goalDays){position:relative}
+#main-content #goalReadout{display:block;color:var(--blue)!important;font-size:15px;letter-spacing:-.015em;font-weight:580;margin-bottom:10px!important}
+.goalSwell{position:relative;width:68%;height:65px;background:var(--well);overflow:hidden;border-radius:10px;margin:10px auto!important}
+.goalSwell i{position:absolute;inset:0;display:block;background:linear-gradient(var(--blue),color-mix(in srgb,var(--blue) 58%,var(--panel)));border-radius:10px;transform-origin:bottom;transform:scaleY(var(--fill));transition:transform var(--spring)!important}
+.goalSwell.current{outline:1px solid var(--blue);outline-offset:2px}
+#tideControls .tideAppearance{background:radial-gradient(ellipse at 90% 45%,var(--wash),transparent 65%),var(--material)!important}
+#tideControls .glassSample{height:90%;top:3%}
+#tideIndex button[aria-current]{color:var(--blue)!important;background:var(--wash)!important;border-color:var(--rim)!important}
+@media(min-width:970px){
+ #main-content #settingsContent{display:grid!important;grid-template-columns:clamp(324px,30vw,385px) minmax(0,1fr);align-items:start;gap:22px}
+ #main-content #settingsContent #tideControls{position:sticky;top:92px;display:flex;flex-direction:column;max-height:calc(100dvh - 110px);overflow:auto;scrollbar-width:thin}
+ #tideControls .tideAppearance{flex:none;min-height:190px!important}
+ #tideControls .glassSample{height:76%;top:2%}
+ #tideControls #tideIndex{grid-template-columns:1fr;gap:4px!important}
+ #tideControls #tideIndex button{background:transparent;border-color:transparent;min-height:43px!important}
+ #tideControls #tideIndex button:hover{background:var(--well)!important}
+ #tideControls #tideIndex button[aria-current]{background:var(--wash)!important}
+ #tideControls #tideIndex button[aria-current]:after{content:"";width:7px;height:7px;border-radius:50%;background:var(--blue);margin-left:auto}
+ #tideControls #tideMode{font-size:26px!important}
+}
+@media(max-width:969px){
+ #main-content #tideControls{gap:12px!important}
+ #main-content #tideIndex{display:none!important}
+ .goalSwell{height:38px}
+}
+@media(max-width:640px){
+ #main-content #tideGroups .goalDays{grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:3px!important}
+ #main-content #tideGroups .goalDays input{min-width:0!important;font-size:13px!important;padding:0!important;appearance:textfield!important}
+ .goalDays input::-webkit-inner-spin-button{display:none}
+ #main-content #tideGroups .goalDays>div{min-width:0!important;font-size:10px!important}
+ #main-content #tideGroups .goalDays label{font-size:10px!important;letter-spacing:0!important}
+ #tideControls .glassSample{height:80%}
+}
+}
+@layer vision{
+#v8Today .vision-tide{transition:transform 380ms cubic-bezier(.16,.78,.28,1)!important}
+#v8Today .salute h1 svg{fill:var(--warm)!important;stroke:var(--warm)!important;width:24px!important}
+#v8Today .deskCards button:focus-visible{outline-offset:3px!important}
+#main-content .record-paper-front{fill:url(#seaFace);stroke:#edfffa;stroke-width:1.5}
+#main-content .record-paper-back{fill:url(#seaBack);stroke:#adc7db}
+#main-content .record-paper-shadow{fill:#659996;stroke:#70beb2}
+#main-content .record-paper-band{fill:url(#seaBand)}
+#main-content .record-paper-rings{stroke:#98c9c1}
+#main-content .record-paper-month{fill:#eefff9}
+#main-content .record-paper-day{fill:#153944;font-weight:580}
+#main-content :is(.record-paper-fold,.record-book-spine,.record-book-lines,.record-check-lines){stroke:#5d9697}
+#main-content :is(.record-check-ticks,.record-book-grade){stroke:#13484b}
+#main-content :is(.record-date-stack,.record-check-art,.record-grade-book){filter:drop-shadow(0 9px 10px #06182735);transform:rotate(-5deg);transition:transform var(--spring)!important}
+#main-content :is(.record-calendar,.record-attendance-onboard,.record-marks-start):hover :is(.record-date-stack,.record-check-art,.record-grade-book){transform:rotate(0deg) translateY(-3px)}
+#main-content .record-calendar-grid button{border-radius:12px!important;font-weight:520!important}
+#main-content .record-calendar-grid button:hover{outline:1px solid var(--blue)!important;background:var(--wash)!important;color:var(--ink)!important}
+#main-content .record-calendar-grid button[aria-current=date]{background:var(--action)!important;color:white!important}
+#main-content .record-calendar-weekday{font-size:12px!important;letter-spacing:.035em!important}
+#main-content :is(.record-attendance-onboard,.record-calendar,.record-marks-empty #marksEmptyState){background:radial-gradient(ellipse at 7% 0%,color-mix(in srgb,var(--blue) 12%,transparent),transparent 65%),var(--material)!important;border-radius:22px!important}
+#main-content .record-calendar-start h3,#main-content .record-attendance-onboard h3{font-size:clamp(19px,2.3vw,30px)!important;letter-spacing:-.04em!important}
+#main-content .record-calendar-start p,#main-content .record-attendance-onboard p{font-size:14px!important;line-height:1.52!important}
+@media(max-width:550px){
+ #main-content .record-calendar-start h3,#main-content .record-attendance-onboard h3{font-size:18px!important}
+ #main-content .record-calendar-start p,#main-content .record-attendance-onboard p{font-size:13px!important}
+ #main-content .record-calendar-weekday{font-size:10px!important}
+ #main-content .record-calendar-grid button{min-height:40px!important}
+}
+}
+@layer vision {
+#srsModal #srsModalBody:has(.srs-progress){min-height:415px!important}
+#srsModal #srsModalBody:has(.srs-progress):not(:has(.srs-rating)):after{display:block;content:"Reveal the answer to rate your recall";font-size:14px;color:var(--muted);text-align:center;line-height:1.6;margin-top:20px}
+#toastContainer .toast.keptUndo{width:fit-content!important;margin-left:auto!important;gap:0!important;padding:3px!important;border-radius:22px!important}
+#toastContainer .keptUndo :is(.toast-message,.toast-icon){display:none!important}
+#toastContainer .keptUndo button.toast-action{margin:0!important}
+@media(max-width:800px){
+ #toastContainer .toast.keptUndo{position:fixed!important;top:calc(9px + env(safe-area-inset-top))!important;left:10px!important;right:auto!important;box-shadow:none!important}
+ body:has(.keptUndo) #mast .brand{visibility:hidden!important}
+ #toastContainer:has(.keptUndo) .keptUndo~.keptUndo{left:114px!important}
+}
+@media(max-width:420px){
+ #toastContainer:has(.keptUndo~.keptUndo) .keptUndo .dismissNotice{display:none!important}
+ #toastContainer:has(.keptUndo) .keptUndo~.keptUndo{left:81px!important}
+}
+}
+@layer vision{
+#mast #liveFocus[hidden]{display:none!important}
+#mast #liveFocus{padding:0 13px!important;min-height:37px!important;color:var(--blue)!important;background:var(--wash)!important;font-size:13px!important;border-radius:25px!important;box-shadow:inset 0 0 0 1px var(--rim)!important}
+#mast #liveFocus.isPaused{color:var(--warm)!important;background:var(--well)!important}
+#mast #liveFocus strong{font-variant-numeric:tabular-nums}
+#mast #liveFocus svg{width:16px;height:16px}
+@media(max-width:1120px){
+ #mast:has(#liveFocus:not([hidden])) .brand span,#mast:has(#liveFocus:not([hidden])) .brand:after,#mast #liveFocus span{display:none!important}
+}
+@media(max-width:800px){
+ #mast:has(#liveFocus:not([hidden])) .brand{display:none!important}
+ #mast #liveFocus{gap:7px!important;padding:0 10px!important}
+ body:has(.keptUndo) #mast #liveFocus{visibility:hidden!important}
+}
+@media(prefers-reduced-motion:reduce){html body.v8-active #main-content *:not(#neverAnimate){transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+body.v8-active.reduce-motion #main-content *:not(#neverAnimate){transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+@layer vision{
+#focusOverlay.focus-overlay{background:radial-gradient(ellipse at 50% 28%,var(--wash),var(--paper) 68%)!important;color:var(--ink)!important;overflow:auto!important}
+#focusOverlay :is(.fmo-orb,.fmo-block-sep:has(+.fmo-block-time:empty)){display:none!important}
+#focusOverlay :is(.fmo-left-card,.fmo-next-card,.fmo-block-line){background:var(--material)!important;color:var(--ink)!important;border-color:var(--rim)!important}
+#focusOverlay :is(.fmo-task-name,.fmo-block-label,.fmo-side-stat-val,.fmo-next-card-title,.fmo-arc-pct,.fmo-timer,.fmo-phase-badge,.fmo-next-title){color:var(--ink)!important;-webkit-text-fill-color:currentColor!important}
+#focusOverlay :is(.fmo-block-time,.fmo-next-card-time,.fmo-arc-pct-label,.fmo-side-stat-key,.fmo-timer-label,.fmo-task-subject,.fmo-next-time){color:var(--muted)!important}
+#focusOverlay #fmBigTime{font:480 clamp(68px,13vw,172px)/1.2 InterPro,system-ui,sans-serif!important;letter-spacing:-.055em!important;font-variant-numeric:tabular-nums!important;text-shadow:none!important}
+#focusOverlay #fmBigTime.paused{color:var(--warm)!important}
+#focusOverlay #focusTimerDisplay{font-variant-numeric:tabular-nums;color:var(--blue)!important}
+#focusOverlay .fmo-block-line:has(#focusBlockTime:empty) :is(#focusTimerDisplay,.fmo-block-sep){display:none!important}
+#focusOverlay .focus-exit,#focusOverlay button.fmo-btn{border:1px solid var(--line)!important;color:var(--ink)!important;background:var(--well)!important}
+#focusOverlay .fmo-btn.fmo-btn-start,#focusOverlay .fmo-btn.fmo-btn-pause{background:var(--blue)!important;color:var(--paper)!important}
+#focusOverlay .fmo-btn svg,#focusOverlay .focus-exit svg{color:inherit!important}
+#focusOverlay .fmo-arc-fill{stroke:var(--blue)!important}
+#focusOverlay .fmo-task-name:after{content:none!important}
+}
+@layer vision {
+#main-content #settingFinder{padding:0!important;background:none!important;border:none!important;box-shadow:none!important;min-width:0}
+#settingFinder label{display:flex;align-items:center;gap:10px;background:var(--well);color:var(--muted);border:1px solid var(--line);border-radius:15px;padding:0 15px}
+#settingFinder label:focus-within{outline:2px solid var(--blue)}
+#settingFinder svg{width:18px;flex:none}
+#main-content #settingFinder input{padding:0!important;min-width:0!important;width:100%!important;height:45px!important;background:none!important;box-shadow:none!important;border:0!important;outline:0!important;font:inherit!important;color:var(--ink)!important}
+#settingFinder small:not(:empty){display:block;color:var(--ink);padding:10px 4px}
+#main-content #tideGroups .modeSource,#main-content #tideGroups .filteredGroup,#main-content #tideControls.finding #tideIndex{display:none!important}
+#main-content #tideGroups .setting-item.foundSetting{border-inline-start:3px solid var(--blue)!important;padding-inline-start:13px!important}
+@media(min-width:641px) and (max-width:969px){#main-content #tideControls .tideAppearance{grid-row:span 2}}
+}
+@layer vision {
+#main-content #settingFinder label{padding-inline:14px!important}
+}
+@layer vision{
+#main-content :is(#tideGroups,#logsContent,.journal-history-column)>.card.foldGroup.foldClosed{padding:0 18px!important;background:var(--panel)!important;box-shadow:none!important;margin-bottom:8px!important}
+#main-content :is(#tideGroups,#logsContent,.journal-history-column)>.card.foldClosed>:not(h3){display:none!important}
+#main-content .foldClosed>h3{margin:0!important;padding:0!important}
+#main-content .foldGroup>h3>button{display:flex!important;justify-content:space-between!important;align-items:center!important;width:100%!important;padding:0!important;min-height:57px!important;font-size:16px!important;letter-spacing:-.02em!important;color:var(--ink)!important;font-weight:570!important;background:transparent!important;border:none!important;box-shadow:none!important}
+#main-content .foldGroup>h3>button svg{width:20px!important;color:var(--blue)!important;transition:rotate .2s ease}
+#main-content .foldGroup>h3>button[aria-expanded=true] svg{rotate:45deg}
+#main-content .foldGroup>h3>button:hover{color:var(--blue)!important}
+}
+@layer vision{
+#mast button.brand i{border-radius:12px!important;background:linear-gradient(140deg,#cbfff1,#77d2bd 60%,#66a7ba)!important}
+#main-content #v8SubNavWrap #v8SubNav{background:none!important;border:0!important;padding:0!important;gap:4px!important;box-shadow:none!important}
+#main-content #v8SubNavWrap #v8SubNav button{display:flex!important;align-items:center!important;gap:8px!important;font-weight:560!important;color:var(--muted)!important;border:0!important;border-radius:12px!important}
+#main-content #v8SubNavWrap #v8SubNav button.active{background:var(--wash)!important;color:var(--blue)!important;box-shadow:none!important}
+#main-content #v8SubNavWrap #v8SubNav button:hover{background:var(--well)!important;color:var(--ink)!important}
+#main-content #v8SubNav svg{width:17px!important;height:17px!important;flex:none}
+@media(min-width:1040px){
+ #mast #v8Nav button{font-size:15px!important;min-height:44px!important;gap:9px!important}
+ #mast #v8Nav button.active{border-radius:13px!important;box-shadow:none!important}
+ #mast #v8Nav svg{height:20px!important;width:20px!important}
+ #mast button.brand{font-size:19px!important}
+ #main-content #v8SubNavWrap #v8SubNav button{min-height:44px!important;font-size:15px!important;padding:10px 16px!important}
+}
+@media(max-width:910px){#main-content #v8SubNavWrap #v8SubNav svg{display:none!important}}
+@media(max-width:760px){
+ #main-content #v8SubNavWrap #v8SubNav button{min-height:38px!important;font-size:13px!important;gap:0!important}
+ #main-content #v8SubNavWrap #v8SubNav{gap:2px!important}
+}
+#v8Today .deskCards{background:var(--material)!important;box-shadow:var(--lift)!important;border:1px solid var(--line);border-radius:22px;gap:0!important}
+#v8Today .deskCards button:is(#v8CardNext,#v8CardTodos,#v8CardReview){background:none!important;box-shadow:none!important;border:none!important;border-radius:20px!important}
+#v8Today .deskCards button:before{display:none!important}
+#v8Today .deskCards button:is(#v8CardNext,#v8CardTodos,#v8CardReview):hover{background:var(--well)!important}
+#v8Today .deskCards button>span i:first-child{background:none!important;width:auto!important;height:24px!important}
+#v8Today .deskCards button:is(#v8CardNext,#v8CardTodos):after{display:block!important;content:"";position:absolute;right:0;top:18%;height:64%;width:1px;background:var(--line)}
+#v8Today .deskCards button>span{color:var(--muted)!important;font-size:14px!important}
+#v8Today .salute h1{font-weight:520!important}
+#v8Today .captureDesk{background:var(--panel)!important;border-radius:18px!important}
+#v8Today .goalPanel .goalTime strong{font-size:clamp(28px,2.9vw,44px)!important;font-weight:545!important}
+#v8Today .goalPanel .goalFoot svg{color:var(--blue)!important}
+#v8Today .goalPanel .goalFoot>div:first-child svg{color:var(--warm)!important}
+@media(max-width:760px){
+ #v8Today .deskCards button:is(#v8CardNext,#v8CardTodos):after{height:1px;width:90%;right:5%;top:auto;bottom:0}
+}
+#main-content #lobdellCard{background:var(--material)!important;border-radius:26px!important;padding:0!important}
+#main-content #lobdellCard .phasePanel{display:flex;flex-direction:column;align-items:stretch;gap:20px;min-width:0}
+#main-content #lobdellCard .phasePanel .lobdell-header{padding:0!important;border:none!important}
+#main-content #lobdellCard .phasePanel .lobdell-info{display:block!important;text-align:left!important}
+#main-content #lobdellCard .phasePanel #lobdellStatus{padding:0!important;font-size:clamp(28px,2.6vw,38px)!important;font-weight:540!important;line-height:1.2!important;letter-spacing:-.05em!important;text-transform:none!important;color:var(--ink)!important;background:none!important;border:0!important}
+#main-content #lobdellCard .phasePanel #lobdellStepLabel{font-size:15px!important;margin-top:5px!important}
+#main-content #lobdellCard #methodPicker{margin:0!important}
+#main-content #lobdellCard #methodPicker summary{font-size:15px!important;margin:0!important}
+#main-content #lobdellCard .phasePanel .focus-subject-field{display:flex!important;justify-content:space-between!important;gap:8px!important}
+#main-content #lobdellCard .phasePanel #lobdellSubject{min-width:0!important;max-width:62%!important;font-size:15px!important;padding-inline:15px!important;background:var(--well)!important;border-radius:12px!important}
+#main-content #lobdellCard .phasePanel .lobdell-steps{gap:3px!important;margin:0!important}
+#main-content #lobdellCard .phasePanel .lobdell-step{border:0!important;border-top:3px solid var(--line)!important;border-radius:0!important;background:none!important;box-shadow:none!important;text-align:left!important;padding:12px 3px!important}
+#main-content #lobdellCard .phasePanel :is(.lobdell-step.active,#step1:first-child:not(:has(~ .active))){border-color:var(--blue)!important}
+#main-content #lobdellCard .phasePanel .step-icon{display:none!important}
+#main-content #lobdellCard .phasePanel .step-label{font-size:14px!important;font-weight:510!important;color:var(--muted)!important}
+#main-content #lobdellCard .phasePanel .step-time{font-size:21px!important;color:var(--ink)!important;font-weight:560!important;letter-spacing:-.03em!important}
+#main-content #lobdellCard #lobdellControls button#lobdellStartBtn{width:100%!important;font-size:17px!important;height:52px!important;font-weight:630!important}
+#main-content #lobdellCard #lobdellContentInner{display:grid!important;grid-template-columns:1.12fr 1fr;gap:0!important;align-items:stretch!important}
+#main-content #lobdellCard #lobdellContentInner>div{grid-column:1/-1;min-width:0}
+#main-content #lobdellCard #lobdellContentInner .lobdell-timer-display{display:grid!important;position:relative!important;place-items:center;overflow:hidden;isolation:isolate;align-self:stretch!important;grid-column:1;grid-row:1;width:100%!important;margin:0!important;background:radial-gradient(ellipse at 42% 42%,color-mix(in srgb,var(--blue) 16%,transparent),transparent 65%),var(--panel)!important}
+#main-content #lobdellCard .dialSwell{position:absolute;inset:0;z-index:-1;pointer-events:none;color:var(--blue);opacity:.8;mask-image:linear-gradient(0deg,transparent,#000 42%,#000)}
+.dialSwell svg{width:100%!important;height:100%!important}
+#main-content #lobdellCard .lobdell-progress-bar{position:absolute;bottom:0;left:0;right:0;width:100%!important;margin:0!important;border-radius:0!important;height:3px!important}
+#main-content #lobdellCard #lobdellContentInner>.phasePanel{grid-column:2;grid-row:1;justify-content:center;padding:clamp(24px,3.2vw,50px)!important}
+#main-content #lobdellCard #lobdellContentInner>.timer-tools{border-top:1px solid var(--line);padding:20px!important;flex-wrap:wrap;gap:10px!important}
+#main-content #lobdellCard #lobdellContentInner>.timer-tools button{border:0!important;border-radius:12px!important;padding:10px 16px!important;background:var(--well)!important;color:var(--ink)!important;font-size:14px!important}
+#main-content #lobdellCard #lobdellContentInner>div:last-child{margin:0!important;padding:20px!important}
+#main-content #lobdellCard .circular-timer-wrapper:before{background:repeating-conic-gradient(var(--muted) 0deg .6deg,transparent .6deg 6deg),var(--void)!important}
+#main-content #lobdellCard .circular-timer-wrapper:after{background:radial-gradient(ellipse at 40% -5%,var(--wash),var(--panel) 73%)!important}
+@media(min-width:801px){
+ #main-content #lobdellCard #lobdellContentInner .circular-timer-wrapper{height:clamp(300px,28vw,366px)!important;width:clamp(300px,28vw,366px)!important;box-shadow:0 29px 54px #06122044,inset 0 2px 3px #effffeaa!important}
+ #main-content #lobdellCard #lobdellTimerCircular{font-size:clamp(64px,5.7vw,81px)!important;font-weight:470!important}
+ #main-content #lobdellCard .timer-center-text{width:auto!important}
+ #main-content #lobdellCard .circular-timer-wrapper:after{inset:31px!important}
+ #main-content #lobdellCard #methodPicker .pomodoro-variants{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:800px){
+ #main-content #lobdellCard #lobdellContentInner{display:flex!important;flex-direction:column!important}
+ #main-content #lobdellCard #lobdellContentInner .lobdell-timer-display{padding:8px 0!important;order:-1!important}
+ #main-content #lobdellCard .phasePanel{padding:16px!important;gap:10px!important}
+ #main-content #lobdellCard .phasePanel .lobdell-header{display:none!important}
+ #main-content #lobdellCard .phasePanel #lobdellControls{order:-1!important}
+ #main-content #lobdellCard .phasePanel .step-time{font-size:16px!important}
+ #main-content #lobdellCard .phasePanel #methodPicker summary{margin:auto!important;font-size:14px!important}
+ #main-content #lobdellCard .phasePanel #lobdellSubject{height:39px!important}
+ #main-content #lobdellCard .phasePanel .lobdell-step{padding:7px 0!important}
+}
+}
+@layer vision{
+#main-content #lobdellSection .section-header-actions:has(#enterFocus){display:flex!important;align-items:center;min-width:0;width:auto!important;margin-left:auto}
+#main-content #lobdellSection .section-header-collapsible{display:flex!important;flex-wrap:nowrap!important;justify-content:space-between!important}
+#main-content #lobdellSection #enterFocus{display:flex!important;align-items:center;gap:8px;min-height:44px!important;padding:0 18px!important;white-space:nowrap;font-size:15px!important;background:var(--wash)!important;color:var(--blue)!important;border:1px solid var(--rim)!important}
+#main-content #enterFocus svg{width:16px!important;height:16px!important}
+#main-content #weekComparison{display:block;margin:-4px 0 14px!important;font-size:14px;color:var(--muted)}
+#mast #utilities .hn-injected[aria-label="Apps"]{order:1!important}
+#mast #utilities .hn-injected:not([aria-label="Apps"]){order:2!important}
+#mast #utilities .tpush-navbell{order:5!important}
+#mast #utilities .tsync-navdot{order:6!important}
+@media(max-width:800px){
+ body #mast:has(#liveFocus:not([hidden])) button.brand{display:flex!important;min-width:30px!important;margin-right:0!important}
+ body #mast:has(#liveFocus:not([hidden])) .mast-inner{gap:8px!important;justify-content:flex-start!important}
+ body #mast:has(#liveFocus:not([hidden])) #utilities{margin-left:auto!important}
+ #main-content #lobdellSection #enterFocus{font-size:13px!important;padding-inline:12px!important;gap:6px}
+ #main-content #lobdellSection .section-header-left{flex:1!important;min-width:0!important}
+ #main-content #lobdellSection .section-subtitle{font-size:13px!important;line-height:1.45!important}
+ #v8Today .goalPanel#v8StatGoalChip{padding:12px 17px!important}
+ #v8Today .salute{padding-block:16px!important}
+ #v8Today .glance{margin-block:12px 8px!important}
+ #v8Today .captureDesk{margin-top:12px!important}
+}
+@media(max-width:370px){
+ body #mast:has(#liveFocus:not([hidden])) #utilities button{max-width:30px!important}
+ body #mast:has(#liveFocus:not([hidden])) #liveFocus{min-height:34px!important;padding-inline:8px!important}
+ #main-content #lobdellSection #enterFocus{font-size:12px!important;padding-inline:8px!important}
+ #main-content #lobdellSection #enterFocus svg{display:none!important}
+}
+}
+
+@layer vision {
+@media(max-width:760px){
+ body #main-content #v8SubNavWrap #v8SubNav.v8-sub-nav{
+  background:var(--material)!important;border:1px solid var(--line)!important;
+  box-shadow:var(--lift)!important;border-radius:17px!important;padding:4px!important;
+ }
+ body #main-content #v8SubNavWrap #v8SubNav.v8-sub-nav button.v8-sub-item{gap:5px!important;font-weight:560!important}
+ body #main-content #v8SubNavWrap #v8SubNav.v8-sub-nav button.active{box-shadow:inset 0 0 0 1px var(--rim)!important;font-weight:690!important}
+}
+@media(min-width:381px) and (max-width:760px){
+ body #main-content #v8SubNavWrap #v8SubNav.v8-sub-nav button.v8-sub-item svg{display:block!important;width:15px!important;height:15px!important}
+}
+}
+
+@layer vision {
+body #mast #v8Nav button[data-tab].active{background:linear-gradient(155deg,color-mix(in srgb,var(--blue) 11%,var(--wash)),var(--wash))!important;color:var(--blue)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 30%,transparent),0 3px 12px #07172613!important}
+body #mast #v8Nav button.active .v8-nav-icon svg{fill:color-mix(in srgb,var(--blue) 20%,transparent)!important}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduce-motion,.reduced-motion) #mast #v8Nav button.active .v8-nav-icon{animation:navLand .42s cubic-bezier(.18,.82,.25,1)}
+}
+@keyframes navLand{0%{transform:translateY(2px) scale(.88)}55%{transform:translateY(-2px) scale(1.12)}100%{transform:none}}
+#v8Today #v8StatGoalChip{background:radial-gradient(ellipse at 15% 45%,color-mix(in srgb,var(--blue) 9%,transparent),transparent 62%),var(--material)!important}
+#v8Today #v8StatGoalChip #v8GoalBarFill:after{content:"";position:absolute;inset:-5px;border-radius:50%;background:repeating-conic-gradient(var(--blue) 0deg 1deg,transparent 1deg 9deg);mask:radial-gradient(closest-side,transparent 94%,black 95%);opacity:.7;pointer-events:none}
+@media(max-width:660px){
+ body #main-content #v8Today .glance{margin:14px 0 10px!important}
+ body #v8Today .deskCards button:is(#v8CardNext,#v8CardTodos,#v8CardReview){padding:13px 15px!important;display:grid!important;grid-template-columns:minmax(110px,42%) minmax(0,1fr);align-items:center;column-gap:8px;row-gap:3px;min-height:70px!important}
+ body #v8Today .deskCards button>span{grid-row:1/3;display:flex!important;gap:5px!important;flex-wrap:wrap;margin:0!important;font-size:13px!important}
+ body #v8Today .deskCards button>span i:last-child{display:none!important}
+ body #v8Today .deskCards button :is(strong,small){grid-column:2;min-width:0;overflow-wrap:anywhere;margin:0!important}
+ body #v8Today .deskCards button strong{font-size:15px!important}
+}
+}

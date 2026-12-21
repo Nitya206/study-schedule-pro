@@ -1,0 +1,29 @@
+<div class="salute"><h1><span id="v8Greeting"></span><i data-symbol="sun"></i></h1><div><i data-symbol="calendar-days"></i><span id="deskDate"></span><span id="deskClock"></span></div></div>
+<div class="deskPair">
+ <article class="vista">LANDSCAPE
+ <div class="sessionCopy">
+ <div class="kicker"><span class="beacon"></span><span id="focusLabel">Focus session</span></div>
+ <h2 id="v8SuggestedSubject"></h2><div id="v8SuggestedReason"></div>
+ <div id="allocationHint"></div>
+ <div class="startRow"><button class="mainStart" onclick="v8StartNow()"><i data-symbol="play"></i><span id="startLabel">Start session</span></button>
+ <button class="quickStart" onclick="v8Quick25()"><i data-symbol="zap"></i>Quick 25</button></div>
+ <div class="switchRow"><button onclick="v8PickDifferent()"><i data-symbol="plus" id="subjectIcon"></i><span id="chooseLabel">Add subjects</span></button><button onclick="v8FreeFlow()" id="freeOption">Free study</button></div>
+ </div></article>
+ <article class="goalPanel" id="v8StatGoalChip"><div class="panelTitle"><h2>Daily goal</h2><button aria-label="Edit daily goal" title="Edit daily goal" onclick="editDeskGoal()"><i data-symbol="pencil-line"></i></button></div>
+ <div class="goalLine"><div id="v8GoalBarFill"></div><div><div class="goalTime"><strong id="v8StatStudied"></strong><span id="v8StatGoalSub"></span></div><span id="dayRemainder">Studied today</span></div></div>
+ <div class="goalFoot"><div><i data-symbol="flame"></i><strong id="v8StatStreak"></strong><span>day streak</span></div><div><i data-symbol="timer"></i><strong id="v8StatSessions"></strong><span>sessions</span></div></div></article>
+</div>
+<div class="captureDesk"><div class="captureLine"><i data-symbol="zap"></i><label for="v8CaptureInput">Quick capture</label><input id="v8CaptureInput" placeholder="Add a task, log time or create a flashcard…" aria-describedby="v8CapturePreview" autocomplete="off"><kbd>/</kbd><button aria-label="Capture examples" title="Capture examples" onclick="byId('captureTips').hidden=!byId('captureTips').hidden"><i data-symbol="circle-help"></i></button><button id="v8CaptureGo" onclick="runDeskCapture()">Run <i data-symbol="arrow-right"></i></button></div>
+<div id="captureTips" hidden></div><div id="v8CapturePreview" role="status"></div></div>
+<div class="glance"><h2>At a glance</h2><button onclick="jump('schedule')">View schedule <i data-symbol="arrow-right"></i></button></div>
+<div class="deskCards">
+<button onclick="jump('schedule')" id="v8CardNext"><span><i data-symbol="calendar-days"></i>Up next<i data-symbol="chevron-right"></i></span><strong id="v8NextTitle"></strong><small id="v8NextSub"></small></button>
+<button onclick="openDeskTasks()" id="v8CardTodos"><span><i data-symbol="circle-check"></i>Open tasks<b id="v8TodosPill"></b><i data-symbol="chevron-right"></i></span><strong id="v8TodosBody"></strong><small id="v8TodosSub"></small></button>
+<button onclick="v8OpenReviews()" id="v8CardReview"><span><i data-symbol="layers"></i>Review queue<b id="v8ReviewPill"></b><i data-symbol="chevron-right"></i></span><strong id="v8ReviewBody"></strong><small id="v8ReviewSub"></small></button>
+</div>
+<div class="deskPair trends">
+<article><div class="panelTitle"><h2>Last 7 days</h2><button onclick="jump('analytics')">Analytics <i data-symbol="arrow-up-right"></i></button></div><div id="v8HeatmapDays"></div></article>
+<article><div class="panelTitle"><h2>Weekly subject balance</h2><button onclick="openSubjects()" aria-label="Manage subjects"><i data-symbol="settings-2"></i></button></div><div id="v8SubjRows"></div></article>
+</div>
+<dialog id="pickSubject" aria-labelledby="pickTitle"><div class="panelTitle"><h2 id="pickTitle">Choose a subject</h2><button onclick="byId('pickSubject').close()" aria-label="Close"><i data-symbol="x"></i></button></div><div id="subjectOptions"></div></dialog>
+</div>

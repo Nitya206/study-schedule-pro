@@ -1,0 +1,8 @@
+PASS weird input and rapid repeated capture 
+PASS 1000 tasks render and persist 295 ms insertion and first render
+PASS tiny phone all sections fit 
+PASS rapid navigation and back back URL about:blank
+PASS offline task mutation works in loaded page 
+PASS slow local-network startup and navigation 876 ms startup with 250ms artificial latency per local request
+PASS no runtime errors 
+END 0 []

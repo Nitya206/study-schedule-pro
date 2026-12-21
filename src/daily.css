@@ -1,0 +1,582 @@
+@layer vision {
+/* A calibrated day, from midnight to the following midnight. */
+#main-content #scheduleContent .schedule-nav-card{padding:7px!important;background:transparent!important;box-shadow:none!important;}
+#main-content #scheduleContent .day-btn{position:relative!important;background:transparent!important;border:0!important;border-radius:8px!important;box-shadow:none!important;min-height:58px!important}
+#main-content #scheduleContent .day-btn.active{background:var(--wash)!important;color:var(--blue)!important;box-shadow:inset 0 -3px var(--blue)!important}
+#main-content #scheduleContent .day-btn.today .day-btn-label:before{content:"";display:inline-block;width:5px;height:5px;margin:0 5px 2px 0;border-radius:50%;background:var(--blue)}
+#main-content #scheduleContent .day-header{align-items:center!important;margin-bottom:16px!important}
+#main-content #scheduleContent #dayTitle{font-weight:590!important;font-size:clamp(22px,3vw,32px)!important;letter-spacing:-.045em!important}
+#main-content #scheduleContent #daySubtitle{display:none!important}
+#main-content #scheduleContent .day-header-buttons button[onclick="openEditScheduleModal()"]{background:var(--action)!important;color:white!important;font-weight:650!important}
+#main-content #scheduleContent>.schedule-meta-card{padding:20px!important}
+.day-instrument{--class-tone:var(--blue);--study-tone:#7fb2e4;--break-tone:var(--warm);--other-tone:#ad9ac6;border:1px solid var(--line);border-radius:11px;padding:14px 20px 11px;background:linear-gradient(110deg,var(--well),var(--panel));}
+:root[data-mode=light] .day-instrument{--study-tone:#356b9e;--other-tone:#77549d}
+.daily-instrument-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px;color:var(--ink);font-size:14px}
+.daily-axis-summary{font-family:var(--instrument);font-size:12px;color:var(--muted)}
+.daily-axis-grid{position:relative;margin:10px 9px 0;padding-top:17px}
+.daily-tick-labels{position:absolute;inset:0 0 auto;font:10px/1.4 var(--instrument);color:var(--muted)}
+.daily-tick-labels span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.daily-tick-labels .first{transform:none}
+.daily-tick-labels .last{transform:translateX(-100%)}
+.daily-plot{position:relative;border:1px solid var(--line);border-inline:none;border-top-color:var(--rim)}
+.daily-plot>i{pointer-events:none;position:absolute;top:0;bottom:0;border-left:1px solid var(--line);opacity:.45}
+.daily-plot>i.major{border-left:1px solid var(--muted);opacity:.56}
+.daily-track{position:relative;border-bottom:1px solid var(--line);min-height:18px}
+.daily-track:last-child{border-bottom:0}
+.daily-class{background:var(--class-tone)}
+.daily-study{background:var(--study-tone)}
+.daily-break{background:var(--break-tone)}
+.daily-other{background:var(--other-tone)}
+.daily-interval{position:absolute;height:8px;border-radius:2px;min-width:2px;box-shadow:0 1px 3px #0002}
+.daily-interval.point{width:5px!important;height:5px;transform:rotate(45deg);border-radius:0;margin-left:-2px}
+.daily-now{position:absolute;top:17px;bottom:0;width:1px;pointer-events:none;background:var(--blue);box-shadow:0 0 7px var(--blue)}
+.daily-now:before{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:var(--blue);top:-3px;left:-2.5px}
+.daily-axis-legend{margin-top:11px;display:flex;flex-wrap:wrap;gap:8px 20px;font:11px/1.3 var(--instrument);color:var(--muted)}
+.daily-axis-legend span{display:flex;align-items:center;gap:5px}
+.daily-axis-legend i{width:9px;height:5px;border-radius:1px}
+#main-content #scheduleContent #dayStats{display:flex!important;background:none!important;border:0!important;border-radius:0!important;padding:10px 0 0!important;margin:0!important;gap:0!important;justify-content:stretch!important}
+#main-content #scheduleContent #dayStats .day-stat{flex:1;display:flex!important;flex-direction:row!important;justify-content:center!important;align-items:baseline!important;gap:6px!important;border-right:1px solid var(--line)!important}
+#main-content #scheduleContent #dayStats .day-stat:nth-child(2),#main-content #scheduleContent #dayStats .day-stat-icon{display:none!important}
+#main-content #scheduleContent #dayStats .day-stat:last-child{border-right:0!important}
+#main-content #scheduleContent #dayStats .day-stat-value{font-family:var(--instrument)!important;font-weight:550!important;font-size:20px!important}
+#main-content #scheduleContent .schedule-timeline-card{padding:12px 17px!important}
+#main-content #scheduleContent .schedule-slot{border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:13px 7px!important;box-shadow:none!important;background:none!important;gap:12px!important;opacity:1!important}
+#main-content #scheduleContent .schedule-slot:last-child{border-bottom:0!important}
+#main-content #scheduleContent .slot-time{font-family:var(--instrument)!important;font-variant-numeric:tabular-nums;color:var(--muted)!important;border-right:1px solid var(--line)!important;text-align:left!important}
+#main-content #scheduleContent .schedule-slot.current{background:var(--wash)!important;border-left:3px solid var(--blue)!important}
+#main-content #scheduleContent .schedule-empty{padding:10px!important;text-align:center!important}
+#main-content #scheduleContent .schedule-empty strong{font-size:19px!important;font-weight:560!important}
+
+/* A completion reading that updates with the application’s canonical tasks. */
+#main-content #todosContent .task-instrument{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(150px,1.2fr);align-items:center;gap:20px;padding:14px 22px;margin-bottom:12px;background:linear-gradient(115deg,var(--wash),var(--panel) 56%);border:1px solid var(--rim);border-radius:14px;box-shadow:var(--lift)}
+.task-meter{width:66px;height:66px;border-radius:50%;position:relative;background:conic-gradient(var(--blue) var(--task-pct,0%),var(--line) 0);display:grid;place-items:center;outline:1px dashed var(--rim);outline-offset:4px;color:var(--ink)}
+.task-meter span{display:grid;place-items:center;width:57px;height:57px;border-radius:50%;background:var(--panel);font:600 15px var(--instrument)}
+.task-reading{display:flex;flex-direction:column;gap:3px;min-width:0}
+.task-reading-label{font:12px var(--instrument);color:var(--muted)}
+.task-reading .task-done-count{font-size:clamp(23px,2.8vw,32px);line-height:1.12;letter-spacing:-.05em;color:var(--ink);font-weight:560}
+.task-reading-detail{font-size:12px;color:var(--muted)}
+.task-scale{min-width:0;color:var(--muted);font:11px var(--instrument)}
+.task-scale-track{height:13px;background:repeating-linear-gradient(90deg,var(--line) 0,var(--line) calc(5% - 2px),transparent calc(5% - 2px),transparent 5%);position:relative}
+.task-scale-track i{position:absolute;inset:0 auto 0 0;width:var(--task-pct,0%);background:var(--blue);mask-image:repeating-linear-gradient(90deg,#000 0,#000 calc(5cqw - 2px),transparent calc(5cqw - 2px),transparent 5cqw)}
+.task-scale{container-type:inline-size}
+.task-scale>div:last-child{display:flex;justify-content:space-between;margin-top:7px}
+#main-content #todosContent>.card:has(.add-todo-form){padding:13px 16px!important;margin-bottom:8px!important}
+#main-content #todosContent .add-todo-form{gap:6px!important;display:flex!important;flex-direction:column!important}
+#main-content #todosContent #todoInput{min-height:44px!important;font-size:16px!important}
+#main-content #todosContent .todo-form-row{gap:6px!important}
+#main-content #todosContent #taskDetails summary{font-size:12px!important;padding:5px 0!important}
+#main-content #todosContent .todo-search-container{margin:0 0 8px!important}
+#main-content #todosContent #todoSearchInput{font-size:14px!important;min-height:38px!important}
+#main-content #todosContent>.card:has(#todoList){padding:12px 16px!important}
+#main-content #todosContent :is(#todoKinds,#todoFilters,#smartFilterBar,#subjectQuickSwitch,#tagFilters){margin:0 0 6px!important;gap:5px!important}
+#main-content #todosContent #subjectQuickSwitch:empty,#main-content #todosContent #tagFilters:empty{display:none!important}
+#main-content #todosContent #todoFilters .filter-btn{font-size:12px!important;min-height:32px!important;padding:5px 10px!important}
+#main-content #todosContent #smartFilterBar .smart-filter-chip{font-size:12px!important;padding:5px 9px!important;min-height:30px!important}
+#main-content #todosContent #todoList .todo-item{box-shadow:none!important;background:var(--panel)!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:12px 6px!important;margin-bottom:0!important;opacity:1!important;gap:8px!important}
+#main-content #todosContent #todoList .todo-item:last-child{border-bottom:0!important}
+#main-content #todosContent .todo-item.completed{background:color-mix(in srgb,var(--wash) 25%,var(--panel))!important}
+#main-content #todosContent .todo-mark.tick.on{background:var(--action)!important;color:#fff!important;border-color:var(--action)!important}
+#main-content #todosContent .todo-text{font-size:15px!important;line-height:1.3!important;overflow-wrap:anywhere}
+#main-content #todosContent .todo-meta{gap:5px!important}
+#main-content #todosContent .empty-state{padding:20px 8px!important;min-height:80px!important}
+#main-content #todosContent .empty-state-icon{display:none!important}
+#main-content #todosContent #todoList .empty-state-text{font-size:15px!important}
+@media(max-width:880px){
+#main-content #scheduleContent>.schedule-meta-card{padding:12px!important}
+#main-content #scheduleContent .day-btn{min-height:42px!important}
+#main-content #scheduleContent .day-btn.today .day-btn-label:before{display:none}
+#main-content #scheduleContent .day-header{margin-bottom:10px!important}
+#main-content #scheduleContent .day-header-buttons{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#main-content #scheduleContent .day-header-buttons button{min-height:34px!important;font-size:11px!important}
+#main-content #scheduleContent .day-instrument{padding:11px 12px 9px}
+#main-content #scheduleContent #dayStats .day-stat{gap:4px!important}
+#main-content #scheduleContent #dayStats .day-stat-value{font-size:15px!important}
+#main-content #scheduleContent #dayStats .day-stat-label{font-size:10px!important}
+#main-content #scheduleContent .schedule-timeline-card{padding:8px 10px!important}
+#main-content #scheduleContent .schedule-slot{gap:5px!important}
+#main-content #scheduleContent .slot-time{border-right:0!important}
+#main-content #todosContent .task-instrument{padding:11px 13px;grid-template-columns:57px minmax(0,1fr);gap:4px 14px}
+.task-meter{width:52px;height:52px}
+.task-meter span{width:45px;height:45px;font-size:13px}
+.task-reading .task-done-count{font-size:23px}
+.task-scale{display:none}
+#main-content #todosContent>.card:has(.add-todo-form),#main-content #todosContent>.card:has(#todoList){padding:10px!important}
+#main-content #todosContent #todoFilters,#main-content #todosContent #smartFilterBar,#main-content #todosContent #subjectQuickSwitch{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;padding:2px 0 5px!important;scrollbar-width:thin;scrollbar-color:var(--rim) transparent}
+#main-content #todosContent :is(#todoFilters,#smartFilterBar,#subjectQuickSwitch)>*{flex:none!important;white-space:nowrap!important;margin-left:0!important}
+#main-content #todosContent #todoList .todo-item{padding:9px 3px!important}
+}
+}
+@layer vision {
+#main-content #scheduleContent .day-btn.active *{color:var(--blue)!important}
+#main-content #scheduleContent .day-instrument{padding:14px 20px 12px!important;border-radius:18px!important}
+#main-content #todosContent .task-instrument{padding:14px 22px!important;margin-bottom:10px!important;border-radius:18px!important}
+#main-content #todosContent .task-advanced{border-top:1px solid var(--line);padding:0!important;margin:4px 0 8px!important}
+#main-content #todosContent .task-advanced summary{font-size:12px!important;color:var(--muted)!important;cursor:pointer;padding:8px 0!important}
+#main-content #todosContent #todoKinds{overflow-x:auto!important;max-width:100%!important}
+#main-content #todosContent #smartFilterBar .smart-filter-chip{background:var(--well)!important;color:var(--ink)!important;border-color:var(--line)!important}
+#main-content #todosContent #smartFilterBar .smart-filter-chip.active{background:var(--wash)!important;color:var(--blue)!important;border-color:var(--blue)!important}
+#main-content #todosContent .todo-form-row{display:flex!important;flex-flow:row wrap!important}
+#main-content #todosContent .add-todo-form>.todo-form-row{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important;align-items:stretch!important}
+#main-content #todosContent .add-todo-form>.todo-form-row>select{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;min-height:40px!important}
+#main-content #todosContent .add-todo-form>.todo-form-row>.task-add{margin:0!important;min-width:76px!important;padding:6px 12px!important}
+@media(max-width:880px){
+#main-content #scheduleContent .day-instrument{padding:10px 12px 9px!important}
+#main-content #todosContent .task-instrument{padding:10px 13px!important;margin-bottom:8px!important}
+#main-content #todosContent .add-todo-form>.todo-form-row{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) auto!important}
+#main-content #todosContent .add-todo-form>.todo-form-row select{font-size:13px!important;padding:5px 8px!important}
+#main-content #todosContent .add-todo-form>.todo-form-row .task-add{font-size:12px!important}
+#main-content #todosContent .todo-search-container{margin-bottom:7px!important}
+}
+}
+@layer vision {
+#main-content #todosContent .todo-item.priority-high{border-left:3px solid var(--warm)!important}
+#main-content #todosContent .todo-item.running{border-left:3px solid var(--blue)!important}
+#main-content #todosContent #todoFilters .filter-btn{font-size:12px!important}
+@media(max-width:880px){
+#main-content #todosContent #todoList .todo-item{display:grid!important;grid-template-columns:17px minmax(0,1fr) auto!important;align-items:start!important;gap:5px 6px!important}
+#main-content #todosContent #todoList .todo-item .todo-drag-handle{grid-column:1;grid-row:1;padding:0!important;line-height:32px}
+#main-content #todosContent #todoList .todo-item .todo-content{grid-column:2;grid-row:1}
+#main-content #todosContent #todoList .todo-item :is(.todo-marks,.todo-checkbox){grid-column:3;grid-row:1}
+#main-content #todosContent #todoList .todo-item .todo-actions{grid-column:2/4;grid-row:2;flex-wrap:wrap;gap:5px!important;justify-content:start!important;margin:0!important}
+#main-content #todosContent #todoList .todo-item :is(.todo-marks,.todo-actions) button{min-width:36px!important;min-height:36px!important}
+#main-content #todosContent #todoList .todo-item .todo-marks{gap:4px!important}
+#main-content #todosContent #todoList .todo-item .todo-action-btn{font-size:14px!important}
+#main-content #todosContent .add-todo-form{margin:0!important}
+#main-content #todosContent .task-reading-label,#main-content #todosContent .task-reading-detail{line-height:1.2}
+}
+}
+@layer vision {
+.daily-axis-legend .daily-now-key{display:none}
+.day-is-today .daily-axis-legend .daily-now-key{display:flex}
+.daily-now-key i{width:1px;height:9px;background:var(--blue);box-shadow:0 0 2px var(--blue)}
+#main-content #scheduleContent .schedule-slot .slot-tag.tag-class{color:var(--blue)!important;background:var(--wash)!important}
+#main-content #scheduleContent .schedule-slot .slot-tag.tag-study{color:#7fb2e4!important;background:color-mix(in srgb,#7fb2e4 13%,var(--panel))!important}
+:root[data-mode=light] #main-content #scheduleContent .schedule-slot .slot-tag.tag-study{color:#356b9e!important}
+#main-content #scheduleContent .schedule-slot .slot-tag.tag-break{color:var(--warm)!important;background:color-mix(in srgb,var(--warm) 12%,var(--panel))!important}
+@media(max-width:500px){.daily-axis-legend{gap:5px 11px;font-size:10px}}
+}
+@layer vision {
+#main-content #scheduleContent:not([style*="display: none"]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+#main-content #scheduleContent>.card{margin:0!important;border-radius:23px!important}
+#main-content #scheduleContent .schedule-nav-card{background:linear-gradient(115deg,var(--panel),var(--well))!important;padding:7px!important}
+#main-content #scheduleContent .day-header{margin:0 0 18px!important}
+#main-content #scheduleContent .day-header-buttons{display:flex!important;flex-wrap:wrap!important;gap:7px!important;width:auto!important}
+#main-content #scheduleContent .day-header-buttons button{min-height:40px!important}
+.day-tools{position:relative;z-index:5}
+.day-tools summary,.task-library summary{list-style:none;cursor:pointer;color:var(--muted);font-size:13px;font-weight:550}
+.day-tools summary{padding:10px 14px!important;background:var(--well);border:1px solid var(--line);border-radius:12px;white-space:nowrap}
+.day-tools summary::after,.task-library>summary::after{content:'⌄';margin-left:10px;display:inline-block}
+.day-tools[open] summary::after,.task-library[open]>summary::after{content:'⌃'}
+.day-tools-menu{position:absolute;right:0;top:calc(100% + 7px);display:grid;gap:6px;min-width:165px;background:var(--panel);border:1px solid var(--rim);border-radius:14px;padding:7px;box-shadow:var(--float)}
+.day-tools-menu button{width:100%!important;white-space:nowrap!important}
+#main-content #scheduleContent .day-instrument{background:radial-gradient(ellipse at 18% 15%,color-mix(in srgb,var(--blue) 15%,transparent),transparent 75%),linear-gradient(155deg,var(--well),var(--panel))!important;padding:22px 24px 16px!important;box-shadow:inset 0 1px color-mix(in srgb,var(--blue) 22%,transparent),0 10px 24px color-mix(in srgb,var(--paper) 35%,transparent)!important;border-color:var(--rim)!important;border-radius:20px!important}
+.daily-instrument-heading strong{font-size:21px;letter-spacing:-.04em;font-weight:570}
+.daily-axis-grid{margin:16px 0 0 65px!important;padding-top:24px!important}
+.daily-tick-labels{font-size:12px!important}
+.daily-plot{background:linear-gradient(90deg,color-mix(in srgb,var(--paper) 30%,transparent),transparent 33%,color-mix(in srgb,var(--blue) 7%,transparent) 62%,color-mix(in srgb,var(--paper) 25%,transparent));border:1px solid var(--line);border-radius:9px;cursor:crosshair}
+.daily-track{height:36px;position:relative}
+.daily-track::before{content:attr(data-lane);position:absolute;right:calc(100% + 12px);top:8px;text-transform:capitalize;font-size:12px;color:var(--muted)}
+.daily-interval{height:15px;border-radius:5px;background-image:linear-gradient(180deg,#ffffff3e,transparent 65%,#00000020);border:1px solid #ffffff32;box-shadow:0 2px 5px #08141545}
+.daily-hour-buttons{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:10px}
+#main-content #scheduleContent .daily-hour-buttons button{color:var(--blue)!important;background:var(--panel)!important;border:1px solid var(--rim)!important;border-radius:7px!important;padding:6px 2px!important;font:11px var(--instrument)!important;min-height:32px!important}
+#main-content #scheduleContent .daily-hour-buttons button:hover{background:var(--wash)!important;border-color:var(--blue)!important;box-shadow:0 3px 10px color-mix(in srgb,var(--blue) 12%,transparent)!important}
+.daily-axis-hint{font-size:12px!important;color:var(--muted);margin:10px 0 0 65px!important}
+.daily-axis-legend{margin-left:65px!important;gap:6px 18px}
+.daily-now{top:24px;bottom:42px;z-index:2}
+#main-content #scheduleContent #dayStats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;padding-top:19px!important}
+#main-content #scheduleContent #dayStats .day-stat-value{font-size:25px!important;font-weight:530!important}
+#main-content #scheduleContent .schedule-timeline-card{border-radius:19px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-timeline-card{background:transparent!important;box-shadow:none!important;border:1px dashed var(--rim)!important;padding:0!important}
+#main-content #scheduleContent .schedule-empty{padding:18px!important;gap:10px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;text-align:left!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty strong{grid-row:1;grid-column:1;font-size:22px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty p{grid-column:1;grid-row:2;margin:0!important;max-width:none!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty button{grid-row:1/3;grid-column:2;align-self:center!important;min-height:44px!important}
+
+#main-content #todosContent.daily-empty-tasks .task-instrument{display:none!important}
+#main-content #todosContent .task-onboarding{display:none}
+#main-content #todosContent.daily-empty-tasks .task-onboarding{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:28px}
+#main-content #todosContent.daily-empty-tasks>.card:has(.add-todo-form){padding:30px 32px!important;border-radius:25px!important;border-color:var(--rim)!important;background:radial-gradient(ellipse at 76% 28%,color-mix(in srgb,var(--blue) 15%,transparent),transparent 65%),linear-gradient(145deg,var(--well),var(--panel))!important;box-shadow:var(--lift)!important}
+.task-intro h3{font-size:clamp(34px,4.2vw,56px)!important;line-height:1.02!important;letter-spacing:-.062em!important;font-weight:560!important;color:var(--ink)!important;margin:0 0 14px!important}
+.task-intro p{font-size:15px!important;line-height:1.55!important;color:var(--muted)!important;max-width:420px!important}
+.task-glass-stack{height:200px;width:100%;filter:drop-shadow(0 7px 13px color-mix(in srgb,var(--paper) 20%,transparent))}
+#main-content #todosContent.daily-empty-tasks .add-todo-form{padding-top:18px!important;border-top:1px solid var(--rim);margin-top:10px!important;gap:10px!important}
+#main-content #todosContent.daily-empty-tasks #todoInput{font-size:17px!important;min-height:54px!important;border-color:var(--rim)!important;background:var(--panel)!important;border-radius:13px!important}
+#main-content #todosContent.daily-empty-tasks .task-add{min-height:44px!important;padding-inline:18px!important}
+#main-content #todosContent .task-library{margin:0 0 10px!important}
+#main-content #todosContent .task-library>summary{border:1px solid var(--line);padding:12px 16px!important;border-radius:13px;background:var(--panel);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+#main-content #todosContent:not(.daily-empty-tasks) .task-library:not(.task-timer-library,.task-allocation-library)>summary{display:none}
+#main-content #todosContent:not(.daily-empty-tasks) .task-library:not(.task-timer-library,.task-allocation-library){display:contents!important}
+#main-content #todosContent .task-library .card:has(#todoList){padding:12px 16px!important;margin-bottom:8px!important;border-radius:17px!important}
+#main-content #todosContent.daily-empty-tasks>.card:has(.allocation-list){display:none!important}
+#main-content #todosContent .task-timer-library .card{padding:12px 16px!important;border-radius:16px!important}
+#main-content #todosContent .task-timer-library .card>div:first-child{display:none!important}
+@media(max-width:760px){
+#main-content #scheduleContent .day-header{margin-bottom:10px!important;justify-content:space-between!important;align-items:flex-start!important}
+#main-content #scheduleContent .day-header-buttons{width:100%!important;justify-content:space-between!important;gap:5px!important}
+#main-content #scheduleContent .day-header-buttons button,#main-content #scheduleContent .day-tools summary{font-size:12px!important;min-height:38px!important;padding:8px 11px!important}
+#main-content #scheduleContent .day-instrument{padding:14px 10px 12px!important}
+.daily-instrument-heading strong{font-size:18px}
+.daily-axis-grid{margin-left:46px!important;margin-top:11px!important}
+.daily-track::before{font-size:11px;right:calc(100% + 5px)}
+.daily-hour-buttons{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.daily-now{bottom:76px}
+.daily-axis-hint,.daily-axis-legend{margin-left:0!important}
+.daily-axis-hint{font-size:11px!important}
+#main-content #scheduleContent #dayStats .day-stat-value{font-size:17px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty{display:flex!important;text-align:center!important;padding:12px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty strong{font-size:18px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty p{font-size:12px!important;line-height:1.3!important}
+#main-content #todosContent.daily-empty-tasks>.card:has(.add-todo-form){padding:18px!important}
+#main-content #todosContent.daily-empty-tasks .task-onboarding{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.task-intro h3{font-size:34px!important;margin-bottom:10px!important}
+.task-intro p{font-size:13px!important;line-height:1.45!important}
+.task-glass-stack{height:140px;margin-top:-8px}
+#main-content #todosContent.daily-empty-tasks .add-todo-form{margin-top:0!important;padding-top:12px!important;gap:7px!important}
+#main-content #todosContent.daily-empty-tasks #todoInput{min-height:45px!important;font-size:16px!important}
+#main-content #todosContent.daily-empty-tasks .task-add{padding-inline:9px!important}
+}
+}
+@layer vision {
+#main-content #scheduleContent.daily-empty-day .day-header-buttons button[onclick="openEditScheduleModal()"]{min-width:126px;font-weight:600!important}
+#main-content #scheduleContent.daily-empty-day .schedule-timeline-card{background:linear-gradient(145deg,var(--well),var(--panel))!important;border:1px solid var(--rim)!important;box-shadow:var(--lift)!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty{display:flex!important;height:100%;justify-content:center!important;align-items:center!important;text-align:center!important;padding:21px!important;gap:10px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-empty p{font-size:14px!important;max-width:290px!important;text-align:center}
+.schedule-glass{width:100%;max-width:240px;align-self:center}
+.schedule-glass svg{display:block;width:100%;height:auto}
+#main-content #todosContent:not(.daily-empty-tasks) .task-allocation-library{margin-top:7px!important}
+#main-content #todosContent .task-allocation-library .card{padding:12px 16px!important}
+@media(min-width:950px){
+#main-content #scheduleContent.daily-empty-day{grid-template-columns:minmax(0,2.35fr) minmax(230px,1fr)!important;align-items:stretch}
+#main-content #scheduleContent.daily-empty-day>.schedule-nav-card{grid-column:1/-1}
+#main-content #scheduleContent.daily-empty-day>.schedule-meta-card{grid-column:1}
+#main-content #scheduleContent.daily-empty-day>.schedule-timeline-card{grid-column:2;display:flex!important;align-items:center!important;justify-content:center!important}
+#main-content #scheduleContent.daily-empty-day>.schedule-timeline-card #timeSlots{width:100%!important}
+#main-content #scheduleContent.daily-empty-day .day-header-buttons{gap:5px!important}
+#main-content #scheduleContent.daily-empty-day .day-header-buttons button{padding:7px 10px!important;font-size:12px!important}
+}
+@media(max-width:760px){
+#main-content #scheduleContent.daily-empty-day .schedule-timeline-card{display:none!important}
+#main-content #scheduleContent.daily-empty-day .daily-track{height:30px!important}
+.daily-hour-buttons{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+
+.daily-now{bottom:42px}
+#main-content #scheduleContent .daily-axis-legend{margin-top:9px!important}
+#main-content #scheduleContent .day-header-buttons{justify-content:flex-start!important}
+}
+}
+@layer vision {
+@media(min-width:960px){
+#main-content #todosContent:not(.daily-empty-tasks):not([style*="display: none"]){display:grid!important;grid-template-columns:minmax(0,1.82fr) minmax(270px,1fr);gap:12px!important;align-items:start!important}
+#main-content #todosContent:not(.daily-empty-tasks) .task-instrument{grid-column:1/-1;grid-row:1;margin:0!important}
+#main-content #todosContent:not(.daily-empty-tasks)>.card:has(.add-todo-form){grid-column:2;grid-row:2/4;align-self:start!important;padding:18px!important;min-height:180px;border-color:var(--rim)!important;background:linear-gradient(145deg,var(--well),var(--panel))!important;margin:0!important}
+#main-content #todosContent:not(.daily-empty-tasks)>.card:has(.add-todo-form)::before{content:'Add a task';display:block;font-size:20px;font-weight:570;letter-spacing:-.04em;margin-bottom:12px;color:var(--ink)}
+#main-content #todosContent:not(.daily-empty-tasks) .task-library:not(.task-timer-library,.task-allocation-library){display:contents!important}
+#main-content #todosContent:not(.daily-empty-tasks) .task-library .todo-search-container{grid-column:1;grid-row:2;margin:0!important}
+#main-content #todosContent:not(.daily-empty-tasks) .task-library .card:has(#todoList){grid-column:1;grid-row:3;margin:0!important}
+#main-content #todosContent:not(.daily-empty-tasks) :is(.task-timer-library,.task-allocation-library,#activeTimerCard){grid-column:1/-1;margin:0!important}
+#main-content #todosContent:not(.daily-empty-tasks) .add-todo-form>.todo-form-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+#main-content #todosContent:not(.daily-empty-tasks) .add-todo-form>.todo-form-row .task-add{grid-column:1/-1;min-height:42px!important}
+#main-content #todosContent:not(.daily-empty-tasks) #todoList .todo-actions{flex-wrap:wrap!important}
+#main-content #todosContent:not(.daily-empty-tasks) .todo-item{flex-wrap:wrap!important}
+}
+@media(max-width:760px){
+#main-content #todosContent:not(.daily-empty-tasks) .task-instrument{padding:8px 11px!important}
+#main-content #todosContent:not(.daily-empty-tasks)>.card:has(.add-todo-form){padding:8px!important;margin-bottom:5px!important}
+#main-content #todosContent:not(.daily-empty-tasks) .add-todo-form{gap:4px!important}
+#main-content #todosContent:not(.daily-empty-tasks) #todoInput{min-height:39px!important}
+#main-content #todosContent:not(.daily-empty-tasks) .task-library .card:has(#todoList){padding:8px 9px!important}
+}
+}
+@layer vision {
+.daily-brief{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;margin-top:15px;padding:11px 0 9px;border-bottom:1px solid var(--line);}
+.daily-brief-label{grid-column:1/-1;font:10px var(--instrument);letter-spacing:.065em;color:var(--blue)}
+.daily-brief strong{font-weight:590;font-size:clamp(18px,2vw,25px);letter-spacing:-.035em;color:var(--ink);overflow-wrap:anywhere;}
+.daily-brief-time{font:11px var(--instrument);text-align:right;color:var(--muted)}
+.daily-plot .daily-now{top:0;bottom:0}
+.daily-cursor{position:absolute;top:0;bottom:0;width:1px;background:var(--blue);color:var(--ink);font:11px var(--instrument);text-shadow:0 1px var(--panel);padding-left:5px;pointer-events:none;}
+.daily-cursor.daily-cursor-end{padding-left:0;direction:rtl;padding-right:5px}
+.daily-cursor[hidden]{display:none!important}
+#main-content #todosContent .task-instrument{grid-template-columns:85px minmax(0,1fr) minmax(0,1.2fr);padding-block:17px!important;}
+.task-next{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:10px;padding-top:10px;border-top:1px solid var(--line);}
+.task-next>span{font:11px var(--instrument);color:var(--muted)}
+.task-next>span:first-child{color:var(--blue);letter-spacing:.035em}
+.task-next strong{color:var(--ink);font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-capture-hint{font-size:11px;color:var(--muted);align-self:flex-end}
+.task-capture-hint kbd{font:11px var(--instrument);background:var(--well);border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+#main-content #todosContent .task-onboarding{overflow:hidden}
+#main-content #todosContent.daily-empty-tasks .task-intro h3{line-height:1.03!important;max-width:420px}
+#main-content #todosContent.daily-empty-tasks>.card:has(.add-todo-form){background:radial-gradient(ellipse at 81% 35%,color-mix(in srgb,var(--blue) 15%,transparent),transparent 56%),linear-gradient(145deg,var(--well),var(--panel))!important}
+@media(max-width:880px){
+#main-content #todosContent .task-instrument{grid-template-columns:57px minmax(0,1fr);gap:8px 12px!important;padding-block:10px!important}
+.task-next{gap:7px;grid-template-columns:auto minmax(0,1fr) auto;padding-top:8px}
+.task-next strong{font-size:13px}
+.task-next>span{font-size:10px}
+.daily-brief{margin-top:8px;padding:8px 0 7px}
+.daily-brief-time{font-size:10px}
+.task-capture-hint{display:none}
+}
+@media(max-width:760px){
+#main-content #todosContent.daily-empty-tasks .task-onboarding{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:0}
+#main-content #todosContent.daily-empty-tasks .task-glass-stack{height:auto;width:100%;min-width:115px;align-self:center;transform:scale(1.36);transform-origin:center}
+#main-content #todosContent.daily-empty-tasks .task-intro h3{font-size:clamp(25px,7.4vw,34px)!important}
+#main-content #todosContent.daily-empty-tasks .task-intro p{margin-bottom:10px!important}
+#main-content #scheduleContent .daily-axis-grid{margin-top:10px!important}
+}
+}
+
+/* Study workspace: keep task and timetable work surfaces quiet and tangible. */
+@layer vision {
+#main-content #scheduleContent .schedule-nav-card{
+  border:0!important; border-radius:0!important; border-bottom:1px solid var(--line)!important;
+}
+#main-content #scheduleContent .day-btn{
+  border-radius:10px!important;
+}
+#main-content #scheduleContent .day-btn.active{
+  box-shadow:inset 0 -2px var(--blue)!important;
+}
+#main-content #scheduleContent .day-instrument{
+  background:var(--well)!important;
+  border:0!important; border-radius:14px!important; box-shadow:none!important;
+  padding:24px!important;
+}
+.daily-instrument-heading strong{font-size:17px;font-weight:640;letter-spacing:-.025em}
+.daily-axis-summary{font-family:inherit;font-size:13px;line-height:1.2;color:var(--muted)}
+.daily-brief{margin-top:10px;border-bottom:none;padding:6px 0 0;gap:6px 12px}
+.daily-brief-label{font-family:inherit;font-weight:600;font-size:11px;line-height:1.2;letter-spacing:.035em;color:var(--blue)}
+.daily-brief strong{font-size:clamp(21px,2.4vw,29px);line-height:1.12;letter-spacing:-.045em}
+.daily-brief-time{font-size:13px;color:var(--muted)}
+.daily-axis-grid{margin-top:22px!important}
+.daily-plot{border:0;box-shadow:none;background:linear-gradient(90deg,var(--panel) 25%,color-mix(in srgb,var(--blue) 5%,var(--panel)) 25% 75%,var(--panel) 75%)}
+.daily-plot>i.minor{display:none}
+.daily-plot>i.major{border-left:1px solid var(--line);opacity:.8}
+.daily-track{border-bottom:1px solid var(--line)}
+.daily-track:last-child{border-bottom:none}
+.daily-interval{
+  display:flex;align-items:center;height:21px;box-sizing:border-box;overflow:hidden;
+  border-radius:5px;box-shadow:none;background-image:none;border:0;color:#102223;
+}
+.daily-interval.daily-study,.daily-interval.daily-other{color:#fff}
+:root[data-mode=light] .daily-interval.daily-class{color:#fff}
+:root[data-mode=dark] .daily-interval.daily-study,:root[data-mode=dark] .daily-interval.daily-other{color:#162324}
+.daily-interval-title{min-width:0;padding:0 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;font-weight:600}
+.daily-hour-buttons{gap:0!important;border-bottom:1px solid var(--line);margin-top:2px;padding-bottom:4px;grid-template-columns:repeat(8,minmax(0,1fr))!important}
+#main-content #scheduleContent .daily-hour-buttons button{
+  border:0!important;background:transparent!important;border-radius:5px!important;
+  min-height:38px!important;font-size:12px!important;box-shadow:none!important;color:var(--ink)!important;
+}
+#main-content #scheduleContent .daily-hour-buttons button::before{content:'+';font-weight:700;color:var(--blue);margin-right:4px}
+#main-content #scheduleContent .daily-hour-buttons button:hover{background:var(--wash)!important;color:var(--blue)!important}
+.daily-axis-hint{font-size:13px!important;line-height:1.3}
+.daily-axis-legend{font-family:inherit;font-size:12px}
+#main-content #scheduleContent #dayStats{padding-top:15px!important}
+#main-content #scheduleContent #dayStats .day-stat-value{font-family:inherit!important;font-weight:620!important}
+#main-content #scheduleContent .schedule-timeline-card{padding:20px!important}
+#main-content #scheduleContent.daily-empty-day .schedule-timeline-card{background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+#main-content #scheduleContent .schedule-slot{padding:18px 8px!important}
+#main-content #scheduleContent .schedule-slot .slot-time{font-size:14px!important}
+
+#main-content #todosContent .task-library .card:has(#todoList){
+  background:var(--panel)!important;color:var(--ink)!important;
+  border:1px solid var(--line)!important;box-shadow:var(--lift)!important;
+}
+#main-content #todosContent #todoList,
+#main-content #todosContent #todoKinds,
+#main-content #todosContent #todoFilters,
+#main-content #todosContent .task-advanced {
+  background:transparent!important;color:var(--ink)!important;box-shadow:none!important;
+}
+#main-content #todosContent #todoKinds{
+  border:none!important;border-bottom:1px solid var(--line)!important;
+  padding:0!important;border-radius:0!important;display:flex!important;
+  width:100%!important;gap:12px!important;align-items:stretch!important;
+}
+#main-content #todosContent #todoKinds button{
+  flex:none!important;background:transparent!important;color:var(--muted)!important;border:none!important;
+  box-shadow:none!important;font-size:14px!important;font-weight:560!important;
+  padding:6px 8px!important;min-height:44px!important;border-radius:0!important;
+}
+#main-content #todosContent #todoKinds button.on{
+  color:var(--blue)!important;box-shadow:inset 0 -2px var(--blue)!important;font-weight:650!important;
+}
+#main-content #todosContent #todoFilters{
+  border:0!important;padding:1px 0!important;gap:6px!important;margin:4px 0!important;
+}
+#main-content #todosContent #todoFilters .filter-btn,
+#main-content #todosContent .task-list-tools .filter-btn {
+  border:none!important;box-shadow:none!important;background:transparent!important;
+  color:var(--muted)!important;font-size:13px!important;min-height:35px!important;
+  padding:6px 10px!important;border-radius:8px!important;font-weight:550!important;
+}
+#main-content #todosContent #todoFilters .filter-btn.active{
+  background:var(--wash)!important;color:var(--blue)!important;font-weight:650!important;
+}
+#main-content #todosContent #todoFilters .filter-btn:hover,
+#main-content #todosContent .task-list-tools .filter-btn:hover{background:var(--well)!important;color:var(--ink)!important}
+#main-content #todosContent .task-advanced{margin:3px 0 12px!important;border:0!important;border-bottom:1px solid var(--line)!important}
+#main-content #todosContent .task-advanced summary{font-size:13px!important;line-height:1.4!important;padding:5px 0 11px!important}
+.task-list-tools{display:flex;flex-wrap:wrap;gap:8px}
+#main-content #todosContent .task-instrument{
+  background:var(--panel)!important;box-shadow:none!important;border:1px solid var(--line)!important;
+  border-radius:16px!important;margin-bottom:8px!important;
+}
+.task-reading-label{font-family:inherit;font-weight:600}
+.task-scale-track{height:8px;border-radius:5px;background:var(--well);overflow:hidden}
+.task-scale-track i{mask-image:none;border-radius:5px}
+.task-scale>div:last-child{font-family:inherit}
+.task-next>span{font-family:inherit;font-size:13px}
+.task-next strong{font-size:15px}
+#main-content #todosContent #todoList .todo-item{
+  background:transparent!important;min-height:66px;border-bottom:1px solid var(--line)!important;padding:13px 4px!important;
+}
+#main-content #todosContent #todoList .todo-item .todo-text{font-size:16px!important;line-height:1.4!important;font-weight:570!important;color:var(--ink)!important}
+#main-content #todosContent .todo-item.completed .todo-text{color:var(--muted)!important}
+#main-content #todosContent .todo-item .todo-action-btn,#main-content #todosContent .todo-item .todo-mark{
+  box-shadow:none!important;border-color:var(--line)!important;
+}
+@media(max-width:760px){
+  #main-content #scheduleContent .day-instrument{padding:14px 10px 12px!important}
+  .daily-axis-grid{margin-left:39px!important;margin-top:14px!important}
+  .daily-axis-summary{font-size:12px}
+  .daily-brief{grid-template-columns:minmax(0,1fr)}
+  .daily-brief-time{text-align:left}
+  .daily-brief strong{font-size:22px}
+  .daily-hour-buttons{grid-template-columns:repeat(8,minmax(0,1fr))!important}
+  #main-content #scheduleContent .daily-hour-buttons button{
+    min-width:0!important;min-height:38px!important;padding:4px 0!important;font-size:11px!important;
+  }
+  #main-content #scheduleContent .daily-hour-buttons button::before{display:block;margin:0;line-height:10px}
+  .daily-interval-title{display:none}
+  .daily-axis-legend{gap:4px 10px;font-size:11px}
+  #main-content #scheduleContent .schedule-timeline-card{padding:10px!important}
+  #main-content #todosContent #todoKinds button{font-size:13px!important;padding-inline:4px!important}
+  #main-content #todosContent #todoFilters .filter-btn{padding-inline:7px!important;min-height:33px!important;font-size:12px!important}
+  #main-content #todosContent .task-next{padding-top:7px}
+  #main-content #todosContent .task-next>span{font-size:12px}
+  #main-content #todosContent .task-next strong{font-size:14px}
+  #main-content #todosContent:not(.daily-empty-tasks) .task-instrument{margin-bottom:6px!important}
+  #main-content #todosContent .task-advanced summary{padding-block:7px!important;}
+}
+}
+
+@layer vision {
+#main-content #scheduleContent:not(.daily-empty-day) .schedule-timeline-card::before{
+  content:'Day agenda';display:block;color:var(--ink);font-size:19px;font-weight:630;letter-spacing:-.035em;
+  padding:0 4px 14px;border-bottom:1px solid var(--line)
+}
+@media(min-width:1000px){
+  #main-content #scheduleContent:not(.daily-empty-day):not([style*="display: none"]){
+    display:grid!important;grid-template-columns:minmax(0,1.33fr) minmax(300px,1fr)!important;gap:16px!important;align-items:start!important
+  }
+  #main-content #scheduleContent:not(.daily-empty-day)>.schedule-nav-card{grid-column:1/-1;margin:0!important}
+  #main-content #scheduleContent:not(.daily-empty-day)>.schedule-meta-card{grid-column:1;margin:0!important}
+  #main-content #scheduleContent:not(.daily-empty-day)>.schedule-timeline-card{grid-column:2;margin:0!important}
+  #main-content #scheduleContent:not(.daily-empty-day) .day-header{flex-wrap:wrap!important;gap:8px!important}
+  #main-content #scheduleContent:not(.daily-empty-day) .day-header-buttons{flex-wrap:nowrap!important;gap:5px!important}
+  #main-content #scheduleContent:not(.daily-empty-day) .day-header-buttons button{padding-inline:10px!important}
+  #main-content #scheduleContent:not(.daily-empty-day) .schedule-slot{
+    display:grid!important;grid-template-columns:minmax(70px,.36fr) minmax(0,1fr)!important;gap:8px!important;
+  }
+  #main-content #scheduleContent:not(.daily-empty-day) .schedule-slot .slot-time{grid-column:1;grid-row:1/3;border-right:none!important}
+  #main-content #scheduleContent:not(.daily-empty-day) .schedule-slot .slot-content{grid-column:2}
+  #main-content #scheduleContent:not(.daily-empty-day) .schedule-slot .slot-actions{grid-column:2;justify-content:start!important}
+}
+}
+
+@layer vision {
+/* The agenda and task list share an editorial row rhythm and quiet controls. */
+#main-content #scheduleContent:not(.daily-empty-day) .schedule-timeline-card::before{display:none!important}
+.daily-agenda-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 15px;border-bottom:1px solid var(--line)}
+.daily-agenda-heading[hidden]{display:none!important}
+.daily-agenda-heading strong{font-size:19px;font-weight:630;letter-spacing:-.035em;color:var(--ink)}
+.daily-agenda-heading span{font-size:12px;color:var(--muted)}
+#main-content #scheduleContent .schedule-slot{border-radius:7px!important;background:transparent!important;box-shadow:none!important;border:0!important;border-bottom:1px solid var(--line)!important;padding:16px 4px!important}
+#main-content #scheduleContent .schedule-slot:last-child{border-bottom:0!important}
+#main-content #scheduleContent .schedule-slot .slot-action-btn{min-height:32px!important;min-width:39px!important;padding-inline:8px!important;font-size:12px!important}
+#main-content #scheduleContent .daily-hour-buttons button{min-height:44px!important;font-variant-numeric:tabular-nums;font-family:inherit!important;color:var(--muted)!important}
+#main-content #scheduleContent .daily-hour-buttons button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.daily-axis-hint{margin-top:10px!important;margin-bottom:5px!important}
+.daily-axis-legend{flex-wrap:wrap}
+@media(min-width:1000px){
+  #main-content #scheduleContent:not(.daily-empty-day):not([style*="display: none"]){grid-template-columns:minmax(0,1.55fr) minmax(295px,1fr)!important;align-items:start!important}
+}
+#main-content #todosContent .task-instrument{grid-template-columns:76px minmax(0,1fr)!important;column-gap:20px!important;row-gap:12px!important}
+.task-scale{display:none!important}
+.task-meter{outline:0!important;box-shadow:0 0 0 1px var(--rim);background:conic-gradient(var(--blue) var(--task-pct,0%),var(--well) 0)!important}
+.task-meter span{font-family:inherit!important;font-size:16px!important}
+#main-content #todosContent:not(.daily-empty-tasks) .task-library .card:has(#todoList){grid-row:2/4!important;display:flex!important;flex-direction:column!important;gap:4px!important;padding:14px 18px!important}
+#main-content #todosContent .task-library .todo-search-container{margin:0 0 6px!important;width:100%;position:relative}
+#main-content #todosContent .todo-search-input{background:var(--well)!important;border:1px solid var(--line)!important;border-radius:10px!important;min-height:41px!important;padding-left:38px!important}
+#main-content #todosContent .todo-search-input:focus{border-color:var(--blue)!important}
+#main-content #todosContent .todo-search-icon{display:flex;align-items:center;color:var(--muted)!important}
+.task-line-icon{height:18px;width:18px;flex:none;vertical-align:middle;pointer-events:none}
+#main-content #todosContent #todoKinds button{display:inline-flex!important;align-items:center;gap:5px}
+#main-content #todosContent #todoKinds button small{margin-left:2px!important}
+#main-content #todosContent #todoKinds .task-line-icon{height:16px;width:16px}
+#main-content #todosContent #todoList .todo-item .todo-meta :is(.due-date-badge,.todo-time-info){display:inline-flex;align-items:center;gap:3px}
+#main-content #todosContent #todoList .todo-meta .task-line-icon{height:13px;width:13px}
+#main-content #todosContent #todoList .todo-item .todo-actions{gap:2px!important;border:1px solid var(--line);border-radius:10px;padding:2px!important;align-self:center;width:max-content!important;max-width:100%}
+#main-content #todosContent #todoList .todo-item .todo-action-btn{border:0!important;border-radius:7px!important;background:transparent;color:var(--muted);display:grid;place-items:center;min-width:36px!important;min-height:36px!important}
+#main-content #todosContent #todoList .todo-item .todo-action-btn:hover,#main-content #todosContent #todoList .todo-item .todo-action-btn:focus-visible{color:var(--ink);background:var(--well)!important}
+#main-content #todosContent #todoList .todo-item .todo-action-btn.active{color:var(--blue)!important;background:var(--wash)!important}
+#main-content #todosContent #todoList .todo-item .todo-action-btn[onclick^="deleteTodo"]:hover{color:var(--warm)!important}
+#main-content #todosContent #todoList .todo-item .todo-actions button:focus-visible,#main-content #todosContent #todoList .todo-item .todo-mark:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+@media(max-width:880px){
+  #main-content #todosContent .task-instrument{grid-template-columns:56px minmax(0,1fr)!important;gap:8px 12px!important}
+  #main-content #todosContent:not(.daily-empty-tasks) .task-library .card:has(#todoList){padding:12px!important}
+  #main-content #todosContent #todoKinds{gap:9px!important}
+  #main-content #todosContent #todoKinds button{gap:3px!important}
+  #main-content #todosContent #todoKinds .task-line-icon{height:14px;width:14px}
+  #main-content #todosContent #todoList .todo-item .todo-actions{width:max-content!important}
+  #main-content #todosContent #todoList .todo-item .todo-actions button{min-width:40px!important;min-height:40px!important}
+  #main-content #scheduleContent .daily-hour-buttons button{font-size:11px!important}
+  #main-content #scheduleContent .daily-hour-buttons button::before{margin-bottom:3px}
+}
+}
+@layer vision {
+@media(min-width:881px){
+  #main-content #todosContent .task-instrument{grid-template-columns:76px minmax(160px,.82fr) minmax(250px,1fr)!important;align-items:center!important}
+  #main-content #todosContent .task-next{grid-column:3;grid-row:1;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:baseline;gap:5px 12px;padding:6px 0 6px 28px;border-top:0;border-left:1px solid var(--line);min-height:72px}
+  #main-content #todosContent .task-next>span:first-child{grid-column:1/-1}
+  #main-content #todosContent .task-next strong{font-size:19px;letter-spacing:-.025em}
+}
+}
+
+@layer vision {
+@media(max-width:760px){
+  /* Present the actionable agenda first on a phone. The time grid remains a full-width planning surface. */
+  #main-content #scheduleContent:not(.daily-empty-day):not([style*="display: none"]){gap:10px!important}
+  #main-content #scheduleContent:not(.daily-empty-day)>.schedule-nav-card{grid-row:1}
+  #main-content #scheduleContent:not(.daily-empty-day)>.schedule-meta-card{display:contents!important}
+  #main-content #scheduleContent:not(.daily-empty-day) .day-header{grid-row:2;display:flex!important;gap:10px!important;box-sizing:border-box;padding:14px 12px!important;margin:0!important;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+  #main-content #scheduleContent:not(.daily-empty-day)>.schedule-timeline-card{grid-row:3;padding:12px 14px!important;border-radius:16px!important}
+  #main-content #scheduleContent:not(.daily-empty-day) .day-instrument{grid-row:4;padding:16px 14px!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:none!important}
+  #main-content #scheduleContent:not(.daily-empty-day) #dayStats{grid-row:5;padding:12px!important;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+  #main-content #scheduleContent .daily-agenda-heading{padding:2px 0 9px}
+  #main-content #scheduleContent .schedule-slot{padding:12px 0 5px!important}
+  #main-content #scheduleContent .schedule-slot .slot-activity-name{font-size:15px!important;line-height:1.35!important}
+  #main-content #scheduleContent .schedule-slot .slot-time{font-size:12px!important}
+  #main-content #scheduleContent .schedule-slot .slot-action-btn{min-width:44px!important;min-height:36px!important}
+  #main-content #scheduleContent .day-instrument .daily-axis-grid{margin-left:37px!important;margin-top:18px!important}
+  #main-content #scheduleContent .daily-hour-buttons{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding-block:5px!important}
+  #main-content #scheduleContent .daily-hour-buttons button{display:flex!important;align-items:center;justify-content:center;gap:4px!important;min-height:44px!important;background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:8px!important;font-size:12px!important;white-space:nowrap}
+  #main-content #scheduleContent .daily-hour-buttons button::before{display:inline!important;line-height:1;margin:0!important;font-size:14px}
+  #main-content #scheduleContent .daily-axis-legend{gap:7px 11px!important;font-size:12px!important;line-height:1.4!important;justify-content:flex-start!important}
+  #main-content #scheduleContent .daily-axis-hint{font-size:13px!important;margin:9px 0 7px!important}
+  /* On small screens, place task intake and the list above the overview, accompanied by compact search and filter controls. */
+  #main-content #todosContent:not(.daily-empty-tasks):not([style*="display: none"]){display:flex!important;flex-direction:column!important;gap:8px!important;align-items:stretch!important}
+  #main-content #todosContent:not(.daily-empty-tasks)>.card:has(.add-todo-form){order:1;margin:0!important;padding:9px!important;min-height:0!important}
+  #main-content #todosContent:not(.daily-empty-tasks) .task-library .card:has(#todoList){order:2;margin:0!important;padding:10px 12px!important;gap:0!important}
+  #main-content #todosContent:not(.daily-empty-tasks) .task-instrument{order:3;margin:0!important;min-height:0!important}
+  #main-content #todosContent:not(.daily-empty-tasks) #activeTimerCard{order:0}
+  #main-content #todosContent:not(.daily-empty-tasks) :is(.task-timer-library,.task-allocation-library){order:4;margin:0!important}
+  #main-content #todosContent:not(.daily-empty-tasks) .add-todo-form{gap:4px!important}
+  #main-content #todosContent:not(.daily-empty-tasks) .task-library .todo-search-container{margin:0 0 2px!important}
+  #main-content #todosContent #todoKinds button{min-height:37px!important;padding-block:4px!important}
+  #main-content #todosContent #todoFilters{margin:2px 0!important;padding-block:0 2px!important}
+  #main-content #todosContent .task-advanced{margin:0 0 3px!important}
+  #main-content #todosContent .task-advanced summary{min-height:32px;display:flex;align-items:center;padding-block:4px!important}
+  #main-content #todosContent #todoList .todo-item{padding:12px 0!important}
+}
+}

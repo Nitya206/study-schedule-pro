@@ -1,0 +1,7 @@
+const {open,go,chromium}=require('./walk.cjs'),fs=require('fs');
+(async()=>{let b=await chromium.launch();try{
+for(let [w,theme] of [[390,'light'],[474,'dark']]){
+let p=await open(b,w,theme);await p.setViewportSize({width:w,height:w===390?844:700});await go(p,'plan','todos')
+for(let file of ['desk','focus'])await p.addStyleTag({content:'@layer vision {'+fs.readFileSync('../../src/'+file+'.css','utf8').split('@layer vision {').pop()})
+await p.screenshot({path:'refinement/nav'+w+'.png'});await p.keyboard.press('f');await p.waitForTimeout(750);await p.screenshot({path:'refinement/scene'+w+'.png'})}
+}finally{await b.close()}})()

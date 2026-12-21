@@ -1,0 +1,10 @@
+dark-390 idle, start, tick, pause, resume, Escape and background continuation PASS
+dark-474 idle, start, tick, pause, resume, Escape and background continuation PASS
+dark-820 idle, start, tick, pause, resume, Escape and background continuation PASS
+dark-1440 idle, start, tick, pause, resume, Escape and background continuation PASS
+dark-474 task-linked cycle, shared pause and resume PASS
+light-390 idle, start, tick, pause, resume, Escape and background continuation PASS
+light-474 idle, start, tick, pause, resume, Escape and background continuation PASS
+light-820 idle, start, tick, pause, resume, Escape and background continuation PASS
+light-1440 idle, start, tick, pause, resume, Escape and background continuation PASS
+light-474 task-linked cycle, shared pause and resume PASS

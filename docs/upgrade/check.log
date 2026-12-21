@@ -1,0 +1,5 @@
+Assembly: isolated build succeeds; published HTML matches source: true
+Syntax/build: 38 scripts parsed; failures: 0
+ESLint errors: baseline 14 current 0 new 0
+TypeScript diagnostics: 113 baseline, 0 current. Full logs saved.
+TypeScript strict backup/recovery contract: PASS

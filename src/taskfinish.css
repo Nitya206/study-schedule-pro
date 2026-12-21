@@ -1,0 +1,78 @@
+@layer vision {
+  /* Completion stays beside the title. Secondary tools read as one quiet toolbar. */
+  #main-content #todosContent #todoList .todo-item {
+    align-items: start !important;
+    gap: 9px !important;
+    padding-block: 16px !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-content {
+    min-width: 0;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-text {
+    font-weight: 640 !important;
+    line-height: 1.35 !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-meta {
+    margin-top: 6px;
+    row-gap: 5px !important;
+    column-gap: 6px !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-marks {
+    gap: 3px !important;
+    align-items: center;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-mark {
+    border-radius: 11px !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-mark.tick:not(.on) {
+    background: var(--wash) !important;
+    border-color: transparent !important;
+    color: var(--blue) !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-mark.cross:not(.on) {
+    background: transparent !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-actions {
+    border: 0 !important;
+    border-left: 1px solid var(--line) !important;
+    border-radius: 0 !important;
+    padding: 0 0 0 5px !important;
+    gap: 0 !important;
+    flex-shrink: 0;
+    align-self: start;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-action-btn {
+    border-radius: 9px !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-action-btn:active,
+  #main-content #todosContent #todoList .todo-item .todo-mark:active {
+    background: var(--wash) !important;
+  }
+  #main-content #todosContent #todoList .todo-item .todo-action-btn[onclick^="deleteTodo"] {
+    margin-left: 3px;
+  }
+  @media (max-width: 880px) {
+    #main-content #todosContent #todoList .todo-item {
+      grid-template-columns: 12px minmax(0, 1fr) auto !important;
+      gap: 4px 8px !important;
+      padding-block: 14px !important;
+    }
+    #main-content #todosContent #todoList .todo-item .todo-actions {
+      border-left: 0 !important;
+      padding: 0 !important;
+      flex-wrap: wrap;
+      align-self: start;
+      justify-content: start !important;
+    }
+    #main-content #todosContent #todoList .todo-item .todo-marks button {
+      min-width: 40px !important;
+      min-height: 40px !important;
+    }
+  }
+  @media (min-width: 390px) and (max-width: 880px) {
+    #main-content #todosContent #todoList .todo-item .todo-actions button {
+      min-width: 44px !important;
+      min-height: 44px !important;
+    }
+  }
+}

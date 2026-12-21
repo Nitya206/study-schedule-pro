@@ -1,0 +1,6 @@
+docs/upgrade/node_modules/
+docs/upgrade/browsers/
+work/
+*.zip
+.DS_Store
+__pycache__/
