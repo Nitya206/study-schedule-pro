@@ -15570,11 +15570,7 @@ if ('serviceWorker' in navigator) {
                 const tab = v8._currentTab;
                 if (!TAB_CONFIG[tab]) return;
                 if (v8NavPrefs.off[subId]) {
-                    const sub = (TAB_CONFIG[tab].subs || []).find(s => s.id === subId);
-                    if (confirm(`${sub ? sub.label : 'This section'} is switched off. Start using it again?`)) {
-                        v8NavEnable(subId);
-                    }
-                    return;
+                    if (v8.visit !== subId) v8.visit = subId;
                 }
                 v8._currentSub[tab] = subId;
                 try { localStorage.setItem('v8_last_sub_' + tab, subId); } catch(e) {}
@@ -15602,7 +15598,7 @@ if ('serviceWorker' in navigator) {
                 // one was restored from storage), fall through to the first one still in use.
                 const config = TAB_CONFIG[tab];
                 let activeSub = v8._currentSub[tab] || config.default;
-                if (v8NavPrefs.off[activeSub] || !config.subs.some(s=>s.id===activeSub)) {
+                if ((v8NavPrefs.off[activeSub] && v8.visit !== activeSub) || !config.subs.some(s=>s.id===activeSub)) {
                     activeSub = v8FirstEnabled(tab);
                     v8._currentSub[tab] = activeSub;
                 }
@@ -15857,7 +15853,10 @@ if ('serviceWorker' in navigator) {
                 const params = new URLSearchParams(qs || '');
 
                 setTimeout(() => {
-                    if (route === 'start') {
+                    if (route.startsWith('open=')) {
+                        const [kind, ...id] = route.slice(5).split(':');
+                        Study.open({kind, id: id.join(':')});
+                    } else if (route === 'start') {
                         v8GoTo('today');
                         v8StartNow();
                     } else if (route === 'capture') {
@@ -16546,6 +16545,7 @@ function undoEntry(entry){
  const i=history.indexOf(entry)
  if(i>=0)history.splice(i,1)
  S.refresh(entry.keys,'undo')
+ for(const t of document.querySelectorAll('#toastContainer .toast:has(.toast-action)'))if(entry.notice&&t.querySelector('.toast-message')?.textContent===entry.notice)t.remove()
  plainToast('Undone · '+entry.label,'info')
  return true
 }
@@ -16555,11 +16555,14 @@ function finish(label,before,options={}){
  const message=held
  if(!running)held=null
  if(!keys.length){if(message&&!running)plainToast(message.message,message.type);return{ok:false,undo:()=>false}}
- const entry={label,keys,before,after,at:Date.now()}
+ const entry={label,keys,before,after,at:Date.now(),notice:''}
  history.push(entry)
  if(history.length>30)history.shift()
  const undo=()=>undoEntry(entry)
- if(options.toast!==false&&!running)plainToast(options.message||message?.message||label,'success',{label:'Undo',fn:undo})
+ if(options.toast!==false&&!running){
+  entry.notice=options.message||message?.message||label
+  plainToast(entry.notice,'success',{label:'Undo',fn:undo})
+ }
  return{ok:true,undo}
 }
 S.undo={
@@ -16971,6 +16974,349 @@ S.start=()=>{
 }
 S.start()
 return S
+})()
+
+// Dialogs, sheets, menus, inline editing, navigation and search shared by every feature.
+;(()=>{
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const make=(tag,cls,html='')=>{const el=document.createElement(tag);if(cls)el.className=cls;el.innerHTML=html;return el}
+/** @type {any} */
+const ui=Study.ui={esc}
+const plural=(n,word,many=word+'s')=>n+' '+(n===1?word:many)
+ui.plural=plural
+ui.hours=sec=>{const m=Math.round(sec/60);return m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
+/** @param {string} key @param {Intl.DateTimeFormatOptions} [options] */
+ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>Study.parseDay(key).toLocaleDateString(undefined,options)
+ui.daysTo=key=>Math.round((Study.parseDay(key).getTime()-Study.parseDay(localDate()).getTime())/864e5)
+ui.due=key=>{const n=ui.daysTo(key);return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n<0?-n+' days ago':n<7?ui.date(key,{weekday:'long'}):ui.date(key,{day:'numeric',month:'short'})}
+
+// ---------- Dialog and sheet ----------
+
+let serial=0
+ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
+ const opener=document.activeElement,id='st-'+(++serial)
+ const el=/** @type {HTMLDialogElement} */(make('dialog','st-dialog st-'+kind))
+ el.setAttribute('aria-labelledby',id)
+ el.innerHTML='<header><h2 id="'+id+'">'+esc(title||label)+'</h2><button type="button" class="st-close" aria-label="Close">×</button></header><div class="st-body"></div><footer></footer>'
+ const body=el.querySelector('.st-body'),footer=el.querySelector('footer')
+ let closed=false
+ const close=value=>{
+  if(closed)return
+  closed=true
+  const toasts=el.querySelector('#toastContainer')
+  if(toasts)document.body.append(toasts)
+  el.close();el.remove()
+  onClose?.(value)
+  if(opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true})
+ }
+ const api={el,body,close,setActions}
+ function setActions(list){
+  footer.replaceChildren(...list.map(a=>{
+   const b=make('button','st-btn'+(a.primary?' primary':'')+(a.danger?' danger':''),esc(a.label))
+   b.type='button'
+   b.onclick=()=>a.run?a.run(api):close(a.value)
+   return b
+  }))
+  footer.hidden=!list.length
+ }
+ setActions(actions)
+ el.querySelector('.st-close').addEventListener('click',()=>close())
+ el.addEventListener('cancel',e=>{e.preventDefault();close()})
+ el.addEventListener('mousedown',e=>{if(e.target===el)close()})
+ document.body.append(el)
+ if(typeof content==='string')body.innerHTML=content
+ else content?.(body,api)
+ el.showModal()
+ // Undo notices stay reachable above an open dialog.
+ const toasts=document.getElementById('toastContainer')
+ if(toasts)el.append(toasts)
+ const first=el.querySelector('[autofocus],.st-body :is(input,select,textarea,button)')
+ if(first instanceof HTMLElement)first.focus({preventScroll:true})
+ return api
+}
+ui.confirm=({title,body='',action='Continue',cancel='Cancel',danger=false})=>new Promise(resolve=>{
+ const sheet=ui.sheet({title,kind:'ask',content:'<p>'+esc(body)+'</p>',onClose:v=>resolve(v===true),
+  actions:[{label:cancel,value:false},{label:action,value:true,primary:!danger,danger}]})
+ sheet.el.querySelector('footer button').focus()
+})
+const NEW='__new'
+ui.subjectOptions=(selected='',{other=true,any='',add=true}={})=>{
+ const list=Study.subjects.list(),known=list.some(x=>x.code===selected)
+ return(any?'<option value="">'+esc(any)+'</option>':'')+list.map(x=>'<option value="'+esc(x.code)+'"'+(x.code===selected?' selected':'')+'>'+esc(x.code)+(x.name?' · '+esc(x.name):'')+'</option>').join('')+
+  (selected&&selected!=='Other'&&!known?'<option selected value="'+esc(selected)+'">'+esc(selected)+'</option>':'')+
+  (other?'<option value="Other"'+(selected==='Other'?' selected':'')+'>Other</option>':'')+(add?'<option value="'+NEW+'">Add subject…</option>':'')
+}
+document.addEventListener('focusin',e=>{if(e.target instanceof HTMLSelectElement&&e.target.value!==NEW)e.target.dataset.was=e.target.value})
+document.addEventListener('change',async e=>{
+ const select=e.target
+ if(!(select instanceof HTMLSelectElement)||select.value!==NEW)return
+ e.stopImmediatePropagation()
+ const was=select.dataset.was||''
+ select.value=was
+ const subject=await ui.addSubject()
+ if(!subject)return
+ select.innerHTML=ui.subjectOptions(subject.code)
+ select.value=subject.code
+ select.dispatchEvent(new Event('change',{bubbles:true}))
+},true)
+ui.addSubject=async(code='')=>{
+ const v=await ui.form({title:'Add subject',action:'Add subject',fields:[
+  {name:'code',label:'Course code',value:code,required:true,placeholder:'CSE205',validate:x=>Study.subjects.problem(x)},
+  {name:'name',label:'Course name',placeholder:'Optional'},
+  {name:'weeklyHours',label:'Weekly study target in hours',type:'number',min:0,max:60,step:.5,value:4}]})
+ return v?Study.subjects.add({...v,weeklyHours:+v.weeklyHours||0}).subject:null
+}
+const control=(f,id)=>{
+ const attrs=['min','max','step','placeholder','maxlength','inputmode'].filter(k=>f[k]!=null).map(k=>k+'="'+esc(f[k])+'"').join(' ')
+ const base='id="'+id+'" name="'+esc(f.name)+'" '+attrs+(f.required?' required':'')
+ if(f.type==='select')return'<select '+base+'>'+f.options.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return'<option value="'+esc(v)+'"'+(String(v)===String(f.value??'')?' selected':'')+'>'+esc(l)+'</option>'}).join('')+'</select>'
+ if(f.type==='subject')return'<select '+base+'>'+ui.subjectOptions(f.value,f)+'</select>'
+ if(f.type==='textarea')return'<textarea '+base+' rows="'+(f.rows||4)+'">'+esc(f.value)+'</textarea>'
+ if(f.type==='checkbox')return'<input type="checkbox" '+base+(f.value?' checked':'')+'>'
+ return'<input type="'+(f.type||'text')+'" '+base+' value="'+esc(f.value)+'">'
+}
+ui.form=({title,body='',fields,action='Save',danger=false,extra,validate})=>new Promise(resolve=>{
+ const prefix='sf'+(++serial)+'-'
+ const read=form=>Object.fromEntries(fields.map(f=>{const c=form.elements[f.name];return[f.name,f.type==='checkbox'?c.checked:c.value.trim()]}))
+ const submit=()=>{
+  const form=sheet.body.querySelector('form'),values=read(form)
+  let bad
+  for(const f of fields){
+   const c=form.elements[f.name],v=values[f.name]
+   const problem=f.required&&!v?'Enter '+f.label.toLowerCase():v!==''&&f.type==='number'&&(!Number.isFinite(+v)||f.min!=null&&+v<f.min||f.max!=null&&+v>f.max)?'Use a number'+(f.min!=null&&f.max!=null?' from '+f.min+' to '+f.max:''):f.validate?.(v,values)||''
+   form.querySelector('#'+prefix+f.name+'-e').textContent=problem
+   c.setAttribute('aria-invalid',String(!!problem))
+   if(problem)bad??=c
+  }
+  const whole=!bad&&validate?.(values)
+  form.querySelector('.st-formError').textContent=whole||''
+  if(bad)bad.focus()
+  else if(!whole)sheet.close(values)
+ }
+ const sheet=ui.sheet({title,kind:'ask',onClose:v=>resolve(v||null),
+  content:'<form novalidate>'+(body?'<p>'+esc(body)+'</p>':'')+fields.map(f=>'<div class="st-field'+(f.type==='checkbox'?' check':'')+'"><label for="'+prefix+f.name+'">'+esc(f.label)+'</label>'+control(f,prefix+f.name)+(f.hint?'<small>'+esc(f.hint)+'</small>':'')+'<small class="st-error" role="alert" id="'+prefix+f.name+'-e"></small></div>').join('')+'<p class="st-formError st-error" role="alert"></p></form>',
+  actions:[...(extra?[{label:extra.label,danger:extra.danger,run:s=>{s.close();extra.run()}}]:[]),{label:'Cancel'},{label:action,primary:!danger,danger,run:submit}]})
+ sheet.body.querySelector('form').addEventListener('submit',e=>{e.preventDefault();submit()})
+ sheet.body.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target instanceof HTMLInputElement){e.preventDefault();submit()}})
+ for(const f of fields)sheet.body.querySelector('#'+prefix+f.name).setAttribute('aria-describedby',prefix+f.name+'-e')
+})
+
+// ---------- Popover and menu ----------
+
+let popover
+ui.closePopover=()=>popover?.close()
+ui.popover=(anchor,content,{label='Options'}={})=>{
+ popover?.close()
+ const el=make('div','st-popover')
+ el.setAttribute('role','dialog');el.setAttribute('aria-label',label)
+ const away=e=>{if(!el.contains(e.target)&&!anchor.contains(e.target))close(false)}
+ const keys=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}}
+ const close=(refocus=true)=>{
+  if(popover?.el!==el)return
+  popover=null
+  removeEventListener('pointerdown',away,true);removeEventListener('keydown',keys,true)
+  el.remove()
+  if(refocus&&anchor.isConnected)anchor.focus({preventScroll:true})
+ }
+ popover={el,close}
+ ;(anchor.closest('dialog')||document.body).append(el)
+ content(el,close)
+ const a=anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,vh=visualViewport?.height||innerHeight
+ const base=anchor.closest('dialog')?.getBoundingClientRect()||{left:0,top:0}
+ const top=a.bottom+6+h>vh-8&&a.top-h-6>8?a.top-h-6:Math.min(a.bottom+6,Math.max(8,vh-h-8))
+ el.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))-base.left+'px'
+ el.style.top=top-base.top+'px'
+ addEventListener('pointerdown',away,true);addEventListener('keydown',keys,true)
+ const first=el.querySelector('[autofocus],input,select,button')
+ if(first instanceof HTMLElement)first.focus({preventScroll:true})
+ return{el,close}
+}
+ui.menu=(anchor,items,label='Actions')=>ui.popover(anchor,(el,close)=>{
+ el.classList.add('st-menu');el.setAttribute('role','menu')
+ for(const item of items.filter(Boolean)){
+  const b=make('button',item.danger?'danger':'',esc(item.label)+(item.detail?'<small>'+esc(item.detail)+'</small>':''))
+  b.type='button';b.setAttribute('role','menuitem');b.disabled=!!item.disabled
+  b.onclick=()=>{close();item.run()}
+  el.append(b)
+ }
+ el.addEventListener('keydown',e=>{
+  const list=/** @type {HTMLElement[]} */([...el.querySelectorAll('button:not(:disabled)')]),i=list.findIndex(x=>x===document.activeElement)
+  const to={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:list.length-1}[e.key]
+  if(to===undefined)return
+  e.preventDefault();list.at(to%list.length).focus()
+ })
+},{label})
+
+// ---------- Inline editing ----------
+
+// Markup: <button data-edit="exam:12:date">. The feature registers the fields of each kind.
+const editors={}
+ui.editable=(kind,fields)=>{editors[kind]={...editors[kind],...fields}}
+let editing
+const split=key=>{const[kind,...rest]=key.split(':'),field=rest.pop();return{kind,id:rest.join(':'),field}}
+ui.edit=(target,draft)=>{
+ const key=target.dataset.edit,{kind,id,field}=split(key),spec=editors[kind]?.[field]
+ if(!spec||editing?.key===key&&editing.input.isConnected)return
+ editing?.commit()
+ const value=spec.get(id)
+ const wrap=make('span','st-inline',control({...spec,name:field,value:draft??value},'st-edit'))
+ const input=/** @type {HTMLInputElement} */(wrap.firstElementChild)
+ input.setAttribute('aria-label',spec.label)
+ const error=make('small','st-error');error.setAttribute('role','alert');wrap.append(error)
+ const state={key,input,done:false,commit,draft:()=>input.value}
+ function finish(refocus){
+  state.done=true
+  if(editing===state)editing=null
+  wrap.replaceWith(target)
+  const fresh=document.querySelector('[data-edit="'+CSS.escape(key)+'"]')
+  if(refocus&&fresh instanceof HTMLElement)fresh.focus({preventScroll:true})
+ }
+ function commit(refocus=false){
+  if(state.done)return true
+  const next=input.type==='checkbox'?input.checked:input.value.trim()
+  if(String(next)===String(value??'')){finish(refocus);return true}
+  const problem=spec.required&&!next?'Enter '+spec.label.toLowerCase():next!==''&&spec.type==='number'&&(!Number.isFinite(+next)||spec.min!=null&&+next<spec.min||spec.max!=null&&+next>spec.max)?'Use '+(spec.min??'any number')+(spec.max!=null?' to '+spec.max:' or more'):spec.validate?.(next,id)
+  if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');if(refocus)input.focus();return false}
+  finish(false)
+  Study.undo.run(spec.label+' changed',()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
+  if(refocus)setTimeout(()=>{const el=document.querySelector('[data-edit="'+CSS.escape(key)+'"]');if(el instanceof HTMLElement)el.focus({preventScroll:true})})
+  return true
+ }
+ input.addEventListener('keydown',e=>{
+  e.stopPropagation()
+  if(e.key==='Escape'){e.preventDefault();finish(true)}
+  else if(e.key==='Enter'&&(input.tagName!=='TEXTAREA'||e.metaKey||e.ctrlKey)){e.preventDefault();commit(true)}
+ })
+ input.addEventListener('blur',()=>setTimeout(()=>{if(!state.done&&input.isConnected&&document.activeElement!==input&&!document.querySelector('dialog[open].st-ask')&&!commit())finish(false)}))
+ if(input.tagName==='SELECT')input.addEventListener('change',()=>commit(true))
+ target.replaceWith(wrap)
+ editing=state
+ input.focus()
+ if(draft===undefined&&/text|number/.test(input.type))input.select()
+}
+// A redraw can replace the row being edited. The field reopens with the typed text.
+new MutationObserver(()=>{
+ if(!editing||editing.done||editing.input.isConnected)return
+ const{key}=editing,draft=editing.draft()
+ editing.done=true;editing=null
+ const target=document.querySelector('[data-edit="'+CSS.escape(key)+'"]')
+ if(target)ui.edit(target,draft)
+}).observe(document.body,{childList:true,subtree:true})
+document.addEventListener('click',e=>{
+ const target=e.target instanceof Element&&e.target.closest('[data-edit]')
+ if(target){e.preventDefault();e.stopPropagation();ui.edit(target)}
+},true)
+
+// ---------- Records ----------
+
+const S=Study
+const code=name=>String(name??'').split(':')[0].trim()
+S.records={
+ subject:{label:'Subject',feature:'settings',list:()=>S.subjects.list({archived:true}),title:x=>x.code+(x.name?' · '+x.name:''),subject:x=>x.code,detail:x=>(x.weeklyHours||0)+'h a week'},
+ task:{label:'Task',feature:'todos',list:()=>todos,title:x=>x.task,subject:x=>x.subject,date:x=>x.dueDate,detail:x=>x.completed?'Done':x.dueDate?'Due '+ui.due(x.dueDate):'Open'},
+ exam:{label:'Exam',feature:'exams',list:()=>exams,title:x=>[x.subject,x.name||x.kind].filter(Boolean).join(' '),subject:x=>x.subject,date:x=>x.date,detail:x=>x.date?ui.due(x.date):'No date'},
+ deadline:{label:'Deadline',feature:'analytics',list:()=>window.v7?.deadlines||[],title:x=>x.label,subject:x=>x.subject,date:x=>x.date,detail:x=>x.date?ui.due(x.date):''},
+ note:{label:'Note',feature:'logs',list:()=>quickNotes,title:x=>x.text,subject:x=>x.subject,detail:()=>'Note'},
+ card:{label:'Card',feature:'srs',list:()=>Object.entries(window.v7?.srs||{}).flatMap(([subject,deck])=>Object.values(deck).map(x=>({...x,subject}))),title:x=>x.front,subject:x=>x.subject,detail:x=>x.back},
+ course:{label:'Attendance',feature:'attendance',list:()=>attendanceState.subjects||[],title:x=>x.name,subject:x=>code(x.name),detail:x=>x.total?Math.round(x.present/x.total*100)+'% attended':'Attendance'},
+ mark:{label:'Marks',feature:'marks',list:()=>(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).map(x=>({...x,term:t.name}))),title:x=>x.name,subject:x=>code(x.name),detail:x=>x.term},
+ session:{label:'Session',feature:'logs',list:()=>S.sessions.list(),title:x=>x.subject+' · '+ui.hours(x.durationSec),subject:x=>x.subject,date:x=>S.sessions.day(x),detail:x=>ui.date(S.sessions.day(x))}
+}
+S.record=(kind,id)=>S.records[kind]?.list().find(x=>String(x.id)===String(id))||null
+
+// ---------- Opening a record ----------
+
+const openers={},trail=[]
+S.onOpen=(feature,fn)=>{openers[feature]=fn}
+const place=()=>({sub:document.body.dataset.activeSub||'today',top:scrollY})
+S.open=target=>{
+ const type=S.records[target.kind],feature=target.feature||type?.feature||'today'
+ const record=target.kind&&target.id!=null?S.record(target.kind,target.id):null
+ const from=place()
+ if(from.sub!==feature){trail.push(from);if(trail.length>20)trail.shift()}
+ v8.visit=feature
+ jump(feature)
+ showBack()
+ if(target.kind&&target.id!=null&&!record){showToast('This item was removed','info');return false}
+ openers[feature]?.({...target,record})
+ const find=()=>document.querySelector('.v8-show [data-ref="'+CSS.escape(target.kind+':'+target.id)+'"]')
+ if(record)requestAnimationFrame(()=>{
+  const el=find()
+  if(!(el instanceof HTMLElement))return
+  el.scrollIntoView({block:'center',behavior:studyReduced()?'auto':'smooth'})
+  if(!el.matches('button,a,input,[tabindex]'))el.tabIndex=-1
+  el.focus({preventScroll:true})
+  el.classList.add('st-found')
+  setTimeout(()=>el.classList.remove('st-found'),1600)
+ })
+ return true
+}
+const names={today:'Today',schedule:'Schedule',todos:'Tasks',timer:'Timer',exams:'Exams',attendance:'Attendance',marks:'Marks',srs:'Flashcards',analytics:'Analytics',logs:'Logs',settings:'Settings'}
+S.featureName=id=>names[id]||id
+const back=make('button','st-back');back.type='button';back.hidden=true
+document.getElementById('main-content').prepend(back)
+let arrived=''
+function showBack(){
+ const last=trail.at(-1)
+ back.hidden=!last
+ if(last)back.textContent='← Back to '+names[last.sub]
+ arrived=document.body.dataset.activeSub
+}
+S.back=()=>{
+ const last=trail.pop()
+ if(!last)return false
+ v8.visit=last.sub
+ jump(last.sub)
+ showBack()
+ requestAnimationFrame(()=>scrollTo({top:last.top,behavior:'instant'}))
+ return true
+}
+back.onclick=S.back
+// Choosing another section by hand starts a new trail.
+new MutationObserver(()=>{if(trail.length&&document.body.dataset.activeSub!==arrived){trail.length=0;back.hidden=true}}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
+document.addEventListener('click',e=>{
+ const el=e.target instanceof Element&&e.target.closest('[data-open]')
+ if(!(el instanceof HTMLElement))return
+ e.preventDefault()
+ const[kind,...id]=el.dataset.open.split(':')
+ el.closest('dialog.st-dialog')?.querySelector('.st-close')?.dispatchEvent(new Event('click'))
+ S.open(kind==='feature'?{feature:id[0]}:{kind,id:id.join(':'),action:el.dataset.action})
+})
+
+// ---------- Links as chips ----------
+
+/** @param {string} kind @param {string|number} id @param {{type?: string}} [options] */
+S.links.chips=(kind,id,{type}={})=>S.links.for(kind,id,type).map(l=>{
+ const record=S.record(l.other.kind,l.other.id)
+ if(!record)return''
+ const def=S.records[l.other.kind]
+ return'<span class="st-chip"><button type="button" data-open="'+esc(l.other.kind+':'+l.other.id)+'"><small>'+esc(def.label)+'</small> '+esc(def.title(record))+'</button><button type="button" data-unlink="'+esc(l.id)+'" aria-label="Unlink '+esc(def.title(record))+'">×</button></span>'
+}).join('')
+document.addEventListener('click',e=>{
+ const el=e.target instanceof Element&&e.target.closest('[data-unlink]')
+ if(el instanceof HTMLElement){S.links.remove(el.dataset.unlink);S.refresh(['study_links_v1'])}
+})
+
+// ---------- Search ----------
+
+/** @param {string} query @param {{limit?: number, kinds?: string[]}} [options] */
+S.search=(query,{limit=40,kinds}={})=>{
+ const words=String(query).toLowerCase().split(/\s+/).filter(Boolean)
+ if(!words.length)return[]
+ const hits=[]
+ for(const[kind,def]of Object.entries(S.records)){
+  if(kinds&&!kinds.includes(kind))continue
+  for(const x of def.list()){
+   const title=String(def.title(x)??''),low=title.toLowerCase()
+   const all=(title+' '+(def.subject(x)||'')+' '+(kind==='card'?x.back:'')+' '+(x.note||'')).toLowerCase()
+   if(!words.every(w=>all.includes(w)))continue
+   const date=def.date?.(x)||''
+   const score=(low.startsWith(words.join(' '))?40:0)+(words.every(w=>low.includes(w))?20:0)+(kind==='subject'?8:0)+(x.completed||x.archived?-15:0)+(date>=localDate()?6:0)-(kind==='session'?10:0)
+   hits.push({kind,id:x.id,title,label:def.label,detail:def.detail(x),subject:def.subject(x),date,score})
+  }
+ }
+ return hits.sort((a,b)=>b.score-a.score||String(b.date).localeCompare(String(a.date))).slice(0,limit)
+}
 })()
 
 ;(()=>{

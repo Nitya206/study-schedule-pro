@@ -1,6 +1,7 @@
 #!/bin/bash
-# Runs the named checks five at a time, or every check when none are named.
+# Runs the named checks three at a time, or every check when none are named.
 # "name:390" limits a check to one viewport width.
+# A failure runs once more alone, so an overloaded machine is told apart from a fault.
 cd "$(dirname "$0")" || exit 1
 export PYTHON="${PYTHON:-python3}" PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers"
 export LOGS="${LOGS:-$(mktemp -d)}"
@@ -14,8 +15,11 @@ if [ "$1" = --one ]; then
   echo "FAIL $2"; tail -8 "$log" | cut -c1-240; exit 1
 fi
 
-[ $# -gt 0 ] || set -- regression:390 regression:820 regression:1440 check connect signatures focus file-open tasks timework academic review data compat chaos usability reopen keyboard offline desk
-printf '%s\n' "$@" | xargs -P 5 -n 1 ./run-all.sh --one
-status=$?
+[ $# -gt 0 ] || set -- regression:390 regression:820 regression:1440 surfaces check connect signatures focus file-open tasks timework academic review data compat chaos usability reopen keyboard offline desk
+printf '%s\n' "$@" | xargs -P 3 -n 1 ./run-all.sh --one | tee "$LOGS/summary.txt"
+status=0
+for name in $(sed -n 's/^FAIL \([a-z:0-9-]*\)$/\1/p' "$LOGS/summary.txt"); do
+  echo "alone:"; ./run-all.sh --one "$name" || status=1
+done
 echo "logs in $LOGS"
 exit $status

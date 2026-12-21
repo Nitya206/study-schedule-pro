@@ -134,6 +134,7 @@ function undoEntry(entry){
  const i=history.indexOf(entry)
  if(i>=0)history.splice(i,1)
  S.refresh(entry.keys,'undo')
+ for(const t of document.querySelectorAll('#toastContainer .toast:has(.toast-action)'))if(entry.notice&&t.querySelector('.toast-message')?.textContent===entry.notice)t.remove()
  plainToast('Undone · '+entry.label,'info')
  return true
 }
@@ -143,11 +144,14 @@ function finish(label,before,options={}){
  const message=held
  if(!running)held=null
  if(!keys.length){if(message&&!running)plainToast(message.message,message.type);return{ok:false,undo:()=>false}}
- const entry={label,keys,before,after,at:Date.now()}
+ const entry={label,keys,before,after,at:Date.now(),notice:''}
  history.push(entry)
  if(history.length>30)history.shift()
  const undo=()=>undoEntry(entry)
- if(options.toast!==false&&!running)plainToast(options.message||message?.message||label,'success',{label:'Undo',fn:undo})
+ if(options.toast!==false&&!running){
+  entry.notice=options.message||message?.message||label
+  plainToast(entry.notice,'success',{label:'Undo',fn:undo})
+ }
  return{ok:true,undo}
 }
 S.undo={

@@ -54,6 +54,7 @@ interface StudyNavState {
     _currentSub: Record<string, string>;
     _currentTop: string | null;
     _activeSubject: string | null;
+    visit?: string;
 }
 interface StudyScheduleBlock {
     time?: string;
@@ -76,6 +77,7 @@ interface StudyCard {
 interface StudyReviewState {
     history: {subject: string; durationSec: number; ts: number | string; dayOfWeek: number; hourOfDay: number; completed: boolean; sid?: string}[];
     srs: Record<string, Record<string, StudyCard>>;
+    deadlines: {id: number | string; subject: string; label: string; date: string}[];
 }
 interface StudyCommand {
     id: string;

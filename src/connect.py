@@ -28,4 +28,13 @@ def patch(s):
     b=s.index(end,a)+len(end)
     s=s[:a]+"            Study.subjects.replaceAll(subjectDraft || []);\n"+s[b:]
     swap("Renaming a subject starts its study time for the week fresh. The page reloads when you save.","Renaming a subject updates its tasks, exams, marks, cards and study time too.")
+    # A hidden section opens for one visit without switching it back on.
+    swap("""                    const sub = (TAB_CONFIG[tab].subs || []).find(s => s.id === subId);
+""","""                    if (v8.visit !== subId) v8.visit = subId;
+""")
+    a=s.index("                    if (confirm(`${sub ? sub.label : 'This section'} is switched off.")
+    b=s.index("                    return;\n",a)
+    s=s[:a]+s[b+len("                    return;\n"):]
+    swap("if (v8NavPrefs.off[activeSub] || !config.subs","if ((v8NavPrefs.off[activeSub] && v8.visit !== activeSub) || !config.subs")
+    swap("if (route === 'start') {","if (route.startsWith('open=')) {\n                        const [kind, ...id] = route.slice(5).split(':');\n                        Study.open({kind, id: id.join(':')});\n                    } else if (route === 'start') {")
     return s
