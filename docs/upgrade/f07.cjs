@@ -301,6 +301,17 @@ const exam = (id, subject, kind, date, more = {}) => ({ id, subject, name: subje
         await run(() => { document.querySelector('.f07-rules').open = true; }); await settle(); assert.ok(await host('.f07-bands tr.bad').count() >= 1);
         assert.match(await text('[data-issue=cutoffs-invalid]'), /out of order/i);
     });
+    await seed();
+    await check('a failed course offers its reappear exam only when Exams can take it', async () => {
+        await host('[data-term="1"] > summary').click(); await settle();
+        const button = '[data-ref="mark:12"] [data-do=reexam]', had = await run(() => Study.replaced.has('F05'));
+        if (!had) { assert.equal(await host(button).count(), 0); await run(() => { Study.replaced.add('F05'); renderMarks(); }); await settle(); }
+        assert.equal(await host('[data-ref="mark:11"] [data-do=reexam]').count(), 0);
+        await run(() => { window.realOpen = Study.open; Study.open = target => { window.sent = target; }; });
+        await click(button);
+        assert.deepEqual(await run(() => window.sent), { feature: 'exams', action: 'add', fields: { subject: 'MTH165', cat: 'reappear', kind: 'end', mode: 'theory' } });
+        await run(had => { Study.open = window.realOpen; if (!had) Study.replaced.delete('F05'); }, had);
+    });
     for (const width of [820, 390]) {
         await start(width); await seed();
         await check(width + ' px has no overflow' + (width === 390 ? ', 44 px targets, and the ledger one tap away' : ''), async () => {

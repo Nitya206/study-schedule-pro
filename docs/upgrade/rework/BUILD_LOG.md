@@ -47,3 +47,9 @@ Open points from each builder. The lead clears them during joining.
 - Not tested: high contrast, reduced motion, old backups, subject rename and merge, axe at 820
 - Two close exams can both count the same free hours. The popover says so
 - "Link to Marks" lists components only. Retakes link from Marks
+
+### Shared fixes made after F05
+
+- Sync keeps the later review of each card, whichever device made it (layer.cjs)
+- Undo notices sit above the buttons of any open sheet
+- A joined build of all ten features opened every page at 1440 dark with no page errors and no key clashes

@@ -939,6 +939,11 @@ function alertsHtml(){
   row('notifySounds','Sound effects',toggle('notifySounds',settings.notifySounds),{find:'audio alert'})+
   row('timerSound','Timer sound',select('timerSound',[['beep','Beep'],['chime','Chime'],['bell','Bell'],['none','None']],localStorage.getItem('timerSound')||'beep'),{hint:'Plays when a timer ends.',find:'audio beep chime bell mute'}))
 }
+// Flashcards keeps its own review settings, so this opens them there.
+function reviewSettings(){
+ S.open({feature:'srs'})
+ setTimeout(()=>document.querySelector('[data-feature=F08] [data-settings]')?.click(),80)
+}
 function timerHtml(){
  return group('timer','Timer and schedule','focus pomodoro timetable week tasks',
   row('pomodoroDuration','Pomodoro length',number('pomodoroDuration',settings.pomodoroDuration??45,15,60,5,'min'),{hint:'The Lobdell method keeps its own 47 minute cycle.',find:'focus session duration minutes'})+
@@ -950,6 +955,7 @@ function timerHtml(){
   row('autoHideCompletedTasks','Collapse finished tasks',toggle('autoHideCompletedTasks',smartFeatures.autoHideCompleted),{hint:'When three or more are done.',find:'auto hide completed todos'})+
   row('haptics','Haptic feedback',toggle('haptics',localStorage.getItem('hapticsEnabled')!=='false'),{hint:'Vibration on phones.',find:'vibrate vibration'})+
   (S.replaced.has('F02')?row('planning','Hours the app may suggest study',kit.button('Open in Schedule',{small:true,attrs:{'data-open':'feature:schedule'}}),{find:'planning window planner',id:'f11-planning'}):'')+
+  (S.replaced.has('F08')?row('reviews','Flashcard reviews',button('Open in Flashcards','reviews',{small:true}),{hint:'Timing, target recall, new cards a day and run order.',find:'flashcard review settings srs memory classic recall interval deck',id:'f11-reviews'}):'')+
   row('tools','Tools','<span class="f11-actionsLine">'+button('Stopwatch','stopwatch',{small:true})+button('Export calendar','ics',{small:true})+button('Print schedule','print',{small:true})+'</span>',{find:'stopwatch ics calendar print timetable',id:'f11-tools',cls:'wide'}))
 }
 function termHtml(){
@@ -1125,6 +1131,7 @@ function change(el){
 }
 const refreshDraft=()=>{setTimeout(paintDraft)}
 const ACTIONS={
+ reviews:reviewSettings,
  review,
  shortcuts:()=>toggleShortcutsHelp(),
  setup:setUp,
@@ -1301,6 +1308,7 @@ S.setup={
 const FIND=[['subjects','Subjects','courses add rename merge colour'],['weeklyTarget','Weekly target','goal hours week'],['goals','Daily goals','rest day study hours'],['theme','Theme','dark light system mode'],['accentColor','Accent colour','color highlight'],['fontSize','Text size','font'],['viewMode','Density','compact view'],['motion','Reduce motion','animations'],['highContrastMode','High contrast','accessibility'],
  ['permission','Notifications','permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['pomodoroDuration','Pomodoro length','focus duration'],['breakDuration','Break length','duration'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide past blocks','completed'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
  ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
+if(S.replaced.has('F08'))FIND.push(['reviews','Flashcard reviews','srs recall timing new cards'])
 for(const[key,title,words]of FIND){
  commandPaletteCommands.push({id:'f11-'+key,icon:'⚙',title:'Setting: '+title,desc:words,group:'Settings',run:()=>setTimeout(()=>focusSetting(key))})
  S.commands.register({id:'setting-'+key,title,words:'setting '+words,preview:()=>'Open in Settings',run:()=>focusSetting(key)})

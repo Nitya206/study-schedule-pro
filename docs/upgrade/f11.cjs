@@ -157,6 +157,29 @@ const go = async (p, tab, sub) => {
         assert.ok((await rows()).length > 30);
     });
 
+    await check('the review settings row opens Flashcards', async () => {
+        await seed();
+        // A stub stands in for Flashcards when the build does not include it.
+        const stub = await run(() => {
+            if (Study.replaced.has('F08')) return false;
+            Study.replaced.add('F08');
+            const el = document.createElement('div');
+            el.dataset.feature = 'F08';
+            el.innerHTML = '<button type="button" data-settings>Review settings</button>';
+            el.firstChild.onclick = () => { window.reviewsOpened = true; };
+            document.body.append(el);
+            updateSettingsUI();
+            return true;
+        });
+        await wait();
+        await k('search').fill('recall'); await wait();
+        assert.equal(await host().locator('[data-row=reviews]').isVisible(), true);
+        await act('reviews').click(); await wait(600);
+        assert.equal(await run(() => document.body.dataset.activeSub), 'srs');
+        if (stub) assert.equal(await run(() => window.reviewsOpened), true);
+        else assert.match(await dialog().innerText(), /Review settings/);
+    });
+
     await check('adding by keyboard, row errors and Enter to the next row', async () => {
         await seed();
         await k('add:code').fill('PHY110'); await k('add:code').press('Enter'); await wait();

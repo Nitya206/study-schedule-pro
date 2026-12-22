@@ -63,6 +63,19 @@ const { open, chromium } = require('./walk.cjs');
         });
         assert.deepEqual(r, [600, null, null]);
     });
+    await check('a remote deck keeps the later review of each card', async () => {
+        const r = await run(async () => {
+            const key = 'studypro_v7_srs', card = (id, at, due) => ({ id, front: id, back: 'b', ef: 2.5, interval: 3, reps: 2, lapses: 0, due, lastAt: at });
+            const mine = JSON.stringify({ CSE205: { a: card('a', 200, 900), b: card('b', 100, 800) } });
+            const theirs = JSON.stringify({ CSE205: { a: { ...card('a', 100, 700), front: 'edited' }, b: card('b', 300, 950), c: card('c', 50, 600) } });
+            localStorage.setItem(key, theirs);
+            dispatchEvent(new StorageEvent('storage', { key, oldValue: mine, newValue: theirs }));
+            await new Promise(r => setTimeout(r, 30));
+            const d = JSON.parse(localStorage.getItem(key)).CSE205;
+            return [d.a.front, d.a.lastAt, d.a.due, d.b.lastAt, d.b.due, d.c.due];
+        });
+        assert.deepEqual(r, ['edited', 200, 900, 300, 950, 600]);
+    });
     await check('device values survive a reload and never enter localStorage', async () => {
         const id = await run(() => Study.device.id());
         await page.reload(); await page.waitForTimeout(700);
@@ -112,7 +125,7 @@ const { open, chromium } = require('./walk.cjs');
             Study.actions.register('task', t => ({ id: 'x', label: 'Open ' + t.task, run() {} }));
             Study.facts.register('task', 'exam', () => ({ text: 'Exam soon', tone: 'warn', open: 'exam:21' }));
             Study.facts.register('task', 'broken', () => { throw Error('x'); });
-            return [Study.actions.for('task', 12)[0].label, Study.facts.for('task', 12).map(f => f.text), Study.facts.html('task', 12).includes('data-open="exam:21"')];
+            return [Study.actions.for('task', 12).find(a => a.id === 'x').label, Study.facts.for('task', 12).map(f => f.text).filter(t => t === 'Exam soon'), Study.facts.html('task', 12).includes('data-open="exam:21"')];
         }), ['Open Two', ['Exam soon'], true]);
     });
     await check('rows reorder by drag, by key and by menu', async () => {

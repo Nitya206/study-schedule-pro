@@ -65,10 +65,26 @@ function mergeRemote(key,oldRaw,newRaw){
  savePending()
  if(lost.length)setTimeout(()=>{const value=read(key,null),list=rowsOf(value);write(key,withRows(value,[...list,...lost.filter(x=>!list.some(y=>y.id===x.id))])(key));S.refresh([key],'remote')})
 }
+// Each card keeps its latest review, whichever device it was made on.
+const reviewFields=['s','d','ef','interval','reps','lapses','due','baseDue','lastAt']
+function mergeCards(oldRaw,newRaw){
+ const was=parse(oldRaw,{}),now=parse(newRaw,{}),later=[]
+ for(const[subject,deck]of Object.entries(now||{}))for(const id of Object.keys(deck||{}))if((was?.[subject]?.[id]?.lastAt||0)>(deck[id].lastAt||0))later.push([subject,id,was[subject][id]])
+ if(later.length)setTimeout(()=>{
+  const all=read('studypro_v7_srs',{});let n=0
+  for(const[subject,id,mine]of later){
+   const card=all[subject]?.[id];if(!card||(card.lastAt||0)>=mine.lastAt)continue
+   for(const f of reviewFields)if(mine[f]===undefined)delete card[f];else card[f]=mine[f]
+   n++
+  }
+  if(n){write('studypro_v7_srs',all);S.refresh(['studypro_v7_srs'],'remote')}
+ })
+}
 S.track=track
 addEventListener('storage',e=>{
  version++
  if(e.key&&!e.isTrusted&&merges.includes(e.key))mergeRemote(e.key,e.oldValue,e.newValue)
+ if(e.key==='studypro_v7_srs'&&!e.isTrusted)mergeCards(e.oldValue,e.newValue)
  if(e.key&&studyKeys.includes(e.key)&&!e.isTrusted)setTimeout(()=>emit([e.key],'remote'),250)
  else if(e.key&&studyKeys.includes(e.key))S.refresh([e.key],'remote')
 })

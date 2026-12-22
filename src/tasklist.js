@@ -1067,13 +1067,6 @@ K.on(host,'click','.f03-row',(/** @type {any} */row,e)=>{
  if(bulkMode)pickId(row.dataset.id);else toggleOpen(row.dataset.id)
 })
 host.addEventListener('input',e=>{const el=/** @type {any} */(e.target);if(el.id==='f03Search'){view.q=el.value;shown.next=20;paint()}})
-host.addEventListener('keydown',e=>{
- const el=/** @type {any} */(e.target)
- if(!e.altKey||!/^Arrow(Up|Down)$/.test(e.key)||!el.matches('[data-rows]>.f03-row'))return
- e.preventDefault();const id=el.dataset.id
- nudge(id,e.key==='ArrowUp'?-1:1)
- /** @type {any} */(host.querySelector('.f03-row[data-id="'+CSS.escape(id)+'"]'))?.focus()
-})
 host.addEventListener('keydown',e=>{const el=/** @type {any} */(e.target);if(e.key==='Escape'&&el.id==='f03Search'&&view.q){e.preventDefault();el.value='';setView({q:''})}})
 
 S.actions.register('task',t=>{

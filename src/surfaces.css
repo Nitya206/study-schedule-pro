@@ -65,4 +65,6 @@ body:is(.reduce-motion,.reduced-motion) :is(.st-dialog,.st-popover,.st-found){an
 .st-read.unclear{border-color:var(--warn,#c98a1b)!important}
 .st-offer{min-height:34px!important;padding:0 12px!important;color:var(--muted)!important;cursor:pointer}
 @media(pointer:coarse){.st-read button,.st-offer{min-height:44px!important}}
+/* Undo notices sit above the buttons of an open sheet. */
+body.v8-active .st-dialog[open]:has(>footer:not([hidden])) #toastContainer{bottom:calc(92px + env(safe-area-inset-bottom))!important}
 }
