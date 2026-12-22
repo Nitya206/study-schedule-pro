@@ -122,7 +122,7 @@
 #v8Today #v8CardNext{--tint:#92b9ff!important}
 #v8Today .captureDesk{box-shadow:var(--lift)!important}
 #v8Today .captureDesk:focus-within{box-shadow:0 0 0 2px var(--blue),var(--float)!important}
-#v8Today #v8CaptureGo{border-radius:40px!important;color:var(--blue)!important;background:var(--wash)!important}
+#v8Today #v8CaptureGo{color:var(--blue)!important;background:var(--wash)!important}
 #v8Today #v8GoalBarFill{outline:1px solid var(--rim);outline-offset:4px}
 #v8Today .goalTime strong{letter-spacing:-.045em!important}
 #v8Today .goalLine{font-variant-numeric:tabular-nums}
@@ -311,7 +311,7 @@
 @layer vision {
 #srsModal #srsModalBody:has(.srs-progress){min-height:415px!important}
 #srsModal #srsModalBody:has(.srs-progress):not(:has(.srs-rating)):after{display:block;content:"Reveal the answer to rate your recall";font-size:14px;color:var(--muted);text-align:center;line-height:1.6;margin-top:20px}
-#toastContainer .toast.keptUndo{width:fit-content!important;margin-left:auto!important;gap:0!important;padding:3px!important;border-radius:22px!important}
+#toastContainer .toast.keptUndo{width:fit-content!important;min-width:0!important;max-width:none!important;margin-left:auto!important;gap:0!important;padding:3px!important;border-radius:14px!important}
 #toastContainer .keptUndo :is(.toast-message,.toast-icon){display:none!important}
 #toastContainer .keptUndo button.toast-action{margin:0!important}
 @media(max-width:800px){
@@ -522,5 +522,19 @@ body #mast #v8Nav button.active .v8-nav-icon svg{fill:color-mix(in srgb,var(--bl
  body #v8Today .deskCards button>span i:last-child{display:none!important}
  body #v8Today .deskCards button :is(strong,small){grid-column:2;min-width:0;overflow-wrap:anywhere;margin:0!important}
  body #v8Today .deskCards button strong{font-size:15px!important}
+}
+}
+@layer vision {
+/* Without blur on phones the mast is near solid, so scrolled text stays out of the brand and icons. */
+@media(max-width:800px){body #mast{background:color-mix(in srgb,var(--panel) 96%,transparent)!important}}
+/* Header icons reach 44 px targets where the row has room. */
+@media(max-width:760px){body #mast #utilities>button{min-height:44px!important}}
+@media(min-width:372px) and (max-width:760px){body #mast #utilities>button:not(.tsync-navdot){min-width:40px!important}body #mast #utilities>.tsync-navdot{min-width:36px!important}}
+/* The sync dot keeps its colour and adds a shape: hollow when unpaired, ringed when there is a problem. */
+#mast [data-tsync]:is([data-s=unpaired],[data-s=unconfigured]) .tsync-dot{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--muted)!important;opacity:1!important}
+#mast [data-tsync]:is([data-s=offline],[data-s=error]) .tsync-dot{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--warm)!important}
+/* Mast controls compress on press, like every other button. */
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduce-motion,.reduced-motion) #mast :is(.v8-nav-item,#colorSwitch,#studyCommands,#f12Find,#liveFocus,.hn-injected):active{transform:scale(.97)!important;transition:transform var(--press)!important}
 }
 }

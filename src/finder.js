@@ -19,13 +19,13 @@ const attempt=(fn,fallback)=>{try{return fn()}catch(error){console.warn('[Study]
 const SECTIONS=[
  {id:'today',key:'t',icon:'panels-top-left',about:'Your day in one place',names:['home']},
  {id:'schedule',key:'s',icon:'calendar-days',about:'Classes and study blocks',names:['timetable','week']},
- {id:'todos',key:'k',icon:'circle-check',about:'Assignments and to-dos',names:['tasks','todo','todos']},
+ {id:'todos',key:'k',icon:'list-checks',about:'Assignments and to-dos',names:['tasks','todo','todos']},
  {id:'timer',key:'i',icon:'timer',about:'Focus sessions and breaks',names:['focus timer']},
- {id:'exams',key:'e',icon:'target',about:'Dates, topics and results',names:['exam']},
+ {id:'exams',key:'e',icon:'graduation-cap',about:'Dates, topics and results',names:['exam']},
  {id:'attendance',key:'a',icon:'calendar-check',about:'Classes attended and missed',names:[]},
- {id:'marks',key:'m',icon:'graduation-cap',about:'Marks, TGPA and CGPA',names:['mark','gpa','cgpa','tgpa','grades']},
+ {id:'marks',key:'m',icon:'chart-column',about:'Marks, TGPA and CGPA',names:['mark','gpa','cgpa','tgpa','grades']},
  {id:'srs',key:'c',icon:'layers',about:'Cards and reviews',names:['srs','cards','flashcard']},
- {id:'analytics',key:'n',icon:'chart-no-axes-column',about:'Progress, pace and deadlines',names:['insights','stats','progress']},
+ {id:'analytics',key:'n',icon:'activity',about:'Progress, pace and deadlines',names:['insights','stats','progress']},
  {id:'logs',key:'l',icon:'notebook-pen',about:'Study sessions, notes and reviews',names:['history']},
  {id:'settings',key:'o',icon:'settings',about:'Subjects, goals, reminders and backup',names:['preferences','options']}
 ]
@@ -54,7 +54,7 @@ const forgetAll=()=>S.undo.run('Learned places cleared',()=>S.write(RECENT,[]))
 
 // ---------- Reading a line ----------
 
-const KINDS={task:['Task','Add task','circle-check'],block:['Class','Add class','calendar-days'],exam:['Exam','Add exam','target'],log:['Log','Log time','clock-3'],card:['Card','Add card','layers'],attendance:['Attendance','Mark','calendar-check'],note:['Note','Add note','notebook-pen'],start:['Session','Start','play']}
+const KINDS={task:['Task','Add task','circle-check'],block:['Class','Add class','calendar-days'],exam:['Exam','Add exam','graduation-cap'],log:['Log','Log time','clock-3'],card:['Card','Add card','layers'],attendance:['Attendance','Mark','calendar-check'],note:['Note','Add note','notebook-pen'],start:['Session','Start','play']}
 const kindList=()=>Object.keys(KINDS).filter(k=>k==='attendance'?S.attendance:k==='exam'?C.savers.exam:k!=='start')
 const PREFIX=/^(?:todo:?|task:|log(?:ged)?|studied|revised|card|note:?|(?:add\s+)?exam:?|class:|mark)\s+/i
 const MARKS={present:'present',attended:'present',absent:'absent',missed:'absent',bunked:'absent',duty:'duty','duty leave':'duty',od:'duty',cancelled:'cancelled',canceled:'cancelled'}
@@ -194,7 +194,7 @@ function commands(){
 }
 const isSetting=c=>c.id.startsWith('setting-')
 /** @type {any[]} */
-const ICONS=[[/^setting-/,'settings-2'],[/^focus-|^start/,'play'],[/card|review|srs/,'layers'],[/exam/,'target'],[/^f06/,'calendar-check'],[/^f03/,'circle-check'],[/log|daily|weekly/,'notebook-pen'],[/marks/,'graduation-cap'],[/plan|block|calendar/,'calendar-days']]
+const ICONS=[[/^setting-/,'settings-2'],[/^focus-|^start/,'play'],[/card|review|srs/,'layers'],[/exam/,'graduation-cap'],[/^f06/,'calendar-check'],[/^f03/,'list-checks'],[/log|daily|weekly/,'notebook-pen'],[/marks/,'chart-column'],[/plan|block|calendar/,'calendar-days']]
 const commandIcon=c=>c.icon&&/^[a-z0-9-]+$/.test(c.icon)?c.icon:(ICONS.find(([re])=>re.test(c.id))||[0,'command'])[1]
 // "goal 5h" is the goal command with "5h" as its argument.
 function argument(c,q,raw){
@@ -220,7 +220,7 @@ function captureRow(r,raw){
 }
 const recordRow=h=>{
  const def=S.records[h.kind]
- return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'target',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'graduation-cap',term:'graduation-cap',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label,detail:h.detail===def.label?'':h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
+ return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'graduation-cap',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'chart-column',term:'chart-column',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label,detail:h.detail===def.label?'':h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
 }
 const hitOf=(kind,x)=>{const d=S.records[kind];return{kind,id:x.id,title:String(d.title(x)??''),detail:d.detail(x),date:d.date?.(x)||''}}
 const sectionRow=x=>({id:'section:'+x.id,group:'Sections',kind:'section',icon:x.icon,title:nameOf(x.id),detail:isHidden(x.id)?'Hidden. Opens for this visit':x.about,verb:'Open',keys:'g '+x.key,more:recent().has('section:'+x.id),run:()=>{touch('section',x.id);goTo(x.id)}})
@@ -348,7 +348,11 @@ function draw(){
  kindBar.innerHTML='<span>Add as</span>'+kindList().map(k=>'<button type="button" data-kind="'+k+'" aria-pressed="'+(k===kind)+'">'+KINDS[k][0]+'</button>').join('')
  kindBar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
  say('')
+ fade()
 }
+// The list fades at its foot while more rows sit below.
+const fade=()=>results.classList.toggle('f12-fade',results.scrollHeight-results.scrollTop-results.clientHeight>2)
+results.addEventListener('scroll',fade,{passive:true})
 function mark(i){
  const n=state.rows.length;if(!n)return
  state.at=(i+n)%n

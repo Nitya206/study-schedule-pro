@@ -130,10 +130,12 @@ body.focus-mode-active :is(#shortTaskModal,#sessionNotesModal,#customTimerModal)
 #mast #utilities .tsync-navdot{order:6}
 @media(min-width:1130px){
  #mast .mast-inner{display:grid!important;grid-template-columns:1fr max-content 1fr}
- #mast .brand{justify-self:start}
- #mast #utilities{justify-self:end}
- #mast #liveFocus{position:absolute!important;left:calc(50% - 338px)!important;padding:0 9px!important;gap:5px!important}
+ #mast .brand{grid-column:1;grid-row:1;justify-self:start}
+ #mast #v8Nav{grid-column:2;grid-row:1}
+ #mast #utilities{grid-column:3;grid-row:1;justify-self:end}
+ #mast #liveFocus{position:static!important;grid-column:1;grid-row:1;justify-self:end;margin-right:0!important;padding:0 9px!important;gap:5px!important}
  #mast #liveFocus span{display:none!important}
+ #mast:has(#liveFocus:not([hidden])) .brand span,#mast:has(#liveFocus:not([hidden])) .brand:after{display:none!important}
 }
 @media(max-width:800px){
  #main-content #lobdellCard #lobdellContentInner .phasePanel #lobdellControls{order:-1!important}

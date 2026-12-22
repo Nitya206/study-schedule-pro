@@ -20,7 +20,8 @@ const COUNTS=new Set(['study','process']),NAMES={study:'Study',process:'Process'
 const METHODS=[['30/12/5','Study, process, break','lobdell'],['25/0/5','Pomodoro','pomodoro'],['50/0/10','Deep work','deepwork'],['90/0/20','Ultradian','ultradian'],['15/0/3','Sprint','sprint']]
 const REFS=['subjectId','taskId','topicId','examId','blockId']
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o?.[k]!=null).map(k=>[k,o[k]]))
-const timeOf=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+// Clock times read HH:MM, like the rest of the app.
+const timeOf=ms=>hhmm(ms)
 const hhmm=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 const clockText=sec=>{const n=Math.max(0,sec),h=Math.floor(n/3600),two=x=>String(Math.floor(x)).padStart(2,'0');return(h?h+':'+two(n%3600/60):two(n/60))+':'+two(n%60)}
 const long=sec=>sec<60?Math.round(sec)+' sec':ui.hours(sec).replace(/(\d+)m$/,(_,m)=>m+' min').replace('h ',' h ').replace(/h$/,' h')
@@ -671,12 +672,12 @@ function strip(){
  const typed=/^\d+$/.test(v.method)&&!items.includes(v.method)?v.method:draft.typed||''
  const custom=(customMethod()||'40/10/5').split('/')
  return'<div class="f04-strip" data-state="ready">'+
-  '<div class="f04-what">'+subjectSelect(v.subjectId,'subject')+taskSelect(v.taskId,v.subjectId,'task')+act('begin','Start',{kind:'primary',iconName:'play',attrs:{'aria-label':'Start '+methodName(v.method)+' on '+subjectName(v.subjectId)}})+'</div>'+
+  '<div class="f04-what">'+subjectSelect(v.subjectId,'subject')+taskSelect(v.taskId,v.subjectId,'task')+act('begin','Start',{kind:'primary large',iconName:'play',attrs:{'aria-label':'Start '+methodName(v.method)+' on '+subjectName(v.subjectId)}})+'</div>'+
   '<div class="f04-length"><div class="fx-seg" role="group" aria-label="Length">'+items.map(m=>'<button type="button" data-f04-do="method:'+m+'" aria-pressed="'+(m===v.method)+'">'+esc(m.includes('/')||m==='open'?methodName(m):m)+'</button>').join('')+'</div>'+
   '<label class="f04-minutes"><input class="fx-input" data-f04="minutes" type="number" min="1" max="180" inputmode="numeric" placeholder="Other" aria-label="Minutes" value="'+esc(typed)+'"'+(typed?' data-on':'')+'><span>min</span></label></div>'+
   (topic?'<p class="fx-note">Topic · '+esc(topic.topic.name)+'</p>':'')+
-  (v.text||chips.length?'<div class="f04-chips">'+(v.text?'<button type="button" class="fx-badge auto" data-f04-do="why" aria-haspopup="dialog">'+esc(v.text)+'</button>'+(v.key?act('notthis','Not this',{kind:'quiet',small:true}):''):'')+
-   chips.map(([m,text])=>'<button type="button" class="fx-badge auto" data-f04-do="method:'+m+'">'+esc(text)+'</button>').join('')+'</div>':'')+
+  (v.text||chips.length?'<div class="f04-chips">'+(v.text?'<button type="button" class="fx-chip auto" data-f04-do="why" aria-haspopup="dialog">'+esc(v.text)+'</button>'+(v.key?act('notthis','Not this',{kind:'quiet',small:true}):''):'')+
+   chips.map(([m,text])=>'<button type="button" class="fx-chip auto" data-f04-do="method:'+m+'">'+esc(text)+'</button>').join('')+'</div>':'')+
   '<details data-key="f04-more"><summary>More methods</summary><div class="f04-more"><div class="f04-methods">'+METHODS.map(([m,name])=>'<button type="button" data-f04-do="method:'+m+'" aria-pressed="'+(m===v.method)+'"><b>'+esc(methodName(m))+'</b><span>'+esc(name)+'</span></button>').join('')+
    ['45','60','90'].map(m=>'<button type="button" data-f04-do="method:'+m+'" aria-pressed="'+(m===v.method)+'"><b>'+m+' min</b><span>One stretch</span></button>').join('')+'</div>'+
    '<div class="f04-custom" role="group" aria-label="Custom steps">'+['Study','Process','Break'].map((name,i)=>'<label>'+name+'<input class="fx-input" data-f04="custom'+i+'" type="number" min="'+(i?0:1)+'" max="'+(i?60:180)+'" inputmode="numeric" value="'+esc(draft['custom'+i]??custom[i])+'"></label>').join('')+act('custom','Start these steps')+'</div>'+
@@ -707,7 +708,7 @@ const arcs=v=>v.parts.filter(x=>x[2]>0).map(([kind,from,size])=>{
  const a=+(from*1000).toFixed(1),n=+(Math.min(1-from,size)*1000).toFixed(1)
  if(kind==='over'){let dash='';for(let i=0;i<n;i+=9)dash+='4 5 ';return'<circle class="over" r="142" cx="160" cy="160" pathLength="1000" stroke-dasharray="'+dash+'0 1000" stroke-dashoffset="'+-a+'"/>'}
  return kind==='break'?'':'<circle class="'+kind+'" r="142" cx="160" cy="160" pathLength="1000" stroke-dasharray="'+n+' 1000" stroke-dashoffset="'+-a+'"/>'
-}).join('')+v.ticks.map(t=>'<line x1="160" y1="5" x2="160" y2="31" transform="rotate('+(t*360).toFixed(1)+' 160 160)"/>').join('')
+}).join('')+v.ticks.map(t=>'<line x1="160" y1="13" x2="160" y2="23" transform="rotate('+(t*360).toFixed(1)+' 160 160)"/>').join('')
 const dial=v=>'<div class="f04-dial" data-live data-state="'+esc(v.state||'ready')+'" role="img" aria-label="'+esc(v.label)+'"><svg viewBox="0 0 320 320" aria-hidden="true"><circle class="track" r="142" cx="160" cy="160"/><g transform="rotate(-90 160 160)" class="arcs">'+arcs({...v,ticks:[]})+'</g><g class="ticks">'+arcs({parts:[],ticks:v.ticks})+'</g></svg>'+
  '<div><small data-f04-out="status">'+esc(v.status)+'</small><strong data-f04-out="clock"'+(v.clock.length>5?' class="long"':'')+'>'+esc(v.clock)+'</strong><span data-f04-out="sub">'+esc(v.sub)+'</span></div></div>'
 function readyView(){
@@ -742,8 +743,8 @@ function runningHtml(v,where){
   (v.ended&&!broken?question(l,where):'')+
   (v.ended||broken?'':'<div class="f04-what">'+subjectSelect(s.subjectId,'live-subject')+taskSelect(s.taskId,s.subjectId,'live-task')+'</div>'+journey(l)+
   (v.step==='break'?'<p class="fx-note">'+esc(TIPS[l.segments.length%TIPS.length])+'</p>':'')+
-  '<div class="f04-main">'+act('toggle',l.state==='paused'?'Resume':'Pause',{iconName:l.state==='paused'?'play':'',kind:l.state==='paused'?'primary':''})+(l.plan[s.p+1]?act('skip','Skip step'):'')+act('finish','Finish',{kind:l.state==='paused'?'':'primary',attrs:{'aria-label':'Finish and save '+long(v.counted)}})+'</div>'+
-  '<div class="f04-tools">'+act('distract','Distraction'+(lost?' · '+lost:''),{kind:'quiet'})+act('mark','Mark time'+(l.markers.length?' · '+l.markers.length:''),{kind:'quiet'})+(v.step==='break'?'':act('break','Break',{kind:'quiet'}))+act('length','Length',{kind:'quiet',attrs:{'aria-haspopup':'dialog'}})+act('discard','Discard',{kind:'quiet'})+'</div>'+
+  '<div class="f04-main">'+act('toggle',l.state==='paused'?'Resume':'Pause',{iconName:l.state==='paused'?'play':'',kind:l.state==='paused'?'primary large':'large'})+(l.plan[s.p+1]?act('skip','Skip step',{kind:'large'}):'')+act('finish','Finish',{kind:l.state==='paused'?'large':'primary large',attrs:{'aria-label':'Finish and save '+long(v.counted)}})+'</div>'+
+  '<div class="f04-tools">'+act('distract','Distraction'+(lost?' · '+lost:''),{kind:'quiet'})+act('mark','Mark time'+(l.markers.length?' · '+l.markers.length:''),{kind:'quiet'})+(v.step==='break'?'':act('break','Break',{kind:'quiet'}))+act('length','Length',{kind:'quiet',attrs:{'aria-haspopup':'dialog'}})+act('discard','Discard',{kind:'quiet danger'})+'</div>'+
   '<div class="f04-extra">'+goalField(l)+sounds()+'</div>')
 }
 const stars=rating=>'<div class="f04-stars" role="group" aria-label="Focus rating">'+[1,2,3,4,5].map(n=>'<button type="button" data-f04-do="rate:'+n+'" aria-pressed="'+(n===rating)+'" aria-label="'+ui.plural(n,'star')+'"'+(n<=rating?' class="on"':'')+'>★</button>').join('')+'</div>'
@@ -826,7 +827,9 @@ function paint(){
   if(g&&g.getAttribute('data-arcs')!==html){g.setAttribute('data-arcs',html);g.innerHTML=html}
  }
 }
-const focusDone=()=>{const root=focusMode?scene:document.body.dataset.activeSub==='timer'?host:null;focusOn(root,'.f04-stars button')}
+// The result rises in once, so finishing reads as one step.
+const arrive=el=>{if(el instanceof HTMLElement&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.body.matches('.reduce-motion,.reduced-motion'))el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.21,1.35,.32,1)'})}
+const focusDone=()=>{const root=focusMode?scene:document.body.dataset.activeSub==='timer'?host:null;focusOn(root,'.f04-stars button');arrive(root?.querySelector('.f04-done'))}
 
 // ---------- Focus ----------
 

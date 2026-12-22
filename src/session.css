@@ -1,20 +1,20 @@
 @layer vision {
-.f04-stage{display:grid!important;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:28px 40px;align-items:center;padding:28px!important}
+.f04-stage{display:grid!important;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:28px 40px;align-items:start;padding:28px!important}
 .f04-side{display:grid;gap:18px;min-width:0}
 .f04-strip{display:grid;gap:14px;min-width:0;color:var(--ink)}
 .f04-what{display:flex;gap:10px;align-items:center;min-width:0}
 .f04-what select{flex:1 1 0;min-width:0;text-overflow:ellipsis}
-.f04-what select+select{flex-grow:1.5}
-.f04 .f04-what .fx-btn.primary{min-width:112px;min-height:48px!important}
+.f04 .f04-what .fx-btn.primary{min-width:112px}
 .f04-length{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-width:0}
 .f04-length .fx-seg{min-width:0}
 .f04-length .fx-seg button{min-width:48px}
-.f04-minutes{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
-.f04-minutes input{width:88px!important}
+.f04-minutes{position:relative;display:inline-flex;align-items:center;color:var(--muted);font-size:14px}
+.f04-minutes input{width:112px!important;padding-right:40px!important}
+.f04-minutes span{position:absolute;right:14px;pointer-events:none}
 .f04-minutes input[data-on]{border-color:var(--rim)!important;color:var(--blue)!important}
 .f04-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.f04-chips button.fx-badge{min-height:34px!important;padding:0 12px!important;margin:0!important;border-radius:17px!important;cursor:pointer;white-space:normal;text-align:left}
-.f04-chips button.fx-badge:hover{border-color:var(--blue)!important}
+.f04-chips .fx-chip{white-space:normal}
+.f04-chips,.f04-steps{min-height:34px;align-items:center}
 .f04-more{display:grid;gap:14px;padding:6px 0 0!important}
 .f04-more p{margin:0!important}
 .f04-methods{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
@@ -32,7 +32,8 @@
 .f04-dial .study{stroke:var(--blue)}
 .f04-dial .process{stroke:color-mix(in srgb,var(--blue) 62%,var(--panel))}
 .f04-dial .over{stroke:var(--warm)}
-.f04-dial line{stroke:var(--panel);stroke-width:4}
+.f04-dial :is(.study,.process){stroke-linecap:round}
+.f04-dial line{stroke:var(--muted);stroke-width:2;stroke-linecap:round;opacity:.55}
 .f04-dial>div{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:3px}
 .f04-dial strong{font-size:58px!important;line-height:1.05;font-weight:540!important;letter-spacing:-.055em;font-variant-numeric:tabular-nums;color:var(--ink)!important}
 .f04-dial strong.long{font-size:42px!important}
@@ -45,13 +46,14 @@
 .f04-steps li[aria-current]{color:var(--ink);font-weight:620;border-color:var(--blue)}
 .f04-steps li.past{text-decoration:line-through;text-decoration-thickness:1px}
 .f04-main{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.f04 .f04-main .fx-btn{min-height:50px!important;padding:0 24px!important;font-size:16px!important}
+.f04 .f04-main .fx-btn.large{padding:0 24px!important;border-radius:999px!important}
 .f04-tools{display:flex;flex-wrap:wrap;gap:2px;margin-left:-14px!important}
 .f04 .f04-tools .fx-btn{padding:0 14px!important}
 .f04-extra{display:flex;gap:10px;align-items:center;min-width:0}
 .f04-goal{flex:1 1 0;min-width:0}
-.f04-sound{display:flex;align-items:center;gap:8px;flex:0 1 186px;min-width:0;color:var(--muted)}
-.f04-sound select{min-width:0}
+.f04-sound{position:relative;display:flex;align-items:center;flex:0 1 186px;min-width:0;color:var(--muted)}
+.f04-sound svg{position:absolute;left:13px;width:18px;height:18px;pointer-events:none}
+.f04 .f04-sound select{flex:1;min-width:0;padding-left:40px!important}
 .f04-ask{display:grid;gap:14px;padding:18px!important;border:1px solid color-mix(in srgb,var(--warm) 48%,var(--line));border-radius:16px;background:var(--well);color:var(--ink)}
 .f04-ask p{display:grid;gap:5px;margin:0!important}
 .f04-ask strong{font-size:18px;font-weight:600;letter-spacing:-.015em}
@@ -112,6 +114,14 @@ html[data-mode=light] #f04Focus{
 #f04Focus[hidden]{display:none!important}
 #f04Focus:focus{outline:none}
 #f04Focus *{box-sizing:border-box}
+/* Focus sits outside the feature pages, so its disclosure gets the same chevron here. */
+#f04Focus details>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:560;color:var(--ink);list-style:none;border-radius:10px;transition:color var(--settle)}
+#f04Focus details>summary::-webkit-details-marker{display:none}
+#f04Focus details>summary:hover{color:var(--blue)}
+#f04Focus details>summary::before{content:'';width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform var(--settle);flex:none;margin:0 4px}
+#f04Focus details>summary:hover::before{border-color:var(--blue)}
+#f04Focus details[open]>summary::before{transform:rotate(45deg)}
+#f04Focus details>summary:focus-visible{outline:var(--ring)!important;outline-offset:-2px!important}
 #f04Focus .fx-btn.primary{color:#0c302e!important}
 html[data-mode=light] #f04Focus .fx-btn.primary{color:#fff!important}
 .f04-lake{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 62% 32% at 50% 52%,var(--sunlight),transparent 90%),linear-gradient(var(--sky),color-mix(in srgb,var(--sky) 72%,var(--horizon)) 28%,var(--horizon) 52%,var(--depth) 91%)}
@@ -134,7 +144,7 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
 .f04-foot{display:flex;justify-content:space-between;gap:16px;font-size:14px;color:#f4ffff}
 .f04-foot span+span{text-align:right}
 
-@media(max-width:1000px){.f04-stage{grid-template-columns:minmax(180px,230px) minmax(0,1fr);gap:22px 26px;padding:22px!important}.f04-stage .f04-dial strong{font-size:44px!important}.f04-stage .f04-dial strong.long{font-size:34px!important}}
+@media(max-width:1000px){.f04-what{flex-wrap:wrap}.f04-what select:first-child{flex-basis:100%}.f04-length .f04-minutes{flex:1 1 96px}.f04-minutes input{width:100%!important}.f04-stage{grid-template-columns:minmax(180px,230px) minmax(0,1fr);gap:22px 26px;padding:22px!important}.f04-stage .f04-dial strong{font-size:44px!important}.f04-stage .f04-dial strong.long{font-size:34px!important}}
 @media(max-width:760px){
  .f04 .fx-btn.small{min-height:44px!important}
  .f04-stage{grid-template-columns:minmax(0,1fr);padding:16px!important;gap:18px}
@@ -144,12 +154,14 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
  .f04-strip .f04-what .fx-btn{flex:1 0 100%}
  .f04-length .fx-seg{flex:1 1 100%}
  .f04-length .fx-seg button{flex:1 0 auto;min-width:44px;padding:0 9px!important}
- .f04-chips button.fx-badge{min-height:44px!important;border-radius:22px!important}
+ .f04-chips,.f04-steps{min-height:44px}
+ .f04-what{flex-wrap:wrap}
+ .f04-what select{flex:1 1 100%}
  .f04-main{gap:8px}
- .f04 .f04-main .fx-btn{flex:1 1 0;padding:0 8px!important;white-space:nowrap}
+ .f04 .f04-main :is(.fx-btn,.fx-btn.large){flex:1 1 0;padding:0 8px!important;white-space:nowrap}
  .f04-main .f04-minitext{flex:1 1 40%}
- .f04-tools{margin:0!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
- .f04 .f04-tools .fx-btn{padding:0 4px!important}
+ .f04-tools{margin:0!important}
+ .f04 .f04-tools .fx-btn{flex:1 1 auto;padding:0 8px!important}
  .f04-ask .fx-actions .fx-btn{flex:1 1 auto}
  .f04-ask .fx-actions .fx-btn.primary{flex-basis:100%}
  .f04-extra{flex-wrap:wrap}
@@ -159,6 +171,7 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
  .f04-dock .f04-dial{width:min(62vw,30dvh)}
  .f04-dock .f04-side,.f04-dock .f04-done{padding:14px!important}
 }
-@media(prefers-reduced-motion:no-preference){.f04-methods button,.f04-chips button{transition:border-color var(--settle),background var(--settle)!important}}
+@media(prefers-reduced-motion:no-preference){.f04-methods button{transition:border-color var(--settle),background var(--settle)!important}}
+@media(prefers-reduced-motion:reduce){#f04Focus details>summary,#f04Focus details>summary::before{transition:none!important}}
 body:is(.reduce-motion,.reduced-motion) :is(.f04,#f04Focus) *{transition:none!important;animation:none!important}
 }

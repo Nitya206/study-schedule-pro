@@ -65,7 +65,7 @@ const parts = {
             await t.at('2027-01-13T15:00:00');
             assert.equal((await t.live()).state, 'ended'); assert.equal((await t.rows()).length, 0);
             await t.timer(); await t.shot('return');
-            assert.match(await page.locator('[data-feature=F04] .f04-ask').innerText(), /Planned end 10:25.*It is now 3:0/s);
+            assert.match(await page.locator('[data-feature=F04] .f04-ask').innerText(), /Planned end 10:25.*It is now 15:0/s);
             assert.equal(await run(() => document.activeElement.dataset.f04Do), 'endat');
             await page.keyboard.press('Enter'); await t.settle();
             near(total(await t.rows()), 1500);
