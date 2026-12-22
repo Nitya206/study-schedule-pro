@@ -27,10 +27,15 @@ const { open, chromium } = require('./walk.cjs');
         assert.equal((await first('ask about satellites')).title, 'ask about satellites');
         assert.equal((await first('hand in math sheet')).title, 'hand in math sheet');
     });
+    await check('bare small hours mean the afternoon', async () => {
+        const times = {};
+        for (const t of ['2-3', '11-1', '12-1', '9-10', '02:00-03:00', '6-9', '22:00-01:00']) { const c = (await run(x => Study.capture.read(x, { context: 'block' })[0].chips.find(c => c.type === 'time'), '205 mon ' + t)); times[t] = [c.value.start, c.value.end, c.state]; }
+        assert.deepEqual(times, { '2-3': ['14:00', '15:00', 'assumed'], '11-1': ['11:00', '13:00', 'assumed'], '12-1': ['12:00', '13:00', 'assumed'], '9-10': ['09:00', '10:00', 'sure'], '02:00-03:00': ['02:00', '03:00', 'sure'], '6-9': ['18:00', '21:00', 'assumed'], '22:00-01:00': ['22:00', '01:00', 'sure'] });
+    });
     await check('timetable lines read days, times and rooms', async () => {
         assert.deepEqual(await first('205 mon wed fri 9-10 class 26-307', { context: 'block' }), { kind: 'block', title: '', problem: '', subject: 's-cse205', repeat: { days: [1, 3, 5] }, time: { start: '09:00', end: '10:00' }, type: 'class', room: '26-307' });
         const l = await run(() => Study.capture.lines('205 mon 11-12\nPHY110 mon 1-2 lab\nPHY110 tue 5-6', { context: 'block' }).map(x => { const t = x.readings[0].chips.find(c => c.type === 'time'); return [t.value.start, t.state]; }));
-        assert.deepEqual(l, [['11:00', 'sure'], ['13:00', 'assumed'], ['05:00', 'sure']]);
+        assert.deepEqual(l, [['11:00', 'sure'], ['13:00', 'assumed'], ['17:00', 'assumed']]);
     });
     await check('dates follow day-month order and the coming week', async () => {
         for (const [t, want] of [['x 5/1', '2027-01-05'], ['x next fri', '2027-01-01'], ['x fri', '2026-12-25'], ['x tue', '2026-12-22'], ['x in 3 days', '2026-12-25'], ['x 12 jan', '2027-01-12'], ['x jan 12', '2027-01-12'], ['x due tomorrow', '2026-12-23'], ['x 2027-02-03', '2027-02-03'], ['x today', '2026-12-22']]) assert.equal((await first(t)).date, want, t);

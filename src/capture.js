@@ -66,8 +66,13 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
  take(range,m=>{
   let a=toMin(m[1],m[2],m[3]||(m[6]&&+m[1]<=+m[4]&&+m[1]!==12?m[6]:'')),b=toMin(m[4],m[5],m[6]),state='sure'
   if(a==null||b==null||!(block||m[2]||m[3]||m[5]||m[6]))return
-  if(!m[3]&&!m[6]&&a<480&&b<=720&&(previousEnd??0)>a&&previousEnd<=a+720){a+=720;b+=720;state='assumed'}
-  chip('time',{start:P.clock(a),end:P.clock(b)},P.clock(a)+' to '+P.clock(b),m,state)
+  if(!m[3]&&!m[6]){
+   // Bare hours before 07:00 mean the afternoon. A leading zero keeps the night hour.
+   const bare=m[1][0]!=='0'
+   if(bare&&b<=720&&(a>=60&&a<420||a<480&&(previousEnd??0)>a&&previousEnd<=a+720)){a+=720;b+=720;state='assumed'}
+   else if(bare&&a<780&&b<a&&b>=60&&m[4][0]!=='0'){b+=720;state='assumed'}
+  }
+  chip('time',{start:P.clock(a),end:P.clock(b)},P.clock(a)+' to '+P.clock(b),m,state,state==='assumed'?{why:'Read as afternoon. Type 02:00 for a night hour.'}:{})
  })
  if(!has('time'))take(/(?:^|\s)(?:at\s+)?(?:(\d{1,2})(?::(\d{2}))?\s*([ap]m)|(\d{1,2}):(\d{2}))(?=\s|$)/i,m=>{
   const t=m[3]?toMin(m[1],m[2],m[3]):toMin(m[4],m[5]);if(t!=null)chip('time',{start:P.clock(t)},P.clock(t),m)

@@ -204,13 +204,16 @@ ui.edit=(target,draft)=>{
   if(refocus)setTimeout(()=>{const el=document.querySelector('[data-edit="'+CSS.escape(key)+'"]');if(el instanceof HTMLElement)el.focus({preventScroll:true})})
   return true
  }
+ // Typing in a list moves through its options, so only a pointer choice saves at once.
+ let typed=false
+ input.addEventListener('pointerdown',()=>{typed=false})
  input.addEventListener('keydown',e=>{
-  e.stopPropagation()
+  e.stopPropagation();typed=true
   if(e.key==='Escape'){e.preventDefault();finish(true)}
   else if(e.key==='Enter'&&(input.tagName!=='TEXTAREA'||e.metaKey||e.ctrlKey)){e.preventDefault();commit(true)}
  })
  input.addEventListener('blur',()=>setTimeout(()=>{if(!state.done&&input.isConnected&&document.activeElement!==input&&!document.querySelector('dialog[open].st-ask')&&!commit())finish(false)}))
- if(input.tagName==='SELECT')input.addEventListener('change',()=>commit(true))
+ if(input.tagName==='SELECT')input.addEventListener('change',()=>{if(!typed)commit(true)})
  target.replaceWith(wrap)
  editing=state
  input.focus()

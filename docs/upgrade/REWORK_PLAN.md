@@ -1564,7 +1564,7 @@ Reading = { kind, title, chips: [{type, value, text, from, to, state: 'sure'|'as
 Rules
 
 1. `fri` means the next Friday, and today counts when today is Friday. `next fri` means the Friday of next week.
-2. A bare hour range below 8 counts as afternoon only when the previous block ends after it. The chip is `assumed`.
+2. A bare hour range from 1 to 6 counts as afternoon, and one at 7 does when the previous block ends after it. A leading zero keeps the night hour. The chip is `assumed`.
 3. The text `HH-HH` is a time in a block. A token with three digits after the hyphen is a room.
 4. Words inside quotes stay in the title. Unknown words stay in the title.
 5. A bare `high` stays in the title, with an offered chip.

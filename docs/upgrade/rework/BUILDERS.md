@@ -104,3 +104,20 @@ Reply with these items only.
 5. Existing checks that changed, with the reason
 6. Shared changes you need
 7. Known faults
+
+## Working beside other builders
+
+Waves 1 and 2 are built at the same time.
+
+- Never wait for another feature. Check for what it publishes at run time, inside a function, because load order differs. Examples are `Study.session?.start`, `Study.marks?.needFor` and `Study.capture.savers.exam`.
+- When it is absent, use the present behaviour, such as `startTimer(id)` or `v8StartSession(code, minutes, true)`. When there is none, leave the control out.
+- Names and shapes come from the plan. If another builder's file already exists in `src/`, read it for the real name. Do not edit it.
+- Test with only your feature first. Test the connection with a small stub in your check. If the other file builds by the time you finish, run once with both, such as `STUDY_ONLY=F03,F04`.
+- Use one browser at a time.
+- `Study.session` is published by F04, `Study.marks` by F07, the attendance table editor by F07, and block actions by F02 through `Study.actions.for('block', id)`.
+
+## Browser queue
+
+- `chromium.launch()` from `walk.cjs` waits until one of 3 shared browser slots is free. Launch browsers only through `walk.cjs`.
+- A script killed by `timeout` while it waits is not a failure. Allow 10 minutes, and run it in the background when it may take longer than 2.
+- Close the browser as soon as the script is done, because others are waiting.

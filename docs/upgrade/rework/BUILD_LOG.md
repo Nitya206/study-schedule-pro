@@ -1,0 +1,40 @@
+# Build log
+
+Open points from each builder. The lead clears them during joining.
+
+## F09 Analytics (done, f09.cjs 19/19 alone)
+
+- Compare the same week total in Today, Analytics, Logs and review (A09-1)
+- Test redraw after a change on another page (G-7) and old backup import (G-9)
+- Run contrast.cjs and the full suite
+- Full build at 09:27 threw `moveSubject`, `v7` and `v8 is not defined`. Other files were half built then. Find the cause if it remains
+- Rerun surfaces.cjs, which had one Undo toast timeout at 1440 light under load
+- Best-hours bars are 17 px wide at 390 px
+- Record `Study.logbook.open(prefill)` in contracts.d.ts
+
+## F08 Flashcards (done, f08.cjs 38/38 alone)
+
+- FSRS weights and formulas confirmed against awesome-fsrs and py-fsrs 2.5.0. Memory timing ships. Lapse stability keeps the plan's cap
+- Classic keeps today's intervals exactly, so BUG-85 is fixed in Memory timing only
+- New students with no cards start on Memory timing
+- `loadSettings` merges over memory, so a key removed by undo stays. Fix in the shared layer
+- regression.cjs F08 step and review.cjs use old selectors. New ones are `.f08-library`, `.f08-go`, `.st-f08-run`
+- F01's due pill calls `v7OpenReviewQueue()` (C-10)
+- F12 must keep typed `card ...` lines, which F08 adds by wrapping `renderCommands`
+- F11 should link to the review settings on the Flashcards page
+- Sync replaces the whole deck store, so offline reviews on two devices can lose one side's dates. Merge by card and latest review
+- The review log has no size limit
+- Restore docs/upgrade/future/walk before each commit
+
+## F02 Schedule (done, f02.cjs 37/37 alone, with F04, and with F05+F11)
+
+- regression.cjs F02 step uses the old modal. Rewrite it for the inline row, which also fixes the F11 reload step
+- Shared faults to fix: list editor saves on the first typed letter, a date cannot override an old undated skip or buffer, "2-3" reads as night
+- Test the "Add term dates" link with F11, and the Attend badges with F06
+- The calendar file was checked by expanding it, and has not been opened in a calendar app
+
+### Shared fixes made after F02
+
+- Typing in a list editor saves on Enter or on leaving, and a pointer choice saves at once
+- Bare hours from 1 to 6 read as afternoon and are marked as assumed
+- One date can clear an older weekly buffer choice. An older weekly skip still restores for every week, and its button says so

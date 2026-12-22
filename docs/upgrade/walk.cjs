@@ -1,5 +1,5 @@
 process.env.PLAYWRIGHT_BROWSERS_PATH=__dirname+'/browsers'
-const {chromium}=require('playwright'),fs=require('fs')
+const chromium=require('./slots.cjs')(require('playwright').chromium),fs=require('fs')
 // STUDY_FILE serves another build at the same address.
 const url='http://127.0.0.1:8472/Study-Schedule-Pro.html',file=process.env.STUDY_FILE
 const routes={today:['today'],plan:['schedule','todos','timer','exams','attendance','marks'],review:['srs','analytics','logs'],more:['settings']}
