@@ -6,7 +6,7 @@ const BANDS={O:91,'A+':81,A:71,'B+':61,B:51,C:46,D:40}
 // Defaults the app shipped before the LPU bands.
 const OLD_BANDS={O:90,'A+':80,A:65,'B+':59,B:50,C:40,D:35}
 const CUTOFFS_VERSION=3,PASS=40,SHARE=.3,EPS=1e-9
-const DEFAULTS={combinedMethod:'weightage',boundary:'exact',retake30:'apply',attemptsAllowed:5,gpaDisplay:'round',practicalRetakeMte:'spread'}
+const DEFAULTS={combinedMethod:'weightage',boundary:'exact',retake30:'apply',attemptsAllowed:5,gpaDisplay:'truncate',practicalRetakeMte:'spread'}
 const PRESETS={
  theory:[['Attendance','attendance',5],['CA','ca',25],['Mid Term','mte',20],['End Term','ete',50]],
  theoryNoMte:[['Attendance','attendance',5],['CA','ca',50],['End Term','ete',45]],

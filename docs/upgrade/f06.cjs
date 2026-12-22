@@ -54,7 +54,7 @@ const { open, chromium } = require('./walk.cjs');
         assert.deepEqual((await saved()).dayLog, {});
         await click('[data-do=confirm]');
         const s = await saved();
-        assert.deepEqual(s.subjects.map(c => [c.currentPresent, c.currentTotal, c.present, c.total]), [[15, 22, 15, 22], [9, 11, 9, 11], [10, 11, 10, 11]]);
+        assert.deepEqual(s.subjects.map(c => [c.currentPresent, c.currentTotal, c.present, c.total]), [[15, 22, 15, 22], [9, 11, 9, 11], [11, 12, 11, 12]]);
         assert.deepEqual(s.dayLog['2027-01-13'].classes.map(r => [r.blockId, r.slot, r.type, r.subjectId]), [['w1', 10001, 'present', 1], ['w2', 10002, 'absent', 2], ['w3', 10003, 'present', 3], ['w4', 10004, 'absent', 1]]);
         assert.ok(s.subjects.every(c => c.history.every(h => h.id && h.blockId && h.day === '2027-01-13')));
     });
@@ -72,7 +72,7 @@ const { open, chromium } = require('./walk.cjs');
         assert.deepEqual(s.subjects.map(c => [c.currentPresent, c.currentTotal, c.history.length]), [[14, 20, 0], [9, 10, 0], [9, 10, 0]]);
         assert.deepEqual(s.dayLog, {});
         await click('[data-do=undo]'); s = await saved();
-        assert.deepEqual(s.subjects.map(c => c.currentTotal), [22, 11, 11]);
+        assert.deepEqual(s.subjects.map(c => c.currentTotal), [22, 11, 12]);
     });
     await check('budget and recovery follow the rules', async () => {
         const r = await run(() => {
@@ -231,8 +231,10 @@ const { open, chromium } = require('./walk.cjs');
         await click(cls('w1') + ' [data-course="4"]');
         assert.equal((await saved()).blockPrefs.w1.courseId, 4); assert.equal(await page.locator(cls('w1') + ' [data-set]').count(), 4);
     });
-    await check('a lab counts as one class until the student says otherwise, and past marks stay', async () => {
-        await seed(); assert.match(await page.locator(cls('w3')).innerText(), /Counts as 1 class. Not confirmed/);
+    await check('a 2-hour lab counts as two classes by default, can be overridden, and past marks stay', async () => {
+        await seed(); assert.match(await page.locator(cls('w3')).innerText(), /Counts as 2 classes/);
+        await click(cls('w3') + ' [data-units]'); await page.getByRole('menuitem', { name: /Count as 1 class/ }).click(); await settle();
+        assert.equal(await run(() => Study.attendance.outlook(3).R), 7);
         await click(cls('w3') + ' [data-units]'); await page.getByRole('menuitem', { name: /Count as 2 classes/ }).click(); await settle();
         assert.equal(await run(() => Study.attendance.outlook(3).R), 14);
         await click('[data-do=confirm]'); assert.equal((await saved()).subjects[2].currentTotal, 12);
@@ -242,7 +244,7 @@ const { open, chromium } = require('./walk.cjs');
     await check('skipped and cancelled blocks, holidays and Class is on', async () => {
         await seed(); await run(() => { Study.planner.change('2027-01-13', 'w1', { skip: true }); Study.planner.change('2027-01-13', 'w2', { skip: 'cancelled' }); }); await settle();
         assert.match(await page.locator('[data-do=confirm]').innerText(), /Confirm 2 present, 1 cancelled/);
-        await click('[data-do=confirm]'); assert.deepEqual((await saved()).subjects.map(c => c.currentTotal), [21, 10, 11]);
+        await click('[data-do=confirm]'); assert.deepEqual((await saved()).subjects.map(c => c.currentTotal), [21, 10, 12]);
         await seed({ study_term_v1: term({ holidays: [{ id: 'h', start: '2027-01-13', end: '2027-01-13', name: 'Diwali', kind: 'holiday' }] }) });
         assert.match(await page.locator('.f06-checkin').innerText(), /Holiday, Diwali/); assert.equal(await page.locator('[data-do=confirm]').count(), 0);
         await click('[data-ison=w2]'); assert.match(await page.locator('[data-do=confirm]').innerText(), /Confirm 1 present/);

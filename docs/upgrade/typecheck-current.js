@@ -18479,7 +18479,7 @@ const BANDS={O:91,'A+':81,A:71,'B+':61,B:51,C:46,D:40}
 // Defaults the app shipped before the LPU bands.
 const OLD_BANDS={O:90,'A+':80,A:65,'B+':59,B:50,C:40,D:35}
 const CUTOFFS_VERSION=3,PASS=40,SHARE=.3,EPS=1e-9
-const DEFAULTS={combinedMethod:'weightage',boundary:'exact',retake30:'apply',attemptsAllowed:5,gpaDisplay:'round',practicalRetakeMte:'spread'}
+const DEFAULTS={combinedMethod:'weightage',boundary:'exact',retake30:'apply',attemptsAllowed:5,gpaDisplay:'truncate',practicalRetakeMte:'spread'}
 const PRESETS={
  theory:[['Attendance','attendance',5],['CA','ca',25],['Mid Term','mte',20],['End Term','ete',50]],
  theoryNoMte:[['Attendance','attendance',5],['CA','ca',50],['End Term','ete',45]],
@@ -24775,9 +24775,9 @@ function courseFor(b){
 function expected(date){
  const d=P.on(date),wd=d.classWeekday,out=[]
  const push=(b,who,source)=>{
-  const pref=prefs()[b.id]||{},lab=b.classType==='P'||b.end-b.start>=100
+  const pref=prefs()[b.id]||{},lab=b.classType==='P'||b.end-b.start>=100,baseUnits=b.end!=null&&b.start!=null&&b.end-b.start>=100?Math.max(2,Math.round((b.end-b.start)/60)):1
   out.push({id:b.id,date,blockId:b.id,slot:b.slotNo,time:b.start==null?'':P.clock(b.start),start:b.start,end:b.end,room:b.room||'',kind:b.classType||'',title:b.title||'',name:String(b.activity||''),subjectId:b.subjectId,
-   source,courseId:who.id,ask:who.ask,ignored:!!who.ignored,units:pref.units||1,sureUnits:!!pref.units,lab,cancelled:!!b.cancelled,skipped:b.state==='skipped'&&!b.cancelled,suspended:b.suspended?b.suspendedBy||'Off':''})
+   source,courseId:who.id,ask:who.ask,ignored:!!who.ignored,units:pref.units||baseUnits,baseUnits,sureUnits:!!pref.units,lab,cancelled:!!b.cancelled,skipped:b.state==='skipped'&&!b.cancelled,suspended:b.suspended?b.suspendedBy||'Off':''})
  }
  if(usesOld(wd)){
   const on=P.term.current()?.overrides||[]
@@ -24976,7 +24976,7 @@ function confirmRows(list){
 }
 const confirmDay=()=>confirmRows(ready(dayOf(shown())))
 const segs=(now,saved,label)=>'<div class="f06-set" role="group" aria-label="'+esc(label)+'">'+TYPES.map(([t,w])=>'<button type="button" data-set="'+t+'" aria-pressed="'+(now===t)+'" class="'+t+(now===t?saved?' saved':' draft':'')+'">'+w+'</button>').join('')+'</div>'
-const unitText=c=>c.sureUnits?'Counts as '+plural(c.units,'class','classes'):'Counts as 1 class. Not confirmed'
+const unitText=c=>'Counts as '+plural(c.units,'class','classes')
 function classRow(c){
  const own=course(c.courseId),code=own?codeOf(own):c.name,p=c.mark?{type:c.mark.type,why:''}:proposal(c)
  const title=c.title&&clean(c.title)!==clean(code)?c.title:own?titleOf(own):S.subjects.get(c.subjectId)?.name||''
@@ -25172,7 +25172,7 @@ function historyMenu(anchor,id,row){
  const h=course(id).history.find(x=>x.id===row)
  ui.menu(anchor,[...TYPES.filter(([t])=>t!==h.type).map(([t,w])=>({label:'Change to '+w,run:()=>correctHistory(id,row,t)})),h.dutyPending&&{label:'Not approved',run:()=>denyPending(id,row)},{label:'Remove mark',danger:true,run:()=>removeHistory(id,row)}],'Change mark')
 }
-const unitItems=c=>[1,2,3].map(n=>({label:'Count as '+plural(n,'class','classes'),detail:c.sureUnits&&c.units===n?'Current':n===1?'Default':'',run:()=>setPref(c.blockId,{units:n},'Counts as '+plural(n,'class','classes'))}))
+const unitItems=c=>[1,2,3].map(n=>({label:'Count as '+plural(n,'class','classes'),detail:c.sureUnits&&c.units===n?'Current':n===(c.baseUnits||1)?'Default':'',run:()=>setPref(c.blockId,{units:n},'Counts as '+plural(n,'class','classes'))}))
 function classMenu(anchor,c){
  const p=proposal(c)
  ui.menu(anchor,c.mark?[{label:'Unmark this class',run:()=>undoMarks(c.date,[c.mark])},{label:'Open course',run:()=>openCourse(c.courseId)}]:[

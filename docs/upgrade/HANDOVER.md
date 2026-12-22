@@ -89,19 +89,19 @@ Run these from the project root.
 
 ## Questions for the user
 
-Defaults are in place, so none of these blocks the work.
+Confirmed answers are now applied as defaults.
 
-| Question | Default now |
-|---|---|
-| Is "ETE + MTE combined" raw or by weightage? | Weightage, with a setting |
-| Is GPA rounded or cut off? | Rounded |
-| Which grade does a total such as 60.5 get? | Exact comparison with the boundary |
-| How many reappear attempts are allowed? | 5 |
-| Does the 30% rule apply to retake papers? | Yes |
-| How does a retake work for theory + practical? | MTE weight is spread |
-| Is a two-hour lab one attendance or two? | One, labelled Not confirmed |
-| Which attendance % gives which marks? | Empty until the user fills it in |
-| Which hours suit study suggestions? | 08:00 to 22:00 |
+| Question | Default now | Status |
+|---|---|---|
+| Is "ETE + MTE combined" raw or by weightage? | Weightage, with a setting | Confirmed |
+| Is GPA rounded or cut off? | Truncated (cut off at 2 decimals) | Confirmed |
+| Which grade does a total such as 60.5 get? | Exact comparison with the boundary | Confirmed |
+| How many reappear attempts are allowed? | 5 | Confirmed |
+| Does the 30% rule apply to retake papers? | Yes | Confirmed |
+| How does a retake work for theory + practical? | MTE weight is spread | Still open |
+| Is a two-hour lab one attendance or two? | Two (by block duration, overridable per block) | Confirmed |
+| Which attendance % gives which marks? | Empty until you enter LPU's exact brackets | Still open |
+| Which hours suit study suggestions? | 08:00 to 22:00 | Confirmed |
 
 ## Not tested for real
 

@@ -42,7 +42,7 @@ The user's own copy of the app lives elsewhere (in Downloads). Don't touch it.
 - **Grades** (relative grading, so marks-based grades are estimates): O 10 (91–100), A+ 9 (81–90), A 8 (71–80), B+ 7 (61–70), B 6 (51–60), C 5 (46–50), D 4 (40–45), E (reappear) / F (fail) / G (backlog) / I (incomplete) all 0. Manual grade entry overrides the estimate and is labeled as actual.
 - **TGPA** = Σ(points × credits) ÷ term credits. **CGPA** = Σ over all terms ÷ all credits. CGPA is not the average of TGPAs.
 - **Improvement/reappear:** one end-term-type paper whose percentage replaces MTE + ETE (or ETE only if there's no MTE), converted proportionally to their combined weightage. Attendance and CA carry over. Improvement keeps the better attempt. First attempts stay stored as history. A failed subject goes E → (all reappear attempts used) F → G.
-- Unconfirmed: rounding vs truncation for GPA display, the grade for non-integer totals at boundaries, the number of reappear attempts allowed, the 30% rule on retake papers, and retakes for practical subjects. Keep current behavior and ask the user.
+- Unconfirmed: retakes for practical subjects, and exact attendance % to marks brackets. Confirmed by user: ETE + MTE combined uses weightage (setting kept), GPA display is truncated to 2 decimals, exact boundary comparison for decimal totals, 5 reappear attempts allowed, 30% rule applies on retake papers, and a 2-hour lab counts as 2 attendance classes by default.
 
 ## Working rules
 - Work only inside this folder. Never push, deploy or publish.

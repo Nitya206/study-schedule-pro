@@ -183,7 +183,7 @@ const exam = (id, subject, kind, date, more = {}) => ({ id, subject, name: subje
             const g = marksEffectiveGrade; return { combinedMethod: g(T(5, 25, 14, [20, 100])), boundary: g(T(5, 15.5, 5, [20, 50])), retake30: g(T(5, 15, 2, [10, 50], { attempts: tries(1, 29) })), attemptsAllowed: g(T(5, 15, 2, [10, 50], { attempts: tries(3, 20) })), gpaDisplay: Study.marksRules.showGpa(26 / 3, marksState.rules), practicalRetakeMte: Study.marksRules.courseResult(PP, marksState.cutoffs, marksState.rules).total.toFixed(2) }; });
         await host('.f07-rules > summary').click(); await settle();
         const base = await read(), line = await text('.f07-rulesline');
-        for (const [k, v] of Object.entries({ combinedMethod: 'raw', boundary: 'round', retake30: 'waive', attemptsAllowed: '3', gpaDisplay: 'truncate', practicalRetakeMte: 'exclude' })) {
+        for (const [k, v] of Object.entries({ combinedMethod: 'raw', boundary: 'round', retake30: 'waive', attemptsAllowed: '3', gpaDisplay: 'round', practicalRetakeMte: 'exclude' })) {
             await host('[data-rule=' + k + ']').selectOption(v); await settle();
             assert.notEqual((await read())[k], base[k], k); assert.notEqual(await text('.f07-rulesline'), line, k);
             await run(() => Study.undo.last()); await settle(); assert.deepEqual(await read(), base, k);

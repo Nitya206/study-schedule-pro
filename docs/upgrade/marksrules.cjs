@@ -94,7 +94,7 @@ test(45, () => {
 });
 test(46, () => { const g = R.gpa([row(4, 'A'), row(3, 'I'), row(3, null), row(2, 'S')]); assert.deepEqual([g.display, g.text, g.label], ['4.57', 'so far, 7 of 10 credits graded', 'So far']); });
 test(47, () => { const g = R.gpa([row(4, 'O'), row(4, 'B', 'Est.')]); assert.deepEqual([g.display, g.label], ['8.00', 'Est.']); });
-test(48, () => { const rows = [row(1, 'A'), row(1, 'A+'), row(1, 'A+')]; assert.deepEqual([R.gpa(rows).display, R.gpa(rows, { gpaDisplay: 'truncate' }).display], ['8.67', '8.66']); });
+test(48, () => { const rows = [row(1, 'A'), row(1, 'A+'), row(1, 'A+')]; assert.deepEqual([R.gpa(rows).display, R.gpa(rows, { gpaDisplay: 'round' }).display], ['8.66', '8.67']); });
 const banded = (cutoffs, more) => R.migrateCutoffs({ semesters: [], cutoffs, cutoffsVersion: 2, ...more });
 test(49, () => { const s = banded({ ...R.OLD_BANDS }); assert.deepEqual([s.cutoffs, s.cutoffsVersion, s.cutoffsSource], [B, 3, 'lpu']); assert.deepEqual(s.cutoffsBefore, { cutoffs: R.OLD_BANDS, version: 2 }); assert.equal(R.migrateCutoffs(s), s); });
 test(50, () => { const own = { ...R.OLD_BANDS, A: 68 }, s = banded(own); assert.deepEqual([s.cutoffs, s.cutoffsVersion, s.cutoffsSource, s.cutoffsReview], [own, 3, 'custom', true]); });
