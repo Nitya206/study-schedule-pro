@@ -93,7 +93,7 @@ async function suite(browser, width, theme) {
         await run(() => Study.undo.last()); assert.equal((await saved()).length, 1);
     });
     await check('the full form keeps every option and names errors', async () => {
-        await page.locator('[data-form]').click();
+        await page.locator('[data-feature=F05] [data-form]').click();
         await primary().click();
         assert.match(await page.locator('#f05-e-date').innerText(), /date/);
         await page.locator('[data-formcat=competitive]').click();

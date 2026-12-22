@@ -428,7 +428,7 @@ const { open, chromium } = require('./walk.cjs');
         await page.getByRole('button', { name: 'Accept' }).click(); await tick();
         assert.equal(await run(() => getDueCardsCount()), 4);
         await undo(); assert.equal(await run(() => getDueCardsCount()), 12);
-        await page.getByRole('button', { name: 'Change' }).click(); await page.locator('.st-popover input').fill('6'); await key('Enter');
+        await page.getByRole('button', { name: 'Change', exact: true }).click(); await page.locator('.st-popover input').fill('6'); await key('Enter');
         assert.equal(await run(() => getDueCardsCount()), 2);
         await undo();
         await page.getByRole('button', { name: 'Dismiss' }).click(); await tick();

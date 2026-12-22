@@ -87,12 +87,13 @@ const slotNo=(weekday,index)=>{
  let n=index;for(const w of [1,2,3,4,5,6,0]){if(w===weekday)break;n+=weekly(w).length}
  return 10000+n
 }
-const cache=new Map();let version=-1,signature=''
+const cache=new Map();let version=-1,signature='',lastSlots=[],lastLens=[]
 const examEnd=x=>x.durationMin||(/ete|end/i.test(x.kind||x.name||'')?180:90)
 P.on=date=>{
- // Legacy views change these maps before they save.
+ // Legacy views and loadScheduleState change these maps or slot arrays without bumping S.version().
  const now=S.version()+'|'+JSON.stringify([skippedSlots,adjustments,bufferChoices])
- if(version!==S.version()||signature!==now){cache.clear();version=S.version();signature=now}
+ const slotsChanged=names.some((d,i)=>{const s=scheduleData[d]?.slots;return s!==lastSlots[i]||(s?.length??-1)!==lastLens[i]})
+ if(version!==S.version()||signature!==now||slotsChanged){cache.clear();version=S.version();signature=now;lastSlots=names.map(d=>scheduleData[d]?.slots);lastLens=lastSlots.map(s=>s?.length??-1)}
  if(cache.has(date))return cache.get(date)
  const weekday=day(date).getDay(),t=term(),info=P.term.dayKind(date)
  const overrides=t?.overrides.filter(o=>o.date===date)||[],follow=overrides.find(o=>o.follows!=null)
@@ -217,7 +218,7 @@ P.propose=({items,from=localDate(),to,replace=[]})=>{
   d.gaps=d.gaps.flatMap(g=>slot.end<=g.start||slot.start>=g.end?[g]:[{...g,end:slot.start},{...g,start:slot.end}].filter(x=>x.end>x.start).map(x=>({...x,minutes:x.end-x.start})))
   d.free=Math.max(0,d.free-(slot.end-slot.start))
  }
- const list=[...items].sort((a,b)=>(a.last?1:0)-(b.last?1:0)&&a.ref?.examId===b.ref?.examId?(a.last?1:-1):a.tier-b.tier||compare(a.order||[],b.order||[])||String(a.before||'9').localeCompare(String(b.before||'9'))||(a.key<b.key?-1:1))
+ const list=[...items].sort((a,b)=>a.tier-b.tier||(a.ref?.examId!=null&&a.ref?.examId===b.ref?.examId?(a.last?1:0)-(b.last?1:0):0)||compare(a.order||[],b.order||[])||String(a.before||'9').localeCompare(String(b.before||'9'))||(a.key<b.key?-1:1))
  for(const item of list){
   if(S.links.dismissed(item.key)||P.placed(item.key))continue
   const stop=cut(item.before),begin=cut(item.after),fits=[]
@@ -426,11 +427,12 @@ const scheduled=(exam,last)=>{
 
 S.taskWeights={due:50,later:45,priority:20,exam:15,behind:10,age:5}
 const openTasks=()=>todos.filter(t=>!t.completed&&!t.archived)
-const blocked=t=>{const on=t.dependsOn??t.dependencies;return[].concat(on||[]).some(id=>todos.some(x=>String(x.id)===String(id)&&!x.completed))}
 const dueAt=t=>t.dueDate?t.dueDate+'T'+(t.dueTime||'23:59'):''
 S.taskOrder=(/** @type {any} */{filter}={})=>{
  const weights={...S.taskWeights,...S.read('study_task_prefs_v1',{}).weights},hidden=new Set(today().notNow.map(x=>x.id))
  const now=localDate(),near=upcoming(),freeTo=new Map(),paces=new Map()
+ const openIds=new Set(todos.filter(t=>!t.completed).map(t=>String(t.id)))
+ const isBlocked=t=>{const on=t.dependsOn??t.dependencies;return on?[].concat(on).some(id=>openIds.has(String(id))):false}
  const free=date=>{if(!freeTo.has(date))freeTo.set(date,P.capacity(now,date).minutes);return freeTo.get(date)}
  const pace=id=>{if(!paces.has(id))paces.set(id,T.pace(now,id));return paces.get(id)}
  /** @type {any[]} */
@@ -448,7 +450,7 @@ S.taskOrder=(/** @type {any} */{filter}={})=>{
   const made=new Date(task.createdAt||(+task.id>1e12&&+task.id<8e12?+task.id:NaN)).getTime(),age=Number.isFinite(made)?Math.floor((Date.now()-made)/DAY):0
   put('Open a while',Math.min(weights.age,Math.floor(Math.max(0,age-7)/7)),weights.age,'Open for '+S.ui.plural(age,'day'))
   const pinned=!!task.pinned,tier=pinned||days!=null&&days<=0?2:until!=null&&until<=7?3:5
-  const later=hidden.has('task:'+task.id),group=blocked(task)?'waiting':later?'later':!pinned&&(days==null&&!(until!=null&&until<=14)||days>14)?'later':'next'
+  const later=hidden.has('task:'+task.id),group=isBlocked(task)?'waiting':later?'later':!pinned&&(days==null&&!(until!=null&&until<=14)||days>14)?'later':'next'
   return{task,group,tier,pinned,...(later&&{notToday:true}),points:Math.round(factors.reduce((n,f)=>n+f.points,0)*10)/10,factors,exam:until!=null&&until<=7?exam:null}
  })
  const place=new Map(todos.map((t,i)=>[t.id,i])),rank={next:0,waiting:1,later:2}
@@ -527,7 +529,11 @@ S.recommend=(/** @type {any} */{limit=5,for:where='today',origin,now=new Date()}
   if(where!=='focus')for(const c of P.unmarkedClasses(date))list.push(/** @type {any} */({key:'class:'+date+'~'+c.id,kind:'class',id:date+'~'+c.id,tier:1,subjectId:c.subjectId,title:c.title||c.activity,verb:'Check in',reasons:[{text:'Class'+(c.start==null?'':' at '+clock(c.start)),open:'feature:attendance'}]}))
   tier(1,'Now',list)
  })
- if(on.due)safe('Tasks',()=>tier(2,'Due',order.filter(r=>r.group==='next'&&r.tier===2).map(r=>taskRow(r,2))))
+ if(on.due)safe('Tasks',()=>{
+  const open=order.filter(r=>r.group==='next'&&r.tier===2&&!hidden.has('task:'+r.task.id)&&!rows.some(x=>x.key==='task:'+r.task.id))
+  rows.push(...open.slice(0,2).map(r=>taskRow(r,2)))
+  if(open.length>2)more[2]=open.length-2
+ })
  if(on.exam)safe('Exams',()=>tier(3,'Exam',near.filter(x=>between(date,x.date)<=7).sort((a,b)=>examTime(a)<examTime(b)?-1:examTime(a)>examTime(b)?1:P.readiness(a).rank-P.readiness(b).rank).map(exam=>{
   const plan=order.find(r=>r.group==='next'&&r.tier===3&&r.exam?.id===exam.id),conf={low:0,medium:1,high:2}
   const topic=(exam.topics||[]).filter(t=>!t.done).sort((a,b)=>(conf[a.confidence]??1)-(conf[b.confidence]??1))[0]

@@ -975,12 +975,12 @@ ui.editable('task',{
  title:{label:'Title',required:true,get:id=>titleOf(find(id)),validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter((t,v)=>{t.task=v})},
  subject:{label:'Subject',type:'subject',get:id=>find(id)?.subject||'Other',set:setter(setSubject)},
  due:{label:'Due date',type:'date',get:id=>find(id)?.dueDate||'',validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter(setDue)},
- time:{label:'Exact time',type:'time',get:id=>find(id)?.dueTime||'',set:setter((t,v)=>{t.dueTime=v||null;if(v)t.dueWindow=null;setDue(t,t.dueDate||(v?localDate():null))})},
- window:{label:'Time of day',type:'select',get options(){return windows()},get:id=>find(id)?.dueWindow||'',set:setter((t,v)=>{t.dueWindow=v||null;if(v)t.dueTime=null;setDue(t,t.dueDate||(v?localDate():null))})},
+ time:{label:'Exact time',type:'time',get:id=>find(id)?.dueTime||'',validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter((t,v)=>{t.dueTime=v||null;if(v)t.dueWindow=null;setDue(t,t.dueDate||(v?localDate():null))})},
+ window:{label:'Time of day',type:'select',get options(){return windows()},get:id=>find(id)?.dueWindow||'',validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter((t,v)=>{t.dueWindow=v||null;if(v)t.dueTime=null;setDue(t,t.dueDate||(v?localDate():null))})},
  priority:{label:'Priority',type:'select',options:['High','Medium','Low'],get:id=>normalizedTaskPriority(find(id)?.priority),set:setter((t,v)=>{t.priority=v})},
  estimate:{label:'Estimate',placeholder:'50m or 1h 20m',get:id=>{const n=+find(id)?.estimatedMinutes||0;return n?span(Math.round(n)):''},validate:v=>!v||parseTodoEstimate(v)?'':'Try 50m or 1h 20m',set:setter((t,v)=>{t.estimatedMinutes=v?parseTodoEstimate(v):null})},
  category:{label:'Category',type:'select',options:CATEGORIES,get:id=>find(id)?.category||'',set:setter((t,v)=>{t.category=v||null})},
- list:{label:'List',type:'select',options:[['study','Study'],['other','Other']],get:id=>listOf(find(id)||{}),set:setter((t,v)=>{t.kind=v})}
+ list:{label:'List',type:'select',options:[['study','Study'],['other','Other']],get:id=>listOf(find(id)||{}),validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter((t,v)=>{t.kind=v})}
 })
 const stepAt=id=>{const[task,i]=id.split('~');return{t:find(task),i:+i}}
 ui.editable('step',{text:{label:'Step',required:true,get:id=>{const{t,i}=stepAt(id);return steps(t||{})[i]?.text||''},set:(id,v)=>{const{t,i}=stepAt(id);if(t?.subtasks?.[i]){t.subtasks[i].text=v;save()}}}})

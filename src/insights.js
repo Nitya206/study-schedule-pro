@@ -652,8 +652,8 @@ window.generateWeeklyReport=()=>openReport()
 window.downloadWeeklyReport=()=>exportText()
 window.editWeeklyGoals=()=>act({dataset:{f09:'goals'}})
 window.saveWeeklyGoalsFromModal=()=>{
- /** @returns {number} */
- const value=id=>parseInt(document.getElementById(id)?.value,10)
+ /** @param {string} id @returns {number} */
+ const value=id=>parseInt((/** @type {HTMLInputElement|null} */(document.getElementById(id)))?.value||'',10)
  const next=Object.fromEntries(Object.entries({tasks:'editTasksGoal',sessions:'editSessionsGoal',streak:'editStreakGoal'}).map(([k,id])=>[k,value(id)]).filter(x=>+x[1]>0))
  if(Object.keys(next).length)saveGoals(next)
  document.getElementById('weeklyGoalsModal')?.remove()

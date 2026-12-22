@@ -239,7 +239,7 @@ const code=name=>String(name??'').split(':')[0].trim()
 S.records={
  subject:{label:'Subject',feature:'settings',list:()=>S.subjects.list({archived:true}),title:x=>x.code+(x.name?' · '+x.name:''),subject:x=>x.code,detail:x=>(x.weeklyHours||0)+'h a week'},
  task:{label:'Task',feature:'todos',list:()=>todos,title:x=>x.task,subject:x=>x.subject,date:x=>x.dueDate,detail:x=>x.completed?'Done':x.dueDate?'Due '+ui.due(x.dueDate):'Open'},
- exam:{label:'Exam',feature:'exams',list:()=>exams,title:x=>[x.subject,x.name||x.kind].filter(Boolean).join(' '),subject:x=>x.subject,date:x=>x.date,detail:x=>x.date?ui.due(x.date):'No date'},
+ exam:{label:'Exam',feature:'exams',list:()=>exams,title:x=>{const s=String(x.subject||'').trim(),n=String(x.name||x.kind||'').trim();return s&&(n.toLowerCase()===s.toLowerCase()||n.toLowerCase().startsWith(s.toLowerCase()+' '))?n:[s,n].filter(Boolean).join(' ')},subject:x=>x.subject,date:x=>x.date,detail:x=>x.date?ui.due(x.date):'No date'},
  deadline:{label:'Deadline',feature:'analytics',list:()=>window.v7?.deadlines||[],title:x=>x.label,subject:x=>x.subject,date:x=>x.date,detail:x=>x.date?ui.due(x.date):''},
  note:{label:'Note',feature:'logs',list:()=>quickNotes,title:x=>x.text,subject:x=>x.subject,detail:()=>'Note'},
  card:{label:'Card',feature:'srs',list:()=>Object.entries(window.v7?.srs||{}).flatMap(([subject,deck])=>Object.values(deck).map(x=>({...x,subject}))),title:x=>x.front,subject:x=>x.subject,detail:x=>x.back},

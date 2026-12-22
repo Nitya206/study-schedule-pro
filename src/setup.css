@@ -30,7 +30,7 @@
 .f11-big{font-size:34px;font-weight:600;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
 .f11-found{box-shadow:inset 3px 0 0 var(--blue);padding-left:12px!important}
 .f11-error,[data-feature] small.f11-error{flex-basis:100%;color:var(--warm)!important;font-size:13px}
-.f11-actionsLine{display:flex;flex-wrap:wrap;gap:8px}
+.f11-actionsLine{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .f11-number{display:inline-flex;align-items:center;gap:8px;color:var(--muted)}
 .f11-number .fx-input{width:92px!important}
 .f11-stack{display:grid;gap:10px;width:100%}

@@ -126,7 +126,11 @@ const C=S.capture={
   const out=[],put=r=>{if(r&&!out.some(x=>x.kind===r.kind))out.push(r)}
   if(context==='any'||context==='card'){
    const card=/^card\s+(.+?)\s*\|\s*(.*?)\s*\|\s*(.+)$/is.exec(raw)||context==='card'&&/^()(.+?)\s*(?:\||::|\t)\s*(.+)$/s.exec(raw)
-   if(card){const r=read(card[1]);put(finish('card',{...r,title:card[2],front:card[2],back:card[3]},{problem:!card[2]?'Add a question':card[1]&&!value(r,'subject')?'Unknown subject '+card[1]:''}))}
+   if(card){
+    const r=read(card[1])
+    if(!value(r,'subject')&&/^other$/i.test(card[1].trim()))r.chips.push({type:'subject',value:'s-other',text:'Other',from:0,to:card[1].length,state:'sure'})
+    put(finish('card',{...r,title:card[2],front:card[2],back:card[3]},{problem:!card[2]?'Add a question':card[1]&&!value(r,'subject')?'Unknown subject '+card[1]:''}))
+   }
    else if(/^card\b/i.test(raw))put(finish('card',read(raw.slice(4)),{problem:'Use card subject | question | answer'}))
   }
   if(context==='any'||context==='log'){

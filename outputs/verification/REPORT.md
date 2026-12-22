@@ -1,5 +1,57 @@
 # Study Schedule Pro · Upgrade report
 
+## Feature rework (pass 3)
+
+Pass 3 replaced how each feature works (not only how it looks) while keeping every saved-data key and legacy read intact in [IDENTITY.md](IDENTITY.md). All twelve reworked features build together into `outputs/Study-Schedule-Pro.html` with `0` ESLint errors, `0` TypeScript errors, strict backup/recovery passing, and `0` contrast violations across all 11 views in light and dark.
+
+Flow recordings: [Today start/pause (390 dark)](rework/flows/today-start-pause-390.webm) · [Palette capture → Marks (1440 dark)](rework/flows/palette-capture-1440.webm) · [Exams → Marks (1440 dark)](rework/flows/exams-to-marks-1440.webm).
+
+### Per-feature summary
+
+|ID|Feature|Level|Old mechanism → New mechanism|Steps & mental work (before → after)|Connections|
+|---|---|---|---|---|---|
+|F01|Today|Smarter|Scraped hidden widget for one subject → `Study.recommend()` ranked hero + queue of four with reasons, inline verbs (`Start`, `Done`, `Check in`, `Review`), live countdown, tier switches, `Not now`, drag/Alt-arrow pin|Start/pause/finish stay on Today in 1 click each; zero hunting for overdue or class items|Reads F02/F03/F05/F06/F07/F08/F09; launches F04/F06/F08 in place|
+|F02|Schedule|Smarter|Old modal with undated weekly skips → Week strip with real dates, List & Hours views, inline add/edit, typed/pasted lines, dated overrides/outcomes, `Plan my week`, weekly rule prompts, ICS export|Monday 3 classes + 2 study: 3 clicks / 20 keys inline (target 4 / 46); Copy day 3–4 clicks; Move 30m 2 clicks|Feeds F01/F06/F10/F09; accepts F03/F05 blocks; links F11 term dates|
+|F03|Tasks|Smarter|Multi-field modal + static list → Typed add line with chips/repeats, `Do next`/`Waiting`/`Later` groups, inline edit, overdue banner, saved views, bulk select, `Fit today`/`Place`, Hub tick-through + undo|Add task: 10 clicks / 39 keys → 1 click / 35 keys; Finish+undo: 2 clicks; Bulk 3 tasks: 5 clicks|Places into F02; links F05 exams; starts F04; ticks Hub Ritual/Zen/Sleep/Shopping/Budget|
+|F04|Focus and timers|Reinvented|Separate Lobdell/task/stopwatch modals → Single live segmented session (`Study.session`), method strip with reason chip, distractions, laps, wake lock, return-after-sleep sheet, single Finish strip, lake Focus overlay|Start prefilled: 6 clicks → 2 clicks; Quick 25 from Today: 1 click; Pause/Finish: 2 clicks|Writes shared ledger for F01/F09/F10; updates F03 tasks & F05 topic confidence|
+|F05|Exams|Smarter|Separate modal + static list → Typed composer, datesheet paste, readiness against free hours & Marks `needFor`, `Needs attention` sort, study plan preview & repair, post-exam rating + `Add reappear exam`|Add exam: 4 clicks / 8 keys → 1 click / 23 keys; Plan: 2 clicks; Datesheet paste: 2 clicks + 1 paste|Links F02 calendar/clashes, F07 `needFor`, F08 exam fit, F01 facts line|
+|F06|Attendance|Smarter|Manual course form + duplicate timetable → Schedule-derived check-in, `Confirm day`, course rows with skip budget/outlook/marks-table row, `Plan absence` emitting `Attend` badges, portal sync preview|Confirm 4 classes: 4 clicks → 1 click; Fix yesterday: 2 clicks; Goal edit: 1 click + 3 keys|Pulls F02 classes; feeds F01 hero/risk fact; reads F07 attendance marks table|
+|F07|Marks|Smarter|Two-mode manual calculator → Unified term/course ledger, portal paste preview, inline scores/credits/actual grades, authoritative LPU pass/fail & TGPA/CGPA rules, aim planning, saved plans, retake attempts, migration review|CA score: 6 clicks / 16 keys → 1 click / 3 keys; ETE to pass: 0 clicks; TGPA goal live|Publishes `needFor` to F05/F01 and attendance table editor to F06|
+|F08|Flashcards|Smarter|Basic deck modal → Inline composer & paste list, deck rows, Memory (FSRS-4.5) or Classic timing, exam-fit scheduling, catch-up spread strip, run sheet with drag/keys/Undo, review time in ledger|Add 10 cards: 1 click + text; Review 10: 22 keys; Link to exam: 2 clicks|Links F05 exams/topics; writes ledger time; launches from F01 due pill|
+|F09|Analytics|Smarter|Chart.js canvases + manual math → Answer panel sentence, worst-first subject rows, catch-up draft with undo, ledger-based HTML Week/Habits/Goals charts with accessible tables, CSV/text/print export|See behind subject: ≤2 clicks no scroll; Report CSV: 2 clicks|Reads ledger for exact agreement with F01 & F10; opens F10 log sheet|
+|F10|Logs and reviews|Smarter|Passive lists + 30-entry cap → `Check your record` (missed block/overlap/long session + Ignore), searchable timeline, `Study.logbook.open` sheet, inline Correct/Remove preserving originals, daily & versioned weekly reviews|Log missed block: 2 clicks; Fix duration: 1 click + digits + Enter; Note: 1 click + Ctrl/⌘+Enter|Shares ledger with F01/F04/F09; sends target proposals & missed-block outcomes to F02/F11|
+|F11|Settings and setup|Smarter|Long static form + batch draft → First-run paste setup card, live Subjects rows with rename/merge/remove/Subject page, Term dates/holidays/overrides, Targets & smart rules, Backup/restore points, searchable Settings|Add 5 subjects: 1 click; Rename: 2 clicks; Today's goal: 1 click + 2 keys; Export: 2 clicks|Propagates rename/merge across F01–F12; links F01/F04/F08/F10/F12 settings rows|
+|F12|Navigation and capture|Smarter|Desktop-only palette + Today-only capture → Unified `Search study` input on every width (390 thumb button, `Ctrl/⌘+K`, Today field, `#capture?q=`), named capture readings, Actions key (`→`), learned places with Forget, `G` sequences, hashes, scroll/open restore, System theme, live `?` help|Marks by keyboard: 0 clicks / 7 keys (desktop) or 2 taps + 5 keys (390)|Routes capture directly into F02/F03/F05/F06/F08/F10/F11 with Undo & Open|
+
+### Fixes completed during joining and Step 4 verification
+
+- Fixed `Study.planner.on()` stale empty cache on reload before `loadScheduleState()` (`src/planner.js`), resolving all 3 `f01.cjs` failures.
+- Cleared all 11 TypeScript errors and 2 ESLint errors → **0 TS, 0 ESLint** (`src/records.js`, `src/academiccraft.js`, `src/exams.js`, `src/insights.js`, `src/setup.js`, `docs/upgrade/contracts.d.ts`).
+- Fixed `card Other | Front | Back` capture error (`"Pick a subject or create undefined"`) in `src/capture.js` and `src/finder.js`.
+- Kept Marks `More` menu visible with 0 semesters so *"Try a goal without courses"*, *"Attendance marks table"*, and *"Rules and grade bands"* stay reachable (`src/marks.js`).
+- Added the 5 missing Settings rows (`streakMin`, `todayTiers`, `focusMethod`, `logChecks`, `learnPlaces` + *Forget all*) in `src/setup.js` and `src/setup.css`.
+- Fixed 400-task `Study.recommend()` perf spike (220 ms → 75–84 ms) and non-transitive `P.propose` sort in `src/planner.js`.
+- Wrapped bare `S.links.dismiss` calls in `S.undo.run()`, added smart settings to `Reset settings` (`src/attendance.js`, `src/setup.js`), guarded `linkDeck` Undo toast on `change().ok` (`src/cards.js`), and added Hub-lock validators to `time`, `window`, and `list` (`src/tasklist.js`).
+- Deduplicated repeated subject code prefixes on exam titles (`src/exams.js`, `src/surfaces.js`) and restored focus to `Open Focus` when closing the F04 Focus overlay with Escape (`src/session.js`).
+- Updated and swapped all legacy checks (`regression.cjs`, `craft-check.cjs`, `review.cjs`, `folds.cjs`, `plots.cjs`, `usability.cjs`, `craft-interactions.cjs`, `signatures.cjs`, `tasks.cjs`, `desk.cjs`, `file-open.cjs`, `academic.cjs`, `data.cjs`, `timework.cjs`, `focus.cjs`, `connect.cjs`).
+
+### Verification results
+
+- `check.cjs --strict-types`: assembly matches source, 38 scripts parsed, **0 ESLint errors** (14 baseline), **0 TypeScript diagnostics** (113 baseline), strict backup/recovery contract **PASS**.
+- `run-all.sh`: all 24 entries pass (`regression` 390/820/1440, `surfaces`, `layer`, `planner`, `capture`, `check`, `connect`, `focus`, `file-open`, `tasks`, `timework`, `signatures`, `academic`, `review`, `data`, `compat`, `reopen`, `chaos`, `keyboard`, `offline`, `usability`, `desk`).
+- `marksrules.cjs`: **69/69 PASS**. `contrast.cjs`: **0 violations** across all 11 views × dark and light.
+- Feature checks `f01`–`f12`: all 12 pass on the full 12-feature build.
+- Live Step 4 verification (realistic made-up LPU CSE data at 390, 820, 1440 px × dark and light): **0 overflow** across 66 view × width × theme combos, **0 page errors**, **0 native dialogs**, **0 external requests**, `prefers-reduced-motion: reduce` stops animations, all cross-feature journeys and subject rename pass end-to-end.
+
+### Deferred and known limits
+
+- **Unlink for attendance courses, marks courses, and flashcard decks**: they still match by name/code across `connect.js`, `attendance.js`, `marks.js`, `cards.js`, and `setup.js`; needs an explicit opt-out sentinel.
+- **F11 4-token paste (`CODE Name Credits WeeklyHours`)**: paste supports the 3 documented line formats (`CODE Name Credits`, `CODE Credits`, `CODE WeeklyHours`) with one global hours/credits choice.
+- **Minor polish left open**: legacy `src/focus.*` and hidden old Settings markup (`desk.js` still queries `#settingsContent`); a few small 390 px chip/link targets (24–36 px tall) and bottom-right toast occasionally overlapping Today's Daily goal card on 1440 px; F04 `0s` Finish toast pairs `"nothing was saved"` with an Undo that restores the stopped timer; F02 `13:00 → 12:00` parses as a 23-hour overnight block; `marks.js` legacy `applyCalibration()` shim runs multiple undo steps; `cards.js` `syncFit` runs silently on load/day rollover (mitigated by `Moved up for <exam>` badge and `baseDue`).
+- **Marks estimates change on first load** for legacy data (LPU grade bands, total < 40 = E, 30% rules); the page lists every changed course and keeps a snapshot in the device store.
+- **Not tested on real hardware**: laptop sleep, OS notifications, sync between two physical devices, Safari/Firefox, real calendar app ICS import.
+- **User questions with defaults in place**: see `HANDOVER.md` ("Questions for the user") — ETE+MTE weightage vs raw, GPA rounding vs truncation, decimal grade boundaries, reappear attempts (5), 30% rule on retakes, theory+practical retakes, 2-hour lab attendance count (1), attendance-to-marks table, and study suggestion hours (08:00–22:00).
+
 ## Full-screen Focus and planner refinements
 
 Press **F** or use **Focus view** beside the timer heading. Pick an interval or use the configured method, select a task if desired, and start. Escape returns to the planner without stopping the timer. The original countdown, schedule and task records still drive the overlay.

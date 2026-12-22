@@ -9,12 +9,12 @@ Pass 3 changes how each feature works. This file says what is done, what is left
 | 1. Audit, expectations, connections | Done |
 | 2. Rework plan | Done |
 | 3a. Shared layer | Done |
-| 3b. Twelve features | F02 to F11 done. F01 Today and F12 Navigation are written, but their builders were stopped before they reported. Treat both as unverified |
-| 3c. Join all twelve | Not finished |
-| 4. Verification review and fixes | Not started |
-| 5. Final documents | Not started |
+| 3b. Twelve features | Done (`f01`–`f12` all pass on the full 12-feature build) |
+| 3c. Join all twelve | Done |
+| 4. Verification review and fixes | Done |
+| 5. Final documents | Done |
 
-`outputs/Study-Schedule-Pro.html` does not hold the new features yet.
+`outputs/Study-Schedule-Pro.html` holds all twelve reworked features (0 ESLint errors, 0 TypeScript errors, 0 contrast violations).
 
 ## Read in this order
 
@@ -68,24 +68,24 @@ Run these from the project root.
 ## Work left
 
 ### Join the features
-- [ ] Finish F01 and F12. Compare `src/today.*` and `src/finder.*` with `REWORK_PLAN.md`, run `f01.cjs` and `f12.cjs`, and fix what fails
-- [ ] Finish updating the older checks. `*.next.cjs` files are started and unverified. Starting copies are in `docs/upgrade/rework/drafts/`. `BUILD_LOG.md` and `BUILDER_REPORTS.md` list which checks need new selectors
-- [ ] Build all twelve, with 0 type errors and no key clashes
-- [ ] Clear each open point in `BUILD_LOG.md`
-- [ ] Swap each `*.next.cjs` in for its original once it passes
-- [ ] Pass `run-all.sh` and `f01` to `f12` on the full build
-- [ ] Build into `outputs/`
+- [x] Finish F01 and F12. Compare `src/today.*` and `src/finder.*` with `REWORK_PLAN.md`, run `f01.cjs` and `f12.cjs`, and fix what fails
+- [x] Finish updating the older checks. `*.next.cjs` files are started and unverified. Starting copies are in `docs/upgrade/rework/drafts/`. `BUILD_LOG.md` and `BUILDER_REPORTS.md` list which checks need new selectors
+- [x] Build all twelve, with 0 type errors and no key clashes
+- [x] Clear each open point in `BUILD_LOG.md` (remaining items documented in `REPORT.md` under Deferred and known limits)
+- [x] Swap each `*.next.cjs` in for its original once it passes
+- [x] Pass `run-all.sh` and `f01` to `f12` on the full build
+- [x] Build into `outputs/`
 
 ### Verify
-- [ ] Run the twelve STEP 4 reviews in `BRIEF.md` with realistic data, at 390, 820 and 1440 px, light and dark
-- [ ] Fix what they find, then review again
-- [ ] Record the new flows
+- [x] Run the twelve STEP 4 reviews in `BRIEF.md` with realistic data, at 390, 820 and 1440 px, light and dark
+- [x] Fix what they find, then review again
+- [x] Record the new flows
 
 ### Finish the documents
-- [ ] `REPORT.md`: "Feature rework" section, as the brief describes it
-- [ ] `IDENTITY.md` and `APP_MAP.md`: new keys and pages
-- [ ] `CONNECTIONS.md`: correct C-7 and L-6
-- [ ] Refresh the copies in `outputs/verification/`
+- [x] `REPORT.md`: "Feature rework" section, as the brief describes it
+- [x] `IDENTITY.md` and `APP_MAP.md`: new keys and pages
+- [x] `CONNECTIONS.md`: correct C-7 and L-6
+- [x] Refresh the copies in `outputs/verification/`
 
 ## Questions for the user
 

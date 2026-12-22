@@ -1,8 +1,10 @@
 const { chromium, open, go, routes } = require('./walk.cjs')
+// node regression.cjs [width] [theme] runs one part. WIDTHS=390,820 also narrows the run.
 const assert = require('node:assert/strict')
+const os = require('node:os')
 const fs = require('node:fs')
 const path = require('node:path')
-const dir = path.join(__dirname, process.env.SHOTS || 'future/walk')
+const dir = path.resolve(__dirname, process.env.SHOTS || path.join(os.tmpdir(), 'study-checks', 'regression'))
 fs.mkdirSync(dir, { recursive: true })
 
 async function suite(browser, width, theme){
@@ -11,6 +13,7 @@ async function suite(browser, width, theme){
   const results = []
   const errors = []
   page.on('pageerror', e=>errors.push(e.message))
+  page.on('dialog', d=>{errors.push('native dialog '+d.message());d.dismiss()})
   page.setDefaultTimeout(4500)
   const step = async(id, name, fn)=>{
     try { await fn(); results.push({id,name,pass:true}); }
@@ -29,10 +32,9 @@ async function suite(browser, width, theme){
   try {
     await step('F11','create subject and persist theme',async()=>{
       await route('more','settings')
-      await click('#subjectsEditor button[onclick="subjectDraftAdd()"]')
-      await page.locator('#subjectsEditor input[type=text],#subjectsEditor input[placeholder="e.g. MATH101"]').first().fill('CHEM')
-      await page.locator('#subjectsEditor input[type=number]').first().fill('7')
-      await click('#subjectsSaveBtn')
+      await page.locator('[data-feature=F11] [data-k="add:code"]').fill('CHEM')
+      await page.locator('[data-feature=F11] [data-k="add:hours"]').fill('7')
+      await page.locator('[data-feature=F11] [data-k="add:code"]').press('Enter')
       assert.equal(await page.evaluate(()=>subjectList.some(s=>s.code==='CHEM')),true)
       await page.reload()
       await page.waitForFunction(()=>typeof subjectList!=='undefined'&&typeof window.v8Render==='function')
@@ -49,50 +51,62 @@ async function suite(browser, width, theme){
     })
     await step('F02','create schedule block',async()=>{
       await route('plan','schedule')
-      await page.locator('#scheduleSection button[onclick="openEditScheduleModal()"]:visible').first().click()
-      await page.locator('.edit-slot-start').first().fill('13:00')
-      await page.locator('.edit-slot-end').first().fill('14:30')
-      await page.locator('.edit-slot-activity').first().fill('Revision workshop')
-      await page.getByRole('button',{name:'Save Changes'}).click()
-      assert.ok(await page.locator('.slot-activity-name').filter({hasText:'Revision workshop'}).count())
+      await click('[data-feature=F02] [data-do=add]:visible')
+      await page.locator('#f02-name').fill('Revision workshop')
+      await page.locator('#f02-start').fill('13:00')
+      await page.locator('#f02-end').fill('14:30')
+      await page.locator('#f02-end').press('Enter')
+      await page.locator('[data-feature=F02] .f02-row .title').filter({hasText:'Revision workshop'}).first().waitFor()
     })
     await step('F03','create direct task',async()=>{
       await route('plan','todos')
       await page.locator('#todoInput').fill('Direct task')
-      await click('button.task-add')
+      await click('button.task-add:visible')
       assert.equal(await page.evaluate(()=>todos.some(t=>t.task==='Direct task')),true)
+      // craft:tasks
     })
     await step('F04','quick session and pause',async()=>{
       await route('today','today')
-      await page.getByRole('button',{name:'Quick 25',exact:true}).click()
+      const hasF01=await page.evaluate(()=>Study.replaced.has('F01'))
+      await click(hasF01?'[data-feature=F01] [data-do=quick]':'.quickStart')
+      if(hasF01){
+        assert.equal(await page.evaluate(()=>document.body.dataset.activeSub),'today')
+        await click('[data-feature=F01] [data-do=timer]')
+      }
       assert.equal(await page.evaluate(()=>document.body.dataset.activeSub),'timer')
-      await click('#lobdellPauseBtn')
+      assert.equal(await page.evaluate(()=>Study.session.current().plannedSec),1500)
+      await click('[data-feature=F04] [data-f04-do=toggle]')
       assert.equal(await page.evaluate(()=>lobdellState.isPaused),true)
     })
     await step('F05','exam dialog to saved record',async()=>{
       await route('plan','exams')
-      await click('button[onclick*="showAddExamModal"]:not([title="Edit"])')
-      const modal=page.locator('#addExamModal')
-      await modal.locator('button[onclick*="examPick"][onclick*="kind"]').first().click()
+      await click('[data-feature=F05] [data-form]')
+      const modal=page.locator('dialog[open]')
+      await modal.locator('[data-formkind]').first().click()
       const date=new Date();date.setDate(date.getDate()+30)
-      await modal.getByLabel('Exam date').fill(date.toISOString().slice(0,10))
-      await modal.getByRole('button',{name:'Add exam',exact:true}).click()
+      await modal.locator('#f05-f-date').fill(await page.evaluate(t=>localDate(new Date(t)),date.getTime()))
+      await modal.locator('footer .primary').click()
       assert.equal(await page.evaluate(()=>exams.length===1),true)
+      // craft:exam
     })
     await step('F06','track course attendance',async()=>{
       await route('plan','attendance')
-      await page.locator('#subjectName').fill('CHEM')
-      await page.locator('#presentCount').fill('8')
-      await page.locator('#totalCount').fill('10')
-      await page.locator('#goalPercent').fill('80')
-      await click('.track-btn')
-      assert.equal(await page.evaluate(()=>attendanceState.subjects.some(s=>s.name==='CHEM'&&s.present===8)),true)
+      await click('[data-feature=F06] [data-do=add]')
+      const form=page.locator('dialog[open]')
+      await form.locator('[name=code]').selectOption('CHEM')
+      await form.locator('[name=present]').fill('8')
+      await form.locator('[name=held]').fill('10')
+      await form.locator('[name=goal]').fill('80')
+      await form.locator('footer .primary').click()
+      assert.equal(await page.evaluate(()=>attendanceState.subjects.some(s=>s.name==='CHEM'&&s.present===8&&s.total===10&&+s.goal===80)),true)
+      // craft:attendance
     })
     await step('F07','create semester',async()=>{
       await route('plan','marks')
-      page.once('dialog',dlg=>dlg.accept('Term QA'))
-      await page.getByRole('button',{name:'+ Semester',exact:true}).click()
+      await page.locator('[data-feature=F07] [name=term]').fill('Term QA')
+      await page.locator('[data-feature=F07]').getByRole('button',{name:'Start term',exact:true}).click()
       assert.ok(await page.evaluate(()=>marksState.semesters.some(s=>s.name==='Term QA')))
+      // craft:marks
     })
     await step('F08','capture and review flashcard',async()=>{
       await route('today','today')
@@ -100,21 +114,22 @@ async function suite(browser, width, theme){
       await page.locator('#v8CaptureGo').click()
       assert.ok(await page.evaluate(()=>Object.values(v7.srs.CHEM||{}).some(c=>c.front==='Sodium symbol'&&c.back==='Na')))
       await route('review','srs')
-      assert.match(await page.locator('#srsDeckList').innerText(),/CHEM/)
-      await click('#srsReviewBtn')
-      assert.ok(await page.locator('#srsModal').isVisible())
+      assert.match(await page.locator('[data-feature=F08] .f08-library').innerText(),/CHEM/)
+      await click('[data-feature=F08] .f08-go')
+      await page.locator('.st-f08-run').waitFor()
+      assert.match(await page.locator('.st-f08-run').innerText(),/Sodium symbol/)
       await page.keyboard.press('Escape')
-      if(await page.locator('#srsModal').isVisible()) await click('.srs-modal-close')
+      await page.locator('.st-f08-run').waitFor({state:'detached'})
     })
     await step('F09','analytics renders with data',async()=>{
       await route('review','analytics')
-      assert.equal(await page.locator('#analyticsSection').isVisible(),true)
-      assert.match(await page.locator('#analyticsSection').innerText(),/CHEM|Study|Hours/)
+      assert.equal(await page.locator('[data-feature=F09]').isVisible(),true)
+      assert.match(await page.locator('[data-feature=F09]').innerText(),/CHEM|Study|Hours/i)
     })
     await step('F10','save note',async()=>{
       await route('review','logs')
-      await page.locator('#quickNotesInput').fill('Review sodium valence')
-      await click('button[onclick="saveQuickNote()"]')
+      await page.locator('[data-feature=F10] [name=f10note]').fill('Review sodium valence')
+      await page.locator('[data-feature=F10]').getByRole('button',{name:'Save note',exact:true}).click()
       assert.equal(await page.evaluate(()=>quickNotes.some(n=>n.text==='Review sodium valence')),true)
     })
     await step('F12','keyboard command navigates',async()=>{
@@ -159,7 +174,9 @@ async function suite(browser, width, theme){
 
 ;(async()=>{
   const browser=await chromium.launch()
-  const combos=['dark','light'].flatMap(theme=>(process.env.WIDTHS?process.env.WIDTHS.split(',').map(Number):[390,820,1440]).map(w=>[w,theme]))
+  const [argWidth,argTheme]=process.argv.slice(2)
+  const widths=argWidth?[+argWidth]:process.env.WIDTHS?process.env.WIDTHS.split(',').map(Number):[390,820,1440]
+  const combos=(argTheme?[argTheme]:['dark','light']).flatMap(theme=>widths.map(w=>[w,theme]))
   const selection=process.env.REGRESSION_ONE?combos.slice(0,1):combos
   try{
     const results=[]

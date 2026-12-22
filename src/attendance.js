@@ -722,7 +722,7 @@ const CLICKS={
  classmore:(v,b)=>classMenu(b,classById(v)),units:(v,b)=>ui.menu(b,unitItems(classById(v)),'How many classes this counts as'),
  approve:v=>correctHistory(...pair(v),'duty',{approved:true}),deny:v=>denyPending(...pair(v)),toduty:v=>correctHistory(...pair(v),'duty'),hist:(v,b)=>historyMenu(b,...pair(v)),
  expand:v=>{if(!view.open.delete(v))view.open.add(v);draw()},all:v=>{if(!view.all.delete(v))view.all.add(v);draw()},mark:(v,b)=>markCourse(v,b),
- quiet:v=>S.links.dismiss(riskKey(v),{until:today()}),goal:v=>{const[id,g]=pair(v);if(goalOf(course(id))!==+g)editCourse(id,'Goal changed',c=>{c.goal=+g})},clearleft:v=>editCourse(v,'Classes left changed',c=>{c.futureTotal=0}),
+ quiet:v=>S.undo.run('Warning hidden for today',()=>S.links.dismiss(riskKey(v),{until:today()})),goal:v=>{const[id,g]=pair(v);if(goalOf(course(id))!==+g)editCourse(id,'Goal changed',c=>{c.goal=+g})},clearleft:v=>editCourse(v,'Classes left changed',c=>{c.futureTotal=0}),
  sync:v=>openSync([v]),next:showNext,extrafor:v=>extraClass(v,{date:today()}),archive:v=>archive(v),restore:v=>archive(v,false),delete:remove,
  plan:v=>planAbsence({id:v}),unplan:v=>commit('Planned absence removed',s=>{s.plans=s.plans.filter(p=>p.id!==v)}),unextra:v=>{const[d,s]=pair(v);removeExtra(d,+s)},
  use:v=>move([+v],true),useold:v=>move([+v],false),oldadd:v=>addOld(+v),oldremove:v=>{const[w,i]=pair(v);removeOld(+w,i)}

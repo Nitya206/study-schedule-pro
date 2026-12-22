@@ -211,7 +211,7 @@ function captureRow(r,raw){
  const at=raw.indexOf(r.text),missing=!code&&!has(r,'subject')&&codeLike.exec(r.kind==='card'?r.text:r.title||'')?.[1]
  const title=r.kind==='start'?code||'Session':r.kind==='log'?(r.title||code||'Study time'):r.kind==='card'?r.front||'New card':r.kind==='attendance'?r.detail||code||'Attendance':r.kind==='exam'?[code,r.chips.find(c=>c.type==='type')?.text,r.title].filter(Boolean).join(' ')||'New exam':r.title||code||'New '+KINDS[r.kind][0].toLowerCase()
  const problem=r.problem||(r.kind==='exam'&&!C.value(r,'subject')?'Add a subject':'')
- return{id:'add:'+r.kind,group:'Add',kind:'capture',reading:r,icon:iconName,title,problem:problem.startsWith('Unknown subject')?'':problem,blocked:!!problem,
+ return{id:'add:'+r.kind,group:'Add',kind:'capture',reading:r,icon:iconName,title,problem:problem.startsWith('Unknown subject')&&missing?'':problem,blocked:!!problem,
   detail:r.kind==='card'?r.back||'':'',missing,
   verb:r.kind==='start'&&r.minutes?'Start '+length(r.minutes):r.kind==='log'&&r.minutes?'Log '+length(r.minutes):r.kind==='attendance'?r.day===localDate()?'Mark '+MARKED[r.type]:'Open day':verb,
   chips:r.kind==='attendance'?r.chips.filter(c=>c.type==='subject'):r.chips,
@@ -823,7 +823,7 @@ function preview(){
 function runField(){
  const field=$('v8CaptureInput'),text=field?.value.trim();if(!text)return false
  const r=rowsFor(text)[0]
- if(r.blocked){showToast(r.problem||'Pick a subject or create '+r.missing,'warning');return false}
+ if(r.blocked){showToast(r.problem||(r.missing?'Pick a subject or create '+r.missing:'Pick a subject first'),'warning');return false}
  const done=r.kind==='capture'?save(r.reading,true):(r.run(),true)
  if(done){field.value='';preview();window.v8Render?.()}
  return done

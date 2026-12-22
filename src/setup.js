@@ -769,7 +769,7 @@ function space(){
 const backup=S.backup={
  last:()=>state.lastDownload,
  due:()=>hasData()&&!S.links.dismissed('backup')&&!!(state.lastDownload||state.firstSeen)&&Date.now()-(state.lastDownload||state.firstSeen)>14*864e5,
- later:()=>{S.links.dismiss('backup',{until:addDay(today(),6)});schedule()},
+ later:()=>{S.undo.run('Backup reminder snoozed',()=>S.links.dismiss('backup',{until:addDay(today(),6)}));schedule()},
  download
 }
 async function loadDevice(){
@@ -807,6 +807,7 @@ function applyReset(v){
   }
   if(v.work){
    set(['pomodoroDuration','breakDuration','defaultBuffer','weekStart','autoHideCompleted','showTimeRemaining'])
+   delete settings.smartRules;delete settings.todayTiers;delete settings.streakMinMinutes;delete settings.learnPlaces;delete settings.hideCatchUp;delete settings.studyHoursPerCredit
    write('smartFeatures_v5',{...read('smartFeatures_v5',{}),autoHideCompleted:true})
    localStorage.removeItem('hapticsEnabled')
   }
@@ -892,6 +893,60 @@ function subjectsHtml(){
    kit.button('Restore',{small:true,attrs:{'data-restore':x.id,'data-k':'restore:'+x.id}})+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-remove':x.id,'data-k':'remove:'+x.id}})+'</li>').join('')+'</ul></details>':'')+'</div>'
  return group('subjects','Subjects','curriculum courses',body,rows.length?button(state.pasteOpen?'Close paste box':'Paste a list','paste',{small:true}):'')
 }
+const TODAY_TIERS=['now','due','exam','cards','pace']
+const FOCUS_METHODS={lobdell:'30/12/5',pomodoro:'25/0/5',deepwork:'50/0/10',ultradian:'90/0/20',sprint:'15/0/3'}
+const todayTiersHint=()=>{
+ const on={now:true,due:true,exam:true,cards:true,pace:true,...settings.todayTiers}
+ const n=TODAY_TIERS.filter(k=>on[k]).length
+ return(n===TODAY_TIERS.length?'All 5 suggestion types on.':n?n+' of 5 suggestion types on.':'Suggestions are off.')+' Choose what Today shows and in what order.'
+}
+const streakMinHint=()=>{
+ const min=+settings.streakMinMinutes||0
+ return(min?min+' min a day.':'Uses your daily goal.')+' Choose what counts toward your streak in Today.'
+}
+const focusMethodText=()=>{
+ const raw=settings.focusMethod||FOCUS_METHODS[localStorage.getItem('pomodoroVariant')]||'30/12/5'
+ return raw==='open'?'Open-ended':String(raw).includes('/')?String(raw).split('/').filter(x=>+x).join('/'):raw+' min'
+}
+function openTodayControl(name){
+ S.open({feature:'today'})
+ setTimeout(()=>{const b=document.querySelector('[data-feature=F01] [data-do="'+name+'"]');if(b instanceof HTMLElement){b.scrollIntoView({block:'center',behavior:studyReduced()?'auto':'smooth'});b.click()}},120)
+}
+function openTodayTiers(){
+ const cmd=S.commands.get('f01-why')
+ if(cmd)return cmd.run()
+ openTodayControl('why')
+}
+function openFocusMethod(){
+ S.open({feature:'timer'})
+ setTimeout(()=>{
+  const d=/** @type {HTMLDetailsElement|null} */(document.querySelector('[data-feature=F04] details[data-key="f04-options"]'))
+  if(!d)return
+  d.open=true
+  d.scrollIntoView({block:'center',behavior:studyReduced()?'auto':'smooth'})
+  const el=d.querySelector('[data-f04="default"]')
+  if(el instanceof HTMLElement)el.focus({preventScroll:true})
+ },120)
+}
+function openLogChecks(){
+ S.open({feature:'logs'})
+ setTimeout(()=>{
+  const d=/** @type {HTMLDetailsElement|null} */(document.querySelector('[data-feature=F10] details[data-key="switches"]'))
+  if(!d)return
+  d.open=true
+  d.scrollIntoView({block:'center',behavior:studyReduced()?'auto':'smooth'})
+  const el=d.querySelector('input[data-switch]')
+  if(el instanceof HTMLElement)el.focus({preventScroll:true})
+ },120)
+}
+function forgetPlaces(){
+ const cmd=S.commands.get('f12-forget')
+ if(cmd)return cmd.run()
+ const list=read('study_recent_v1',[])
+ if(!Array.isArray(list)||!list.length)return
+ run('Learned places cleared',()=>write('study_recent_v1',[]))
+ schedule()
+}
 function targetsHtml(){
  const week=T.week(today()),sum=subjectTotal(),own=mode()==='override',start=S.week().from
  const pinned=pins(),map=goals(),now=new Date().getDay()
@@ -917,7 +972,9 @@ function targetsHtml(){
     (log.length?'<ul class="fx-list">'+log.map(r=>'<li class="fx-row"><span class="grow fx-meta">'+esc((S.subjects.get(r.subjectId)?.code||'Removed subject')+' '+hrs(r.from)+' to '+hrs(r.to)+' · '+short(localDate(new Date(r.at))))+'</span>'+(r.undone?kit.badge('Undone'):kit.button('Undo',{small:true,attrs:{'data-rule':r.id,'data-k':'rule:'+r.id}}))+'</li>').join('')+'</ul>':'')+'</div>'}).join('')+'</div>',
   {find:'automatic rule exam gap suggestion',id:'f11-on:rule-examAhead',cls:'wide'})
  const factor=row('studyHoursPerCredit','Hours of study per credit',number('studyHoursPerCredit',settings.studyHoursPerCredit??1.5,.25,5,.25,'h'),{hint:'Used to suggest targets for new subjects. App starting value, not set by LPU.',find:'credit factor suggest'})
- return group('targets','Study targets','goals hours week day',target+days+plan+factor+rules)
+ const streakRow=S.replaced.has('F01')?row('streakMin','Streak minimum',button('Open in Today','streakMin',{small:true}),{hint:streakMinHint(),find:'streak minimum minutes rule day counts today',id:'f11-streakMin'}):''
+ const tiersRow=S.replaced.has('F01')?row('todayTiers','Today tiers',button('Open in Today','todayTiers',{small:true}),{hint:todayTiersHint(),find:'today tiers order suggestions priority now due exams cards pace why',id:'f11-todayTiers'}):''
+ return group('targets','Study targets','goals hours week day streak today tiers',target+days+streakRow+plan+tiersRow+factor+rules)
 }
 function appearanceHtml(){
  const theme=preferredMode(),accent=settings.accentColor||'blue'
@@ -959,8 +1016,10 @@ function timerHtml(){
   row('showTimeRemaining','Show time remaining',toggle('showTimeRemaining',settings.showTimeRemaining!==false),{find:'countdown current block'})+
   row('autoHideCompletedTasks','Collapse finished tasks',toggle('autoHideCompletedTasks',smartFeatures.autoHideCompleted),{hint:'When three or more are done.',find:'auto hide completed todos'})+
   row('haptics','Haptic feedback',toggle('haptics',localStorage.getItem('hapticsEnabled')!=='false'),{hint:'Vibration on phones.',find:'vibrate vibration'})+
+  (S.replaced.has('F04')?row('focusMethod','Focus method',button('Open in Timer','focusMethod',{small:true}),{hint:'Now '+focusMethodText()+'. Default session length and timer options.',find:'focus method default length timer lobdell pomodoro deep work ultradian sprint open ended',id:'f11-focusMethod'}):'')+
   (S.replaced.has('F02')?row('planning','Hours the app may suggest study',kit.button('Open in Schedule',{small:true,attrs:{'data-open':'feature:schedule'}}),{find:'planning window planner',id:'f11-planning'}):'')+
   (S.replaced.has('F08')?row('reviews','Flashcard reviews',button('Open in Flashcards','reviews',{small:true}),{hint:'Timing, target recall, new cards a day and run order.',find:'flashcard review settings srs memory classic recall interval deck',id:'f11-reviews'}):'')+
+  (S.replaced.has('F10')?row('logChecks','Log checks',button('Open in Logs','logChecks',{small:true}),{hint:'Missed planned blocks, overlapping sessions and unusually long sessions.',find:'log checks record missed overlap long session logs',id:'f11-logChecks'}):'')+
   row('tools','Tools','<span class="f11-actionsLine">'+button('Stopwatch','stopwatch',{small:true})+button('Export calendar','ics',{small:true})+button('Print schedule','print',{small:true})+'</span>',{find:'stopwatch ics calendar print timetable',id:'f11-tools',cls:'wide'}))
 }
 function termHtml(){
@@ -1000,6 +1059,7 @@ function dataHtml(){
    {hint:'On this device only. Saved daily and before import, reset, merge and clear. The last 10 stay.',find:'history undo recover version',id:'f11-points',cls:'wide'})+
   (estimate?.quota?row('storage','Storage','<span class="fx-note'+(full?' fx-warn':'')+'">'+esc(Math.max(1,Math.round(used/1024))+' KB of about 5 MB used by this site'+(full?'. Space is low, so download a backup.':'.'))+(state.persisted===true?' The browser will keep it.':state.persisted===false?' The browser may clear it when the device is short of space.':'')+'</span>'+(state.persisted===false?button('Ask to keep it','persist',{small:true}):''),{find:'space quota full persistent',id:'f11-storage'}):'')+
   row('sync','Syncing','<span class="fx-note">If two devices are offline, both keep the rows they create. Other edits follow the last save.</span>',{find:'sync devices offline conflict',id:'f11-sync'})+
+  (S.replaced.has('F12')?(()=>{const recent=read('study_recent_v1',[]),n=Array.isArray(recent)?recent.length:0;return row('learnPlaces','Learned places','<span class="f11-actionsLine">'+(n?button('Forget all','forgetPlaces',{small:true,kind:'quiet'}):'')+toggle('learnPlaces',settings.learnPlaces!==false)+'</span>',{hint:n?ui.plural(n,'recent place')+' learned for search ranking. Turn off to stop reordering.':'No recent places learned yet. Turn off to stop reordering search results.',find:'learned places recent search ranking forget clear history'})})():'')+
   row('report','Weekly report',button('Open report','report',{small:true}),{find:'summary progress',id:'f11-report'})+
   row('reset','Reset settings',button('Reset settings','reset'),{hint:'Choose which groups. Subjects, term and records stay.',find:'default restore factory',id:'f11-reset'})+
   row('clear','Clear all data',button('Clear all data','clear',{kind:'danger'}),{hint:'Removes everything from this device and from devices that sync with it.',find:'delete erase wipe reset everything',id:'f11-clear'})
@@ -1086,6 +1146,7 @@ function change(el){
   if(key==='adaptiveReminders'||key==='breakReminders')return feature(key,on,(key==='adaptiveReminders'?'Break nudges ':'Class warnings ')+(on?'on':'off'))
   if(key==='autoHideCompletedTasks')return feature('autoHideCompleted',on,'Collapse finished tasks '+(on?'on':'off'))
   if(key==='haptics')return run('Haptic feedback '+(on?'on':'off'),()=>{hapticsEnabled=on;localStorage.setItem('hapticsEnabled',String(on))})
+  if(key==='learnPlaces')return put('learnPlaces',on,'Learned places '+(on?'on':'off'))
   if(key.startsWith('rule-'))return put('smartRules',{...smart(),[key.slice(5)]:on},RULES[key.slice(5)][0]+(on?' on':' off'))
   return put(key,on,LABEL[key]+(on?' on':' off'))
  }
@@ -1137,6 +1198,11 @@ function change(el){
 const refreshDraft=()=>{setTimeout(paintDraft)}
 const ACTIONS={
  reviews:reviewSettings,
+ streakMin:()=>openTodayControl('streak'),
+ todayTiers:openTodayTiers,
+ focusMethod:openFocusMethod,
+ logChecks:openLogChecks,
+ forgetPlaces,
  review,
  shortcuts:()=>toggleShortcutsHelp(),
  setup:setUp,
@@ -1180,7 +1246,7 @@ function click(b){
  if(d.sg){
   const start=S.week().from,x=T.suggest(start).find(s=>s.key===d.key);if(!x)return draw()
   if(d.sg==='accept')return accept(x,start)
-  if(d.sg==='later'){S.links.dismiss(x.key,{until:today()});return draw()}
+  if(d.sg==='later'){S.undo.run('Suggestion hidden for today',()=>S.links.dismiss(x.key,{until:today()}));return draw()}
   if(d.sg==='stop')return put('smartRules',{...smart(),[x.rule==='exam'?'examAhead':'steadyGap']:false},RULES[x.rule==='exam'?'examAhead':'steadyGap'][0]+' off')
   return ui.popover(b,(el,close)=>{
    const input=Object.assign(document.createElement('input'),{type:'number',min:'0',max:'60',step:'.5',value:x.to,className:'fx-input'})
@@ -1313,7 +1379,11 @@ S.setup={
 const FIND=[['subjects','Subjects','courses add rename merge colour'],['weeklyTarget','Weekly target','goal hours week'],['goals','Daily goals','rest day study hours'],['theme','Theme','dark light system mode'],['accentColor','Accent colour','color highlight'],['fontSize','Text size','font'],['viewMode','Density','compact view'],['motion','Reduce motion','animations'],['highContrastMode','High contrast','accessibility'],
  ['permission','Notifications','permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['pomodoroDuration','Pomodoro length','focus duration'],['breakDuration','Break length','duration'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide past blocks','completed'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
  ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
+if(S.replaced.has('F01'))FIND.push(['streakMin','Streak minimum','streak minimum minutes rule day counts today'],['todayTiers','Today tiers','today tiers order suggestions priority'])
+if(S.replaced.has('F04'))FIND.push(['focusMethod','Focus method','focus method default length timer lobdell pomodoro'])
 if(S.replaced.has('F08'))FIND.push(['reviews','Flashcard reviews','srs recall timing new cards'])
+if(S.replaced.has('F10'))FIND.push(['logChecks','Log checks','record checks missed overlap long session'])
+if(S.replaced.has('F12'))FIND.push(['learnPlaces','Learned places','recent places search ranking forget'])
 for(const[key,title,words]of FIND){
  commandPaletteCommands.push({id:'f11-'+key,icon:'⚙',title:'Setting: '+title,desc:words,group:'Settings',run:()=>setTimeout(()=>focusSetting(key))})
  S.commands.register({id:'setting-'+key,title,words:'setting '+words,preview:()=>'Open in Settings',run:()=>focusSetting(key)})
@@ -1323,7 +1393,7 @@ for(const[key,title,words]of FIND){
 
 state.hadSubjects=!!read('study_subjects_v1',[]).length
 S.on(['study_subjects_v1'],()=>{syncTarget();schedule()})
-S.on(['settings_v4','study_term_v1','study_week_targets_v1','sectionLayout_v1','v8_nav_prefs','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','study_links_v1','study_sessions_v1','exams_v1','todosState_v4','attendanceState_v1','marksState_v1','scheduleState_v4','studypro_v7_srs','quickNotes_v1'],schedule)
+S.on(['settings_v4','study_term_v1','study_week_targets_v1','study_recent_v1','sectionLayout_v1','v8_nav_prefs','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','study_links_v1','study_sessions_v1','exams_v1','todosState_v4','attendanceState_v1','marksState_v1','scheduleState_v4','studypro_v7_srs','quickNotes_v1'],schedule)
 S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','sectionLayout_v1'],keys=>{
  if(keys.includes('sectionLayout_v1')){const layout=read('sectionLayout_v1',null);S.quietly(()=>{window.syncLayoutNav?.(layout||{order:[],hidden:[]});applyLayoutState()})}
  // Undo can take a key away, so memory is rebuilt from storage and not merged.

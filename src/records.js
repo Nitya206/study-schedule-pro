@@ -1,4 +1,5 @@
 ;(() => {
+  /** @param {string} id */
   const byId = (id) => document.getElementById(id);
   const dateLabel = (date) => date.toLocaleDateString(undefined, {month:'short',day:'numeric'});
   const clamp = (n) => Math.max(0,Math.min(100,n));

@@ -2,7 +2,9 @@
 ;(()=>{
 if(!Study.replaced.has('F05'))return
 const S=Study,K=S.kit,ui=S.ui,P=S.planner,C=S.capture,esc=ui.esc,plural=ui.plural
-const host=S.host('F05'),$=id=>document.getElementById(id)
+const host=S.host('F05')
+/** @param {string} id @returns {any} */
+const $=id=>document.getElementById(id)
 const PARTS={paper:{label:'Past paper',flag:'pastPaperDone',minutes:90,step:2},revision:{label:'Final revision',flag:'revisionDone',minutes:45,step:3}}
 /** @type {[string,number][]} */
 const CLASSIC=[['Review all # notes',7],['Practice problems - #',5],['Past papers - #',3],['Final revision - #',1]]
@@ -20,7 +22,7 @@ const find=id=>exams.find(x=>String(x.id)===String(id))
 const subjectId=x=>S.subjects.get(x.subjectId)?.code===x.subject?x.subjectId:S.subjects.resolve(x.subject).id
 const codeOf=x=>S.subjects.get(subjectId(x))?.code||x.subject
 const label=x=>examShownName(x).replace(' (Theory)','')||'Exam'
-const title=x=>[x.subject,label(x)].filter(Boolean).join(' ')
+const title=x=>{const s=String(x.subject||'').trim(),n=String(label(x)||'').trim();return s&&(n.toLowerCase()===s.toLowerCase()||n.toLowerCase().startsWith(s.toLowerCase()+' '))?n:[s,n].filter(Boolean).join(' ')}
 const daysTo=x=>ui.daysTo(x.date)
 const past=x=>x.date<today()||x.date===today()&&!!x.time&&P.mins(x.time)<=nowMin()
 const closed=x=>!!(x.rating||x.archived)

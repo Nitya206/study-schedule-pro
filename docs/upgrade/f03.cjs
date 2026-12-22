@@ -168,7 +168,7 @@ const { open, chromium } = require('./walk.cjs');
         const chips = await page.locator(row(1) + ' .f03-reason').allInnerTexts(); assert.ok(chips.length);
         await click(row(1) + ' .f03-reason');
         const text = await page.locator('.f03-factors').innerText(); for (const c of chips) assert.ok(text.includes(c), c);
-        const sum = await run(() => [[...document.querySelectorAll('[data-points]')].reduce((n, x) => n + +x.textContent, 0), +document.querySelector('[data-total]').textContent]);
+        const sum = await run(() => [[...document.querySelectorAll('.f03-factors [data-points]')].reduce((n, x) => n + +x.textContent, 0), +document.querySelector('.f03-factors [data-total]').textContent]);
         assert.ok(Math.abs(sum[0] - sum[1]) < .11, sum.join(' '));
         await page.locator('[data-weight="priority"]').fill('50'); await page.keyboard.press('Tab'); await settle();
         assert.equal((await run(() => Study.read('study_task_prefs_v1'))).weights.priority, 50);

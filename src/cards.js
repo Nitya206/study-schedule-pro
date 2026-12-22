@@ -280,13 +280,13 @@ function linkDeck(code,exam){
  const from={kind:'subject',id:deckKey(code),subjectId:deckKey(code)}
  let result
  const label=exam?code+' cards linked to '+examName(exam):code+' cards unlinked from the exam'
- change(label,()=>{
+ const out=change(label,()=>{
   S.write('study_links_v1',S.links.all().filter(l=>!(l.type==='deck-exam'&&(l.from.subjectId||l.from.id)===from.id)))
   if(exam)S.links.add('deck-exam',from,{kind:'exam',id:exam.id},{toast:false})
   result=fitAll(srs())
- },{toast:false}).undo
- const u=S.undo.list()[0]
- showToast(exam?'Linked to '+examName(exam)+'. '+fitText(result):'Exam link removed','success',{label:'Undo',fn:()=>u.undo()})
+ },{toast:false})
+ if(!out.ok)return
+ showToast(exam?'Linked to '+examName(exam)+'. '+fitText(result):'Exam link removed','success',out.undo?{label:'Undo',fn:out.undo}:undefined)
 }
 // What a link would move, worked out on a copy.
 const previewLink=(code,exam)=>fitAll(structuredClone(srs()),linkIndex([{type:'deck-exam',from:{id:deckKey(code)},to:{id:exam.id}}]))

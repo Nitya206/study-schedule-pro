@@ -1,20 +1,28 @@
 # Regression inventory
 One document. Select a main destination, then a section where applicable. Dialogs return to their owning view. File names in before/ and after/ use theme-width-section.png.
 
-|ID|Screen|Flows|
-|---|---|---|
-|F01|Today · today|Read current/next block, recommendation and reasons → start, choose subject, Quick 25 or free study. Type / → preview subject + time, todo with due date, logged time or card → Run. Inspect goal, sessions, streak, last week and balance → open schedule, tasks or review.|
-|F02|Plan · schedule|Choose day or week → edit slots → save or copy day → adjust, skip, restore, choose buffer, mark followed, hide completed → inspect totals, planner, print, export ICS or reset week.|
-|F03|Plan · todos|Add task or template → choose subjects, time, estimate, priority, recurrence and tags → filter/search, sort, drag, pin, link, add dependency/reminder, progress and subtasks → focus/time, complete, bulk archive, restore or delete. Includes Hub ritual, sleep, zen, shopping and budget tasks.|
-|F04|Plan · timer|Select preset/custom interval or Lobdell → start, pause, resume, advance, break, continue/switch or stop → rate and log notes. Focus overlay → task, ambient audio, distraction, stopwatch/laps and history.|
-|F05|Plan · exams|Choose category, subject, type and date → add → sort/filter/view countdown → rate, plan, check topics or delete.|
-|F06|Plan · attendance|Track course and baseline → edit timetable, room, makeup and check-in date → mark present, absent or duty per class/day → correct/undo history, compare threshold projections, reorder, archive, restore or remove.|
-|F07|Plan · marks|Add semester and courses or preview portal paste → set credits, components, grades and cutoffs → inspect SGPA/CGPA, calibrate, lock, set targets/difficulty/retakes → save/load/apply what-if scenarios.|
-|F08|Review · srs|Choose deck → add front/back → review due cards → reveal, rate and reschedule or delete.|
-|F09|Review · analytics|Inspect charts, allocation, streak, goals, heatmap, best hours, comparisons and recovery → adjust goals, review daily/weekly, export time or weekly reports.|
-|F10|Review · logs|Inspect sessions, milestones and history → log time, capture/filter/delete notes, review distractions and ratings.|
-|F11|Settings · settings|Add/paste subjects and targets → save → customize colors, goals, timing, reminders, smart features, typography, accessibility and layout → export/import or reset.|
-|F12|Global|Switch sections, reorder/disable/re-enable → reload last view. Keyboard help, palette and Hub search → navigate. Deep links for capture, subject, review and tabs. Hub switcher, notification permission/test, optional sync and PWA refresh.|
+|ID|Screen|Module (`src/`)|Flows|
+|---|---|---|---|
+|F01|Today · today|`today.js` → `Study.home`|Read ranked hero action + queue of four (with reasons, length and tier switch) → Start/Done/Check in/Review in place, Quick 25, Change subject, Not now, reorder, facts line, goal popover, setup card, or typed capture.|
+|F02|Plan · schedule|`schedule.js` → `Study.schedule`|Week strip with real dates, List & Hours views → inline add/edit, typed/pasted lines, tap free time, copy day, dated skip/shift/buffer/outcome, Plan my week (accept/edit/drop/split), weekly rule prompts, calendar ICS export and print.|
+|F03|Plan · todos|`tasklist.js` → `Study.tasks`|Typed add line with chips/repeats → Do next, Waiting, Later groups, inline edit, subtasks/links/dependencies/reminders, overdue banner, saved views, bulk select, Fit today/Place, Hub task tick-through and undo.|
+|F04|Plan · timer|`session.js` → `Study.session`, `Study.scene`|Start strip with method/length/reason → live segmented session, switch subject, distractions, marks/laps, wake lock, return-after-sleep sheet, single Finish strip with topic confidence and undo, plus full-screen Focus overlay.|
+|F05|Plan · exams|`exams.js` → `Study.exams`|Typed composer, component chips, datesheet paste → readiness with free hours and marks need, sorts (incl. Needs attention), in-place edit, topics checklist, study plan preview and repair, post-exam rating and Add reappear exam.|
+|F06|Plan · attendance|`attendance.js` → `Study.attendance`|Schedule-derived check-in and Confirm day → course rows with skip budget/outlook/marks table row, Plan absence (emits Attend badges), portal sync preview, extra classes, course history, duty leave and archive.|
+|F07|Plan · marks|`marksrules.js`, `marks.js` → `Study.marksRules`, `Study.marks`|Unified term/course ledger with portal paste preview, inline scores/credits/actual grades, LPU pass/fail & TGPA/CGPA rules, aim planning, saved plans, retake attempts, grade band rules and migration review.|
+|F08|Review · srs|`cards.js`|Inline composer and paste list → deck rows, search, move/multi-select, Memory (FSRS) or Classic timing, exam-fit scheduling, catch-up strip, focused run sheet with rating drag/keys/Undo and review time in ledger.|
+|F09|Review · analytics|`insights.js` → `Study.f09`|Answer panel with behind-target sentence, subject rows and catch-up draft → HTML Week/Habits/Goals charts with tables, ledger-based totals, deadlines editable in place, CSV/text/print report export.|
+|F10|Review · logs|`logbook.js` → `Study.logbook`|Check your record (missed block, overlap, long session, Ignore) → searchable timeline, Log time sheet (`Study.logbook.open`), inline Correct/Remove with undo, notes, daily review, versioned weekly review with target proposals, distractions and milestones.|
+|F11|Settings · settings|`setup.js` → `Study.setup`, `Study.backup`|First-run setup card and paste draft → Subjects with rename/merge/remove/Subject page, Term dates/holidays/overrides, Study targets & smart rules, Appearance, Reminders, Timer & schedule, Sections, Backup & restore points, Search.|
+|F12|Global|`finder.js` → `Study.finder`|Unified palette/capture on every width (`Search study`, Ctrl/⌘+K, Today field, `#capture?q=`) → readings, records, commands, settings, Actions key (→), learned places with Forget, `G` sequences, hashes, scroll/open restore, arrange panel, theme System mode and live `?` help.|
+
+### Pass 3 shared layer
+- `connect.js`: `Study.read`, `write`, `uid`, `version`, `on`, `quietly`, `track`, `device` (`get`, `set`, `id`), `tick`, `onRefresh`, `refresh`, `undo` (`run`, `last`, `list`), `settings`, `places`, `subjects`, `week`, `parseDay`, `sessions`, `links`, `isRest`, `streak`, `giveIds`, `start`.
+- `planner.js`: `Study.planner`, `targets`, `taskWeights`, `taskOrder` (extended by `tasklist.js`), `today`, `recommend`, `records.block`.
+- `capture.js`: `Study.capture`, `Study.ui.chips`.
+- `surfaces.js`: `Study.ui`, `records` (`subject`, `task`, `exam`, `deadline`, `note`, `card`, `course`, `mark`, `topic`, `term`, `session`, plus `block`), `record`, `onOpen`, `open`, `featureName`, `back`, `links.chips`, `actions`, `facts`, `commands`, `keys`, `search`.
+- `kit.js` & `mount.js`: Tide Glass UI helpers (`Study.kit`), section mounting (`Study.sections`, `replaced`, `host`).
+- `shell.js`: theme mode, section chrome and navigation helpers.
 
 ### F04 full-screen Focus
 

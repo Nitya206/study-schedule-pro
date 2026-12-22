@@ -895,7 +895,8 @@ function openFocus(open){
  }else if(scene){
   scene.hidden=true
   render()
-  if(opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true})
+  const back=opener instanceof HTMLElement&&opener.isConnected&&opener!==document.body?opener:/** @type {HTMLElement|null} */(host.querySelector('[data-f04-do="focus"]')||document.querySelector('[data-do="focus"]'))
+  if(back)back.focus({preventScroll:true})
  }
 }
 const flipFocus=()=>openFocus(!focusMode)

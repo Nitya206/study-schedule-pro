@@ -123,7 +123,8 @@ const seed = () => {
     await check('subject editor saves a swap of two names without a reload', async () => {
         await reset();
         const r = await run(() => {
-            subjectDraftEdit(0, 'code', 'MTH174'); subjectDraftEdit(1, 'code', 'CSE205'); saveSubjects();
+            if (Study.replaced.has('F11')) Study.subjects.replaceAll([{ ...subjectList[0], code: 'MTH174' }, { ...subjectList[1], code: 'CSE205' }]);
+            else { subjectDraftEdit(0, 'code', 'MTH174'); subjectDraftEdit(1, 'code', 'CSE205'); saveSubjects(); }
             return { t: todos.map(t => t.subject), s: subjectList.map(x => x.id + x.code), a: allocation.MTH174.studied };
         });
         assert.deepEqual(r, { t: ['MTH174', 'CSE205'], s: ['s-cse205MTH174', 's-mth174CSE205'], a: 1800 });

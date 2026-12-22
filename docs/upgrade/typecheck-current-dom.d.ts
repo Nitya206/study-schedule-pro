@@ -1,4 +1,5 @@
 interface Document {
+  getElementById(elementId: "commandOverlay"): HTMLDialogElement | null;
   getElementById(elementId: "commandInput"): HTMLInputElement | null;
   getElementById(elementId: "freeOption"): HTMLButtonElement | null;
   getElementById(elementId: "v8CaptureInput"): HTMLInputElement | null;
@@ -105,8 +106,6 @@ interface Document {
   getElementById(elementId: "shortTaskKeep"): HTMLButtonElement | null;
   getElementById(elementId: "shortTaskStop"): HTMLButtonElement | null;
   getElementById(elementId: "sessionNotesInput"): HTMLTextAreaElement | null;
-  getElementById(elementId: "importSemTarget"): HTMLSelectElement | null;
-  getElementById(elementId: "importMarksText"): HTMLTextAreaElement | null;
   getElementById(elementId: "reviewWentWell"): HTMLTextAreaElement | null;
   getElementById(elementId: "reviewToImprove"): HTMLTextAreaElement | null;
   getElementById(elementId: "customWorkTime"): HTMLInputElement | null;
@@ -118,14 +117,6 @@ interface Document {
   getElementById(elementId: "editStreakGoal"): HTMLInputElement | null;
   getElementById(elementId: "sessionNoteInput"): HTMLTextAreaElement | null;
   getElementById(elementId: "newTopicInput"): HTMLInputElement | null;
-  getElementById(elementId: "mkSubject"): HTMLSelectElement | null;
-  getElementById(elementId: "mkDate"): HTMLInputElement | null;
-  getElementById(elementId: "mkTime"): HTMLInputElement | null;
-  getElementById(elementId: "mkKind"): HTMLSelectElement | null;
-  getElementById(elementId: "mkRoom"): HTMLInputElement | null;
-  getElementById(elementId: "overall"): HTMLButtonElement | null;
-  getElementById(elementId: "srsCardFront"): HTMLTextAreaElement | null;
-  getElementById(elementId: "srsCardBack"): HTMLTextAreaElement | null;
   getElementById(elementId: "colorSwitch"): HTMLButtonElement | null;
   getElementById(elementId: "profileLog"): HTMLButtonElement | null;
   getElementById(elementId: "sceneTask"): HTMLSelectElement | null;
@@ -133,4 +124,21 @@ interface Document {
   getElementById(elementId: "sceneSound"): HTMLSelectElement | null;
   getElementById(elementId: "attachTask"): HTMLSelectElement | null;
   getElementById(elementId: "moreCycles"): HTMLButtonElement | null;
+  getElementById(elementId: "f02-from"): HTMLSelectElement | null;
+  getElementById(elementId: "f02-s-"): HTMLInputElement | null;
+  getElementById(elementId: "f02-name"): HTMLInputElement | null;
+  getElementById(elementId: "f02-start"): HTMLInputElement | null;
+  getElementById(elementId: "f02-end"): HTMLInputElement | null;
+  getElementById(elementId: "f02-type"): HTMLSelectElement | null;
+  getElementById(elementId: "f02-line"): HTMLTextAreaElement | null;
+  getElementById(elementId: "f11-goal-"): HTMLInputElement | null;
+  getElementById(elementId: "f11-term-"): HTMLInputElement | null;
+  getElementById(elementId: "f03Line"): HTMLInputElement | null;
+  getElementById(elementId: "f03Search"): HTMLInputElement | null;
+  getElementById(elementId: "f05-line"): HTMLInputElement | null;
+  getElementById(elementId: "f05-paste"): HTMLTextAreaElement | null;
+  getElementById(elementId: "f05-f-"): HTMLInputElement | null;
+  getElementById(elementId: "f05-f-subject"): HTMLSelectElement | null;
+  getElementById(elementId: "f05-topic-"): HTMLInputElement | null;
+  getElementById(elementId: "f06-end"): HTMLInputElement | null;
 }

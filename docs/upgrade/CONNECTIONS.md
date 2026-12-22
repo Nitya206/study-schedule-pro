@@ -352,13 +352,13 @@ Two devices can migrate before they sync. The first `id` must therefore be deter
 | Direction | F02 ↔ F03, F02 ↔ F05 |
 | Trigger | Suggested, then explicit link on acceptance |
 | Student sees | Free gaps with "Fits: DBMS problem set, 45 min", a preview, and Accept or Change |
-| Visible and reversible | Placed blocks carry `source: "auto"` and an Auto label. Remove returns the task to unplaced |
+| Visible and reversible | Pending proposals read `Suggested`. Accepted blocks live in `study_schedule_dates_v1.days[date].blocks[]` with `source: "auto"`, `locked: false` and an `Auto` label. Remove returns the task to unplaced |
 | Must never | Place a block over a class, move a block the student made, or repeat a one-off block each week |
 | Fixes | F02-12, F02-15, F03-15, F04-13, M-15 |
 
 - Placement needs dated blocks, because current slots only repeat by weekday (F02-20).
-- Length comes from `estimatedMinutes`, or a stated default when it is empty.
-- `studypro_v7_planned` entries with a resolvable slot move into the link store. The old key stays readable.
+- Length comes from `P.left(task)` / `P.estimate(task)` (with `tasklist.js` overriding the base helpers in `planner.js`).
+- `studypro_v7_planned` migration (`schedule.js`) moves only weekday-index keys (`/^[a-z]+-\d+$/`) — legacy `slot-<timestamp>` keys are ignored — resolving each to its next occurrence within 7 days and writing `{id: 'ln-pl-'+t+'-'+slot.id, type: 'task-block', from: {kind: 'task', id}, to: {kind: 'block', id: date+'~'+slot.id}, createdAt}` into `study_links_v1`. A snapshot is stored in `Study.device` key `snapshot-planned`, and `study_schedule_dates_v1.planned = 1` marks migration done. The old key stays readable.
 
 ### C-8 Deadlines, exams and tasks → recommendation (must)
 
@@ -793,24 +793,29 @@ subjects.picker(options)          -> shared picker with "Add subject"
 ### L-6 Session ledger API
 
 ```
-sessions.add({ subjectId, start, durationSec, source, taskId, examId, blockId, rating, note })
-sessions.correct(id, fields)      sessions.remove(id)
-sessions.list({ from, to, subjectId, taskId, examId, source })
-sessions.totals({ from, to, by }) sessions.week(date)
+sessions.add({ id?, subjectId, subject?, start, durationSec, source?, taskId?, examId?, blockId?, topicId?, groupId?, plannedSec?, segments?, fromPlan?, markers?, rating?, note?, distractions? })
+sessions.correct(id, fields, options?)   sessions.remove(id)
+sessions.get(id)                         sessions.day(session)   sessions.end(session)
+sessions.list({ from?, to?, subject?, subjectId?, taskId?, examId?, source?, removed? })
+sessions.totals({ from?, to?, subject?, subjectId?, taskId?, examId?, source?, removed?, by? })
+sessions.total(filter?)                  // week ranges come from Study.week(date)
 ```
 
 Stored row in `study_sessions_v1`
 
 ```
-{ id, subjectId, subject, start, durationSec, source, taskId, examId, blockId,
-  rating, note, distractions[], createdAt, corrections[] }
+{ id, subjectId, subject, subjectText?, start, durationSec, plannedSec?, source,
+  taskId?, examId?, blockId?, topicId?, groupId?, segments?, fromPlan?, markers?,
+  rating?, note?, distractions[]?, createdAt, corrections[]?, removed? }
 ```
 
-- `source` is one of `focus`, `task`, `log`, `cards` or `backfill`.
-- `add` never rejects a positive duration because of its subject. An unknown subject goes to `Other`, keeps the original text and shows a prompt to link it.
-- `correct` and `remove` recompute `allocation.studied`, `todayStats`, `dailyHistory`, hourly counts and streak.
-- `remove` hides the row and keeps it recoverable.
-- The backfill converts store B timestamps to one type, because its live rows use numbers and its migrated rows use strings.
+- `source` is one of `focus`, `task`, `log`, `cards` or `backfill` (`add` defaults to `'log'`). If `fields.id` already exists in the ledger, `add` returns the stored row without writing.
+- `add` never rejects a positive duration because of its subject. An unknown subject goes to `Other`, keeps `subjectText`, and shows a prompt to link it.
+- `correct` accepts an optional 3rd `options` arg (`{toast, message, also}`), supports `subject`, `topicId` and `distractions`, returns `{ok, undo?, problem?}`, and rejects `durationSec <= 0` or end time `> now + 60s`.
+- `list` defaults `removed` to `false`; `totals` defaults `by` to `'subject'`.
+- `add`, `correct` and `remove` update `allocation.studied`, `todayStats.studied`, `dailyHistory`, `currentWeekSessions` (store A), `v7.history` (store B) and `updateStreak()`. They do **not** recompute `timerHistory_v1` (store C) or `hourlyStudyData_v1` (store D).
+- `remove` sets `removed` (timestamp) so the row stays hidden and recoverable.
+- Backfill converts store B string timestamps to numbers (skipping rows matched in store A/C; dividing `durationSec` by 60 when divisible by 60).
 - Any store that caps its rows keeps its cap. The ledger has no silent cap, and it reports storage pressure instead.
 
 ### L-7 Link store

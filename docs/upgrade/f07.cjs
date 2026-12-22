@@ -285,7 +285,7 @@ const exam = (id, subject, kind, date, more = {}) => ({ id, subject, name: subje
     });
     await check('Tab and Enter reach a score without a mouse, and the calculator saves nothing', async () => {
         await host('[data-score="comp:510"]').focus(); await page.keyboard.type('30'); await page.keyboard.press('Enter'); await settle(); assert.equal(await run(() => document.activeElement.dataset.score), 'comp:511');
-        await run(() => document.activeElement.blur()); await page.keyboard.press('g'); await settle(); assert.ok(await run(() => 'goalvalue' in document.activeElement.dataset));
+        await run(() => document.activeElement.blur()); await page.keyboard.press('g'); await page.waitForFunction(() => 'goalvalue' in (document.activeElement?.dataset || {}), { timeout: 1500 }); assert.ok(await run(() => 'goalvalue' in document.activeElement.dataset));
         const raw = await run(() => localStorage.marksState_v1); await click('[data-do=page]'); await page.locator('.st-menu button').first().click();
         const inputs = page.locator('dialog[open] [data-k]'); for (const [i, v] of [[0, '3'], [1, '8'], [3, '4'], [4, '10']]) await inputs.nth(i).fill(v);
         assert.match(await page.locator('dialog[open] [data-out=tgpa]').innerText(), /9\.14/); await page.keyboard.press('Escape'); assert.equal(await run(() => localStorage.marksState_v1), raw);

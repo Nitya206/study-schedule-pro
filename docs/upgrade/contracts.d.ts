@@ -101,6 +101,7 @@ declare function getNextBlock(): StudyScheduleBlock | null;
 declare function v7OpenReviewQueue(): void;
 interface Window {
     DayParts: DayPartsAPI;
+    v8Nav?: { config: any; prefs: any; load(): void; save(): void; ordered(tab: string): any[]; tabOf(sub: string): string; first(tab: string): string };
     v8: StudyNavState;
     v7: StudyReviewState;
     v8GoTo: typeof v8GoTo;
@@ -200,7 +201,7 @@ interface StudySessionFilter {
     by?: 'subject' | 'subjectId' | 'taskId' | 'examId' | 'day' | 'hour' | 'all';
 }
 interface StudyUndoResult { ok: boolean; undo?: () => boolean; result?: any; problem?: string }
-interface StudyUndoOptions { toast?: boolean; message?: string }
+interface StudyUndoOptions { toast?: boolean; message?: string; also?: () => void }
 interface StudyLinkEnd { kind: string; id: number | string }
 interface StudyLink { id: string; type: string; from?: StudyLinkEnd; to?: StudyLinkEnd; createdAt?: number; off?: boolean; key?: string }
 interface StudyAPI {
@@ -232,6 +233,7 @@ interface StudyAPI {
         end(session: StudySession): number;
     };
     links: Record<string, any>;
+    logbook?: { open(prefill?: Record<string, any>): void; [area: string]: any };
     [area: string]: any;
 }
 declare var Study: StudyAPI;

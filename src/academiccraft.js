@@ -45,6 +45,7 @@
     };
     const baseline = document.getElementById('attendanceBaselineGauge');
     if (baseline) {
+      /** @param {string} id */
       const read = id => Number((/** @type {HTMLInputElement|null} */(document.getElementById(id)))?.valueAsNumber);
       render(baseline, read('presentCount'),read('totalCount'),read('goalPercent'));
     }

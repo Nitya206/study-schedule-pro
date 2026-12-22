@@ -536,7 +536,7 @@ function rulesHtml(){
 
 function render(){
  const m=model(),any=marksState.semesters.length
- const head=K.head('Marks',{sub:any?'Where you stand and what each paper needs':'See what every paper needs, by LPU rules',actionsHtml:any?doButton('Paste portal marks','paste')+doButton('Term','newTerm',null,{iconName:'plus'})+K.button('More',{attrs:{'data-do':'page','aria-label':'More for Marks'}}):''})
+ const head=K.head('Marks',{sub:any?'Where you stand and what each paper needs':'See what every paper needs, by LPU rules',actionsHtml:(any?doButton('Paste portal marks','paste')+doButton('Term','newTerm',null,{iconName:'plus'}):'')+K.button('More',{attrs:{'data-do':'page','aria-label':'More for Marks'}})})
  return head+(any?standHtml(m)+migrationHtml(m)+tipsHtml(m)+planHtml(m)+ledgerHtml(m):startHtml())+rulesHtml()
 }
 // A redraw waits until focus has moved and a press has ended, so Tab and clicks still find their target.

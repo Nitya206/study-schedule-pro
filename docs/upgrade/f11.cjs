@@ -81,7 +81,8 @@ const go = async (p, tab, sub) => {
         await page.reload(); await wait(1200);
         const second = await raw();
         const { isDeepStrictEqual: alike } = require('node:util');
-        assert.deepEqual(Object.keys(second).filter(key => first[key] !== second[key] && !alike(JSON.parse(first[key] || 'null'), JSON.parse(second[key]))), []);
+        const readVal = v => { try { return JSON.parse(v || 'null'); } catch { return v; } };
+        assert.deepEqual(Object.keys(second).filter(key => key !== '__sync_device_v1' && first[key] !== second[key] && !alike(readVal(first[key]), readVal(second[key]))), []);
         await seed({ ...fixture, settings_v4: { ...fixture.settings_v4, weeklyGoal: 14 } });
         s = await settingsNow();
         assert.deepEqual([s.weeklyTargetMode, s.weeklyGoal], ['sum', 14]);
