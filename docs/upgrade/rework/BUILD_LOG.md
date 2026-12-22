@@ -101,3 +101,10 @@ Open points from each builder. The lead clears them during joining.
 - Remove src/focus.* at cleanup. session.js has its own scene
 - The session goal is cleared at Finish and not kept
 - Not tried for real: laptop sleep, system notifications, two devices
+
+## State at handover
+
+- All twelve build together. `tools/types.cjs` reports 11 errors on that build, and 0 with F02 to F11. Start with `window.v8Nav` and the `f05-line` element, which the checker now sees as a dialog
+- F01 Today: the builder was looking into why a ritual task is passed over when it stopped. `f01.cjs` had failures earlier
+- F12 Navigation: the final check results were not reported
+- `regression.next.cjs` and `craft-check.next.cjs` are unfinished. No other older check is updated
