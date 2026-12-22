@@ -721,7 +721,7 @@ function reviewImport(data){
  const values=studyBackup.prepare(data),added=addMissing(values),n=Object.keys(added).length
  const made=new Date(data.exported)
  ui.sheet({title:'Import a backup',kind:'sheet',
-  content:'<p>Made '+esc(isNaN(made.getTime())?String(data.exported):made.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}))+'. Version '+esc(data.version)+'.</p>'+compare(values)+
+  content:'<p>Made '+esc(isNaN(made.getTime())?String(data.exported):made.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+'. Version '+esc(data.version)+'.</p>'+compare(values)+
    '<p class="fx-note"><strong>Replace</strong> makes this device match the file, settings included. <strong>Add missing</strong> only adds records that are not here, and changes nothing you have.'+(n?'':' This file has nothing new to add.')+' A restore point is saved first.</p>',
   actions:[{label:'Cancel'},
    {label:'Add missing',run:s=>{if(!n)return showToast('Nothing new to add','info');s.close();replaceAll(added,'Missing records added','Before adding from a backup')}},
@@ -749,7 +749,7 @@ function reviewPoint(id){
  ui.sheet({title:'Restore '+when(point.at)+'?',content:'<p>'+esc(point.label)+'</p>'+compare(values)+'<p class="fx-note">The current state is saved as a restore point first.</p>',
   actions:[{label:'Cancel'},{label:'Restore',primary:true,run:s=>{s.close();replaceAll(values,'Restored '+when(point.at),'Before restoring '+when(point.at))}}]})
 }
-const when=at=>ui.date(localDate(new Date(at)))+', '+new Date(at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})
+const when=at=>ui.date(localDate(new Date(at)))+', '+new Date(at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 async function clearAll(){
  const v=await ui.form({title:'Clear all data?',action:'Clear everything',danger:true,
   body:'This removes every subject, task, exam, record and setting from this device. Devices that sync with it lose the data too. Restore points on this device stay.',
@@ -860,7 +860,7 @@ function moveSection(tab,id,index){
 
 // ---------- Page ----------
 
-const row=(key,label,control,{hint='',find='',id='f11-'+key,cls=''}={})=>'<div class="f11-row '+cls+'" data-row="'+key+'" data-find="'+esc((label+' '+find).toLowerCase())+'"><div class="f11-label"><label for="'+id+'">'+esc(label)+'</label>'+(hint?'<small>'+esc(hint)+'</small>':'')+'</div><div class="f11-control">'+control+error(key)+'</div></div>'
+const row=(key,label,control,{hint='',find='',id='f11-'+key,cls='',hintCls=''}={})=>'<div class="f11-row '+cls+'" data-row="'+key+'" data-find="'+esc((label+' '+find).toLowerCase())+'"><div class="f11-label"><label for="'+id+'">'+esc(label)+'</label>'+(hint?'<small'+(hintCls?' class="'+hintCls+'"':'')+'>'+esc(hint)+'</small>':'')+'</div><div class="f11-control">'+control+error(key)+'</div></div>'
 const error=key=>state.errors[key]?'<small class="f11-error" role="alert">'+esc(state.errors[key])+'</small>':''
 const toggle=(key,on)=>'<input type="checkbox" role="switch" class="f11-switch" id="f11-'+key+'" data-k="on:'+key+'"'+(on?' checked':'')+'>'
 const select=(key,options,value)=>'<select class="fx-input" id="f11-'+key+'" data-k="set:'+key+'">'+options.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>'
@@ -997,7 +997,7 @@ function alertsHtml(){
   row('notifyBreaks','Break reminders',toggle('notifyBreaks',settings.notifyBreaks),{find:'notification rest'})+
   row('breakReminders','Class warnings',toggle('breakReminders',smartFeatures.breakReminders),{hint:'10 and 5 minutes before a block, and when a class ends.',find:'enhanced notifications'})+
   row('adaptiveReminders','Break nudges while studying',toggle('adaptiveReminders',smartFeatures.adaptiveReminders),{hint:'Fixed at 45, 90 and 120 minutes.',find:'adaptive break reminders smart'})+
-  row('autoDailyReview','Daily review reminder',toggle('autoDailyReview',settings.autoDailyReview!==false),{hint:'Asks at 9 pm.',find:'evening reflect'})+
+  row('autoDailyReview','Daily review reminder',toggle('autoDailyReview',settings.autoDailyReview!==false),{hint:'Asks at 21:00.',find:'evening reflect'})+
   row('notifySounds','Sound effects',toggle('notifySounds',settings.notifySounds),{find:'audio alert'})+
   row('timerSound','Timer sound',select('timerSound',[['beep','Beep'],['chime','Chime'],['bell','Bell'],['none','None']],localStorage.getItem('timerSound')||'beep'),{hint:'Plays when a timer ends.',find:'audio beep chime bell mute'}))
 }
@@ -1051,14 +1051,14 @@ function sectionsHtml(){
 function dataHtml(){
  const used=space(),limit=5*1024*1024,estimate=state.space,full=used>limit*.8||estimate?.usage>estimate?.quota*.9
  const points=state.points
- const reminder=backup.due()?'<div class="f11-reminder" role="status"><p>'+(state.lastDownload?'Your last backup was downloaded on '+esc(short(localDate(new Date(state.lastDownload))))+'.':'You have not downloaded a backup yet.')+'</p><div class="fx-actions">'+button('Download now','download',{small:true,kind:'primary'})+button('Later','later',{small:true,kind:'quiet'})+'</div></div>':''
+ const reminder=backup.due()?'<div class="f11-reminder" role="status"><p>'+(state.lastDownload?'Your last backup was downloaded on '+esc(short(localDate(new Date(state.lastDownload))))+'.':'You have not downloaded a backup yet.')+'</p><div class="fx-actions">'+button('Download now','download',{small:true})+button('Later','later',{small:true,kind:'quiet'})+'</div></div>':''
  const body=reminder+
   row('download','Backup file',button('Download backup','download',{kind:'primary'}),{hint:state.lastDownload?'Downloaded '+when(state.lastDownload):'Not downloaded on this device yet.',find:'export save backup json file',id:'f11-download'})+
   row('import','Import a backup',button('Choose file','import'),{hint:'You see what changes before anything is written.',find:'restore load upload json',id:'f11-import'})+
   row('points','Restore points',points===null||!state.deviceReady?'<span class="fx-note">Updating</span>':points.length?'<details data-key="points"><summary>'+ui.plural(points.length,'restore point')+'</summary><ul class="fx-list">'+points.map(p=>'<li class="fx-row"><span class="grow"><span class="title">'+esc(when(p.at))+'</span><span class="fx-meta">'+esc(p.label)+'</span></span>'+kit.button('Restore',{small:true,attrs:{'data-point':p.id,'data-k':'point:'+p.id}})+'</li>').join('')+'</ul></details>':'<span class="fx-note">None yet. If this browser blocks device storage, risky actions download a file first.</span>',
    {hint:'On this device only. Saved daily and before import, reset, merge and clear. The last 10 stay.',find:'history undo recover version',id:'f11-points',cls:'wide'})+
-  (estimate?.quota?row('storage','Storage','<span class="fx-note'+(full?' fx-warn':'')+'">'+esc(Math.max(1,Math.round(used/1024))+' KB of about 5 MB used by this site'+(full?'. Space is low, so download a backup.':'.'))+(state.persisted===true?' The browser will keep it.':state.persisted===false?' The browser may clear it when the device is short of space.':'')+'</span>'+(state.persisted===false?button('Ask to keep it','persist',{small:true}):''),{find:'space quota full persistent',id:'f11-storage'}):'')+
-  row('sync','Syncing','<span class="fx-note">If two devices are offline, both keep the rows they create. Other edits follow the last save.</span>',{find:'sync devices offline conflict',id:'f11-sync'})+
+  (estimate?.quota?row('storage','Storage',state.persisted===false?button('Ask to keep it','persist',{small:true}):'',{hint:Math.max(1,Math.round(used/1024))+' KB of about 5 MB used by this site'+(full?'. Space is low, so download a backup.':'.')+(state.persisted===true?' The browser will keep it.':state.persisted===false?' The browser may clear it when the device is short of space.':''),hintCls:full?'f11-warnHint':'',find:'space quota full persistent',id:'f11-storage',cls:state.persisted===false?'':'wide'}):'')+
+  row('sync','Syncing','',{hint:'If two devices are offline, both keep the rows they create. Other edits follow the last save.',find:'sync devices offline conflict',id:'f11-sync',cls:'wide'})+
   (S.replaced.has('F12')?(()=>{const recent=read('study_recent_v1',[]),n=Array.isArray(recent)?recent.length:0;return row('learnPlaces','Learned places','<span class="f11-actionsLine">'+(n?button('Forget all','forgetPlaces',{small:true,kind:'quiet'}):'')+toggle('learnPlaces',settings.learnPlaces!==false)+'</span>',{hint:n?ui.plural(n,'recent place')+' learned for search ranking. Turn off to stop reordering.':'No recent places learned yet. Turn off to stop reordering search results.',find:'learned places recent search ranking forget clear history'})})():'')+
   row('report','Weekly report',button('Open report','report',{small:true}),{find:'summary progress',id:'f11-report'})+
   row('reset','Reset settings',button('Reset settings','reset'),{hint:'Choose which groups. Subjects, term and records stay.',find:'default restore factory',id:'f11-reset'})+
@@ -1072,7 +1072,7 @@ function draw(){
  const search='<div class="f11-search">'+icon('search')+'<input type="search" class="fx-input" data-k="search" aria-label="Find a setting" placeholder="Find a setting" autocomplete="off" value="'+esc(state.query)+'"><small role="status"></small></div>'
  kit.draw(host,kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
   '<div class="f11-layout"><nav class="f11-index" aria-label="Settings groups">'+GROUPS.map(([id,l])=>'<button type="button" data-go="'+id+'" data-k="go:'+id+'">'+l+'</button>').join('')+'</nav><div class="f11-main">'+
-  cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
+  cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet flush',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
   subjectsHtml()+targetsHtml()+appearanceHtml()+alertsHtml()+timerHtml()+termHtml()+dataHtml()+sectionsHtml()+
   '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p></div></div>')
  for(const el of host.querySelectorAll('.f11-subjects'))ui.reorder(el,{onMove:reorder})
