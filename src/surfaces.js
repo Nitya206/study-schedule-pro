@@ -2,9 +2,6 @@
 ;(()=>{
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const make=(tag,cls,html='')=>{const el=document.createElement(tag);if(cls)el.className=cls;el.innerHTML=html;return el}
-// Leaving surfaces fade out briefly, unless motion is reduced. The element is inert while it leaves.
-const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.matches('.reduce-motion,.reduced-motion')
-const leave=(el,done,ms)=>{if(still()||!el.isConnected){done();return}el.inert=true;el.classList.add('st-leave');setTimeout(done,ms)}
 // A pointer press just before a surface opens means its first focus needs no ring.
 let pressed=0
 addEventListener('pointerdown',()=>{pressed=Date.now()},true)
@@ -34,7 +31,7 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
   closed=true
   const toasts=el.querySelector('#toastContainer')
   if(toasts)document.body.append(toasts)
-  leave(el,()=>{el.close();el.remove()},130)
+  el.close();el.remove()
   onClose?.(value)
   if(opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true})
  }
@@ -145,7 +142,7 @@ ui.popover=(anchor,content,{label='Options'}={})=>{
   popover=null
   removeEventListener('pointerdown',away,true);removeEventListener('keydown',keys,true)
   removeEventListener('scroll',place,true);removeEventListener('resize',place)
-  leave(el,()=>el.remove(),110)
+  el.remove()
   if(refocus&&anchor.isConnected)anchor.focus({preventScroll:true})
  }
  popover={el,close}

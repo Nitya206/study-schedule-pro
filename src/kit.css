@@ -51,17 +51,24 @@
 .fx-badge.good{color:var(--blue)!important;border-color:var(--rim)!important}
 .fx-badge.warn{color:var(--warm)!important;border-color:color-mix(in srgb,var(--warm) 45%,var(--line))!important}
 .fx-badge.auto{border-style:dashed!important;color:var(--ink)!important}
-.fx-chip{display:inline-flex!important;align-items:center;gap:6px;flex:none;max-width:100%;min-height:32px!important;width:auto!important;margin:0!important;padding:0 12px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--well)!important;color:var(--ink)!important;font:500 13px/1.25 InterPro,system-ui,sans-serif!important;font-variant-numeric:tabular-nums;text-align:left;text-transform:none!important;letter-spacing:0!important;box-shadow:none!important;cursor:pointer;transition:border-color var(--settle),background var(--settle),transform var(--settle)!important}
+/* Chip colours live in custom properties, so the touch layout below can paint them on a pseudo-element. */
+.fx-chip{--chip-bg:var(--well);--chip-line:var(--line);--chip-style:solid;display:inline-flex!important;align-items:center;gap:6px;flex:none;max-width:100%;min-height:32px!important;width:auto!important;margin:0!important;padding:0 12px!important;border:1px var(--chip-style) var(--chip-line)!important;border-radius:16px!important;background:var(--chip-bg)!important;color:var(--ink)!important;font:500 13px/1.25 InterPro,system-ui,sans-serif!important;font-variant-numeric:tabular-nums;text-align:left;text-transform:none!important;letter-spacing:0!important;box-shadow:var(--chip-shadow,none)!important;cursor:pointer;transition:border-color var(--settle),background var(--settle),transform var(--settle)!important}
 .fx-chip:is(span,div){cursor:default}
-button.fx-chip:hover:not(:disabled){border-color:var(--rim)!important}
+button.fx-chip:hover:not(:disabled){--chip-line:var(--rim)}
 button.fx-chip:active:not(:disabled){transform:scale(.97);transition:transform var(--press)!important}
-.fx-chip.auto{border-style:dashed!important;border-color:var(--rim)!important;background:transparent!important}
-.fx-chip.warn{color:var(--warm)!important;border-color:color-mix(in srgb,var(--warm) 45%,var(--line))!important}
-.fx-chip.good{color:var(--blue)!important;border-color:var(--rim)!important}
-.fx-chip[aria-pressed=true]{background:var(--panel)!important;color:var(--blue)!important;border-color:var(--blue)!important;box-shadow:inset 0 0 0 1px var(--blue)!important}
+.fx-chip.auto{--chip-style:dashed;--chip-line:var(--rim);--chip-bg:transparent}
+.fx-chip.warn{--chip-line:color-mix(in srgb,var(--warm) 45%,var(--line));color:var(--warm)!important}
+.fx-chip.good{--chip-line:var(--rim);color:var(--blue)!important}
+.fx-chip[aria-pressed=true]{--chip-bg:var(--panel);--chip-line:var(--blue);--chip-shadow:inset 0 0 0 1px var(--blue);color:var(--blue)!important}
 .fx-chip b{font-weight:600;font-variant-numeric:tabular-nums}
+.fx-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fx-chip svg{width:16px;height:16px;flex:none}
-@media(max-width:760px),(pointer:coarse){button.fx-chip{min-height:44px!important;border-radius:22px!important;padding:0 14px!important}}
+/* On touch screens a chip button is a 44 px target that draws its 32 px pill on ::before. A tall chip draws at full height. */
+@media(max-width:760px),(pointer:coarse){
+ button.fx-chip:not(.tall){position:relative;isolation:isolate;min-height:44px!important;border-color:transparent!important;background:transparent!important;box-shadow:none!important}
+ button.fx-chip:not(.tall)::before{content:'';position:absolute;inset:6px 0;z-index:-1;border:1px var(--chip-style) var(--chip-line);border-radius:16px;background:var(--chip-bg);box-shadow:var(--chip-shadow,none);transition:border-color var(--settle),background var(--settle)}
+ button.fx-chip:not(.tall):focus-visible{outline-offset:-4px!important}
+}
 .fx-proposed{border:1px dashed var(--rim)!important;border-radius:12px;background:repeating-linear-gradient(135deg,transparent 0 7px,color-mix(in srgb,var(--blue) 6%,transparent) 7px 8px)}
 .fx-stat{display:grid;gap:2px;min-width:0;align-content:start}
 .fx-stat small{font-size:13px!important;color:var(--muted)!important}

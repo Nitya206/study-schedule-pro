@@ -112,7 +112,7 @@ body.v8-active {
 :root,:root body{
  --press:90ms cubic-bezier(.4,0,.8,.3);--settle:185ms cubic-bezier(.17,.85,.26,1);--spring:300ms cubic-bezier(.21,1.35,.32,1);--ease:var(--settle)!important;
  --instrument:ui-monospace,SFMono-Regular,Menlo,monospace;--warm:#ffc185;--lift:inset 0 1px #ffffff09,0 7px 16px #00000010;--float:0 14px 45px #02081238;--rim:color-mix(in srgb,var(--blue) 35%,var(--line));
- --ring:2px solid var(--blue);--ring-off:2px;--r-float:18px
+ --ring:2px solid var(--blue);--ring-off:2px;--r-float:18px;--danger:#a5322b
 }
 /* Global finish: one focus ring, themed selection and scrollbars, and room for the sticky header and phone nav. */
 :focus-visible{outline:var(--ring)!important;outline-offset:var(--ring-off)!important}

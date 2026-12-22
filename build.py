@@ -54,7 +54,7 @@ syncMode()
 for name in ['tasks','timework','academic','home','review','data','finalize','verification','connect']:
  if (S/(name+'.py')).exists():s=importlib.import_module('src.'+name).patch(s)
 icons={}
-for i in 'book-open sun moon calendar-days panels-top-left settings-2 layers search bell layout-grid graduation-cap circle-check flame timer play plus arrow-right arrow-up-right clock-3 chevron-right chevron-down zap target notebook-pen chart-no-axes-column calendar-check list-checks command x circle-help watch maximize audio-lines waves cloud-rain volume-x sparkle coffee pencil-line equal settings library book-marked alarm-clock circle-play cards activity trending-up chart-column check folder-open keyboard'.split():
+for i in 'book-open sun moon calendar-days panels-top-left settings-2 layers search bell layout-grid graduation-cap circle-check flame timer play plus arrow-right arrow-up-right clock-3 chevron-right chevron-down zap target notebook-pen chart-no-axes-column calendar-check list-checks command x circle-help watch maximize audio-lines waves cloud-rain volume-x sparkle coffee pencil-line equal settings library book-marked alarm-clock circle-play cards activity trending-up chart-column check folder-open keyboard ellipsis chevron-left'.split():
  p=N/'lucide-static/icons'/(i+'.svg')
  if p.exists():icons[i]=p.read_text().split('-->')[-1].strip().replace('<svg','<svg aria-hidden="true"').replace('width="24"','width="20"').replace('height="24"','height="20"')
 import json
