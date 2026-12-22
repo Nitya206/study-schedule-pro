@@ -145,7 +145,8 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
  .f04-length .fx-seg{flex:1 1 100%}
  .f04-length .fx-seg button{flex:1 0 auto;min-width:44px;padding:0 9px!important}
  .f04-chips button.fx-badge{min-height:44px!important;border-radius:22px!important}
- .f04-main .fx-btn{flex:1 1 0}
+ .f04-main{gap:8px}
+ .f04 .f04-main .fx-btn{flex:1 1 0;padding:0 8px!important;white-space:nowrap}
  .f04-main .f04-minitext{flex:1 1 40%}
  .f04-tools{margin:0!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  .f04 .f04-tools .fx-btn{padding:0 4px!important}

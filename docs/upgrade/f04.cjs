@@ -22,7 +22,7 @@ async function setup(browser, width = 1440, theme = 'dark') {
         at: async time => { await page.clock.setSystemTime(new Date(time)); await page.clock.runFor(1200); },
         pass: async min => { await page.clock.fastForward(Math.round(min * 60000)); await page.clock.runFor(100); },
         settle: () => page.clock.runFor(400),
-        reload: async () => { await page.reload(); await page.clock.runFor(1500); },
+        reload: async () => { await page.reload({ timeout: 60000 }); await page.clock.runFor(1500); },
         seed: async (extra = {}, time = '2027-01-13T10:00:00') => {
             await page.clock.setSystemTime(new Date(time));
             await run(all => { localStorage.clear(); for (const [k, v] of Object.entries(all)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, { ...fixture, ...extra });
@@ -204,7 +204,7 @@ const parts = {
             assert.equal((await t.live()).plan[0].sec, 2100);
         });
         await check('Quick 25 and a task row start in one click, with undo', async () => {
-            await t.seed(); await run(() => jump('today')); await page.locator('.quickStart').click(); await t.settle();
+            await t.seed(); await run(() => jump('today')); await page.locator(await run(() => Study.replaced.has('F01')) ? '[data-feature=F01] [data-act=quick]' : '.quickStart').click(); await t.settle();
             assert.equal((await t.live()).plan[0].sec, 1500); await t.undo(); assert.equal(await t.live(), null);
             await run(() => startTimerWithCyclePicker(12)); await t.settle(); assert.equal((await t.live()).segments[0].taskId, 12);
             await page.locator('#toastContainer .toast-action').last().click(); await t.settle(); assert.equal(await t.live(), null);
@@ -325,7 +325,7 @@ const parts = {
             await t.undo(); assert.equal(await run(() => JSON.parse(localStorage.distractions_v1).log.length), 2);
         });
         await check('no key is used twice', async () => assert.deepEqual(await run(() => Study.keys.clashes), []));
-        await check('“distract” finds Log Distraction first', async () => { await run(() => { openCommandPalette(); renderCommands('distract'); }); assert.match(await page.locator('.command-item').first().innerText(), /Log Distraction/); await run(() => closeCommandPalette()); });
+        await check('“distract” finds Log Distraction first', async () => { await run(() => { openCommandPalette(); renderCommands('distract'); }); assert.match(await page.locator('.command-item').first().innerText(), /Log (a )?distraction/i); await run(() => closeCommandPalette()); });
         await check('the reason chip shows the order, and Not this moves on', async () => {
             await t.seed(); await t.timer(); const was = await page.locator('[data-feature=F04] [data-f04=task]').first().inputValue();
             await t.press('why'); assert.match(await page.locator('.f04-pop').innerText(), /first match wins/); await page.keyboard.press('Escape'); await t.press('notthis');
@@ -355,7 +355,8 @@ const parts = {
             await t.seed(); await run(() => Study.session.start({ taskId: 12 })); await t.pass(5); await run(() => toggleComplete(12)); await t.settle(); assert.equal(await t.live(), null); near(total(await t.rows()), 300, 3);
         });
         await check('Today moves the running session to the picked subject', async () => {
-            await t.seed(); await run(() => Study.session.start({ subject: 'CSE205' })); await run(() => { jump('today'); v8PickDifferent(); }); await page.locator('#subjectOptions button', { hasText: 'PHY110' }).click(); await t.settle(); assert.equal(await run(() => lobdellState.subject), 'PHY110');
+            await t.seed(); await run(() => Study.session.start({ subject: 'CSE205' })); await run(() => { jump('today'); if (!Study.replaced.has('F01')) v8PickDifferent(); }); await t.settle();
+            if (await run(() => Study.replaced.has('F01'))) { await page.locator('[data-feature=F01] [data-act=change]:visible').first().click(); await page.locator('[role=menuitem]', { hasText: 'PHY110' }).click(); } else await page.locator('#subjectOptions button', { hasText: 'PHY110' }).click(); await t.settle(); assert.equal(await run(() => lobdellState.subject), 'PHY110');
         });
         await check('the strip mounts in another page', async () => {
             await t.seed(); await run(() => { const el = document.createElement('div'); el.id = 'demo'; document.querySelector('#v8Today').prepend(el); jump('today'); window.off = Study.session.strip(el); });

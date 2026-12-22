@@ -176,12 +176,14 @@ const CLASH=Symbol('clash')
 // Study totals are sums, so undoing a session takes back only its own share.
 const sums=new Set(['studied','hours'])
 const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)?0:v]))
-function rowKeys(list,derived){
+// Extra classes carry the id of their course, so a repeated id is told apart by date and time.
+const repeated=list=>new Set(list.map(x=>x.id)).size<list.length
+function rowKeys(list,derived,shared){
  const seen={}
  return new Map(list.map(x=>{
-  const own=x.id??(derived?x.sid??x.date:undefined);let k=own!=null?String(own):JSON.stringify(x)
-  if(own==null){seen[k]=(seen[k]||0)+1;k+='#'+seen[k]}
-  return[k,x]
+  const own=x.id??(derived?x.sid??x.date:undefined);let k=own==null?JSON.stringify(x):shared?[own,x.date,x.slot??x.time].join('|'):String(own)
+  seen[k]=(seen[k]||0)+1
+  return[seen[k]>1?k+'#'+seen[k]:k,x]
  }))
 }
 function revert(before,after,now,derived=false,field=''){
@@ -200,7 +202,7 @@ function revert(before,after,now,derived=false,field=''){
   return out
  }
  if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null)))){
-  const b=rowKeys(before,derived),a=rowKeys(after,derived),n=rowKeys(now,derived),merged=new Map()
+  const shared=!derived&&[before,after,now].some(repeated),b=rowKeys(before,derived,shared),a=rowKeys(after,derived,shared),n=rowKeys(now,derived,shared),merged=new Map()
   for(const id of new Set([...b.keys(),...n.keys()])){
    const v=revert(b.get(id),a.get(id),n.get(id),derived)
    if(v===CLASH)return CLASH

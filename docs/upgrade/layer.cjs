@@ -100,6 +100,18 @@ const { open, chromium } = require('./walk.cjs');
         });
         assert.deepEqual(r, [[1500, 1500, 1500], true, [900, 900, 900], true, [960, 960, 960]]);
     });
+    await check('undo keeps two extra classes of one course apart', async () => {
+        const r = await run(() => {
+            const key = 'attendanceState_v1', row = (slot, time) => ({ id: 'c1', slot, time, kind: 'L' });
+            const put = list => { attendanceState.makeups = list.length ? { '2027-01-05': list } : {}; localStorage.setItem(key, JSON.stringify(attendanceState)); };
+            attendanceState.subjects = [{ id: 'c1', name: 'CSE205', present: 1, total: 1, currentPresent: 1, currentTotal: 1, goal: 75, history: [] }];
+            put([row(20000, '09:00')]);
+            const one = Study.undo.run('First class', () => put([row(20000, '09:00'), row(20001, '10:00')]));
+            Study.undo.run('Second class', () => put([row(20000, '09:00'), row(20001, '10:00'), row(20002, '14:00')]));
+            return [one.undo(), Study.read(key, {}).makeups['2027-01-05'].map(x => x.time)];
+        });
+        assert.deepEqual(r, [true, ['09:00', '14:00']]);
+    });
     await check('device values survive a reload and never enter localStorage', async () => {
         const id = await run(() => Study.device.id());
         await page.reload(); await page.waitForTimeout(700);

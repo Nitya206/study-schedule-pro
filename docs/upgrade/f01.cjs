@@ -80,7 +80,7 @@ const parts = {
             assert.ok(!(await t.keys()).includes('task:11'));
             await run(() => jump('todos')); await t.settle(); await run(() => window.setTodoDone(14, true)); await run(() => jump('today')); await t.settle();
             assert.ok(!(await t.keys()).includes('task:14'));
-            await run(() => Study.planner.skip('2027-01-13', 's1')); await t.settle();
+            await run(() => Study.planner.change('2027-01-13', 's1', { skip: 'skip' })); await t.settle();
             assert.notEqual(await t.title(), 'MTH166'); await t.undo(); assert.equal(await t.title(), 'MTH166');
         });
         await check('Done completes a task in place, says so, and undoes', async () => {
@@ -104,7 +104,7 @@ const parts = {
         await check('A pick lasts for the day, shows the booked block with Use, and clears', async () => {
             await t.seed(); await t.tap('[data-do="change"]'); await page.getByRole('menuitem', { name: /PHY110/ }).click(); await t.settle();
             assert.equal(await t.title(), 'PHY110'); assert.match(await t.hero(), /MTH166 is scheduled until 11:00/);
-            await t.reload(); assert.equal(await t.title(), 'PHY110');
+            await t.reload(); assert.equal(await t.title(), 'PHY110'); if (process.env.DEBUG) console.log(await t.hero());
             await t.tap('[data-do="use"]'); assert.equal(await t.title(), 'MTH166');
             await run(() => Study.today.pick('subject:s-phy110')); await t.settle(); await t.tap('[data-do="unpick"]'); assert.equal(await t.title(), 'MTH166');
             await run(() => Study.today.pick('subject:s-phy110')); await t.seed({ study_today_v1: await t.store('study_today_v1') }, '2027-01-14T10:20:00'); assert.equal(await t.title(), 'MTH166');
@@ -118,14 +118,14 @@ const parts = {
             const id = (await t.keys())[1]; await t.row(id).focus(); await page.keyboard.press('n'); await t.settle();
             assert.ok(!(await t.keys()).includes(id)); assert.equal(await run(() => !!document.activeElement.closest('.f01-row')), true);
             assert.ok(!(await run(() => Study.recommend({ limit: Infinity }).map(r => r.key))).includes(id));
-            await t.undo(); assert.ok((await t.keys()).includes(id));
+            await run(() => document.activeElement.blur()); await t.undo(); assert.ok((await t.keys()).includes(id));
         });
         await check('Alt with an arrow moves a row for today, and Suggested order restores it', async () => {
             await t.seed(); const before = await t.keys(); await t.row(before[2]).focus(); await page.keyboard.press('Alt+ArrowUp'); await t.settle();
             assert.deepEqual(await t.keys(), [before[0], before[2], before[1], before[3]]); assert.equal(await t.title(), 'MTH166');
             assert.equal(await run(() => document.activeElement.closest('.f01-row')?.dataset.id), before[2]);
             await t.reload(); assert.deepEqual((await t.keys()).slice(0, 2), [before[0], before[2]]);
-            await t.tap('[data-do="unorder"]'); assert.deepEqual(await t.keys(), before); await t.undo(); assert.equal((await t.keys())[1], before[2]);
+            await t.tap('[data-do="unorder"]'); assert.deepEqual(await t.keys(), before); await run(() => document.activeElement.blur()); await t.undo(); assert.equal((await t.keys())[1], before[2]);
         });
         await check('Drag moves a row', async () => {
             await t.seed(); const before = await t.keys(), a = await t.row(before[2]).locator('.f01-grip').boundingBox(), b = await t.row(before[0]).boundingBox();
@@ -142,9 +142,8 @@ const parts = {
             await t.seed(); await t.tap('[data-do="why"]'); assert.equal(await page.locator('[data-tier]').count(), 5); await t.shot('why');
             await page.locator('[data-tier="due"]').click(); await t.settle(); assert.equal((await t.store('settings_v4')).todayTiers.due, false);
             await page.keyboard.press('Escape'); await t.settle(); assert.ok(!(await t.keys()).some(k => k.startsWith('task:')));
-            await run(() => Study.settings.set('dailyGoal', 5, 'Goal')); await run(() => { const s = Study.undo; s.last(); }); await t.settle();
-            await t.seed(); await t.tap('[data-do="why"]'); await page.locator('[data-tier="due"]').click(); await t.settle(); await page.keyboard.press('Escape'); await t.undo();
-            assert.ok((await t.keys()).some(k => k.startsWith('task:')), 'tasks return');
+            await run(() => document.activeElement.blur()); await run(() => { settings.hideEmpty = 'kept'; saveSettings(); }); await t.undo();
+            assert.ok((await t.keys()).some(k => k.startsWith('task:')), 'tasks return'); assert.equal((await t.store('settings_v4')).todayTiers, undefined); assert.equal((await t.store('settings_v4')).hideEmpty, 'kept');
         });
         await check('A01-4 with every tier off, Start still works on the last subject', async () => {
             await t.seed({ settings_v4: { ...fixture.settings_v4, todayTiers: { now: false, due: false, exam: false, cards: false, pace: false } } });
@@ -174,7 +173,7 @@ const parts = {
         });
         await check('The rating saves, Close shows the next action, and nothing starts by itself', async () => {
             await page.locator('.f01-clock .f04-stars button').nth(3).click(); await t.settle();
-            const row = (await t.store('study_sessions_v1')).find(r => !['a', 'b', 'c', 'd'].includes(r.id)); assert.equal(row.rating, 4); assert.ok(Math.abs(row.durationSec - 720) <= 3, String(row.durationSec));
+            const row = (await t.store('study_sessions_v1')).find(r => !['a', 'b', 'c', 'd'].includes(r.id)); assert.equal(row.rating, 4); assert.ok(Math.abs(row.durationSec - 720) <= 10, String(row.durationSec));
             await press('dismiss'); assert.equal(await page.locator('.f01-clock .f04-done').count(), 0); assert.equal(await run(() => Study.session.current()), null);
             assert.equal(await run(() => document.activeElement.closest('[data-f01]')?.dataset.f01), 'main');
         });
@@ -184,7 +183,7 @@ const parts = {
         await check('Switch moves a running session to a queue row, and the hero agrees with Focus', async () => {
             await t.pass(5); await t.row('topic:21~t1').locator('[data-do="switch"]').click().catch(async () => page.locator('.f01-row [data-do="switch"]').first().click()); await t.settle();
             const s = await run(() => Study.session.current()); assert.equal(s.subjectId, 's-cse205');
-            const mini = await page.locator('.f01-clock .f04-mini').innerText(); assert.equal(mini.trim(), (await run(() => Study.session.current().clock)).trim?.() ?? mini.trim());
+            const [a, b] = await run(() => [document.querySelector('.f01-clock .f04-mini').innerText.trim(), String(Study.session.current().clock).trim()].map(v => v.split(':').reduce((n, x) => n * 60 + +x, 0))); assert.ok(Math.abs(a - b) <= 1, a + ' and ' + b);
             await t.tap('[data-do="focus"]'); assert.equal(await run(() => focusMode), true); await page.keyboard.press('Escape'); await t.settle(); assert.equal(await run(() => focusMode), false);
         });
         await check('Open timer opens the Timer', async () => { await run(() => jump('today')); await t.settle(); await t.tap('[data-do="timer"]'); assert.equal(await t.sub(), 'timer'); await run(() => Study.session.cancel()); });

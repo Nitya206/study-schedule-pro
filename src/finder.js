@@ -214,7 +214,7 @@ function captureRow(r,raw){
 }
 const recordRow=h=>{
  const def=S.records[h.kind]
- return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'target',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'graduation-cap',term:'graduation-cap',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label,detail:h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
+ return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'target',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'graduation-cap',term:'graduation-cap',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label,detail:h.detail===def.label?'':h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
 }
 const hitOf=(kind,x)=>{const d=S.records[kind];return{kind,id:x.id,title:String(d.title(x)??''),detail:d.detail(x),date:d.date?.(x)||''}}
 const sectionRow=x=>({id:'section:'+x.id,group:'Sections',kind:'section',icon:x.icon,title:nameOf(x.id),detail:isHidden(x.id)?'Hidden. Opens for this visit':x.about,verb:'Open',keys:'g '+x.key,more:recent().has('section:'+x.id),run:()=>{touch('section',x.id);goTo(x.id)}})

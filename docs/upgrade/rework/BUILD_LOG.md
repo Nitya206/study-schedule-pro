@@ -68,3 +68,13 @@ Open points from each builder. The lead clears them during joining.
 - regression, craft-check, review, folds and plots use the old Logs page. Update them at joining
 - connect.cjs "subject editor saves a swap" and data.cjs line 63 fail with F11 present. Check them after F11 reports
 - Not checked: contrast, reduced motion, `logged 40m CSE205 yesterday 6pm`
+
+## F06 Attendance (done, f06.cjs 34/34 alone and joined)
+
+- Undo now tells extra classes of one course apart (layer.cjs)
+- F01 calls `Study.attendance.openCheckIn()`
+- Move F06 class matching into `planner.unmarkedClasses`
+- academic.cjs and the F06 step of regression.cjs fill the old form
+- regression.cjs should write its screenshots outside tracked folders
+- Type errors to clear at joining: insights.js and insights.py, setup.js, exams.js 704 (`marksPassFailVerdict`), then finder, records and academiccraft
+- Undo from an old notice can be refused after later marks on that course. The header Undo works in order

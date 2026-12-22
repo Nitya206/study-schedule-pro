@@ -41,7 +41,11 @@ function ranked(){
  const seen=new Set()
  rows=rows.filter(r=>{const again=r.kind==='subject'&&seen.has(r.subjectId);if(r.subjectId&&r.kind!=='class')seen.add(r.subjectId);return!again})
  if(S.isRest(new Date().getDay()))rows=rows.filter(r=>r.tier!==5||r.pinned)
- return{rows,more:list.more||{},failed:list.failed||[],state,pick}
+ // A tier shows two rows, and a moved row counts as one of them.
+ const more={...list.more},count={}
+ for(const r of rows)if(r.pinned)count[r.tier]=(count[r.tier]||0)+1
+ rows=rows.filter(r=>{if(r.pinned||!r.tier||r.tier===1)return true;count[r.tier]=(count[r.tier]||0)+1;if(count[r.tier]<=2)return true;more[r.tier]=(more[r.tier]||0)+1;return false})
+ return{rows,more,failed:list.failed||[],state,pick}
 }
 // The block that starts within ten minutes comes before anything else.
 function soon(rows,state){
@@ -345,6 +349,7 @@ function begin(r,extra={}){
 }
 // The first action that can run a timer, for links that say Start.
 const startable=()=>{const m=model();return[m.lead,...m.all].find(r=>r?.start&&(r.kind!=='task'||isStudy(taskOf(r))))||fallback()}
+const focusRow=key=>/** @type {HTMLElement|null} */(list.querySelector('[data-id="'+CSS.escape(key)+'"] .f01-verb .fx-btn'))?.focus({preventScroll:true})
 const later=r=>{S.undo.run('Hidden for today',()=>{for(const key of r.keys||[r.key])S.today.notNow(key)});now()}
 const choose=key=>{S.today.pick(key);now();focusStart()}
 function reorder(id,to){
@@ -415,7 +420,7 @@ const checkIn=date=>S.attendance?.openCheckIn?S.attendance.openCheckIn(date):S.o
 /** @type {Record<string,(r:any,el:HTMLElement,arg?:string)=>any>} */
 const DO={
  start:r=>begin(r),quick:r=>begin(r,{minutes:25}),free:()=>begin(freeRow()),switch:r=>S.session.switchTo({subjectId:r.start.subjectId,taskId:r.start.taskId??null}),
- done:r=>{window.setTodoDone(r.id,true);refresh()},undone:r=>{window.setTodoDone(r.id,false);refresh()},
+ done:(r,el)=>{const row=!!el.closest('.f01-row');window.setTodoDone(r.id,true);refresh();queueMicrotask(()=>row?focusRow(r.key):focusStart())},undone:r=>{window.setTodoDone(r.id,false);refresh();queueMicrotask(()=>focusRow(r.key))},
  checkin:()=>checkIn(today()),review:()=>window.v7OpenReviewQueue(),missed:(_,el)=>checkIn(el.dataset.date),
  change:(_,el)=>{anchorIn=false;change(el)},unpick:()=>choose(null),later:r=>{later(r);focusStart()},
  use:()=>{const b=P.current(),key='block:'+today()+'~'+b.id;S.undo.run('Back to your schedule',()=>{S.today.pick(null);if(ranked().rows[0]?.key!==key)S.today.pick(key)},{toast:false});now();focusStart()},
@@ -472,6 +477,8 @@ Object.assign(window,{
  v8PickDifferent(){if(!visible())jump('today');now();const el=part('main').querySelector('[data-do="change"]');if(el)change(el);else addOne()}
 })
 S.home={refresh,rank,start:()=>window.v8StartNow()}
+// Undo of a first change removes the stored key, so the copy in memory goes too.
+S.on('settings_v4',()=>{const kept=S.read('settings_v4',{});for(const key of ['todayTiers','streakMinMinutes'])if(!(key in kept))delete settings[key]})
 S.on(null,refresh);S.onRefresh([...window.studyKeys],refresh);S.tick(refresh);S.session?.on?.(refresh)
 S.on('study_subjects_v1',deskTips)
 document.addEventListener('studyview',()=>{if(visible()){force=true;refresh()}})
