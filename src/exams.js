@@ -11,7 +11,7 @@ const CLASSIC=[['Review all # notes',7],['Practice problems - #',5],['Past paper
 const RATE=['Terrible','Not great','Okay','Good','Nailed it']
 const SORTS=[['date','Date'],['attention','Needs attention'],['subject','Subject'],['category','Type']]
 /** @type {any} */
-const view={text:'',when:'',sticky:null,open:new Set(),month:localDate().slice(0,7),sheet:null}
+const view={text:'',when:'',sticky:null,open:new Set(),arrive:null,noticed:new Set(),month:localDate().slice(0,7),sheet:null}
 if(S.read('exam_view_v1',{}).sort==='attention')examSort='attention'
 
 // ---------- Reading an exam ----------
@@ -309,7 +309,7 @@ function offers(){
 }
 const kindName=k=>EXAM_KINDS.academic.find(x=>x.id===k)?.label||''
 const kindWord={mid:'MTE',end:'ETE',ca1:'CA1',ca2:'CA2',ca3:'CA3'}
-const composer=()=>'<section class="fx-panel f05-composer" aria-label="Add an exam"><div class="f05-field"><label class="f05-sr" for="f05-line">Add an exam</label><input id="f05-line" class="fx-input" autocomplete="off" spellcheck="false" aria-describedby="f05-say" placeholder="Add an exam, such as cse205 mte 12 jan 10am" value="'+esc(view.text)+'">'+K.button('Add',{attrs:{'data-add':true}})+'</div><div id="f05-read"></div><div class="f05-tools">'+
+const composer=()=>'<section class="fx-panel f05-composer" aria-label="Add an exam"><div class="f05-field"><label class="f05-sr" for="f05-line">Add an exam</label><input id="f05-line" class="fx-input" autocomplete="off" spellcheck="false" aria-describedby="f05-say" placeholder="cse205 mte 12 jan 10am" value="'+esc(view.text)+'">'+K.button('Add',{attrs:{'data-add':true}})+'</div><div id="f05-read"></div><div class="f05-tools">'+
  K.button('More details',{kind:'quiet',small:true,attrs:{'data-form':true}})+K.button('Paste a datesheet',{kind:'quiet',small:true,attrs:{'data-sheet':true}})+'</div></section>'
 function drawReading(){
  const box=$('f05-read');if(!box)return
@@ -325,7 +325,7 @@ function drawReading(){
  }
  const list=offers()
  box.innerHTML=(view.when?'<div class="f05-date"><span class="fx-badge">'+esc(ui.date(view.when))+'</span>'+K.button('Clear date',{kind:'quiet',small:true,attrs:{'data-cleardate':true}})+'</div>':'')+
-  (list.length?'<div class="f05-offers" role="group" aria-label="Exams without a date">'+list.map(o=>'<button type="button" class="f05-offer" data-offer="'+esc(o.subject.id+'|'+o.kind)+'">'+esc(o.subject.code+' · '+kindName(o.kind))+'</button>').join('')+'</div>':'')+'<p id="f05-say" class="fx-note" role="status">'+(view.when?list.length?'Choose one to add it on this date, or type a subject.':'Type a subject to add it on this date.':'')+'</p>'
+  (list.length?'<div class="f05-offers" role="group" aria-label="Exams without a date">'+list.map(o=>'<button type="button" class="fx-chip auto f05-offer" data-offer="'+esc(o.subject.id+'|'+o.kind)+'">'+esc(o.subject.code+' · '+kindName(o.kind))+'</button>').join('')+'</div>':'')+'<p id="f05-say" class="fx-note" role="status">'+(view.when?list.length?'Choose one to add it on this date, or type a subject.':'Type a subject to add it on this date.':'')+'</p>'
 }
 const clearLine=()=>{view.text=view.when='';const line=$('f05-line');if(line)line.value=''}
 function added(ids,focus=true){
@@ -437,7 +437,7 @@ window.renderExamForm=()=>{
  const comp=f.cat==='competitive',kinds=examKindsFor(f.cat)
  const field=(name,text,control,hint='')=>'<div class="st-field"><label for="f05-f-'+name+'">'+text+'</label>'+control+(hint?'<small>'+hint+'</small>':'')+'<small class="st-error" role="alert" id="f05-e-'+name+'"></small></div>'
  const input=(name,type='text',more='')=>'<input id="f05-f-'+name+'" data-f="'+name+'" type="'+type+'" value="'+esc(f[name])+'" '+more+'>'
- const picks=(name,list,active,text)=>'<div class="st-field" role="group" aria-label="'+text+'"><span class="f05-flabel">'+text+'</span><div class="f05-picks">'+list.map(([id,l])=>'<button type="button" data-form'+name+'="'+id+'" aria-pressed="'+(id===active)+'">'+esc(l)+'</button>').join('')+'</div></div>'
+ const picks=(name,list,active,text)=>'<div class="st-field" role="group" aria-label="'+text+'"><span class="f05-flabel">'+text+'</span><div class="f05-picks">'+list.map(([id,l])=>'<button type="button" class="fx-chip" data-form'+name+'="'+id+'" aria-pressed="'+(id===active)+'">'+esc(l)+'</button>').join('')+'</div></div>'
  const options=(comp?(f.subject?'':'<option value="" selected>Choose an exam</option>')+EXAM_COMPETITIVE.map(n=>'<option'+(n===f.subject?' selected':'')+'>'+esc(n)+'</option>').join(''):ui.subjectOptions(f.subject==='__other'?'':f.subject,{other:false}))+'<option value="__other"'+(f.subject==='__other'?' selected':'')+'>'+(comp?'Another exam':'Not in my subjects')+'</option>'
  K.draw(form,picks('cat',EXAM_CATS.map(c=>[c.id,c.label]),f.cat,'Category')+
   field('subject',comp?'Exam':'Subject','<select id="f05-f-subject" data-f="subject">'+options+'</select>')+
@@ -518,7 +518,7 @@ function planSheet(x){
   K.draw(box,(message?'<p class="fx-note fx-warn" role="alert">'+esc(message)+'</p>':'')+K.seg('mode',[{id:'timed',label:'Timed blocks'},{id:'due',label:'Due dates only'},{id:'classic',label:'Classic steps'}],mode,'How to plan')+
    '<p class="f05-total">'+(use.length?plural(use.length,'step')+(min?', '+ui.hours(min*60):'')+' on '+plural(groups.size,'day'):rows.length?'No step fits yet':'Everything here is already planned')+'</p><p class="fx-note">Suggested. Nothing is added until you apply it.'+(x.topics?.length||mode==='classic'?'':' Add topics to plan more than revision.')+'</p>'+
    [...groups].sort((a,b)=>a[0]<b[0]?-1:1).map(([d,list])=>'<h3 class="f05-day">'+esc(ui.date(d))+'<small>'+esc(ui.due(d))+'</small></h3><ul class="f05-steps">'+list.sort((a,b)=>(a.slot?.start??0)-(b.slot?.start??0)).map(line).join('')+'</ul>').join('')+
-   (miss.length?'<h3 class="f05-day fx-warn">Does not fit</h3><ul class="f05-steps">'+miss.map(line).join('')+'</ul><p class="fx-note">Shorten a step, leave it with a due date, or <button type="button" class="f05-link" data-open="feature:schedule">change your free time</button>.</p>':'')+
+   (miss.length?'<h3 class="f05-day fx-warn">Does not fit</h3><ul class="f05-steps">'+miss.map(line).join('')+'</ul><p class="fx-note">Shorten a step, leave it with a due date, or <button type="button" class="f05-link st-link" data-open="feature:schedule">change your free time</button>.</p>':'')+
    (off.length?'<h3 class="f05-day">Left out</h3><ul class="f05-steps">'+off.map(line).join('')+'</ul>':'')+
    (join.length?'<h3 class="f05-day">Already in Tasks</h3><p class="fx-note">Tick a task to add it to this plan. Its date stays yours.</p><ul class="f05-steps">'+join.map((j,i)=>'<li class="f05-step"><input type="checkbox" data-join="'+i+'" aria-label="Add '+esc(j.task.task)+' to the plan"'+(j.on?' checked':'')+'><div class="grow"><span class="title">'+esc(j.task.task)+'</span><span class="fx-meta">'+(j.task.dueDate?'Due '+esc(ui.date(j.task.dueDate)):'No due date')+'</span></div></li>').join('')+'</ul>':''))
   sheet.setActions([{label:'Cancel'},...(n?[{label:'Apply '+plural(n,'step'),primary:true,run:apply}]:[])])
@@ -623,10 +623,10 @@ function topicsHtml(x){
  const{topicOf,tasks}=plan(x),from=source(x),linked=new Map()
  for(const l of S.links.all())if(!l.off&&l.type==='task-topic'){const t=todos.find(t=>String(t.id)===String(l.from.id));if(t)linked.set(String(l.to.id),[...(linked.get(String(l.to.id))||[]),t])}
  const list=x.topics||[]
- return'<div class="f05-topics" data-exam="'+esc(x.id)+'">'+(from?'<div class="f05-copy">'+K.button('Copy '+plural(from.topics.filter(t=>!t.done).length,'open topic')+' from '+label(from),{small:true,attrs:{'data-copy':x.id}})+'</div>':'')+
+ return'<div class="f05-topics'+(view.arrive===String(x.id)?' arrive':'')+'" data-exam="'+esc(x.id)+'">'+(from?'<div class="f05-copy">'+K.button('Copy '+plural(from.topics.filter(t=>!t.done).length,'open topic')+' from '+label(from),{small:true,attrs:{'data-copy':x.id}})+'</div>':'')+
   (list.length?'<ol class="fx-list f05-topiclist" data-list="'+esc(x.id)+'">'+list.map(t=>{
    const mine=linked.get(String(t.id))||[],offer=!t.done&&mine.length&&mine.every(k=>k.completed)
-   return'<li class="fx-row f05-topic'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'" data-ref="topic:'+esc(t.id)+'"><button type="button" class="f05-grip" data-handle aria-label="Move '+esc(t.name)+'. Alt and arrow keys also work"></button><input type="checkbox" data-done="'+esc(t.id)+'" aria-label="'+esc(t.name)+' is done"'+(t.done?' checked':'')+'><div class="grow"><button type="button" class="f05-edit title" data-edit="topic:'+esc(t.id)+':name">'+esc(t.name)+'</button><div class="f05-facts">'+S.facts.html('topic',t.id)+(offer?K.button('Mark done',{small:true,attrs:{'data-markdone':t.id}}):'')+'</div></div><button type="button" class="f05-edit f05-conf '+(t.confidence||'')+'" data-conf="'+esc(t.id)+'" aria-label="Confidence for '+esc(t.name)+', '+(confidence[t.confidence]||'not set')+'">'+(confidence[t.confidence]||'Confidence')+'</button><button type="button" class="f05-edit fx-num" data-edit="topic:'+esc(t.id)+':minutes" aria-label="Estimate for '+esc(t.name)+', '+P.topicMinutes(t)+' minutes">'+P.topicMinutes(t)+' min</button><button type="button" class="f05-icon" data-more="topic:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">⋯</button></li>'
+   return'<li class="fx-row f05-topic'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'" data-ref="topic:'+esc(t.id)+'"><button type="button" class="f05-grip" data-handle aria-label="Move '+esc(t.name)+'. Alt and arrow keys also work"></button><input type="checkbox" data-done="'+esc(t.id)+'" aria-label="'+esc(t.name)+' is done"'+(t.done?' checked':'')+'><div class="grow"><button type="button" class="f05-edit title" data-edit="topic:'+esc(t.id)+':name">'+esc(t.name)+'</button><div class="f05-facts">'+S.facts.html('topic',t.id)+(offer?K.button('Mark done',{small:true,attrs:{'data-markdone':t.id}}):'')+'</div></div><button type="button" class="f05-edit f05-conf '+(t.confidence||'')+'" data-conf="'+esc(t.id)+'" aria-label="Confidence for '+esc(t.name)+', '+(confidence[t.confidence]||'not set')+'">'+(confidence[t.confidence]||'Confidence')+'</button><button type="button" class="f05-edit fx-num" data-edit="topic:'+esc(t.id)+':minutes" aria-label="Estimate for '+esc(t.name)+', '+P.topicMinutes(t)+' minutes">'+P.topicMinutes(t)+' min</button><button type="button" class="fx-btn quiet small only f05-more" data-more="topic:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">⋯</button></li>'
   }).join('')+'</ol>':'')+
   '<div class="f05-field"><label class="f05-sr" for="f05-topic-'+esc(x.id)+'">Add a topic to '+esc(title(x))+'</label><input class="fx-input" id="f05-topic-'+esc(x.id)+'" data-newtopic="'+esc(x.id)+'" autocomplete="off" placeholder="Add a topic, or paste a list">'+K.button('Add',{attrs:{'data-addtopic':x.id}})+'</div>'+
   '<div class="f05-parts">'+Object.entries(PARTS).map(([k,p])=>'<label><input type="checkbox" data-part="'+k+'"'+(x[p.flag]?' checked':'')+'><span>'+p.label+'</span><small>'+p.minutes+' min</small></label>').join('')+'</div>'+
@@ -641,7 +641,7 @@ function toggleTopics(x,on=!view.open.has(String(x.id)),focus=true){
   view.sheet={id,sheet,box:sheet.body.querySelector('.f05-topicsheet')}
   wire(view.sheet.box);drawSheet()
  }else{
-  view.open[on?'add':'delete'](id);render()
+  view.open[on?'add':'delete'](id);view.arrive=on?id:null;render();view.arrive=null
  }
  if(on&&focus)$('f05-topic-'+id)?.focus({preventScroll:phone()})
 }
@@ -771,7 +771,7 @@ function needHtml(x){
   const{part,course}=at,done=part&&part.scored!=null&&part.scored!==''
   return'<button type="button" class="f05-need" data-open="mark:'+esc(course.id)+'">'+esc(!part?'Linked to Marks':done?part.scored+'/'+part.total+' entered in Marks':[part.weight&&'Counts for '+part.weight+' of 100',['mid','ca1','ca2','ca3','test','quiz'].includes(x.kind)&&'No separate pass rule'].filter(Boolean).join('. ')||'Linked to Marks')+'</button>'
  }
- return x.cat==='competitive'||!linkChoices(x).length?'':'<button type="button" class="f05-need link" data-link="'+esc(x.id)+'">Link to Marks</button>'
+ return x.cat==='competitive'||!linkChoices(x).length?'':'<button type="button" class="f05-need link st-link" data-link="'+esc(x.id)+'">Link to Marks</button>'
 }
 const linked=x=>{
  const l=S.marks?.linkFor?.(x.id)||markLinks(x)[0]?.other,all=(marksState.semesters||[]).flatMap(t=>t.subjects||[])
@@ -788,23 +788,25 @@ function examRow(x,lead){
  const id=esc(x.id),done=past(x),n=done?null:nextStep(x),r=done?null:P.readiness(x),[big,small]=countdown(x),c=examCat(x),topics=x.topics||[],open=view.open.has(String(x.id))&&!phone()
  const fix=done?null:broken(x),notice=fix&&!S.links.dismissed(repairKey(x)),first=lead===x
  const text=need(x)?.text,facts=S.facts.for('exam',x.id).filter(f=>!f.home&&f.text!==text).slice(0,4).map(f=>'<button type="button" class="st-fact '+esc(f.tone||'')+'"'+(f.open?' data-open="'+esc(f.open)+'"':'')+(f.why?' title="'+esc(f.why)+'"':'')+'>'+esc(f.text)+'</button>').join('')
+ // A notice rises in only on the draw that first shows it.
+ const fresh=notice&&!view.noticed.has(String(x.id));view.noticed[notice?'add':'delete'](String(x.id))
  const running=done&&x.date===today()&&P.mins(x.time)+length(x)>nowMin(),rate=done||!x.time&&x.date===today()
  return'<article class="f05-exam'+(done?' done':'')+(!done&&daysTo(x)<=3?' near':'')+'" tabindex="0" data-id="'+id+'" data-ref="exam:'+id+'" aria-label="'+esc(title(x)+', '+ui.date(x.date))+'">'+
   '<div class="f05-count"><strong>'+esc(big)+'</strong><small>'+esc(small)+'</small></div>'+
   '<div class="f05-what"><div class="f05-name"><i style="background:'+esc(S.subjects.color(x.subject))+'" aria-hidden="true"></i><button type="button" class="f05-edit strong" data-edit="exam:'+id+':subject">'+esc(x.subject||'Add subject')+'</button><button type="button" class="f05-edit" data-kind="'+id+'" aria-label="Type, '+esc(label(x))+'">'+esc(label(x))+'</button>'+(c.id==='regular'?'':K.badge(c.label))+'</div>'+
   '<div class="f05-when"><button type="button" class="f05-edit" data-edit="exam:'+id+':date" aria-label="Date, '+esc(ui.date(x.date))+'">'+esc(ui.date(x.date))+'</button><button type="button" class="f05-edit" data-edit="exam:'+id+':time" aria-label="Time, '+esc(x.time||'not set')+'">'+esc(x.time||'Add time')+'</button>'+(x.room?'<button type="button" class="f05-edit" data-edit="exam:'+id+':room">Room '+esc(x.room)+'</button>':'')+(x.seat?'<button type="button" class="f05-edit" data-edit="exam:'+id+':seat">Seat '+esc(x.seat)+'</button>':'')+'</div></div>'+
   (r?'<div class="f05-ready"><button type="button" class="f05-verdict '+(r.tone||'')+'" data-why="'+id+'" aria-label="'+esc(r.label+'. '+r.text)+'. Show the sum"><b>'+esc(r.label)+'</b><span>'+esc(r.text)+'</span></button>'+(r.work&&r.free?K.meter({planned:r.work,target:r.free,max:Math.max(r.free,r.work),label:ui.hours(r.work*60)+' of work, '+ui.hours(r.free*60)+' free',color:r.tone==='warn'?'var(--warm)':''}):'')+'</div>':
-   '<div class="f05-ready"><span class="f05-verdict"><b>'+(running?'In progress':'How did it go?')+'</b></span></div>')+
-  '<div class="f05-corner"><button type="button" class="f05-icon" data-more="exam:'+id+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="f05-icon del" data-delete="'+id+'" aria-label="Delete '+esc(title(x))+'">×</button></div>'+
+   '<div class="f05-ready">'+(running?'<span class="f05-verdict"><b>In progress</b></span>':'')+'</div>')+
+  '<div class="f05-corner"><button type="button" class="fx-btn quiet small only f05-more" data-more="exam:'+id+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="fx-btn quiet small only f05-del" data-delete="'+id+'" aria-label="Delete '+esc(title(x))+'">'+K.icon('x')+'</button></div>'+
   '<div class="f05-foot"><div class="f05-facts">'+needHtml(x)+facts+'</div><div class="f05-acts">'+
-   (rate?'<div class="f05-rate" role="group" aria-label="Rate '+esc(title(x))+'">'+RATE.map((l,i)=>'<button type="button" data-rate="'+(i+1)+'">'+l+'</button>').join('')+'</div>':'')+(done?resultButtons(x):'')+
+   (rate?'<div class="f05-rate" role="group" aria-label="Rate '+esc(title(x))+'">'+RATE.map((l,i)=>'<button type="button" class="fx-chip" data-rate="'+(i+1)+'">'+l+'</button>').join('')+'</div>':'')+(done?resultButtons(x):'')+
    (n?.plan?K.button('Plan',{small:true,attrs:{'data-plan':x.id}}):'')+(n?K.button(n.text,{small:true,kind:first&&!notice?'primary':'',attrs:n.attrs}):'')+
    (topics.length||open?K.button(open?'Hide topics':'Topics '+topics.filter(t=>t.done).length+' of '+topics.length,{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':String(open)}}):'')+'</div></div>'+
-  (notice?'<div class="f05-notice" role="status"><span><b>Plan needs a change</b> '+esc(fix.text)+'</span><div class="fx-actions">'+K.button('Not now',{kind:'quiet',small:true,attrs:{'data-notnow':x.id}})+K.button('Review change',{kind:first?'primary':'',small:true,attrs:{'data-repair':x.id}})+'</div></div>':'')+
+  (notice?'<div class="f05-notice'+(fresh?' arrive':'')+'" role="status"><span><b>Plan needs a change</b> '+esc(fix.text)+'</span><div class="fx-actions">'+K.button('Not now',{kind:'quiet',small:true,attrs:{'data-notnow':x.id}})+K.button('Review change',{kind:first?'primary':'',small:true,attrs:{'data-repair':x.id}})+'</div></div>':'')+
   (open?topicsHtml(x):'')+'</article>'
 }
 const resultButtons=x=>(typeof S.marks?.openEntry==='function'&&(linked(x)||need(x)||linkChoices(x).length)?K.button('Enter marks',{small:true,attrs:{'data-marks':x.id}}):'')+(x.topics?.length?K.button('Weak topics',{small:true,kind:'quiet',attrs:{'data-weaktopics':x.id}}):'')+(failed(x)?K.button('Add reappear exam',{small:true,attrs:{'data-reappear':x.id}}):'')
-const pastRow=x=>'<li class="fx-row f05-past" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(ui.date(x.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+'</span>'+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span></div><div class="f05-acts">'+resultButtons(x)+K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}})+'</div><div class="f05-corner"><button type="button" class="f05-icon" data-more="exam:'+esc(x.id)+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="f05-icon del" data-delete="'+esc(x.id)+'" aria-label="Delete '+esc(title(x))+'">×</button></div></li>'
+const pastRow=x=>'<li class="fx-row f05-past" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(ui.date(x.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+'</span>'+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span></div><div class="f05-acts">'+resultButtons(x)+K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}})+'</div><div class="f05-corner"><button type="button" class="fx-btn quiet small only f05-more" data-more="exam:'+esc(x.id)+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="fx-btn quiet small only f05-del" data-delete="'+esc(x.id)+'" aria-label="Delete '+esc(title(x))+'">'+K.icon('x')+'</button></div></li>'
 
 // ---------- Page ----------
 
@@ -830,11 +832,11 @@ function calendar(list){
  const names=['Mon','Tue','Wed','Thu','Fri','Sat'],week=sunday?['Sun',...names]:[...names,'Sun']
  const cells=Array.from({length:count},(_,i)=>{
   const key=view.month+'-'+String(i+1).padStart(2,'0'),has=on.get(key)||[]
-  return'<button type="button" data-day="'+key+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'
+  return'<button type="button" data-day="'+key+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(has.length&&key<today()?'past ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'
  }).join('')
  const chosen=view.when&&on.get(view.when)||[]
- return K.panel('<div class="f05-week" aria-hidden="true">'+week.map(d=>'<span>'+d[0]+'</span>').join('')+'</div><div class="f05-days" style="--first:'+(offset+1)+'">'+cells+'</div><p class="f05-key"><span class="exam">Exam</span><span class="work">Planned study</span></p>'+(chosen.length?'<ul class="fx-list">'+chosen.map(x=>'<li><button type="button" class="f05-link" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button></li>').join('')+'</ul>':'')+'<p class="fx-note">Choose a day to add an exam on it.</p>',
-  {title:first.toLocaleDateString(undefined,{month:'long',year:'numeric'}),cls:'f05-cal',actionsHtml:'<button type="button" class="f05-icon" data-month="-1" aria-label="Previous month">‹</button><button type="button" class="f05-icon" data-month="1" aria-label="Next month">›</button>'})
+ return K.panel('<div class="f05-week" aria-hidden="true">'+week.map(d=>'<span>'+d[0]+'</span>').join('')+'</div><div class="f05-days" style="--first:'+(offset+1)+'">'+cells+'</div><p class="f05-key"><span class="exam">Exam</span><span class="work">Planned study</span>'+(next&&next>today()?'<span class="run">Until next exam</span>':'')+'</p>'+(chosen.length?'<ul class="fx-list">'+chosen.map(x=>'<li><button type="button" class="f05-link st-link" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button></li>').join('')+'</ul>':'')+'<p class="fx-note">Choose a day to add an exam on it.</p>',
+  {title:first.toLocaleDateString(undefined,{month:'long',year:'numeric'}),cls:'f05-cal',actionsHtml:K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-month':-1,'aria-label':'Previous month'}}).replace('fx-btn','fx-btn f05-flip')+K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-month':1,'aria-label':'Next month'}})})
 }
 function groups(shown){
  if(examSort==='attention'){
@@ -918,7 +920,7 @@ function wire(root){
   if(t.id!=='st-edit'||t.name!=='date'||t.parentElement.querySelector('.f05-bump'))return
   const box=document.createElement('span');box.className='f05-bump'
   for(const[text,n]of[['+1 day',1],['+1 week',7]]){
-   const b=document.createElement('button');b.type='button';b.textContent=String(text);b.tabIndex=-1
+   const b=document.createElement('button');b.type='button';b.className='fx-chip';b.textContent=String(text);b.tabIndex=-1
    b.onpointerdown=ev=>ev.preventDefault()
    b.onclick=()=>{t.value=P.addDays(t.value||today(),+n);t.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}
    box.append(b)
