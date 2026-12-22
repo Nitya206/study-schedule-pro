@@ -256,15 +256,17 @@ function toggle(id){
  hapticFeedback(done?'success':'light')
  autoHideCompletedTodos()
 }
-// The finished row shows its tick for a moment before the list closes the gap.
+// The finished row shows its tick for a moment, then folds away before the list closes the gap.
+const back=new Set()
 function tickRow(id){
  const row=host.querySelector('[data-rows]>[data-id="'+CSS.escape(String(id))+'"]'),t=find(id)
  if(!row||!t||t.completed||!canComplete(t)||studyReduced()){toggle(id);focusNear(row,id);return}
  const at=[...host.querySelectorAll('.f03-row')].indexOf(row),inside=row.contains(document.activeElement)
  holding=true
  try{toggle(id)}finally{
-  row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
-  setTimeout(()=>{holding=false;paint();if(inside)/** @type {any} */([...host.querySelectorAll('.f03-row')][at]||byId('todoInput'))?.focus({preventScroll:true})},260)
+  row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3);back.add(String(id))
+  setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)
+  setTimeout(()=>{holding=false;paint();if(inside)/** @type {any} */([...host.querySelectorAll('.f03-row')][at]||byId('todoInput'))?.focus({preventScroll:true})},340)
  }
 }
 const focusNear=(row,id)=>{if(row&&!row.isConnected&&document.activeElement===document.body)/** @type {any} */(host.querySelector('.f03-row')||byId('todoInput'))?.focus({preventScroll:true})}
@@ -482,7 +484,8 @@ const reasonsOf=r=>{
  const list=r?[...r.factors].sort((a,b)=>b.points-a.points):[],told=list.filter(f=>!/^(medium|low) priority$/i.test(f.text))
  return(told.length?told:list).slice(0,2)
 }
-const reasonHtml=r=>reasonsOf(r).map(f=>'<button type="button" class="f03-reason" data-act="why" data-factor="'+esc(f.name)+'">'+esc(f.text)+'</button>').join('')
+// Reasons are suggestions, so they use the dashed chip. Overdue takes the warm tone.
+const reasonHtml=r=>reasonsOf(r).map(f=>K.chip(f.text,{tone:'auto f03-reason'+(/^Overdue/.test(f.text)?' warn':''),attrs:{'data-act':'why','data-factor':f.name},html:'<span>'+esc(f.text)+'</span>'})).join('')
 function rowHtml(t,r,lead){
  const inline=wide.matches,lock=hub(t),title=titleOf(t),on=nowRunning&&String(nowRunning.id)===String(t.id),chosen=selectedTodos.has(t.id),open=inline&&String(openId)===String(t.id),done=!!t.completed
  const est=Math.round(+t.estimatedMinutes||0),rep=repeatOf(t),n=steps(t).length,plan=planned.get(String(t.id))
@@ -557,12 +560,21 @@ const wire=root=>{
  }
 }
 const visible=()=>document.body.dataset.activeSub==='todos'
+// A row brought back by undo unfolds into its place instead of pushing the list at once.
+function unfold(){
+ for(const id of back){
+  const t=find(id),row=t&&!t.completed&&host.querySelector('[data-rows]>[data-id="'+CSS.escape(id)+'"]');if(!row)continue
+  back.delete(id);if(studyReduced())continue
+  const h=row.offsetHeight;row.style.height=h+'px';row.style.overflow='hidden';row.classList.add('f03-gone','f03-still');void row.offsetHeight
+  row.classList.remove('f03-gone','f03-still');setTimeout(()=>{row.style.height='';row.style.overflow=''},220)
+ }
+}
 function paint(){
  if(holding||!visible())return
  readPlans();nowRunning=running()
  const p=prefs(),fresh=rows(),rank=sortNow()==='rank',list=todos.filter(t=>matches(t))
  paintHead(fresh);paintLive();paintBanner(p);paintBar(p,rank,fresh);paintList(p,rank,fresh,list);paintBulk();paintFoot()
- archiveApi?.draw()
+ archiveApi?.draw();if(back.size)unfold()
  if(sheet){const t=find(sheet.id);if(!t)sheet.api.close();else put(sheet.api.body,detailHtml(t,true))}
 }
 function paintHead(fresh){
@@ -613,7 +625,7 @@ function paintBar(p,rank,fresh){
  put(part('bar'),wide.matches?
   '<div class="f03-bar">'+K.seg('list',lists,view.list,'List')+search+btn('select',bulkMode?'Cancel select':'Select',{iconName:'list-checks',attrs:{'aria-pressed':String(bulkMode)}})+'</div>'+
   '<div class="f03-bar">'+K.seg('status',STATUS.filter(x=>quick.includes(x[0])||x[0]===view.status).map(([id,label])=>({id,label,count:id==='overdue'||id==='today'?count({status:id}):null})),view.status,'Status')+
-  btn('statusmenu','More status',{kind:'quiet'})+btn('subjectmenu',subjectName(),{iconName:'book-open'})+btn('prioritymenu',view.priority?view.priority+' priority':'Any priority',{kind:view.priority?'':'quiet'})+btn('sort',sort,{kind:'quiet'})+views+btn('views','Views',{kind:'quiet'})+(filtered()?btn('clear','Clear filters',{kind:'quiet'}):'')+'</div>':
+  btn('statusmenu','More status',{kind:'quiet'})+btn('subjectmenu',subjectName(),{iconName:'book-open',kind:view.subjectId?'f03-set':'quiet'})+btn('prioritymenu',view.priority?view.priority+' priority':'Any priority',{kind:view.priority?'f03-set':'quiet'})+btn('sort',sort,{kind:'quiet'})+views+btn('views','Views',{kind:'quiet'})+(filtered()?btn('clear','Clear filters',{kind:'quiet'}):'')+'</div>':
   '<div class="f03-bar">'+search+btn('filters',active?'Filter ('+active+')':'Filter')+btn('select',bulkMode?'Cancel':'Select')+'</div>'+(views?'<div class="f03-bar" data-scroll="views">'+views+'</div>':''))
  mirror()
 }
