@@ -6,6 +6,18 @@ N=D/'node_modules'
 S=Path('src')
 s=(D/'original.html').read_text()
 s=re.sub('<!-- saved from url=.*?-->','',s)
+# The legacy universal reset sits in the lowest layer, so layered feature spacing is not zeroed.
+s=s.replace('''        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }''','''        @layer reset { * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        } }''',1)
 s=s.replace(', maximum-scale=1.0, user-scalable=no','')
 s=re.sub('<link href="https://fonts.googleapis.com/.*?>','',s)
 s=re.sub('file:///Users/[^"]+?#','#',s)
@@ -34,7 +46,7 @@ s=s.replace('function setTheme(theme) {','function setTheme(theme) {\n          
 s=s.replace('Current: Dark mode','Choose a theme or follow your device')
 s=s.replace('Study Schedule Pro version 6.0 loaded and ready','Study Schedule Pro ready')
 s=s.replace('<body class=', '<body class=',1)
-s=s.replace('<head>', '''<head><style>@layer vision;</style><script>
+s=s.replace('<head>', '''<head><style>@layer reset, vision;</style><script>
 function preferredMode(){try{return localStorage.getItem('theme')||JSON.parse(localStorage.getItem('settings_v4')||'{}').themeMode||'auto'}catch{return 'auto'}}
 function syncMode(){const mode=preferredMode();document.documentElement.dataset.mode=mode==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode}
 syncMode()

@@ -2,6 +2,13 @@
 ;(()=>{
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const make=(tag,cls,html='')=>{const el=document.createElement(tag);if(cls)el.className=cls;el.innerHTML=html;return el}
+// Leaving surfaces fade out briefly, unless motion is reduced. The element is inert while it leaves.
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.matches('.reduce-motion,.reduced-motion')
+const leave=(el,done,ms)=>{if(still()||!el.isConnected){done();return}el.inert=true;el.classList.add('st-leave');setTimeout(done,ms)}
+// A pointer press just before a surface opens means its first focus needs no ring.
+let pressed=0
+addEventListener('pointerdown',()=>{pressed=Date.now()},true)
+const calm=el=>el.focus({preventScroll:true,focusVisible:Date.now()-pressed>800})
 /** @type {any} */
 const ui=Study.ui={esc}
 const plural=(n,word,many=word+'s')=>n+' '+(n===1?word:many)
@@ -19,7 +26,7 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
  const opener=document.activeElement,id='st-'+(++serial)
  const el=/** @type {HTMLDialogElement} */(make('dialog','st-dialog st-'+kind))
  el.setAttribute('aria-labelledby',id)
- el.innerHTML='<header><h2 id="'+id+'">'+esc(title||label)+'</h2><button type="button" class="st-close" aria-label="Close">×</button></header><div class="st-body"></div><footer></footer>'
+ el.innerHTML='<header><h2 id="'+id+'">'+esc(title||label)+'</h2><button type="button" class="st-close" aria-label="Close">'+(icon('x')||'×')+'</button></header><div class="st-body"></div><footer></footer>'
  const body=el.querySelector('.st-body'),footer=el.querySelector('footer')
  let closed=false
  const close=value=>{
@@ -27,7 +34,7 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
   closed=true
   const toasts=el.querySelector('#toastContainer')
   if(toasts)document.body.append(toasts)
-  el.close();el.remove()
+  leave(el,()=>{el.close();el.remove()},130)
   onClose?.(value)
   if(opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true})
  }
@@ -53,13 +60,13 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
  const toasts=document.getElementById('toastContainer')
  if(toasts)el.append(toasts)
  const first=el.querySelector('[autofocus],.st-body :is(input,select,textarea,button)')
- if(first instanceof HTMLElement)first.focus({preventScroll:true})
+ if(first instanceof HTMLElement)calm(first)
  return api
 }
 ui.confirm=({title,body='',action='Continue',cancel='Cancel',danger=false})=>new Promise(resolve=>{
  const sheet=ui.sheet({title,kind:'ask',content:'<p>'+esc(body)+'</p>',onClose:v=>resolve(v===true),
   actions:[{label:cancel,value:false},{label:action,value:true,primary:!danger,danger}]})
- sheet.el.querySelector('footer button').focus()
+ calm(sheet.el.querySelector('footer button'))
 })
 const NEW='__new'
 ui.subjectOptions=(selected='',{other=true,any='',add=true}={})=>{
@@ -137,18 +144,28 @@ ui.popover=(anchor,content,{label='Options'}={})=>{
   if(popover?.el!==el)return
   popover=null
   removeEventListener('pointerdown',away,true);removeEventListener('keydown',keys,true)
-  el.remove()
+  removeEventListener('scroll',place,true);removeEventListener('resize',place)
+  leave(el,()=>el.remove(),110)
   if(refocus&&anchor.isConnected)anchor.focus({preventScroll:true})
  }
  popover={el,close}
  ;(anchor.closest('dialog')||document.body).append(el)
  content(el,close)
- const a=anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,vh=visualViewport?.height||innerHeight
- const base=anchor.closest('dialog')?.getBoundingClientRect()||{left:0,top:0}
- const top=a.bottom+6+h>vh-8&&a.top-h-6>8?a.top-h-6:Math.min(a.bottom+6,Math.max(8,vh-h-8))
- el.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))-base.left+'px'
- el.style.top=top-base.top+'px'
+ // Stays beside its control while the page scrolls, and closes once the control leaves the screen.
+ function place(){
+  if(!anchor.isConnected)return close(false)
+  const a=anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,vh=visualViewport?.height||innerHeight
+  if(a.bottom<0||a.top>vh)return close(false)
+  const base=anchor.closest('dialog')?.getBoundingClientRect()||{left:0,top:0}
+  const above=a.bottom+6+h>vh-8&&a.top-h-6>8,top=above?a.top-h-6:Math.min(a.bottom+6,Math.max(8,vh-h-8))
+  el.classList.toggle('st-above',above)
+  el.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))-base.left+'px'
+  el.style.top=top-base.top+'px'
+  el.style.transformOrigin=(above?'bottom':'top')+' left'
+ }
+ place()
  addEventListener('pointerdown',away,true);addEventListener('keydown',keys,true)
+ addEventListener('scroll',place,{capture:true,passive:true});addEventListener('resize',place)
  const first=el.querySelector('[autofocus],input,select,button')
  if(first instanceof HTMLElement)first.focus({preventScroll:true})
  return{el,close}

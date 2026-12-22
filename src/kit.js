@@ -11,7 +11,9 @@ const K=S.kit={
  panel:(html,/** @type {any} */{title='',actionsHtml='',cls='',attrs:a}={})=>'<section class="fx-panel '+cls+'"'+attrs(a)+'>'+(title||actionsHtml?'<header><h3>'+esc(title)+'</h3><div class="fx-actions">'+actionsHtml+'</div></header>':'')+html+'</section>',
  // A set of exclusive views. Items are {id, label}. Clicks bubble as [data-<name>="<id>"].
  seg:(name,items,active,label='View')=>'<div class="fx-seg" role="group" aria-label="'+esc(label)+'">'+items.map(x=>'<button type="button" data-'+name+'="'+esc(x.id)+'" aria-pressed="'+(x.id===active)+'">'+esc(x.label)+(x.count==null?'':' <small>'+esc(x.count)+'</small>')+'</button>').join('')+'</div>',
- empty:(text,actionHtml='',iconName='')=>'<div class="fx-empty">'+(iconName?icon(iconName):'')+'<p>'+esc(text)+'</p>'+actionHtml+'</div>',
+ empty:(text,actionHtml='',iconName='')=>'<div class="fx-empty">'+(iconName?icon(iconName):'')+'<p>'+esc(text)+'</p>'+(actionHtml?'<div class="fx-actions">'+actionHtml+'</div>':'')+'</div>',
+ // A chip is a small pill for a fact or a quick choice. tone is auto, warn or good. attrs makes it a button.
+ chip:(text,/** @type {any} */{tone='',attrs:a,html=''}={})=>a?'<button type="button" class="fx-chip '+tone+'"'+attrs(a)+'>'+(html||esc(text))+'</button>':'<span class="fx-chip '+tone+'">'+(html||esc(text))+'</span>',
  badge:(text,tone='')=>'<span class="fx-badge '+tone+'">'+esc(text)+'</span>',
  stat:(label,value,detail='')=>'<div class="fx-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div>',
  // Solid is measured, hatched is planned, and the notch is the target. The label carries the same facts as text.
@@ -23,7 +25,7 @@ const K=S.kit={
  dial({value=0,text='',sub='',label,marks=[],size=148}){
   const r=62,c=2*Math.PI*r,v=Math.max(0,Math.min(1,value)),at=(m,d)=>{const a=m*2*Math.PI-Math.PI/2;return[(74+Math.cos(a)*d).toFixed(1),(74+Math.sin(a)*d).toFixed(1)]}
   return'<div class="fx-dial" style="width:'+size+'px" role="img" aria-label="'+esc(label)+'"><svg viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="'+r+'"/><circle class="on" cx="74" cy="74" r="'+r+'" stroke-dasharray="'+(c*v).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 74 74)"'+(v?'':' opacity="0"')+'/>'+
-   marks.map(m=>{const[x1,y1]=at(m,52),[x2,y2]=at(m,70);return'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'}).join('')+'</svg><div><strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>'
+   marks.map(m=>{const[x1,y1]=at(m,56),[x2,y2]=at(m,68);return'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'}).join('')+'</svg><div><strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>'
  },
  // Redraws a host without losing the caret, focus, scroll, open details or an open inline editor.
  draw(host,html){
