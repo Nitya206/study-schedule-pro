@@ -1,0 +1,107 @@
+# Handover: Study Schedule Pro, pass 3
+
+Pass 3 changes how each feature works. This file says what is done, what is left and how to work here. Read `CLAUDE.md` in the project root first. Its rules apply to every AI model.
+
+## Status
+
+| Step | State |
+|---|---|
+| 1. Audit, expectations, connections | Done |
+| 2. Rework plan | Done |
+| 3a. Shared layer | Done |
+| 3b. Twelve features | F02 to F11 done. F01 Today and F12 Navigation are written and in testing |
+| 3c. Join all twelve | Not finished |
+| 4. Verification review and fixes | Not started |
+| 5. Final documents | Not started |
+
+`outputs/Study-Schedule-Pro.html` does not hold the new features yet.
+
+## Read in this order
+
+1. `CLAUDE.md`: rules, LPU marks rules, what must not break
+2. `docs/upgrade/rework/BRIEF.md`: the user's brief for this pass, word for word
+3. `docs/upgrade/rework/BUILD_LOG.md`: open points per feature. This is the joining checklist
+4. `docs/upgrade/REWORK_PLAN.md`: the agreed design of every feature
+5. `docs/upgrade/rework/BUILDERS.md`: shared API, look, test rules
+6. `docs/upgrade/rework/BUILDER_REPORTS.md`: what each builder did, measured steps, known faults
+7. `docs/upgrade/IDENTITY.md`: storage keys and data shapes to keep
+
+## Feature files
+
+| ID | Feature | Files in `src/` | Check in `docs/upgrade/` |
+|---|---|---|---|
+| F01 | Today | today | f01.cjs |
+| F02 | Schedule | schedule | f02.cjs |
+| F03 | Tasks | tasklist | f03.cjs |
+| F04 | Focus and timers | session | f04.cjs |
+| F05 | Exams | exams | f05.cjs |
+| F06 | Attendance | attendance | f06.cjs |
+| F07 | Marks | marksrules, marks | marksrules.cjs, f07.cjs |
+| F08 | Flashcards | cards | f08.cjs |
+| F09 | Analytics | insights | f09.cjs |
+| F10 | Logs and reviews | logbook | f10.cjs |
+| F11 | Settings and setup | setup | f11.cjs |
+| F12 | Navigation and capture | finder | f12.cjs |
+
+Each feature has a `.js`, `.css` and `.py` part. Shared code is in `connect.js`, `planner.js`, `capture.js`, `surfaces.js`, `kit.js` and `mount.js`.
+
+## Commands
+
+Run these from the project root.
+
+| Job | Command |
+|---|---|
+| Build the real app | `python3 build.py` |
+| Build a draft | `STUDY_OUT=/tmp/draft.html python3 build.py` |
+| Build some features | `STUDY_ONLY=F02,F03 STUDY_OUT=/tmp/draft.html python3 build.py` |
+| Check types of a build | `node docs/upgrade/tools/types.cjs /tmp/draft.html` |
+| Take a screenshot | `STUDY_FILE=/tmp/draft.html node docs/upgrade/tools/shot.cjs out.png 390 dark plan todos` |
+| One check on a draft | `cd docs/upgrade && STUDY_FILE=/tmp/draft.html node f03.cjs` |
+| Every check on the real app | `docs/upgrade/run-all.sh` |
+
+- Set `PYTHON` to a Python 3 path if `python3` is not found.
+- Three test browsers run at once. More overload the computer and cause false timeouts. `BROWSER_SLOTS` changes the number.
+- Rerun a failed check alone before treating it as a fault.
+- `docs/upgrade/node_modules` and `docs/upgrade/browsers` are needed for tests and are not in git. Keep this folder rather than cloning it.
+- Some older checks overwrite tracked images. Restore those files before a commit.
+
+## Work left
+
+### Join the features
+- [ ] Finish F01 and F12
+- [ ] Build all twelve, with 0 type errors and no key clashes
+- [ ] Clear each open point in `BUILD_LOG.md`
+- [ ] Swap in the updated older checks (`*.next.cjs`)
+- [ ] Pass `run-all.sh` and `f01` to `f12` on the full build
+- [ ] Build into `outputs/`
+
+### Verify
+- [ ] Run the twelve STEP 4 reviews in `BRIEF.md` with realistic data, at 390, 820 and 1440 px, light and dark
+- [ ] Fix what they find, then review again
+- [ ] Record the new flows
+
+### Finish the documents
+- [ ] `REPORT.md`: "Feature rework" section, as the brief describes it
+- [ ] `IDENTITY.md` and `APP_MAP.md`: new keys and pages
+- [ ] `CONNECTIONS.md`: correct C-7 and L-6
+- [ ] Refresh the copies in `outputs/verification/`
+
+## Questions for the user
+
+Defaults are in place, so none of these blocks the work.
+
+| Question | Default now |
+|---|---|
+| Is "ETE + MTE combined" raw or by weightage? | Weightage, with a setting |
+| Is GPA rounded or cut off? | Rounded |
+| Which grade does a total such as 60.5 get? | Exact comparison with the boundary |
+| How many reappear attempts are allowed? | 5 |
+| Does the 30% rule apply to retake papers? | Yes |
+| How does a retake work for theory + practical? | MTE weight is spread |
+| Is a two-hour lab one attendance or two? | One, labelled Not confirmed |
+| Which attendance % gives which marks? | Empty until the user fills it in |
+| Which hours suit study suggestions? | 08:00 to 22:00 |
+
+## Not tested for real
+
+Laptop sleep, system notifications, sync between two physical devices, and a pointer drag in the task list were simulated or skipped.

@@ -273,7 +273,7 @@ function drawPlan(m){
 }
 // The block list starts open where there is room beside the goal.
 let planOpen=innerWidth>1100
-part('plan').addEventListener('toggle',e=>{if(e.target instanceof HTMLDetailsElement)planOpen=e.target.open},true)
+part('plan').addEventListener('toggle',e=>{const d=/** @type {any} */(e.target);if(d.dataset?.key==='f01-blocks')planOpen=d.open},true)
 const groups=rows=>new Set(rows.map(r=>r.groupId||r.id)).size
 function drawGoal(){
  const goal=goalSec(),rows=S.sessions.list({from:today(),to:today()}),done=rows.reduce((n,r)=>n+r.durationSec,0),week=S.week(),weekDone=S.sessions.total({from:week.from,to:week.to}),target=S.targets.week(today()).hours*3600,s=S.streak()
@@ -317,7 +317,7 @@ function hold(m){
  return{...m,lead,queue,changed:lead.key!==m.lead.key||!same(queue,m.queue)||queue.some(r=>r.gone)}
 }
 function badges(){
- const urgent=window.getTodoSummary?.().urgent||0,due=window.f08?.dueCount?.()??window.getDueCardsCount?.()??0
+ const urgent=window.getTodoSummary?.().urgent||0,due=/** @type {any} */(window).f08?.dueCount?.()??window.getDueCardsCount?.()??0
  for(const[id,n]of /** @type {[string,number][]} */([['v8NavBadgeTodos',urgent],['v8NavBadgeReview',due]])){const el=document.getElementById(id);if(el){el.style.display=n?'':'none';el.textContent=String(n)}}
 }
 function draw(){
