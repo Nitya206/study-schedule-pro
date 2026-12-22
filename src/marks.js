@@ -297,7 +297,7 @@ function startHtml(){
  const list=S.subjects.list()
  return K.panel(
   '<form class="f07-start" data-start><p class="fx-note">Pick this term\'s courses. You can change anything later.</p><label class="f07-field"><span>Term name</span><input class="fx-input" name="term" maxlength="60" value="'+esc(nextTermName())+'"></label>'+
-  (list.length?'<div class="f07-ticks">'+list.map(s=>'<div class="f07-tick" data-id="'+esc(s.id)+'"><label><input type="checkbox" name="on" checked><span><b>'+esc(s.code)+'</b>'+(s.name?' '+esc(s.name):'')+'</span></label><input class="fx-input" name="credits" inputmode="decimal" aria-label="Credits for '+esc(s.code)+'" placeholder="Credits" value="'+esc(s.credits??'')+'">'+typeSelect(typeOfSubject(s),'Course type for '+s.code)+'</div>').join('')+'</div>'
+  (list.length?'<div class="f07-ticks">'+list.map(s=>'<div class="f07-tick" data-id="'+esc(s.id)+'"><label><input type="checkbox" name="on" checked><span><b>'+esc(s.code)+'</b>'+(s.name?' '+esc(s.name):'')+'</span></label><span class="f07-unit"><input class="fx-input" name="credits" inputmode="decimal" aria-label="Credits for '+esc(s.code)+'" placeholder="Credits" value="'+esc(s.credits??'')+'"><span class="fx-note" aria-hidden="true">credits</span></span>'+typeSelect(typeOfSubject(s),'Course type for '+s.code)+'</div>').join('')+'</div>'
    :'<p class="fx-note">You have no saved subjects yet. Start the term, then type each course.</p>')+
   '<div class="fx-actions"><button class="fx-btn primary" type="submit"><span>Start term</span></button>'+doButton('Paste portal marks','paste')+'</div></form>',{title:'Start with this term',cls:'f07-first'})
 }
@@ -328,8 +328,8 @@ function standHtml(m){
  const cg=marksState.semesters.length>1||plan.kind==='cgpa'
  return K.panel('<div class="f07-now">'+K.dial({value:(tgpa.value||0)/10,text:tgpa.display,sub:'TGPA so far',label:text,marks:plan.kind==='tgpa'&&goal!==null?[Math.min(1,goal/10)]:[],size:164})+
   '<div class="f07-next">'+nextHtml(m)+
-  '<div class="f07-figures"><div class="fx-stat"><small>'+esc(m.term?.name||'')+'</small><span>'+(tgpa.graded||tgpa.credits?badge(tgpa.label)+' '+esc(credited(tgpa)):'No credits yet')+'</span>'+(tgpa.unknown?'<span class="fx-warn">'+plural(tgpa.unknown,'course')+' without credits left out</span>':'')+'</div>'+
-  (cg?'<div class="fx-stat"><small>CGPA</small><strong>'+cgpa.display+'</strong><span>'+badge(cgpa.label)+' '+esc(credited(cgpa))+'</span></div>':'')+'</div></div>'+
+  '<div class="f07-figures"><div class="fx-stat"><small>'+esc(m.term?.name||'')+' TGPA</small><strong>'+esc(tgpa.display)+'</strong><span>'+(tgpa.graded||tgpa.credits?badge(tgpa.label)+' '+esc(credited(tgpa)):'No credits yet')+'</span>'+(tgpa.unknown?'<span class="fx-warn">'+plural(tgpa.unknown,'course')+' without credits left out</span>':'')+'</div>'+
+  (cg?'<div class="fx-stat"><small>CGPA</small><strong>'+esc(cgpa.display)+'</strong><span>'+badge(cgpa.label)+' '+esc(credited(cgpa))+'</span></div>':'')+'</div></div>'+
   '<div class="f07-goal"><div class="f07-goalrow"><span>Goal</span>'+K.seg('goal',[{id:'tgpa',label:'TGPA'},{id:'cgpa',label:'CGPA'}],plan.kind,'Goal type')+'<input class="fx-input" data-goalvalue inputmode="decimal" autocomplete="off" aria-label="'+(plan.kind==='cgpa'?'CGPA':'TGPA')+' goal out of 10" placeholder="None" value="'+esc(goal??'')+'"></div>'+
   (range.low!==null?'<div class="f07-range">'+K.meter({value:range.low,planned:range.high-range.low,target:plan.kind==='tgpa'&&goal!==null?goal:0,max:10,label:'TGPA for this term can end between '+range.low.toFixed(2)+' and '+range.high.toFixed(2)})+'<p class="fx-note">'+(range.high-range.low<.005?'TGPA for this term is settled at '+R.showGpa(range.low,m.r):'This term can end between <b>'+R.showGpa(range.low,m.r)+'</b> and <b>'+R.showGpa(range.high,m.r)+'</b>')+'</p></div>':'')+'</div></div>',{cls:'f07-stand'})
 }
@@ -340,7 +340,7 @@ function migrationHtml(m){
  const live=(g.rows||[]).map(row=>({row,hit:locate(row.courseId)})).filter(x=>x.hit)
  const custom=marksState.cutoffsSource==='custom',old=m.all.filter(x=>x.course.attemptsReview)
  return K.panel('<p class="fx-note">'+(custom?'Your own grade bands were kept. They differ from the LPU bands'+(marksState.cutoffsFilled?.length?', and '+esc(marksState.cutoffsFilled.join(', '))+' was filled from LPU':'')+'.':'Grade bands now follow LPU, and every pass is checked against the 40 and 30% rules.')+' Your marks and actual grades did not change.</p>'+
-  (live.length?'<ul class="fx-list f07-changed">'+live.map(({row,hit})=>'<li class="fx-row"><b class="f07-code">'+esc(short(hit.course))+'</b><span class="fx-num">'+esc(row.was||'—')+' → '+esc(row.now||'—')+'</span><span class="grow fx-note">'+esc(row.why)+'</span></li>').join('')+'</ul>':'')+
+  (live.length?'<ul class="fx-list f07-changed">'+live.map(({row,hit})=>'<li class="fx-row"><b class="f07-code">'+esc(short(hit.course))+'</b><span class="f07-shift">'+esc(row.was||'—')+' → '+esc(row.now||'—')+'</span><span class="grow fx-note">'+esc(row.why)+'</span></li>').join('')+'</ul>':'')+
   (old.length?'<ul class="fx-list f07-old">'+old.map(x=>'<li class="fx-row"><span class="grow"><b>'+esc(short(x.course))+'</b> had '+plural(x.course.attemptsBefore,'earlier attempt')+' recorded. This counts towards F once you confirm it.</span><div class="fx-actions">'+doButton('Confirm','before:yes',x.id,{small:true})+doButton('Change','details',x.id,{small:true,kind:'quiet'})+'</div></li>').join('')+'</ul>':'')+
   '<div class="fx-actions">'+doButton('Got it','seen',null,{kind:'primary'})+(custom?doButton('Use LPU bands','lpuAll')+doButton('Compare bands','bands'):marksState.cutoffsBefore?.cutoffs?doButton('Use my old bands','oldBands'):'')+'</div>',
   {title:live.length?plural(live.length,'estimate')+' changed':'Grade rules updated',cls:'f07-review'})
@@ -353,7 +353,7 @@ function tipsHtml(m){
  return'<section class="f07-tips fx-proposed" aria-label="To confirm"><header><h3>To confirm</h3>'+(subs.length>1?doButton('Add all '+subs.length+' courses','tipAll',null,{small:true}):'')+'</header><ul class="fx-list">'+
   shown.map(t=>'<li class="fx-row" data-id="'+esc(t.key)+'"><div class="grow"><span class="title">'+esc(t.text)+'</span><span class="fx-note">'+esc(t.why)+'</span></div><div class="fx-actions">'+
    doButton(t.accept,'tip:accept',t.key,{small:true})+doButton('Edit','tip:edit',t.key,{small:true,kind:'quiet'})+doButton('Dismiss','tip:dismiss',t.key,{small:true,kind:'quiet'})+'</div></li>').join('')+'</ul>'+
-  (list.length>3?doButton(allTips?'Show fewer':'Show all '+list.length,'tipMore',null,{small:true,kind:'quiet'}):'')+'</section>'
+  (list.length>3?doButton(allTips?'Show fewer':'Show all '+list.length,'tipMore',null,{small:true,kind:'quiet flush'}):'')+'</section>'
 }
 
 function lineHtml(m,x){
@@ -379,12 +379,12 @@ function planHtml(m){
  const reach=plan.goal===null?'':plan.top!==null&&plan.goal>plan.top+1e-9?'<p class="f07-reach fx-warn">Highest possible is '+floor(plan.top).toFixed(2)+' '+doButton('Use '+floor(plan.top).toFixed(2),'useTop',String(floor(plan.top)),{small:true})+'</p>'
   :!plan.feasible?'<p class="f07-reach fx-warn">The aims you hold stop the plan at '+R.showGpa(plan.met,m.r)+'. Reset them to reach '+fmt(plan.goal)+'.</p>':''
  return K.panel(
-  (news?'<p class="f07-news" role="status">'+esc(news)+'</p>':'')+reach+
+  reach+
   (lines.length?'<ul class="f07-lines">'+lines.map(x=>lineHtml(m,x)).join('')+'</ul>':'<p class="fx-note">Every course has a grade.</p>')+
   (moved.length?'<p class="f07-moved" role="status">'+moved.map(x=>esc(x.code)+' aim '+esc(x.from)+' → '+esc(x.to)).join(' · ')+'</p>':'')+
-  '<div class="f07-foot"><p>'+(plan.met!==null?'If every aim is met, '+unit+' is <b class="fx-num">'+R.showGpa(plan.met,m.r)+'</b>':lines.length?'Set a goal above to give each course an aim.':'')+'</p><div class="fx-actions">'+
+  '<div class="f07-foot"><p>'+(plan.met!==null?'If every aim is met, '+unit+' is <b>'+R.showGpa(plan.met,m.r)+'</b>':lines.length?'Set a goal above to give each course an aim.':'')+'</p><div class="fx-actions">'+
   (plan.pinned?doButton('Reset aims','aim:reset',null,{small:true}):'')+doButton('Set all aims','aimAll',null,{small:true,kind:'quiet'})+doButton('Save plan','savePlan',null,{small:true,kind:'quiet'})+doButton('Turn plan off','planOff',null,{small:true,kind:'quiet'})+'</div></div>'+
-  retakeHtml(m,options)+savedHtml(m),{title:'Plan',cls:'f07-plan'})
+  retakeHtml(m,options)+savedHtml(m),{title:'Plan',actionsHtml:'<p class="f07-news" role="status"'+(news?' title="'+esc(news)+'"':'')+'>'+esc(news)+'</p>',cls:'f07-plan'})
 }
 function retakes(m){
  const min=num(marksState.improveThreshold)??7
@@ -421,12 +421,12 @@ function partHtml(x,c,fixing){
  const assumed=R.entered(shown)&&!!c.totalAssumed,a=role==='attendance'?suggestAttendance(x.id):null
  const blank=num(c.weight)===null
  return'<div class="f07-part" data-ref="component:'+esc(c.id)+'"><span class="f07-partname">'+esc(c.label)+'</span>'+
-  scoreField('comp:'+c.id,shown,short(x.course)+' '+c.label+' score',max?'<span class="fx-num">/'+fmt(max)+'</span>':'')+
+  scoreField('comp:'+c.id,shown,short(x.course)+' '+c.label+' score',max?'<span class="f07-max">/'+fmt(max)+'</span>':'')+
   '<div class="fx-meta">'+(fixing||blank?'<label class="f07-weight"><input class="fx-input" data-weight="'+esc(c.id)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(short(x.course)+' '+c.label)+' weight" value="'+esc(c.weight??'')+'"><span>% weight</span></label>':'<span>'+fmt(num(c.weight)||0)+'%</span>')+
   (assumed?'<button type="button" class="f07-mini warn" data-do="max" data-id="'+esc(c.id)+'">max assumed</button>':'')+
   (c.source==='attendance'?'<span>From attendance</span>':'')+
   (legacy?'<span>First sitting not stored</span>':'')+
-  (a?(num(marksState.attendanceTable?.length)?'<span>'+fmt(a.percent)+'% attended</span>':'<button type="button" class="f07-mini" data-do="table">'+fmt(a.percent)+'% attended. Set your marks table</button>'):'')+
+  (a?(num(marksState.attendanceTable?.length)?'<span>'+fmt(a.percent)+'% attended</span>':'<button type="button" class="f07-mini" data-do="table" aria-label="'+fmt(a.percent)+'% attended. Set your attendance marks table">'+fmt(a.percent)+'% attended · Set table</button>'):'')+
   (exam?'<span class="f07-exam"><button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button><button type="button" class="f07-mini" data-unlink="'+esc(S.links.for('component',c.id,LINK)[0]?.id)+'" aria-label="Unlink the '+esc(c.label)+' exam">Unlink</button></span>':'')+'</div></div>'
 }
 function chipsHtml(x){
@@ -435,7 +435,7 @@ function chipsHtml(x){
   const list=R.TARGETS.map(g=>({g,...(needsOf(x,g).find(n=>n.paper===paper)||{status:'none'})})).filter(n=>n.status!=='none')
   if(!list.length)return''
   const done=list.filter(n=>n.status==='secured').at(-1),need=list.filter(n=>n.status==='needed'),out=list.filter(n=>!['secured','needed'].includes(n.status))
-  const chip=(n,label,sub)=>'<button type="button" class="f07-chip'+(x.course.goal===n.g&&x.course.pinnedGoal?' on':'')+'" data-do="chip:'+paper+':'+esc(n.g)+'" data-id="'+esc(x.id)+'"><b>'+label+'</b><small>'+esc(sub)+'</small></button>'
+  const chip=(n,label,sub)=>'<button type="button" class="fx-chip tall f07-chip'+(x.course.goal===n.g&&x.course.pinnedGoal?' on':'')+'" data-do="chip:'+paper+':'+esc(n.g)+'" data-id="'+esc(x.id)+'"><b>'+label+'</b><small>'+esc(sub)+'</small></button>'
   return'<div class="f07-chips" role="group" aria-label="'+paperName(paper)+' marks needed for '+esc(short(x.course))+'"><span class="f07-paper">'+paperName(paper)+'</span>'+
    (done?chip(done,targetName(done.g)+' secured','already met'):'')+need.map(n=>chip(n,targetName(n.g)+' '+needMarks(n),n.binding==='cutoff'?'total '+fmt(n.floor):ruleText(n))).join('')+
    (out.length?out.length===list.length&&out[0].status==='blocked'?chip(out[0],'Cannot pass',ruleText(out[0])):chip(out[0],need.length||done?'+'+out.length+' out of reach':'Pass not reachable',out[0].status==='not-reachable-as-assumed'?'if '+out[0].waiting.join(' and '):'even with full marks'):'')+'</div>'
@@ -476,7 +476,7 @@ function attemptsHtml(x){
  return'<ol class="f07-attempts">'+row('first','First sitting',x.res.first,'','')+list.map(a=>{
   const e=x.res.attempts.find(y=>y.id===a.id),title=(a.kind==='reappear'?'Reappear ':'Improvement ')+(++n[a.kind]),exam=linkedExam('attempt',a.id)
   const parts=R.sitting(c,a,marksState.rules).filter(p=>p.retake)
-  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+' <small>'+fmt(p.weight)+'%</small></span>'+scoreField('att:'+a.id+':'+p.role,p,short(c)+' '+title+' '+paperName(p.role)+' score','<span class="fx-num">/'+fmt(R.maxOf(p))+'</span>')+
+  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+' <small>'+fmt(p.weight)+'%</small></span>'+scoreField('att:'+a.id+':'+p.role,p,short(c)+' '+title+' '+paperName(p.role)+' score','<span class="f07-max">/'+fmt(R.maxOf(p))+'</span>')+
     (R.entered(p)&&p.totalAssumed?'<small class="fx-warn">Max assumed. Type it like 40/100</small>':'')+(parts.length>1&&!R.entered(p)&&firstPaper(c,p.role)?'<button type="button" class="f07-mini" data-do="samePaper:'+p.role+'" data-id="'+esc(a.id)+'">Same as first sitting</button>':'')+'</div>').join('')+'</div>',
    '<div class="fx-actions">'+(exam?'<button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button>':'')+doButton('Delete','dropAttempt',a.id,{small:true,kind:'quiet',attrs:{'aria-label':'Delete '+title+' for '+short(c)}})+'</div>')
  }).join('')+'</ol>'
@@ -495,13 +495,13 @@ function courseHtml(x){
   issueHtml(x)+(c.attemptsReview?'<div class="f07-issue"><p>'+esc(name)+' had '+plural(c.attemptsBefore,'attempt')+' recorded before. Is that right?</p><div class="fx-actions">'+doButton('Confirm','before:yes',c.id,{small:true})+doButton('Change','details',c.id,{small:true})+'</div></div>':'')+
   (c.components.length?'<div class="f07-parts">'+c.components.map(p=>partHtml(x,p,fixing)).join('')+'</div>':'')+
   verdictHtml(x)+(x.open?chipsHtml(x):'')+attemptsHtml(x)+
-  (!x.attempt&&(x.grade||fails)&&x.grade!=='S'&&c.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))?'<div class="fx-actions">'+doButton('Add attempt','attempt',c.id,{small:true,kind:'quiet',iconName:'plus'})+(fails&&S.replaced.has('F05')?doButton('Add reappear exam','reexam',c.id,{small:true,kind:'quiet'}):'')+'</div>':'')+'</article>'
+  (!x.attempt&&(x.grade||fails)&&x.grade!=='S'&&c.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))?'<div class="fx-actions">'+doButton('Add attempt','attempt',c.id,{small:true,kind:'quiet flush',iconName:'plus'})+(fails&&S.replaced.has('F05')?doButton('Add reappear exam','reexam',c.id,{small:true,kind:'quiet'}):'')+'</div>':'')+'</article>'
 }
 function termHtml(m,t){
  const rows=m.all.filter(x=>x.term===t),g=R.gpa(rows,m.r),current=t===m.term,open=current?!opened.has('shut-'+t.id):opened.has('term-'+t.id),d=drafts[t.id]||{}
  const missing=S.subjects.list().filter(s=>!m.all.some(x=>x.course.subjectId===s.id||subjectOf(x.course)?.id===s.id)&&!S.links.dismissed('marks-subject:'+s.id))
  return'<details class="f07-term" data-ref="term:'+esc(t.id)+'" data-term="'+esc(t.id)+'"'+(open?' open':'')+'><summary><span class="f07-termname">'+esc(t.name)+'</span><span class="fx-note">'+(rows.length?'TGPA '+g.display+' · '+esc(g.label)+' · '+esc(credited(g)):'No courses yet')+'</span></summary>'+
-  '<div class="f07-termbar"><button type="button" class="f07-mini" data-edit="term:'+esc(t.id)+':name">Rename term</button><button type="button" class="f07-mini" data-more="term:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">More</button></div>'+
+  '<div class="f07-termbar">'+K.button('Rename term',{small:true,kind:'quiet flush',attrs:{'data-edit':'term:'+t.id+':name'}})+K.button('More',{small:true,kind:'quiet',attrs:{'data-more':'term:'+t.id,'aria-label':'More for '+t.name}})+'</div>'+
   '<div class="f07-courses" data-list="'+esc(t.id)+'">'+rows.map(courseHtml).join('')+'</div>'+
   '<form class="f07-add" data-add="'+esc(t.id)+'"><input class="fx-input" name="name" autocomplete="off" maxlength="120" aria-label="New course name" placeholder="CSE205: Data Structures" value="'+esc(d.name||'')+'"><input class="fx-input" name="credits" inputmode="decimal" autocomplete="off" aria-label="Credits" placeholder="Credits" value="'+esc(d.credits??'')+'">'+typeSelect(d.type||'theory','Course type')+'<button class="fx-btn" type="submit"><span>Add course</span></button><small class="st-error" role="alert">'+esc(d.error||'')+'</small></form>'+
   (current&&missing.length?'<div class="f07-quick"><span class="fx-note">From your subjects</span>'+missing.map(s=>doButton(s.code,'quick',s.id,{small:true,kind:'quiet',iconName:'plus'})).join('')+'</div>':'')+'</details>'
@@ -519,8 +519,8 @@ function bandsHtml(){
  const c=cuts(),bad=R.cutoffProblems(c),cal=R.calibrate(everyCourse().map(x=>x.course),c,marksState.rules)
  return'<div class="f07-bandwrap"><table class="f07-bands"><caption class="fx-note">LPU grades are relative, so these bands only drive estimates.</caption><thead><tr><th scope="col">Grade</th><th scope="col">Starts at</th><th scope="col">LPU</th><th scope="col">Your results suggest</th></tr></thead><tbody>'+['O','A+','A','B+','B','C'].map(g=>{
   const b=cal.brackets[g],err=errors['cut:'+g]
-  return'<tr'+(bad.includes(g)?' class="bad"':'')+'><th scope="row">'+esc(g)+'</th><td><input class="fx-input" data-cut="'+esc(g)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(g)+' starts at" value="'+esc(err?.text??c[g]??'')+'"'+(err||bad.includes(g)?' aria-invalid="true"':'')+'>'+(err?'<small class="st-error" role="alert">'+esc(err.why)+'</small>':'')+'</td><td>'+(num(c[g])===R.BANDS[g]?'<span class="fx-num">'+R.BANDS[g]+'</span>':doButton('Use '+R.BANDS[g],'lpu',g,{small:true}))+'</td><td>'+(b.estimate===null?'<span class="fx-note">—</span>':'<span class="fx-num">'+(b.lo!==null&&b.lo<b.hi?fmt(b.lo)+' to '+fmt(b.hi):'at most '+fmt(b.hi))+'</span> '+(num(c[g])===b.estimate?'':doButton('Use '+fmt(b.estimate),'band:'+g,String(b.estimate),{small:true,kind:'quiet'})))+'</td></tr>'
- }).join('')+'<tr><th scope="row">D</th><td><span class="fx-num">40</span></td><td><span class="fx-num">40</span></td><td><span class="fx-note">Fixed by the pass rule</span></td></tr></tbody></table></div>'+
+  return'<tr'+(bad.includes(g)?' class="bad"':'')+'><th scope="row">'+esc(g)+'</th><td><input class="fx-input" data-cut="'+esc(g)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(g)+' starts at" value="'+esc(err?.text??c[g]??'')+'"'+(err||bad.includes(g)?' aria-invalid="true"':'')+'>'+(err?'<small class="st-error" role="alert">'+esc(err.why)+'</small>':'')+'</td><td>'+(num(c[g])===R.BANDS[g]?'<span class="f07-fig">'+R.BANDS[g]+'</span>':doButton('Use '+R.BANDS[g],'lpu',g,{small:true}))+'</td><td>'+(b.estimate===null?'<span class="fx-note">—</span>':'<span class="f07-fig">'+(b.lo!==null&&b.lo<b.hi?fmt(b.lo)+' to '+fmt(b.hi):'at most '+fmt(b.hi))+'</span> '+(num(c[g])===b.estimate?'':doButton('Use '+fmt(b.estimate),'band:'+g,String(b.estimate),{small:true,kind:'quiet'})))+'</td></tr>'
+ }).join('')+'<tr><th scope="row">D</th><td><span class="f07-fig">40</span></td><td><span class="f07-fig">40</span></td><td><span class="fx-note">Fixed by the pass rule</span></td></tr></tbody></table></div>'+
  '<div class="fx-actions">'+(R.TARGETS.some(g=>g!=='D'&&num(c[g])!==R.BANDS[g])?doButton('Use all LPU bands','lpuAll',null,{small:true}):'')+'</div>'
 }
 function rulesHtml(){
@@ -536,7 +536,7 @@ function rulesHtml(){
 
 function render(){
  const m=model(),any=marksState.semesters.length
- const head=K.head('Marks',{sub:any?'Where you stand and what each paper needs':'See what every paper needs, by LPU rules',actionsHtml:(any?doButton('Paste portal marks','paste')+doButton('Term','newTerm',null,{iconName:'plus'}):'')+K.button('More',{attrs:{'data-do':'page','aria-label':'More for Marks'}})})
+ const head=K.head('Marks',{sub:'What each paper needs, by LPU rules',actionsHtml:(any?doButton('Paste portal marks','paste')+doButton('Term','newTerm',null,{iconName:'plus'}):'')+K.button('More',{attrs:{'data-do':'page','aria-label':'More for Marks'}})})
  return head+(any?standHtml(m)+migrationHtml(m)+tipsHtml(m)+planHtml(m)+ledgerHtml(m):startHtml())+rulesHtml()
 }
 // A redraw waits until focus has moved and a press has ended, so Tab and clicks still find their target.
