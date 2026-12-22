@@ -3,8 +3,8 @@ const chromium=require('./slots.cjs')(require('playwright').chromium),fs=require
 // STUDY_FILE serves another build at the same address.
 const url='http://127.0.0.1:8472/Study-Schedule-Pro.html',file=process.env.STUDY_FILE
 const routes={today:['today'],plan:['schedule','todos','timer','exams','attendance','marks'],review:['srs','analytics','logs'],more:['settings']}
-async function open(b,width=1440,theme='dark',video){
- const c=await b.newContext({viewport:{width,height:width===390?844:960},colorScheme:theme,serviceWorkers:'block',recordVideo:video?{dir:video}:undefined})
+async function open(b,width=1440,theme='dark',video,scale=1){
+ const c=await b.newContext({viewport:{width,height:width===390?844:960},colorScheme:theme,serviceWorkers:'block',deviceScaleFactor:scale,recordVideo:video?{dir:video}:undefined})
  await c.route('**/*',r=>file&&r.request().url().split(/[?#]/)[0]===url?r.fulfill({contentType:'text/html',body:fs.readFileSync(file,'utf8')}):r.request().url().startsWith('http://127.0.0.1:8472/')?r.continue():r.abort())
  const p=await c.newPage()
  p.on('pageerror',e=>console.log('ERROR',e.message,e.stack?.slice(0,200)))
