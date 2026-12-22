@@ -337,7 +337,7 @@ function startRun(list,{practice=false,minutes=0,title='Review'}={}){
  if(minutes)list=list.slice(0,Math.max(1,Math.floor(minutes*60/secPerCard())))
  if(!list.length){showToast('Nothing due','info');return}
  ui.closePopover()
- run={id:S.uid('run-'),title,practice,queue:list.map(e=>e.id),waiting:[],history:[],done:0,total:list.length,shown:false,editing:false,covered:false,time:null,current:null}
+ run={id:S.uid('run-'),title,practice,queue:list.map(e=>e.id),waiting:[],history:[],done:0,total:list.length,shown:false,editing:false,covered:false,time:null,current:null,pct:null,fresh:false}
  document.body.dataset.keyScope='run'
  run.sheet=ui.sheet({title,kind:'f08-run',content:body=>{
   body.addEventListener('click',onRunClick)
@@ -359,7 +359,7 @@ function nextCard(){
  id??=run.waiting.shift()?.id
  if(id==null){run.current=null;return finishRun()}
  if(!find(id))return nextCard()
- run.current=String(id);run.at=Date.now()
+ run.current=String(id);run.at=Date.now();run.fresh=true
  drawRun()
 }
 // In Classic timing a card seen again after Again keeps the date Again gave it.
@@ -370,8 +370,10 @@ function drawRun(){
  const e=find(run.current),{card}=e,body=run.sheet.body,exam=examFor(e),idx=linkIndex()
  const topic=(idx.cards[e.id]||[]).map(x=>topicName(x.topic)).filter(Boolean)[0]
  run.sheet.el.querySelector('h2').textContent=e.code+' · '+(run.done+1)+' of '+Math.max(run.total,run.done+1+run.queue.length+run.waiting.length)
+ const pct=(Math.min(1,run.done/run.total)).toFixed(3),fresh=run.fresh
+ run.fresh=false
  const why=card.fitFor&&card.baseDue&&exam?'Moved up for '+examName(exam):exam?examName(exam)+' '+ui.due(exam.date):topic||''
- const bar='<div class="f08-progress" role="progressbar" aria-label="Cards reviewed" aria-valuemin="0" aria-valuemax="'+run.total+'" aria-valuenow="'+Math.min(run.done,run.total)+'"><i style="width:'+Math.min(100,run.done/run.total*100)+'%"></i></div>'
+ const bar='<div class="f08-progress" role="progressbar" aria-label="Cards reviewed" aria-valuemin="0" aria-valuemax="'+run.total+'" aria-valuenow="'+Math.min(run.done,run.total)+'"><i style="--p:'+pct+';--from:'+(run.pct??pct)+'"></i></div>'
  if(run.editing){
   body.innerHTML=bar+'<form class="f08-edit"><label>Question<textarea name="front" class="fx-input" rows="3">'+esc(card.front)+'</textarea></label><label>Answer<textarea name="back" class="fx-input" rows="4">'+esc(card.back)+'</textarea></label><div class="f08-under">'+K.button('Cancel',{attrs:{'data-cancel':true}})+K.button('Save',{kind:'primary',attrs:{'data-save':true}})+'</div></form>'
   body.querySelector('textarea').focus()
@@ -382,11 +384,12 @@ function drawRun(){
   return'<button type="button" class="f08-rate f08-g'+g+'" data-rate="'+g+'" aria-keyshortcuts="'+g+'"><strong>'+name+'</strong><span>'+esc(when)+'</span></button>'
  }).join('')
  body.innerHTML=bar+(why||run.practice?'<p class="f08-why">'+esc([run.practice?'Practice':'',why].filter(Boolean).join(' · '))+'</p>':'<p class="f08-why"></p>')+
-  '<div class="f08-card'+(run.shown?' shown':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-label="'+(run.shown?'Hide answer':'Show answer')+'"><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<div class="f08-face f08-answer" aria-live="polite">'+esc(card.back)+'</div>':'')+'</div>'+
+  '<div class="f08-card'+(run.shown?' shown':'')+(fresh?' fresh':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-label="'+(run.shown?'Hide answer':'Show answer')+'"><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<div class="f08-face f08-answer" aria-live="polite">'+esc(card.back)+'</div>':'')+'</div>'+
   (card.lapses>=HARD_LAPSES?'<p class="f08-hard">Hard to hold. Press E and make the question smaller.</p>':'')+
   '<div class="f08-dock">'+(run.shown?'<div class="f08-rates">'+rates()+'</div>':K.button('Show answer',{kind:'primary',attrs:{'data-flip':true,'aria-keyshortcuts':'Space'}}))+
   '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length,'aria-keyshortcuts':'z'}})+K.button('Edit card',{kind:'quiet',small:true,attrs:{'data-editcard':true,'aria-keyshortcuts':'e'}})+'</div></div>'
  body.querySelector('.f08-card').focus({preventScroll:true})
+ run.pct=pct
 }
 function flip(){if(!run?.current||run.editing)return;run.shown=!run.shown;drawRun()}
 
@@ -494,9 +497,9 @@ function finishRun(){
  run.sheet.body.innerHTML='<div class="f08-summary"><p class="f08-total"><strong>'+new Set(rows.map(r=>r.cardId)).size+'</strong><span>'+(new Set(rows.map(r=>r.cardId)).size===1?'card':'cards')+' reviewed</span></p>'+
   '<dl class="f08-counts">'+RATINGS.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+rows.filter(r=>r.rating===i+1).length+'</dd></div>').join('')+'</dl>'+
   '<p>'+esc(plural(count,'card'))+' due tomorrow.</p>'+
-  (added?'<p class="f08-time">'+esc(added)+(run.time?.undo&&run.time.text?' '+K.button('Undo',{small:true,attrs:{'data-untime':true}}):'')+'</p>':'')+
+  (added?'<p class="f08-time">'+esc(added)+(run.time?.undo&&run.time.text?' '+K.button('Undo',{kind:'quiet',small:true,attrs:{'data-untime':true}}):'')+'</p>':'')+
   (run.time?.covered?'<p class="fx-note">Time inside another study session is counted there, so it is not added again.</p>':'')+
-  '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',attrs:{'data-back':true,disabled:!run.history.length}})+K.button('Back to Today',{attrs:{'data-today':true}})+K.button('Done',{kind:'primary',attrs:{'data-close':true}})+'</div></div>'
+  '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length}})+K.button('Back to Today',{attrs:{'data-today':true}})+K.button('Done',{kind:'primary',attrs:{'data-close':true}})+'</div></div>'
  run.sheet.body.querySelector('[data-close]').focus()
  run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{run.time.undo();run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
 }
@@ -597,7 +600,7 @@ function hero(all,due){
 function offer(all){
  if(!all.length||timing()!=='classic'||opt('offered'))return''
  return'<section class="f08-strip fx-proposed" aria-label="Memory timing"><div><strong>Try Memory timing</strong><p>It estimates what you remember and sets the next review when recall nears '+Math.round(opt('target')*100)+'%. Dates change only as you rate each card.</p></div><div class="fx-actions">'+
-  K.button('Accept',{kind:'primary',small:true,attrs:{'data-timing':'memory'}})+K.button('Keep Classic',{small:true,attrs:{'data-timing':'classic'}})+K.button('Settings',{kind:'quiet',small:true,attrs:{'data-settings':true}})+'</div></section>'
+  K.button('Accept',{kind:'primary',small:true,attrs:{'data-timing':'memory'}})+K.button('Keep Classic',{small:true,attrs:{'data-timing':'classic'}})+'</div></section>'
 }
 function strip(due){
  const perDay=dailyCap()
@@ -672,7 +675,7 @@ function render(){
  const side=forecast(all)+examPanel(all)
  const decks=K.panel('<ul class="f08-decks">'+codes.map(c=>deckRow(c,by[c],idx,coming)).join('')+'</ul>',{title:'Decks',cls:'f08-library'})
  K.draw(el,K.head('Flashcards',{sub,actionsHtml:K.button('Review settings',{kind:'quiet',iconName:'settings-2',attrs:{'data-settings':true}})})+offer(all)+strip(due)+
-  '<div class="f08-grid'+(all.length?'':' f08-first')+'"><div class="f08-main">'+hero(all,due)+composer(all)+'</div>'+(side?'<div class="f08-side-col">'+side+'</div>':'')+'</div>'+decks)
+  '<div class="f08-grid'+(all.length?'':' f08-first')+'"><div class="f08-main">'+hero(all,due)+'</div>'+(side?'<div class="f08-side-col">'+side+'</div>':'')+'</div>'+composer(all)+decks)
 }
 let queued=false
 function queueDraw(){if(!queued){queued=true;queueMicrotask(()=>{queued=false;render()})}}

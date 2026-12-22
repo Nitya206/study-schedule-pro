@@ -97,7 +97,7 @@ if (require.main === module) (async () => {
         await click('.st-btn.primary', dialog);
         assert.match(await dialog.innerText(), /That time is not free/);
         await dialog.locator('[name=start]').fill('15:00'); await click('.st-btn.primary', dialog);
-        assert.match(await host.locator('.f09-draft-row').first().innerText(), /3 pm[\s\S]*edited by you/i);
+        assert.match(await host.locator('.f09-draft-row').first().innerText(), /15:00[\s\S]*edited by you/i);
         const n = await host.locator('.f09-draft-row').count();
         await click('[data-f09=draft-drop]');
         assert.equal(await host.locator('.f09-draft-row').count(), n - 1);
@@ -159,7 +159,7 @@ if (require.main === module) (async () => {
     });
     await check('best hours, heatmap and calendar read the ledger and filter', async () => {
         const habits = host.locator('[data-group=habits]');
-        assert.match(await habits.innerText(), /You study most 6 PM to 9 PM|You study most 3 PM to 6 PM/i);
+        assert.match(await habits.innerText(), /You study most 18:00–21:00|You study most 15:00–18:00/i);
         await habits.locator('.f09-bars-hours button[data-id="17"]').click(); await tick();
         assert.equal(await habits.locator('.f09-session').count(), 5);
         await click('[data-f09=habit-clear]');
@@ -173,10 +173,10 @@ if (require.main === module) (async () => {
     });
     await check('focus best needs 5 rated sessions, and old totals stay labelled', async () => {
         await seed(page, { study_sessions_v1: rows([[5, 9, 30, 'CSE205', { rating: 5 }], [6, 9, 30, 'CSE205', { rating: 4 }], [7, 9, 30, 'CSE205', { rating: 5 }], [8, 9, 30, 'CSE205', { rating: 4 }]]), analyticsState_v4: { currentWeekSessions: [], dailyHistory: [{ date: '2027-01-02', hours: 5 }], weeklyReview: {} } });
-        assert.match(await host.locator('[data-group=habits]').innerText(), /You study most 9 AM/i);
+        assert.match(await host.locator('[data-group=habits]').innerText(), /You study most 09:00/i);
         assert.match(await host.locator('.f09-calendar button[data-id="2027-01-02"]').getAttribute('aria-label'), /5h, day total only/);
         await run(() => Study.sessions.add({ subject: 'CSE205', durationSec: 1800, start: new Date('2027-01-09T09:00').getTime(), rating: 5 })); await tick();
-        assert.match(await host.locator('[data-group=habits]').innerText(), /You focus best 9 AM to 12 PM, rated 4\.6 of 5 over 5/i);
+        assert.match(await host.locator('[data-group=habits]').innerText(), /You focus best 09:00–12:00, rated 4\.6 of 5 over 5/i);
         await undo(); await seed(page);
     });
     await check('goals edit in place and daily goals match the weekly target', async () => {

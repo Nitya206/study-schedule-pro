@@ -9,9 +9,12 @@ const add=P.addDays,dayOf=S.sessions.day,endOf=S.sessions.end
 const pad=n=>String(n).padStart(2,'0')
 const shortDay=key=>ui.date(key,{weekday:'short'})
 const dayName=key=>ui.date(key)
-const clock=n=>{const d=new Date(2000,0,1,0,n);return d.toLocaleTimeString(undefined,{hour:'numeric',...(n%60&&{minute:'2-digit'})})}
-const span=(a,b)=>clock(a%DAY_MIN)+' to '+clock(b%DAY_MIN)
+// Times read as 24-hour HH:MM, like the planner. Axis ticks show the hour alone.
+const clock=P.clock
+const span=(a,b)=>clock(a%DAY_MIN)+'–'+clock(b%DAY_MIN)
 const hourLabel=h=>clock(h*60)
+const hourTick=h=>pad(h%24)
+const timeOf=ms=>{const d=new Date(ms);return clock(d.getHours()*60+d.getMinutes())}
 const sum=list=>list.reduce((n,s)=>n+s.durationSec,0)
 const range=(from,n=7)=>Array.from({length:n},(_,i)=>add(from,i))
 const phone=()=>matchMedia('(max-width:760px)').matches
@@ -111,7 +114,7 @@ const startButton=(x,small=true)=>K.button('Start',{small,iconName:'play',attrs:
 // F10 publishes the log sheet, and it may load after this file.
 const logSheet=()=>S.logbook?.open||null
 const logButton=(x,small=true)=>logSheet()?K.button('Log time',{small,attrs:{'data-f09':'log',...(x&&{'data-code':x.code})}}):''
-const sessionRow=s=>'<li class="fx-row f09-session" data-ref="session:'+esc(s.id)+'"><button type="button" class="f09-link grow" data-open="session:'+esc(s.id)+'"><span class="title">'+esc(s.subject+' · '+hours(s.durationSec))+'</span><span class="fx-meta">'+esc(dayName(dayOf(s))+', '+new Date(s.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+' · '+(s.source==='backfill'?'imported':s.source)+(s.rating?' · rated '+s.rating+' of 5':'')+(s.note?' · '+s.note:''))+'</span></button></li>'
+const sessionRow=s=>'<li class="fx-row f09-session" data-ref="session:'+esc(s.id)+'"><button type="button" class="f09-link grow" data-open="session:'+esc(s.id)+'"><span class="title">'+esc(s.subject+' · '+hours(s.durationSec))+'</span><span class="fx-meta">'+esc(dayName(dayOf(s))+', '+timeOf(s.start)+' · '+(s.source==='backfill'?'imported':s.source)+(s.rating?' · rated '+s.rating+' of 5':'')+(s.note?' · '+s.note:''))+'</span></button></li>'
 const sessionList=(list,limit,more)=>'<ul class="fx-list">'+list.slice(0,limit).map(sessionRow).join('')+'</ul>'+(list.length>limit?K.button('Show all '+list.length,{kind:'quiet',small:true,attrs:{'data-f09':more}}):'')
 function subjectHtml({x,pace},c){
  const open=view.open.has(x.id),mine=c.list.filter(s=>s.subjectId===x.id),week=x.reserved?null:T.week(c.today,x.id)
@@ -125,7 +128,7 @@ function answerHtml(c,rows){
  const p=c.pace,any=S.sessions.list().length
  if(!any){
   const first=rows.find(r=>!r.x.reserved)?.x||S.subjects.byCode('Other')
-  return K.panel('<h3 class="f09-sentence">Start one session to see your week</h3><p class="fx-note">Pace, charts and best hours fill in from the sessions you finish.</p><div class="fx-actions">'+K.button(first.code==='Other'?'Start a session':'Start '+first.code,{kind:'primary',iconName:'play',attrs:{'data-f09':'start','data-code':first.code}})+logButton()+(p.targetSec?'':K.button('Set weekly targets',{attrs:{'data-f09':'targets'}}))+'</div>',{cls:'f09-answer'})
+  return K.panel('<h3 class="f09-sentence">Start one session to see your week</h3><p class="fx-note">Pace, charts and best hours fill in from the sessions you finish.</p><div class="fx-actions">'+K.button(first.code==='Other'?'Start a session':'Start '+first.code,{kind:'primary',iconName:'play',attrs:{'data-f09':'start','data-code':first.code}})+logButton(null,false)+(p.targetSec?'':K.button('Set weekly targets',{attrs:{'data-f09':'targets'}}))+'</div>',{cls:'f09-answer'})
  }
  const source=T.week(c.today).source
  const facts=p.targetSec?'<p class="f09-facts"><button type="button" class="f09-link" data-f09="week-all">'+esc(hours(p.doneSec)+' done')+'</button> of <button type="button" class="f09-link" data-f09="targets" title="'+esc(source==='override'?'Your weekly override':source==='this-week'?'Includes changes for this week':'Sum of subject targets')+'">'+esc(hours(p.targetSec))+(source==='override'?' (your override)':'')+'</button> · <button type="button" class="f09-link" data-f09="formula">'+esc(hours(p.expectedSec)+' expected by now')+'</button>'+(p.dueTonightSec?' · <span class="f09-nowrap">'+esc(hours(p.dueTonightSec)+' due tonight')+'</span>':'')+'</p>'+
@@ -194,7 +197,7 @@ function slices(list){
  return out
 }
 const BAND=3
-const bandName=b=>hourLabel(b*BAND)+' to '+hourLabel((b*BAND+BAND)%24)
+const bandName=b=>hourLabel(b*BAND)+'–'+hourLabel((b*BAND+BAND)%24)
 function bestSentence(list){
  if(list.length<3)return'Best hours appear after 3 sessions. '+ui.plural(list.length,'session')+' so far.'
  const rated={}
@@ -210,9 +213,9 @@ function habitsGroup(c){
  const from=add(c.today,-55),list=S.sessions.list({from,to:c.today}),cut=slices(list)
  const byHour=Array(24).fill(0);for(const x of cut)byHour[x.hour]+=x.sec
  const f=view.habit
- // The axis covers 6 AM to midnight and widens when earlier study exists.
+ // The axis covers 06:00 to midnight and widens when earlier study exists.
  const first=Math.min(6,byHour.findIndex(v=>v)<0?6:byHour.findIndex(v=>v))
- const hourBars=byHour.map((sec,h)=>({id:String(h),value:sec,tick:h%3?'':hourLabel(h).replace(' ',''),label:hourLabel(h)+' to '+hourLabel((h+1)%24)+': '+hours(sec)+' studied'})).slice(first)
+ const hourBars=byHour.map((sec,h)=>({id:String(h),value:sec,tick:h%3?'':hourTick(h),label:hourLabel(h)+'–'+hourLabel((h+1)%24)+': '+hours(sec)+' studied'})).slice(first)
  const best=figure('Best hours',bestSentence(list)+' Last 8 weeks.',list.length<3?'<p class="f09-blank">Not enough sessions to chart yet.</p>':bars('hours',hourBars,f?.type==='hour'?String(f.hour):null,'Study time by hour of day')+table('f09-hours-table',['Hour','Studied'],hourBars.filter(x=>x.value).map(x=>[hourLabel(+x.id),hours(x.value)])))
 
  // Calendar of the last 35 days. Days kept only as totals are marked and stay out of best hours.
@@ -220,24 +223,28 @@ function habitsGroup(c){
  const cells=days.map(date=>{const sec=recorded[date]||0,only=!sec&&old.get(date)>0;return{date,sec:only?old.get(date):sec,only}})
  const peak=Math.max(1,...cells.map(x=>x.sec)),level=sec=>sec?Math.min(4,Math.ceil(sec/peak*4)):0
  const active=cells.filter(x=>x.sec).length
+ // Empty cells before the first day keep the columns on the week start.
+ const offset=(S.parseDay(days[0]).getDay()-S.parseDay(c.week.from).getDay()+7)%7
  const calendar=figure('Last 35 days',active?'You studied on '+ui.plural(active,'day')+' of the last 35.':'No study time in the last 35 days.',
-  '<div class="f09-calendar" role="group" aria-label="Study time for each of the last 35 days">'+range(days[0]).map(d=>'<small aria-hidden="true">'+esc(ui.date(d,{weekday:'narrow'}))+'</small>').join('')+
-  cells.map(x=>{const text=dayName(x.date)+': '+(x.sec?hours(x.sec)+(x.only?', day total only':''):'no study');return'<button type="button" data-f09="day" data-id="'+x.date+'" class="l'+level(x.sec)+(x.only?' only':'')+'" tabindex="'+(x.date===c.today?0:-1)+'" aria-label="'+esc(text)+'" title="'+esc(text)+'">'+Number(x.date.slice(-2))+'</button>'}).join('')+'</div>'+
+  '<div class="f09-calendar" role="group" aria-label="Study time for each of the last 35 days">'+range(c.week.from).map(d=>'<small aria-hidden="true">'+esc(ui.date(d,{weekday:'narrow'}))+'</small>').join('')+
+  '<span aria-hidden="true"></span>'.repeat(offset)+
+  cells.map(x=>{const text=dayName(x.date)+': '+(x.sec?hours(x.sec)+(x.only?', day total only':''):'no study'),first=x.date.slice(-2)==='01';return'<button type="button" data-f09="day" data-id="'+x.date+'" class="l'+level(x.sec)+(x.only?' only':'')+(first?' first':'')+'" tabindex="'+(x.date===c.today?0:-1)+'"'+(x.date===c.today?' aria-current="date"':'')+' aria-label="'+esc(text)+'" title="'+esc(text)+'">'+(first?esc(ui.date(x.date,{day:'numeric',month:'short'})):Number(x.date.slice(-2)))+'</button>'}).join('')+'</div>'+
   table('f09-days-table',['Day','Studied'],cells.filter(x=>x.sec).reverse().map(x=>[dayName(x.date),hours(x.sec)+(x.only?' (day total only)':'')])))
 
  const grid=Array.from({length:7},()=>Array(8).fill(0));for(const x of cut)grid[x.weekday][Math.floor(x.hour/BAND)]+=x.sec
  const order=range(c.week.from).map(d=>S.parseDay(d).getDay()),most=Math.max(1,...grid.flat())
  const weekdayName=w=>new Date(2023,0,1+w).toLocaleDateString(undefined,{weekday:'short'})
  const picked=f?.type==='cell'?f.weekday+'-'+f.band:''
- const heat=figure('Heatmap',list.length?'Weekday against time of day, last 8 weeks. Darker means more time.':'The heatmap fills in as you finish sessions.',
-  '<div class="f09-heat" role="group" aria-label="Study time by weekday and time of day"><span></span>'+Array.from({length:8},(_,b)=>'<small aria-hidden="true">'+esc(hourLabel(b*BAND).replace(' ',''))+'</small>').join('')+
+ const heat=figure('Heatmap',list.length?'Weekday against time of day, last 8 weeks. Stronger colour means more time.':'The heatmap fills in as you finish sessions.',
+  '<div class="f09-heat" role="group" aria-label="Study time by weekday and time of day"><span></span>'+Array.from({length:8},(_,b)=>'<small aria-hidden="true">'+esc(hourTick(b*BAND))+'</small>').join('')+
   order.map((w,row)=>'<small aria-hidden="true">'+esc(weekdayName(w))+'</small>'+grid[w].map((sec,b)=>{const text=weekdayName(w)+' '+bandName(b)+': '+(sec?hours(sec):'no study');return'<button type="button" data-f09="cell" data-id="'+w+'-'+b+'" data-row="'+row+'" data-col="'+b+'" class="l'+(sec?Math.min(4,Math.ceil(sec/most*4)):0)+'" tabindex="'+((picked?picked===w+'-'+b:!row&&!b)?0:-1)+'" aria-pressed="'+(picked===w+'-'+b)+'" aria-label="'+esc(text)+'" title="'+esc(text)+'"></button>'}).join('')).join('')+'</div>'+
+  (list.length?'<p class="f09-scale" aria-hidden="true"><span>Less</span>'+[0,1,2,3,4].map(l=>'<i class="l'+l+'"></i>').join('')+'<span>More</span></p>':'')+
   table('f09-heat-table',['Weekday',...Array.from({length:8},(_,b)=>bandName(b))],order.map(w=>[weekdayName(w),...grid[w].map(v=>v?hours(v):'0')])))
 
  let shown=''
  if(f){
   const hit=[...new Set(cut.filter(x=>inFilter(x,f)).map(x=>x.s))]
-  const name=f.type==='hour'?hourLabel(f.hour)+' to '+hourLabel((f.hour+1)%24):f.type==='cell'?weekdayName(f.weekday)+', '+bandName(f.band):dayName(f.date)
+  const name=f.type==='hour'?hourLabel(f.hour)+'–'+hourLabel((f.hour+1)%24):f.type==='cell'?weekdayName(f.weekday)+', '+bandName(f.band):dayName(f.date)
   shown=figure('Sessions',ui.plural(hit.length,'session')+' · '+name+'.','<div class="fx-actions">'+K.button('Clear',{small:true,attrs:{'data-f09':'habit-clear'}})+'</div>'+(hit.length?sessionList(hit,view.all?500:5,'all'):'<p class="fx-note">No sessions here.</p>'))
  }
  return group('habits','Habits',best+heat+calendar+focusFigure(c)+shown)
@@ -291,8 +298,8 @@ function goalsFigure(c){
  const done={tasks:doneTasks(c.week.from,c.today).length,sessions:c.list.length,streak:streak.current}
  const parts=[...(week.hours?[[c.pace.doneSec/3600,week.hours]]:[]),...Object.keys(done).map(k=>[done[k],g[k]])]
  const progress=Math.round(parts.reduce((n,[a,b])=>n+Math.min(1,a/b),0)/parts.length*100)
- const row=(label,now,goalHtml,ratio,text)=>'<li class="f09-goal"><span>'+esc(label)+'</span><span class="fx-num">'+esc(now)+' of '+goalHtml+'</span>'+K.meter({value:ratio,max:1,label:text})+'</li>'
- const body='<ul class="f09-goals">'+row('Study hours',hours(c.pace.doneSec),week.hours?'<button type="button" class="f09-link" data-f09="targets" title="Follows your weekly target">'+esc(hours(week.hours*3600))+'</button>':'<button type="button" class="f09-link" data-f09="targets">no target</button>',week.hours?c.pace.doneSec/(week.hours*3600):0,'Study hours '+hours(c.pace.doneSec))+
+ const row=(label,now,goalHtml,ratio,text)=>'<li class="f09-goal"><span>'+esc(label)+'</span><span class="f09-of"><span class="fx-num">'+esc(now)+'</span> of '+goalHtml+'</span>'+K.meter({value:ratio,max:1,label:text})+'</li>'
+ const body='<ul class="f09-goals">'+row('Study hours',hours(c.pace.doneSec),week.hours?'<button type="button" class="f09-link fx-num" data-f09="targets" title="Follows your weekly target">'+esc(hours(week.hours*3600))+'</button>':'<button type="button" class="f09-link" data-f09="targets">no target</button>',week.hours?c.pace.doneSec/(week.hours*3600):0,'Study hours '+hours(c.pace.doneSec))+
   Object.entries(goalNames).map(([k,label])=>row(label,String(done[k]),'<button type="button" class="f09-link fx-num" data-edit="goal:week:'+k+'" aria-label="Edit '+esc(label.toLowerCase())+' goal">'+esc(g[k])+'</button>',done[k]/g[k],label+': '+done[k]+' of '+g[k])).join('')+'</ul>'
  const total=dailySum(),differs=week.hours&&total&&Math.abs(total-week.hours)>=.5
  const match=differs?'<div class="f09-short"><span>'+esc('Daily goals add up to '+hours(total*3600)+'. Your weekly target is '+hours(week.hours*3600)+'.')+'</span>'+K.button('Match daily targets',{small:true,attrs:{'data-f09':'match'}})+'</div>':''
@@ -372,7 +379,7 @@ function sections(r){
   ['Summary',['Measure','Value'],[['Studied',hours(r.total)],['Weekly target',r.target?hours(r.target):'Not set'],['Change',change(r)],['Tasks completed',r.tasks],['Sessions',r.list.length],['Current streak',ui.plural(r.streak.current,'day')+' ('+r.streak.rule+')']]],
   ['Subjects',['Subject','Studied','Target','Left to target'],r.subjects.map(x=>[x.code,hours(x.sec),x.target?hours(x.target):'None',x.target?hours(x.gap):''])],
   ['Each day, plan beside actual',['Day','Planned','Studied','Sessions','Blocks followed'],r.days.map(d=>[dayName(d.date),hours(d.plan),d.date>r.end?'Not yet':hours(d.sec),d.sessions,d.blocks?d.followed+' of '+d.blocks:''])],
-  ['Sessions',['Day','Start','Subject','Length','Note'],r.list.map(s=>[dayName(dayOf(s)),new Date(s.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),s.subject,hours(s.durationSec),s.note||''])],
+  ['Sessions',['Day','Start','Subject','Length','Note'],r.list.map(s=>[dayName(dayOf(s)),timeOf(s.start),s.subject,hours(s.durationSec),s.note||''])],
   ...(r.answers.length?[['Weekly review',['Prompt','Answer'],r.answers]]:[])]
 }
 const reportHtml=r=>sections(r).map(([name,head,rows])=>'<h3>'+esc(name)+'</h3>'+(rows.length?'<div class="f09-table"><table><thead><tr>'+head.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((v,i)=>i?'<td>'+esc(v)+'</td>':'<th scope="row">'+esc(v)+'</th>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="fx-note">None.</p>')).join('')
@@ -460,7 +467,7 @@ function formula(anchor,id){
 }
 function dayPopover(anchor,date){
  const list=S.sessions.list({from:date,to:date}),sec=sum(list),old=!sec&&(dailyHistory.find(d=>d.date===date)?.hours||0)*3600
- popList(anchor,dayName(date)+' · '+(sec?hours(sec):old?hours(old)+', day total only':'no study'),list.map(s=>plainRow(s.subject+' · '+hours(s.durationSec),new Date(s.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),'session:'+s.id)),old?'This total was recorded before sessions were kept.':'No sessions on this day.',
+ popList(anchor,dayName(date)+' · '+(sec?hours(sec):old?hours(old)+', day total only':'no study'),list.map(s=>plainRow(s.subject+' · '+hours(s.durationSec),timeOf(s.start),'session:'+s.id)),old?'This total was recorded before sessions were kept.':'No sessions on this day.',
   '<div class="fx-actions">'+(list.length?K.button('Show in list',{small:true,attrs:{'data-f09':'day-filter','data-id':date}}):'')+K.button('Open in Schedule',{kind:'quiet',small:true,attrs:{'data-f09':'day-schedule','data-id':date}})+'</div>')
 }
 
@@ -558,8 +565,8 @@ function act(el){
    popList(el,'Last 14 days',range(add(today,-13),14).reverse().map(d=>plainRow(dayName(d),T.isRest(d)?'Rest day':hours(done[d]||0)+' of '+hours((+settings.streakMinMinutes*60)||T.day(d)*3600))),'')
   },
   active:()=>{const w=c();popList(el,'Sessions, last 7 days',S.sessions.list({from:add(w.today,-6),to:w.today}).map(s=>plainRow(s.subject+' · '+hours(s.durationSec),dayName(dayOf(s)),'session:'+s.id)),'No sessions in the last 7 days.')},
-  cycles:()=>popList(el,'Cycles, last 7 days',S.read('lobdellSessions_v1',[]).filter(x=>x&&new Date(x.timestamp).getTime()>Date.now()-7*864e5).reverse().map(x=>plainRow(x.completed?'Completed':'Stopped early',new Date(x.timestamp).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})+(x.subject?' · '+x.subject:''))),'No Lobdell cycles recorded.'),
-  slips:()=>popList(el,'Distractions today',distractionsToday().map(x=>plainRow(new Date(x.time).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),x.reason||'')),'None logged today.'),
+  cycles:()=>popList(el,'Cycles, last 7 days',S.read('lobdellSessions_v1',[]).filter(x=>x&&new Date(x.timestamp).getTime()>Date.now()-7*864e5).reverse().map(x=>plainRow(x.completed?'Completed':'Stopped early',shortDay(localDate(new Date(x.timestamp)))+' '+timeOf(new Date(x.timestamp).getTime())+(x.subject?' · '+x.subject:''))),'No Lobdell cycles recorded.'),
+  slips:()=>popList(el,'Distractions today',distractionsToday().map(x=>plainRow(timeOf(new Date(x.time).getTime()),x.reason||'')),'None logged today.'),
   distract:()=>S.session?.distract?S.session.distract():S.undo.run('Distraction logged',()=>window.logDistraction()),
   match:matchDaily,
   goals:async()=>{
