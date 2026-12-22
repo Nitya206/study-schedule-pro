@@ -14,7 +14,7 @@ const narrow=()=>matchMedia('(max-width:819px)').matches
 const today=()=>localDate()
 const dayKey=ms=>localDate(new Date(ms))
 const hm=ms=>new Date(ms).toTimeString().slice(0,5)
-const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 const startOf=(date,clock)=>S.parseDay(date).getTime()+P.mins(clock)*6e4
 const dur=sec=>ui.hours(sec)
 const dayLabel=key=>key===today()?'Today, '+ui.date(key):key===P.addDays(today(),-1)?'Yesterday, '+ui.date(key):ui.date(key,{weekday:'short',day:'numeric',month:'short',...(key.slice(0,4)!==today().slice(0,4)&&{year:'numeric'})})
@@ -530,7 +530,7 @@ function hourView(rows){
  if(!rows.length)return''
  const counts={};for(const d of rows){const h=new Date(d.time).getHours();counts[h]=(counts[h]||0)+1}
  const hours=Object.keys(counts).map(Number),lo=Math.min(...hours),hi=Math.max(...hours),max=Math.max(...Object.values(counts)),peak=hours.find(h=>counts[h]===max)
- const label=h=>new Date(2000,0,1,h).toLocaleTimeString([],{hour:'numeric'})
+ const label=h=>String(h).padStart(2,'0')+':00'
  return'<figure class="f10-hours"><figcaption>Most distractions start around '+esc(label(peak))+', '+esc(String(max))+' of '+rows.length+'.</figcaption><div role="list">'+
   Array.from({length:hi-lo+1},(_,i)=>lo+i).map(h=>'<span role="listitem" aria-label="'+esc(label(h)+', '+ui.plural(counts[h]||0,'distraction'))+'"><b style="height:'+Math.round((counts[h]||0)/max*56)+'px"></b><small>'+esc(label(h))+'</small></span>').join('')+'</div></figure>'
 }
@@ -585,7 +585,7 @@ function sessionItem(s){
   '<div class="f10-line">'+dot(s.subject)+'<div class="grow"><div class="f10-title"><strong>'+esc(s.subject)+'</strong><span class="fx-num">'+esc(dur(s.durationSec))+'</span>'+(s.corrections?.length?kit.badge('Corrected'):'')+'</div>'+
   '<div class="fx-meta"><span>'+esc(range)+'</span><span>'+esc(source(s))+'</span>'+[task,exam,rating(s.rating),dist&&ui.plural(dist,'distraction')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
   (s.note?'<p class="f10-text">'+esc(s.note)+'</p>':'')+(chips?'<div class="f10-chips">'+chips+'</div>':'')+'</div>'+
-  '<div class="f10-acts">'+kit.button('Correct',{kind:'quiet',small:true,attrs:{'data-act':'correct','data-sid':s.id,'aria-label':'Correct '+s.subject+' session'}})+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-act':'remove','data-sid':s.id,'aria-label':'Remove '+s.subject+' session'}})+'</div></div>'+
+  '<div class="f10-acts">'+kit.button('Correct',{kind:'quiet',small:true,attrs:{'data-act':'correct','data-sid':s.id,'aria-label':'Correct '+s.subject+' session'}})+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'remove','data-sid':s.id,'aria-label':'Remove '+s.subject+' session'}})+'</div></div>'+
   (editing?correctForm(s,state.edit.values):open?'<div class="f10-more">'+history(s)+(s.segments?.length?'<p class="fx-note">'+esc(s.segments.map(g=>g.step+' '+dur(((typeof g.end==='number'?g.end:new Date(g.end).getTime())-new Date(g.start).getTime())/1000)).join(', '))+'</p>':'')+
    (s.markers?.length?'<p class="fx-note">'+esc(s.markers.map(m=>time(m.at)+' '+(m.label||'mark')).join(', '))+'</p>':'')+kit.button('Add note',{small:true,attrs:{'data-act':'note-for','data-sid':s.id}})+'</div>':'')+'</li>'
 }
@@ -596,7 +596,7 @@ function noteItem(n,sessions){
   '<div class="f10-chips">'+S.links.chips('note',n.id)+'</div>'+
   (hit?'<div class="f10-offer fx-proposed"><span>Written during or just after '+esc(short(hit))+'</span>'+kit.button('Link',{small:true,attrs:{'data-act':'offer','data-note':n.id,'data-sid':hit.id}})+kit.button('No',{kind:'quiet',small:true,attrs:{'data-act':'offer-no','data-note':n.id,'data-sid':hit.id,'aria-label':'Do not link'}})+'</div>':'')+'</div>'+
   '<div class="f10-acts">'+kit.button(n.pinned?'Unpin':'Pin',{kind:'quiet',small:true,attrs:{'data-act':'pin','data-note':n.id}})+kit.button('Link',{kind:'quiet',small:true,attrs:{'data-act':'link','data-note':n.id,'aria-label':'Link note'}})+
-  kit.button('Delete',{kind:'quiet',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Delete note'}})+'</div></div></li>'
+  kit.button('Delete',{kind:'quiet danger',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Delete note'}})+'</div></div></li>'
 }
 function item(x,sessions){
  if(x.type==='session')return sessionItem(x.s)
@@ -605,7 +605,7 @@ function item(x,sessions){
  if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
  const d=x.d
  return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
-  (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
+  (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
 }
 function dayBlock(day,sessions){
  let items=day.items
@@ -626,10 +626,10 @@ function timelineBody(){
  if(!days.length&&!pinned.length){
   const noun={all:'record',sessions:'session',notes:'note',reviews:'review',distractions:'distraction'}[state.kind]
   if(filtered)out+=kit.empty('No '+noun+' matches '+(state.query.trim()||state.subject||ui.date(state.date)),kit.button('Clear',{attrs:{'data-act':'clear'}}))
-  else if(state.kind==='all'||state.kind==='sessions')out+=kit.empty('Finished sessions appear here',kit.button('Start',{kind:'primary',attrs:{'data-act':'start'}})+kit.button('Log time',{attrs:{'data-act':'log'}}),'clock-3')
+  else if(state.kind==='all'||state.kind==='sessions')out+=kit.empty('Finished sessions appear here',kit.button('Start a session',{attrs:{'data-act':'start'}}),'clock-3')
   else out+=kit.empty({notes:'Notes you write appear here',reviews:'Saved reviews appear here',distractions:'Distractions you log appear here'}[state.kind])
  }
- else if(!sessions.length&&!filtered&&state.kind==='all')out=kit.empty('Finished sessions appear here',kit.button('Start',{kind:'primary',attrs:{'data-act':'start'}})+kit.button('Log time',{attrs:{'data-act':'log'}}))+out
+ else if(!sessions.length&&!filtered&&state.kind==='all')out=kit.empty('Finished sessions appear here',kit.button('Start a session',{attrs:{'data-act':'start'}}))+out
  return out
 }
 function timeline(){
