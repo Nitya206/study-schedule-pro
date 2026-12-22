@@ -1,0 +1,53 @@
+// Page parts every feature shares. Each helper returns markup, and text is escaped unless a name ends in Html.
+;(()=>{
+const S=Study,esc=S.ui.esc
+const attrs=o=>Object.entries(o||{}).map(([k,v])=>v===false||v==null?'':' '+k+(v===true?'':'="'+esc(v)+'"')).join('')
+/** @type {any} */
+const K=S.kit={
+ icon:name=>icon(name),
+ // attrs holds data-* and aria-* attributes. An icon button needs an aria-label.
+ button:(label,/** @type {any} */{kind='',iconName,attrs:a,small}={})=>'<button type="button" class="fx-btn'+(kind?' '+kind:'')+(small?' small':'')+(label?'':' only')+'"'+attrs(a)+'>'+(iconName?icon(iconName):'')+(label?'<span>'+esc(label)+'</span>':'')+'</button>',
+ head:(title,/** @type {any} */{sub='',subHtml='',actionsHtml=''}={})=>'<header class="fx-head"><div><h2>'+esc(title)+'</h2>'+(sub||subHtml?'<p>'+(subHtml||esc(sub))+'</p>':'')+'</div>'+(actionsHtml?'<div class="fx-actions">'+actionsHtml+'</div>':'')+'</header>',
+ panel:(html,/** @type {any} */{title='',actionsHtml='',cls='',attrs:a}={})=>'<section class="fx-panel '+cls+'"'+attrs(a)+'>'+(title||actionsHtml?'<header><h3>'+esc(title)+'</h3><div class="fx-actions">'+actionsHtml+'</div></header>':'')+html+'</section>',
+ // A set of exclusive views. Items are {id, label}. Clicks bubble as [data-<name>="<id>"].
+ seg:(name,items,active,label='View')=>'<div class="fx-seg" role="group" aria-label="'+esc(label)+'">'+items.map(x=>'<button type="button" data-'+name+'="'+esc(x.id)+'" aria-pressed="'+(x.id===active)+'">'+esc(x.label)+(x.count==null?'':' <small>'+esc(x.count)+'</small>')+'</button>').join('')+'</div>',
+ empty:(text,actionHtml='',iconName='')=>'<div class="fx-empty">'+(iconName?icon(iconName):'')+'<p>'+esc(text)+'</p>'+actionHtml+'</div>',
+ badge:(text,tone='')=>'<span class="fx-badge '+tone+'">'+esc(text)+'</span>',
+ stat:(label,value,detail='')=>'<div class="fx-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div>',
+ // Solid is measured, hatched is planned, and the notch is the target. The label carries the same facts as text.
+ meter({value=0,planned=0,target=0,max=0,label,color=''}){
+  const top=max||Math.max(target,value+planned,1e-9),w=n=>Math.max(0,Math.min(100,n/top*100)).toFixed(2)+'%'
+  return'<div class="fx-meter" role="img" aria-label="'+esc(label)+'"'+(color?' style="--tone:'+esc(color)+'"':'')+'><i style="width:'+w(value)+'"></i>'+(planned?'<i class="plan" style="width:'+w(Math.min(planned,top-value))+'"></i>':'')+(target&&target<top?'<b style="left:'+w(target)+'"></b>':'')+'</div>'
+ },
+ // The Tide Glass dial. value is 0 to 1, and marks are 0 to 1 positions.
+ dial({value=0,text='',sub='',label,marks=[],size=148}){
+  const r=62,c=2*Math.PI*r,v=Math.max(0,Math.min(1,value)),at=(m,d)=>{const a=m*2*Math.PI-Math.PI/2;return[(74+Math.cos(a)*d).toFixed(1),(74+Math.sin(a)*d).toFixed(1)]}
+  return'<div class="fx-dial" style="width:'+size+'px" role="img" aria-label="'+esc(label)+'"><svg viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="'+r+'"/><circle class="on" cx="74" cy="74" r="'+r+'" stroke-dasharray="'+(c*v).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 74 74)"'+(v?'':' opacity="0"')+'/>'+
+   marks.map(m=>{const[x1,y1]=at(m,52),[x2,y2]=at(m,70);return'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'}).join('')+'</svg><div><strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>'
+ },
+ // Redraws a host without losing the caret, focus, scroll, open details or an open inline editor.
+ draw(host,html){
+  if(!host)return false
+  if(host.querySelector('.st-inline')||host.querySelector('.st-dragging')){host.dataset.stale='1';return false}
+  /** @type {any} */
+  const el=document.activeElement,keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
+  const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
+  host.innerHTML=html;delete host.dataset.stale
+  for(const k of open)host.querySelector('details[data-key="'+CSS.escape(k)+'"]')?.setAttribute('open','')
+  for(const[k,x,y]of scrolls){const n=host.querySelector('[data-scroll="'+CSS.escape(k)+'"]');if(n){n.scrollLeft=x;n.scrollTop=y}}
+  if(path){
+   const next=host.querySelector(path)
+   if(next){if(text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type))next.value=text;next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
+  }
+  return true
+ }
+}
+const keyOf=el=>{
+ if(el.id)return'#'+CSS.escape(el.id)
+ const own=Object.entries(el.dataset).map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join('')
+ const row=el.closest('[data-ref],[data-id]'),scope=row&&row!==el?(row.dataset.ref?'[data-ref="'+CSS.escape(row.dataset.ref)+'"] ':'[data-id="'+CSS.escape(row.dataset.id)+'"] '):''
+ return own?scope+own:el.name?scope+'[name="'+CSS.escape(el.name)+'"]':null
+}
+// Rows keep their hover and keyboard actions in one listener per host.
+K.on=(host,type,selector,fn)=>host.addEventListener(type,e=>{const el=e.target instanceof Element&&e.target.closest(selector);if(el&&host.contains(el))fn(el,e)})
+})()

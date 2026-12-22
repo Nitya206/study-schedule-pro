@@ -5,6 +5,8 @@
 cd "$(dirname "$0")" || exit 1
 export PYTHON="${PYTHON:-python3}" PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers"
 export LOGS="${LOGS:-$(mktemp -d)}"
+mkdir -p "$LOGS"
+curl -s -m 3 -o /dev/null http://127.0.0.1:8472/ || { nohup python3 -m http.server 8472 --bind 127.0.0.1 --directory ../../outputs >/dev/null 2>&1 & sleep 1; }
 
 if [ "$1" = --one ]; then
   name="${2%%:*}"; width=""; flag=""
@@ -15,7 +17,7 @@ if [ "$1" = --one ]; then
   echo "FAIL $2"; tail -8 "$log" | cut -c1-240; exit 1
 fi
 
-[ $# -gt 0 ] || set -- regression:390 regression:820 regression:1440 surfaces layer check connect signatures focus file-open tasks timework academic review data compat chaos usability reopen keyboard offline desk
+[ $# -gt 0 ] || set -- regression:390 regression:820 regression:1440 surfaces layer planner capture check connect signatures focus file-open tasks timework academic review data compat chaos usability reopen keyboard offline desk
 printf '%s\n' "$@" | xargs -P 3 -n 1 ./run-all.sh --one | tee "$LOGS/summary.txt"
 status=0
 for name in $(sed -n 's/^FAIL \([a-z:0-9-]*\)$/\1/p' "$LOGS/summary.txt"); do

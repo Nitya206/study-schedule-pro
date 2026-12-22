@@ -8,7 +8,7 @@ def patch(s):
     # The v7 engine reads the ledger's view of history instead of recording its own.
     swap("                migrate();\n                hookCommitStats();\n","                migrate();\n")
     swap("durationSec: (s.duration || 0) * 60,","durationSec: s.duration || 0,")
-    swap("window.v7 = v7;","window.v7 = v7;\n            window.v7Reload = () => { load(); renderAll(); };\n            window.v7Persist = save;")
+    swap("window.v7 = v7;","window.v7 = v7;\n            window.v7Reload = () => { load(); renderAll(); };\n            window.v7Persist = save;\n            window.v7Score = subject => scoreSubject(subject).score;")
     # Task sessions carry their task, rating and note into the ledger.
     swap("""            modal.remove();
             currentSessionRating = 0;
@@ -28,6 +28,19 @@ def patch(s):
     b=s.index(end,a)+len(end)
     s=s[:a]+"            Study.subjects.replaceAll(subjectDraft || []);\n"+s[b:]
     swap("Renaming a subject starts its study time for the week fresh. The page reloads when you save.","Renaming a subject updates its tasks, exams, marks, cards and study time too.")
+    swap("            reducedMotion: false\n        };\n","            reducedMotion: false\n        };\n        const settingDefaults = structuredClone(settings);\n")
+    # The daily history is kept in full.
+    a=s.index('            // BUG FIX #10: Keep last 14 days'); b=s.index('            renderSessionLog();',a)
+    s=s[:a]+s[b:]
+    swap("            window.v8StartNow = function() {","            window.v8StartSession = v8StartSession;\n            window.v8StartNow = function() {")
+    # Today can replace this view from outside the closure.
+    swap("            function v8Render() {","            function v8Render() {\n                if (window.v8Render !== v8Render && window.v8Render) return window.v8Render();")
+    # Every reader of the current block, the next block and deadlines uses the planner.
+    swap("            function getCurrentBlock() {","            function getCurrentBlock() {\n                const b = Study.planner.current();\n                return b && {...b, start: Study.planner.clock(b.start), end: Study.planner.clock(b.end), dayKey: getCurrentDayKey()};\n            }\n            function legacyCurrentBlock() {")
+    a=s.index('            function legacyCurrentBlock() {');b=s.index('\n            }\n',a);s=s[:a]+s[b+15:]
+    swap("            function getNextBlock() {","            function getNextBlock() {\n                const b = Study.planner.next();\n                return b && {...b, start: Study.planner.clock(b.start), end: Study.planner.clock(b.end), dayKey: getCurrentDayKey()};\n            }\n            function legacyNextBlock() {")
+    a=s.index('            function legacyNextBlock() {');b=s.index('\n            }\n',a);s=s[:a]+s[b+15:]
+    swap("const subjectDeadlines = v7.deadlines.filter(d => d.subject === subject);","const subjectDeadlines = [...v7.deadlines, ...exams.filter(x => !x.rating), ...todos.filter(t => !t.completed && t.dueDate).map(t => ({subject: t.subject, date: t.dueDate + 'T' + (t.dueTime || '23:59')}))].filter(d => d.subject === subject && d.date);")
     # A hidden section opens for one visit without switching it back on.
     swap("""                    const sub = (TAB_CONFIG[tab].subs || []).find(s => s.id === subId);
 ""","""                    if (v8.visit !== subId) v8.visit = subId;

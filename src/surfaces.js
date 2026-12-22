@@ -440,7 +440,7 @@ S.search=(query,{limit=40,kinds}={})=>{
  if(!words.length)return[]
  const hits=[]
  for(const[kind,def]of Object.entries(S.records)){
-  if(kinds&&!kinds.includes(kind))continue
+  if(kinds?!kinds.includes(kind):def.search===false)continue
   for(const x of def.list()){
    const title=String(def.title(x)??''),low=title.toLowerCase()
    const all=(title+' '+(def.subject(x)||'')+' '+(kind==='card'?x.back:'')+' '+(x.note||'')).toLowerCase()

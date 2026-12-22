@@ -51,17 +51,18 @@ if ('serviceWorker' in navigator) {
 (function () {
     const arrays = ['study_subjects_v1','exams_v1','quickNotes_v1','timerHistory_v1','achievements_v1',
         'dailyReviews_v1','customTemplates_v1','lobdellSessions_v1','sessionRatings_v1',
-        'studypro_v7_session_history','studypro_v7_deadlines','study_sessions_v1','study_links_v1'];
+        'studypro_v7_session_history','studypro_v7_deadlines','study_sessions_v1','study_links_v1','study_recent_v1','study_week_reviews_v1','study_log_checks_v1'];
     const objects = ['settings_v4','todosState_v4','scheduleState_v4','attendanceState_v1','lobdellState_v4',
         'analyticsState_v4','activeTimer','collapsedSections_v5','smartFeatures_v5','accessibilitySettings_v5',
         'hourlyStudyData_v1','distractions_v1','subjectColors_v1','scheduleAccuracy_v1','subjectGrades_v1',
         'weeklyGoals_v1','marksState_v1','studypro_v7_srs','studypro_v7_planned','v8_nav_prefs',
-        'sectionLayout_v1','study_custom_timer','exam_view_v1','study_ledger_meta_v1'];
+        'sectionLayout_v1','study_custom_timer','exam_view_v1','study_ledger_meta_v1',
+        'study_task_prefs_v1','study_focus_prefs_v1','study_today_v1','study_schedule_dates_v1','study_term_v1','study_live_session_v1','study_reviews_v1','study_week_targets_v1'];
     const literals = ['lastDailyReview','hapticsEnabled','theme','timerSound','sessionGoal','fontSize','viewMode',
         'pomodoroVariant','v8_last_tab','v8_last_sub_plan','v8_last_sub_review','v8_last_sub_more','studypro_v7_state'];
     const keys = Object.freeze([...arrays,...objects,...literals]);
     // Stores added after version 6 shipped. Older backups restore without them and rebuild them.
-    const newer = ['study_sessions_v1','study_links_v1','study_ledger_meta_v1'];
+    const newer = keys.filter(key => /^study_(sessions|links|recent|week_reviews|log_checks|ledger_meta|task_prefs|focus_prefs|today|schedule_dates|term|live_session|reviews|week_targets)_v1$/.test(key));
     const quarantineKey = 'study_data_recovery_v1';
     window.studyKeys = keys;
     /** @param {unknown} value @returns {value is Record<string, unknown>} */
@@ -104,6 +105,16 @@ if ('serviceWorker' in navigator) {
             case 'studypro_v7_srs': return object(value) && Object.values(value).every(deck => object(deck) && Object.values(deck).every(card =>
                 object(card) && string(card.front) && string(card.back)));
             case 'study_sessions_v1': return records(value) && value.every(session => string(session.id) && string(session.subject) && Number.isFinite(session.start) && Number.isFinite(session.durationSec));
+            case 'study_recent_v1': case 'study_week_reviews_v1': case 'study_log_checks_v1': return records(value) && value.every(row => string(row.id));
+            case 'study_schedule_dates_v1': return object(value) && validFields(value,['days']) && Object.values(value.days || {}).every(/** @param {any} day */ day => object(day) && validFields(day,['skips','shifts','buffers','outcomes']) &&
+                optional(day.blocks, blocks => records(blocks) && blocks.every(block => string(block.id) && string(block.time))));
+            case 'study_term_v1': return object(value) && records(value.terms) && value.terms.every(term => string(term.id) && string(term.start) && string(term.end) && records(term.holidays) && records(term.overrides));
+            case 'study_live_session_v1': return object(value) && string(value.id) && records(value.segments);
+            case 'study_reviews_v1': return object(value) && records(value.rows) && records(value.runs);
+            case 'study_week_targets_v1': return object(value) && Object.values(value).every(/** @param {any} week */ week => object(week) && Object.values(week).every(hours => Number.isFinite(hours)));
+            case 'study_task_prefs_v1': return object(value) && optional(value.views,records) && validFields(value,['weights','switches']);
+            case 'study_focus_prefs_v1': return object(value) && validFields(value,['rules']);
+            case 'study_today_v1': return object(value) && string(value.date) && records(value.notNow) && records(value.pins);
             case 'studypro_v7_planned': return object(value) && Object.values(value).every(Array.isArray);
             case 'sectionLayout_v1': return object(value) && Array.isArray(value.hidden) && Array.isArray(value.order);
             case 'v8_nav_prefs': return object(value) && validFields(value,['off','order']) &&
@@ -4272,11 +4283,6 @@ if ('serviceWorker' in navigator) {
             } else {
                 dailyHistory.push({ date: today, hours });
             }
-            
-            // BUG FIX #10: Keep last 14 days (not 7) for weekly comparison feature
-            const fourteenDaysAgo = new Date();
-            fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-            dailyHistory = dailyHistory.filter(d => new Date(d.date) >= fourteenDaysAgo);
             
             renderSessionLog();
             updateCharts();
@@ -11083,6 +11089,7 @@ if ('serviceWorker' in navigator) {
             fontSize: 'medium',
             reducedMotion: false
         };
+        const settingDefaults = structuredClone(settings);
 
         function initializeSettings() {
             loadSettings();
@@ -14049,7 +14056,7 @@ if ('serviceWorker' in navigator) {
             }
 
             function calcDeadline(subject) {
-                const subjectDeadlines = v7.deadlines.filter(d => d.subject === subject);
+                const subjectDeadlines = [...v7.deadlines, ...exams.filter(x => !x.rating), ...todos.filter(t => !t.completed && t.dueDate).map(t => ({subject: t.subject, date: t.dueDate + 'T' + (t.dueTime || '23:59')}))].filter(d => d.subject === subject && d.date);
                 if (subjectDeadlines.length === 0) return 0;
                 const now = Date.now();
                 let urgency = 0;
@@ -14847,6 +14854,7 @@ if ('serviceWorker' in navigator) {
             window.v7 = v7;
             window.v7Reload = () => { load(); renderAll(); };
             window.v7Persist = save;
+            window.v7Score = subject => scoreSubject(subject).score;
             window.v7AddDeadline = v7AddDeadline;
             window.v7DeleteDeadline = v7DeleteDeadline;
             window.v7StartSuggested = v7StartSuggested;
@@ -15101,45 +15109,13 @@ if ('serviceWorker' in navigator) {
             }
 
             function getCurrentBlock() {
-                if (typeof scheduleData !== 'object' || typeof getCurrentDayKey !== 'function') return null;
-                try {
-                    const dayKey = getCurrentDayKey();
-                    const slots = (scheduleData[dayKey] && scheduleData[dayKey].slots) || [];
-                    const now = new Date();
-                    const mins = now.getHours() * 60 + now.getMinutes();
-                    for (const [idx,s] of slots.entries()) {
-                        if(skippedSlots[dayKey+"-"+idx])continue;
-                        const startStr = s.start || (s.time && s.time.split("-")[0]) || "";
-                        const endStr = s.end || (s.time && s.time.split("-")[1]) || "";
-                        if (!startStr || !endStr) continue;
-                        const [sh, sm] = startStr.split(":").map(Number);
-                        const [eh, em] = endStr.split(":").map(Number);
-                        const sMin = sh * 60 + sm;
-                        const eMin = eh * 60 + em;
-                        if (mins >= sMin && mins < eMin) return { ...s, start: startStr, end: endStr, dayKey };
-                    }
-                } catch(e){}
-                return null;
+                const b = Study.planner.current();
+                return b && {...b, start: Study.planner.clock(b.start), end: Study.planner.clock(b.end), dayKey: getCurrentDayKey()};
             }
 
             function getNextBlock() {
-                if (typeof scheduleData !== 'object' || typeof getCurrentDayKey !== 'function') return null;
-                try {
-                    const dayKey = getCurrentDayKey();
-                    const slots = (scheduleData[dayKey] && scheduleData[dayKey].slots) || [];
-                    const now = new Date();
-                    const mins = now.getHours() * 60 + now.getMinutes();
-                    for (const [idx,s] of slots.entries()) {
-                        if(skippedSlots[dayKey+"-"+idx])continue;
-                        // Support both s.start and s.time (e.g. "6:30-7:00") formats
-                        const timeStr = s.start || (s.time && s.time.split("-")[0]) || "";
-                        if (!timeStr) continue;
-                        const [sh, sm] = timeStr.split(":").map(Number);
-                        const sMin = sh * 60 + sm;
-                        if (sMin > mins) return { ...s, start: timeStr, end: (s.end || (s.time && s.time.split("-")[1]) || ""), dayKey };
-                    }
-                } catch(e){}
-                return null;
+                const b = Study.planner.next();
+                return b && {...b, start: Study.planner.clock(b.start), end: Study.planner.clock(b.end), dayKey: getCurrentDayKey()};
             }
 
             function getDueCardsCount() {
@@ -15170,6 +15146,7 @@ if ('serviceWorker' in navigator) {
             }
 
             function v8Render() {
+                if (window.v8Render !== v8Render && window.v8Render) return window.v8Render();
               try {
                 const greetEl = document.getElementById('v8Greeting');
                 if (greetEl) {
@@ -15661,6 +15638,7 @@ if ('serviceWorker' in navigator) {
                 return true;
             }
 
+            window.v8StartSession = v8StartSession;
             window.v8StartNow = function() {
                 // Lobdell steps are fixed (30/12/5) — just start
                 const subj = v8._currentTop || firstSubject();
@@ -16064,6 +16042,7 @@ if ('serviceWorker' in navigator) {
   };
 })();
 
+const STUDY_REPLACED=[];
 const icons={"book-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-book-open\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 5v16\" />\n  <path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\" />\n</svg>", "sun": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-sun\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"4\" />\n  <path d=\"M12 2v2\" />\n  <path d=\"M12 20v2\" />\n  <path d=\"m4.93 4.93 1.41 1.41\" />\n  <path d=\"m17.66 17.66 1.41 1.41\" />\n  <path d=\"M2 12h2\" />\n  <path d=\"M20 12h2\" />\n  <path d=\"m6.34 17.66-1.41 1.41\" />\n  <path d=\"m19.07 4.93-1.41 1.41\" />\n</svg>", "moon": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-moon\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />\n</svg>", "calendar-days": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-calendar-days\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 2v3\" />\n  <path d=\"M16 2v3\" />\n  <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M8 13h.01\" />\n  <path d=\"M12 13h.01\" />\n  <path d=\"M16 13h.01\" />\n  <path d=\"M8 17h.01\" />\n  <path d=\"M12 17h.01\" />\n  <path d=\"M16 17h.01\" />\n</svg>", "panels-top-left": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-panels-top-left\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M9 21V9\" />\n</svg>", "settings-2": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-settings-2\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M14 17H5\" />\n  <path d=\"M19 7h-9\" />\n  <circle cx=\"17\" cy=\"17\" r=\"3\" />\n  <circle cx=\"7\" cy=\"7\" r=\"3\" />\n</svg>", "layers": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-layers\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" />\n  <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" />\n  <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />\n</svg>", "search": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-search\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 21-4.34-4.34\" />\n  <circle cx=\"11\" cy=\"11\" r=\"8\" />\n</svg>", "bell": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-bell\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10.268 21a2 2 0 0 0 3.464 0\" />\n  <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />\n</svg>", "layout-grid": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-layout-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />\n</svg>", "graduation-cap": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-graduation-cap\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" />\n  <path d=\"M22 10v6\" />\n  <path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />\n</svg>", "circle-check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"m16 9-5.5 5.5L8 12\" />\n</svg>", "flame": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-flame\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\" />\n</svg>", "timer": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-timer\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" />\n  <line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" />\n  <circle cx=\"12\" cy=\"14\" r=\"8\" />\n</svg>", "play": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />\n</svg>", "plus": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-plus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>", "arrow-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-arrow-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"m12 5 7 7-7 7\" />\n</svg>", "arrow-up-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-arrow-up-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M7 7h10v10\" />\n  <path d=\"M7 17 17 7\" />\n</svg>", "clock-3": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-clock-3\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6h4\" />\n</svg>", "chevron-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chevron-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m9 18 6-6-6-6\" />\n</svg>", "chevron-down": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chevron-down\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m6 9 6 6 6-6\" />\n</svg>", "zap": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-zap\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />\n</svg>", "target": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-target\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <circle cx=\"12\" cy=\"12\" r=\"6\" />\n  <circle cx=\"12\" cy=\"12\" r=\"2\" />\n</svg>", "notebook-pen": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-notebook-pen\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" />\n  <path d=\"M2 6h4\" />\n  <path d=\"M2 10h4\" />\n  <path d=\"M2 14h4\" />\n  <path d=\"M2 18h4\" />\n  <path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />\n</svg>", "chart-no-axes-column": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chart-no-axes-column\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 21v-6\" />\n  <path d=\"M12 21V3\" />\n  <path d=\"M19 21V9\" />\n</svg>", "calendar-check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-calendar-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 2v3\" />\n  <path d=\"M16 2v3\" />\n  <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"m9 15 2 2 4-4\" />\n</svg>", "list-checks": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-list-checks\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13 5h8\" />\n  <path d=\"M13 12h8\" />\n  <path d=\"M13 19h8\" />\n  <path d=\"m3 17 2 2 4-4\" />\n  <path d=\"m3 7 2 2 4-4\" />\n</svg>", "command": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-command\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3\" />\n</svg>", "x": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>", "circle-help": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-help\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" />\n  <path d=\"M12 17h.01\" />\n</svg>", "watch": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-watch\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 10v2.2l1.6 1\" />\n  <path d=\"m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05\" />\n  <path d=\"m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05\" />\n  <circle cx=\"12\" cy=\"12\" r=\"6\" />\n</svg>", "maximize": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-maximize\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 3H5a2 2 0 0 0-2 2v3\" />\n  <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" />\n  <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" />\n  <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" />\n</svg>", "audio-lines": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-audio-lines\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 10v3\" />\n  <path d=\"M6 6v11\" />\n  <path d=\"M10 3v18\" />\n  <path d=\"M14 8v7\" />\n  <path d=\"M18 5v13\" />\n  <path d=\"M22 10v3\" />\n</svg>", "waves": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-waves\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 12q2.5 2 5 0t5 0 5 0 5 0\" />\n  <path d=\"M2 19q2.5 2 5 0t5 0 5 0 5 0\" />\n  <path d=\"M2 5q2.5 2 5 0t5 0 5 0 5 0\" />\n</svg>", "cloud-rain": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-cloud-rain\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" />\n  <path d=\"M16 14v6\" />\n  <path d=\"M8 14v6\" />\n  <path d=\"M12 16v6\" />\n</svg>", "volume-x": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-volume-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z\" />\n  <path d=\"m16.5 14.5 5-5\" />\n  <path d=\"m16.5 9.5 5 5\" />\n</svg>", "sparkle": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-sparkle\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" />\n</svg>", "coffee": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-coffee\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 2v2\" />\n  <path d=\"M14 2v2\" />\n  <path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\" />\n  <path d=\"M6 2v2\" />\n</svg>", "pencil-line": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-pencil-line\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13 21h8\" />\n  <path d=\"m15 5 4 4\" />\n  <path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" />\n</svg>", "equal": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-equal\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" />\n  <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />\n</svg>", "settings": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-settings\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" />\n  <circle cx=\"12\" cy=\"12\" r=\"3\" />\n</svg>", "library": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-library\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m16 6 4 14\" />\n  <path d=\"M12 6v14\" />\n  <path d=\"M8 8v12\" />\n  <path d=\"M4 4v16\" />\n</svg>", "book-marked": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-book-marked\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 2v7.751a.25.25 0 0 0 .407.195l2.28-1.834a.5.5 0 0 1 .627 0l2.28 1.834A.25.25 0 0 0 16 9.751V2\" />\n  <path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\" />\n</svg>", "alarm-clock": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-alarm-clock\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"13\" r=\"8\" />\n  <path d=\"M12 9v4l2 2\" />\n  <path d=\"M5 3 2 6\" />\n  <path d=\"m22 6-3-3\" />\n  <path d=\"M6.38 18.7 4 21\" />\n  <path d=\"M17.64 18.67 20 21\" />\n</svg>", "circle-play": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\" />\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n</svg>", "activity": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-activity\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\" />\n</svg>", "trending-up": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-trending-up\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M16 7h6v6\" />\n  <path d=\"m22 7-8.5 8.5-5-5L2 17\" />\n</svg>", "chart-column": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chart-column\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 3v16a2 2 0 0 0 2 2h16\" />\n  <path d=\"M18 17V9\" />\n  <path d=\"M13 17V5\" />\n  <path d=\"M8 17v-3\" />\n</svg>", "check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>", "folder-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-folder-open\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\" />\n</svg>", "keyboard": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-keyboard\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 8h.01\" />\n  <path d=\"M12 12h.01\" />\n  <path d=\"M14 8h.01\" />\n  <path d=\"M16 12h.01\" />\n  <path d=\"M18 8h.01\" />\n  <path d=\"M6 8h.01\" />\n  <path d=\"M7 16h10\" />\n  <path d=\"M8 12h.01\" />\n  <rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" />\n</svg>"};const icon=name=>icons[name]||"";
 /** @param {string} id */
 const byId=id=>document.getElementById(id)
@@ -16425,7 +16404,9 @@ Object.assign(S,{read,write,uid})
 // ---------- Change events ----------
 
 const listeners=new Set()
-let queued=new Set(),quiet=0,source='local'
+let queued=new Set(),quiet=0,source='local',version=0
+// Rises with every stored change, so computed views know when to recompute.
+S.version=()=>version
 function emit(keys,origin){
  for(const l of [...listeners])if(!l.keys||keys.some(k=>l.keys.has(k))){
   try{l.fn({keys,source:origin})}catch(error){console.warn('[Study] listener failed',error)}
@@ -16450,7 +16431,7 @@ for(const name of ['setItem','removeItem']){
   if(this!==localStorage)return original.call(this,key,...rest)
   const before=this.getItem(key)
   const result=original.call(this,key,...rest)
-  if(before!==this.getItem(key))note(String(key))
+  if(before!==this.getItem(key)){version++;note(String(key))}
   return result
  }
 }
@@ -16459,20 +16440,24 @@ let pending={}
 const merges=['study_sessions_v1','study_links_v1','study_reviews_v1']
 const savePending=()=>S.device.set('pending',pending)
 function track(key,id){(pending[key]??={})[id]=Date.now();savePending()}
+// Reviews keep their rows inside an object.
+const rowsOf=value=>Array.isArray(value)?value:value?.rows||[]
+const withRows=(value,rows)=>key=>key==='study_reviews_v1'?{v:1,runs:[],...value,rows}:rows
 function mergeRemote(key,oldRaw,newRaw){
  const mine=pending[key]
  if(!mine||!Object.keys(mine).length)return
- const now=parse(newRaw,[]),had=new Set(now.map(x=>x.id)),was=new Map(parse(oldRaw,[]).map(x=>[x.id,x]))
+ const now=rowsOf(parse(newRaw,[])),had=new Set(now.map(x=>x.id)),was=new Map(rowsOf(parse(oldRaw,[])).map(x=>[x.id,x]))
  const lost=[]
  for(const id of Object.keys(mine)){
   if(had.has(id)||!was.has(id)||Date.now()-mine[id]>30*864e5)delete mine[id]
   else lost.push(was.get(id))
  }
  savePending()
- if(lost.length)setTimeout(()=>{const list=read(key,[]);write(key,[...list,...lost.filter(x=>!list.some(y=>y.id===x.id))]);S.refresh([key],'remote')})
+ if(lost.length)setTimeout(()=>{const value=read(key,null),list=rowsOf(value);write(key,withRows(value,[...list,...lost.filter(x=>!list.some(y=>y.id===x.id))])(key));S.refresh([key],'remote')})
 }
 S.track=track
 addEventListener('storage',e=>{
+ version++
  if(e.key&&!e.isTrusted&&merges.includes(e.key))mergeRemote(e.key,e.oldValue,e.newValue)
  if(e.key&&studyKeys.includes(e.key)&&!e.isTrusted)setTimeout(()=>emit([e.key],'remote'),250)
  else if(e.key&&studyKeys.includes(e.key))S.refresh([e.key],'remote')
@@ -16531,7 +16516,11 @@ const blank={
  timerHistory_v1:()=>{timerHistory=[]},
  analyticsState_v4:()=>{currentWeekSessions=[];dailyHistory=[];weeklyReview={workedWell:'',improve:'',focus:''}},
  marksState_v1:()=>{marksState=getDefaultMarksSeed()},
- hourlyStudyData_v1:()=>{hourlyStudyData={}}
+ hourlyStudyData_v1:()=>{hourlyStudyData={}},
+ scheduleState_v4:()=>{for(const day of Object.values(scheduleData))day.slots=[];adjustments={};skippedSlots={};bufferChoices={}},
+ attendanceState_v1:()=>{attendanceState={subjects:[]}},
+ subjectColors_v1:()=>{subjectColors={}},
+ settings_v4:()=>{settings=structuredClone(settingDefaults)}
 }
 const extra=[]
 S.onRefresh=(keys,fn)=>extra.push({keys:new Set([].concat(keys)),fn})
@@ -16711,7 +16700,8 @@ const swapKeys=(obj,map,join)=>{
  return out
 }
 const swapName=(x,map)=>{const code=lead(x.name),to=map(code);return to===code?x:{...x,name:to+String(x.name).slice(String(x.name).indexOf(code)+code.length)}}
-const places={
+// A feature adds an entry for each key that stores subject codes.
+const places=S.places={
  todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),allocation:swapKeys(v.allocation||{},m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))}),
  exams_v1:swapField('subject'),
  studypro_v7_deadlines:swapField('subject'),
@@ -17047,10 +17037,12 @@ const links=S.links={
 // ---------- Streak ----------
 
 // A day counts when it reaches its goal, or the minimum minutes when that setting is on.
-// A day with a goal of 0 is a rest day. It neither adds to a streak nor ends it.
+// A weekday listed as rest, or with a goal of 0, asks for no study.
+S.isRest=weekday=>(settings.restDays||[]).map(Number).includes(weekday)||settings.dailyGoalByDay?.[weekday]!=null&&+settings.dailyGoalByDay[weekday]===0
+// A rest day neither adds to a streak nor ends it.
 S.streak=()=>{
- const min=+settings.streakMinutes||0,byDay=settings.dailyGoalByDay||{}
- const need=d=>{const goal=byDay[d.getDay()];return goal!=null&&+goal===0?0:min?min/60:getTodayGoal(undefined,d.getDay())}
+ const min=+settings.streakMinMinutes||0
+ const need=d=>S.isRest(d.getDay())?0:min?min/60:getTodayGoal(undefined,d.getDay())
  const hours=new Map(dailyHistory.map(d=>[d.date,+d.hours||0]))
  const first=dailyHistory.reduce((a,d)=>d.date<a?d.date:a,localDate())
  const met=d=>need(d)>0&&(hours.get(localDate(d))||0)>=need(d)-1e-6
@@ -17574,7 +17566,7 @@ S.search=(query,{limit=40,kinds}={})=>{
  if(!words.length)return[]
  const hits=[]
  for(const[kind,def]of Object.entries(S.records)){
-  if(kinds&&!kinds.includes(kind))continue
+  if(kinds?!kinds.includes(kind):def.search===false)continue
   for(const x of def.list()){
    const title=String(def.title(x)??''),low=title.toLowerCase()
    const all=(title+' '+(def.subject(x)||'')+' '+(kind==='card'?x.back:'')+' '+(x.note||'')).toLowerCase()
@@ -17586,6 +17578,611 @@ S.search=(query,{limit=40,kinds}={})=>{
  }
  return hits.sort((a,b)=>b.score-a.score||String(b.date).localeCompare(String(a.date))).slice(0,limit)
 }
+})()
+
+// Page parts every feature shares. Each helper returns markup, and text is escaped unless a name ends in Html.
+;(()=>{
+const S=Study,esc=S.ui.esc
+const attrs=o=>Object.entries(o||{}).map(([k,v])=>v===false||v==null?'':' '+k+(v===true?'':'="'+esc(v)+'"')).join('')
+/** @type {any} */
+const K=S.kit={
+ icon:name=>icon(name),
+ // attrs holds data-* and aria-* attributes. An icon button needs an aria-label.
+ button:(label,/** @type {any} */{kind='',iconName,attrs:a,small}={})=>'<button type="button" class="fx-btn'+(kind?' '+kind:'')+(small?' small':'')+(label?'':' only')+'"'+attrs(a)+'>'+(iconName?icon(iconName):'')+(label?'<span>'+esc(label)+'</span>':'')+'</button>',
+ head:(title,/** @type {any} */{sub='',subHtml='',actionsHtml=''}={})=>'<header class="fx-head"><div><h2>'+esc(title)+'</h2>'+(sub||subHtml?'<p>'+(subHtml||esc(sub))+'</p>':'')+'</div>'+(actionsHtml?'<div class="fx-actions">'+actionsHtml+'</div>':'')+'</header>',
+ panel:(html,/** @type {any} */{title='',actionsHtml='',cls='',attrs:a}={})=>'<section class="fx-panel '+cls+'"'+attrs(a)+'>'+(title||actionsHtml?'<header><h3>'+esc(title)+'</h3><div class="fx-actions">'+actionsHtml+'</div></header>':'')+html+'</section>',
+ // A set of exclusive views. Items are {id, label}. Clicks bubble as [data-<name>="<id>"].
+ seg:(name,items,active,label='View')=>'<div class="fx-seg" role="group" aria-label="'+esc(label)+'">'+items.map(x=>'<button type="button" data-'+name+'="'+esc(x.id)+'" aria-pressed="'+(x.id===active)+'">'+esc(x.label)+(x.count==null?'':' <small>'+esc(x.count)+'</small>')+'</button>').join('')+'</div>',
+ empty:(text,actionHtml='',iconName='')=>'<div class="fx-empty">'+(iconName?icon(iconName):'')+'<p>'+esc(text)+'</p>'+actionHtml+'</div>',
+ badge:(text,tone='')=>'<span class="fx-badge '+tone+'">'+esc(text)+'</span>',
+ stat:(label,value,detail='')=>'<div class="fx-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div>',
+ // Solid is measured, hatched is planned, and the notch is the target. The label carries the same facts as text.
+ meter({value=0,planned=0,target=0,max=0,label,color=''}){
+  const top=max||Math.max(target,value+planned,1e-9),w=n=>Math.max(0,Math.min(100,n/top*100)).toFixed(2)+'%'
+  return'<div class="fx-meter" role="img" aria-label="'+esc(label)+'"'+(color?' style="--tone:'+esc(color)+'"':'')+'><i style="width:'+w(value)+'"></i>'+(planned?'<i class="plan" style="width:'+w(Math.min(planned,top-value))+'"></i>':'')+(target&&target<top?'<b style="left:'+w(target)+'"></b>':'')+'</div>'
+ },
+ // The Tide Glass dial. value is 0 to 1, and marks are 0 to 1 positions.
+ dial({value=0,text='',sub='',label,marks=[],size=148}){
+  const r=62,c=2*Math.PI*r,v=Math.max(0,Math.min(1,value)),at=(m,d)=>{const a=m*2*Math.PI-Math.PI/2;return[(74+Math.cos(a)*d).toFixed(1),(74+Math.sin(a)*d).toFixed(1)]}
+  return'<div class="fx-dial" style="width:'+size+'px" role="img" aria-label="'+esc(label)+'"><svg viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="'+r+'"/><circle class="on" cx="74" cy="74" r="'+r+'" stroke-dasharray="'+(c*v).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 74 74)"'+(v?'':' opacity="0"')+'/>'+
+   marks.map(m=>{const[x1,y1]=at(m,52),[x2,y2]=at(m,70);return'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'}).join('')+'</svg><div><strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>'
+ },
+ // Redraws a host without losing the caret, focus, scroll, open details or an open inline editor.
+ draw(host,html){
+  if(!host)return false
+  if(host.querySelector('.st-inline')||host.querySelector('.st-dragging')){host.dataset.stale='1';return false}
+  /** @type {any} */
+  const el=document.activeElement,keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
+  const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
+  host.innerHTML=html;delete host.dataset.stale
+  for(const k of open)host.querySelector('details[data-key="'+CSS.escape(k)+'"]')?.setAttribute('open','')
+  for(const[k,x,y]of scrolls){const n=host.querySelector('[data-scroll="'+CSS.escape(k)+'"]');if(n){n.scrollLeft=x;n.scrollTop=y}}
+  if(path){
+   const next=host.querySelector(path)
+   if(next){if(text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type))next.value=text;next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
+  }
+  return true
+ }
+}
+const keyOf=el=>{
+ if(el.id)return'#'+CSS.escape(el.id)
+ const own=Object.entries(el.dataset).map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join('')
+ const row=el.closest('[data-ref],[data-id]'),scope=row&&row!==el?(row.dataset.ref?'[data-ref="'+CSS.escape(row.dataset.ref)+'"] ':'[data-id="'+CSS.escape(row.dataset.id)+'"] '):''
+ return own?scope+own:el.name?scope+'[name="'+CSS.escape(el.name)+'"]':null
+}
+// Rows keep their hover and keyboard actions in one listener per host.
+K.on=(host,type,selector,fn)=>host.addEventListener(type,e=>{const el=e.target instanceof Element&&e.target.closest(selector);if(el&&host.contains(el))fn(el,e)})
+})()
+
+// What happens on each date, how much time is free, and what to do next. Reads are pure.
+;(()=>{
+const S=Study,DAY=864e5
+const DATES='study_schedule_dates_v1',TERM='study_term_v1',WEEK='study_week_targets_v1',TODAY='study_today_v1'
+const names=['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
+const pad=n=>String(n).padStart(2,'0')
+const mins=text=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(text??'').trim());return m?+m[1]*60+ +m[2]:null}
+const clock=n=>pad(Math.floor(n/60)%24)+':'+pad(n%60)
+const day=key=>S.parseDay(key)
+const add=(key,n)=>{const d=day(key);d.setDate(d.getDate()+n);return localDate(d)}
+const range=(from,to)=>{const out=[];for(let k=from;k<=to;k=add(k,1))out.push(k);return out}
+const between=(from,to)=>Math.round((day(to).getTime()-day(from).getTime())/DAY)
+const nowMin=(now=new Date())=>now.getHours()*60+now.getMinutes()
+const kindOf=type=>({class:'class',study:'study',revision:'revision',break:'break',buffer:'buffer'}[type]||'other')
+const idFor=code=>S.subjects.resolve(code).match==='exact'?S.subjects.resolve(code).id:undefined
+const codeFor=id=>S.subjects.get(id)?.code||'Other'
+const occupies=b=>b.end!=null&&b.state!=='skipped'&&!b.cancelled&&!b.suspended
+const busy=b=>occupies(b)&&b.kind!=='marker'
+const studies=b=>occupies(b)&&(b.kind==='study'||b.kind==='revision'||b.kind==='buffer'&&b.buffer==='study')
+/** @type {any} */
+const P=S.planner={mins,clock,addDays:add}
+
+// ---------- Settings and term ----------
+
+const defaults={start:'08:00',end:'22:00',capMin:null,minGapMin:30,taskMin:45,protected:[]}
+P.settings=()=>({...defaults,...settings.planning})
+const terms=()=>({current:null,terms:[],...S.read(TERM,{})})
+const term=()=>{const t=terms();return t.terms.find(x=>x.id===t.current)||null}
+const saveTerms=(label,fn)=>S.undo.run(label,()=>{/** @type {any} */const t=structuredClone(terms());fn(t);S.write(TERM,t)})
+P.term={
+ all:()=>terms().terms,
+ current:term,
+ get:id=>terms().terms.find(x=>x.id===id)||null,
+ problem:({name,start,end})=>!String(name||'').trim()?'Enter a term name':!start||!end?'Choose both dates':end<=start?'The term has to end after it starts':'',
+ save(fields){
+  const problem=P.term.problem(fields);if(problem)return{ok:false,problem}
+  const id=fields.id||S.uid('tm-')
+  return{...saveTerms('Term dates saved',t=>{
+   const old=t.terms.find(x=>x.id===id),next={holidays:[],overrides:[],...old,...fields,id}
+   t.terms=old?t.terms.map(x=>x.id===id?next:x):[...t.terms,next]
+   t.current=fields.current===false?t.current:id
+  }),id}
+ },
+ use:id=>saveTerms('Term changed',t=>{t.current=id}),
+ remove:id=>saveTerms('Term removed',t=>{t.terms=t.terms.filter(x=>x.id!==id);if(t.current===id)t.current=null}),
+ // Pass null to clear a holiday or an override.
+ setHoliday(id,fields){
+  if(fields&&(!fields.start||(fields.end||fields.start)<fields.start))return{ok:false,problem:'Choose dates in order'}
+  return saveTerms(fields?(fields.name||'Holiday')+' saved':'Holiday removed',t=>{
+   const now=t.terms.find(x=>x.id===t.current);if(!now)return
+   const key=id||S.uid('hd-'),old=now.holidays.find(x=>x.id===key)
+   now.holidays=now.holidays.filter(x=>x.id!==key)
+   if(fields)now.holidays.push({kind:'holiday',name:'Holiday',...old,...fields,end:fields.end||fields.start,id:key})
+   now.holidays.sort((a,b)=>a.start<b.start?-1:1)
+  })
+ },
+ setOverride:(date,{blockId,runs,follows})=>saveTerms(runs?'Class is on':follows==null?'Day restored':'Day changed',t=>{
+  const now=t.terms.find(x=>x.id===t.current);if(!now)return
+  now.overrides=now.overrides.filter(x=>!(x.date===date&&(blockId?x.blockId===blockId:x.follows!=null)))
+  if(runs||follows!=null)now.overrides.push({id:S.uid('ov-'),date,...(blockId&&{blockId,runs:true}),...(follows!=null&&{follows})})
+ }),
+ dayKind(date){
+  const t=term();if(!t)return{kind:'normal'}
+  const off=t.holidays.find(h=>date>=h.start&&date<=h.end)
+  if(off)return{kind:off.kind,label:off.name}
+  return date<t.start||date>t.end?{kind:'outside-term',label:date<t.start?'Before term':'After term'}:{kind:'normal'}
+ },
+ weeksLeft(){const t=term();return t?Math.max(0,Math.ceil((between(localDate(),t.end)+1)/7)):null}
+}
+
+// ---------- Blocks ----------
+
+const changes=()=>S.read(DATES,{days:{}}).days||{}
+const legacyChange=(weekday,index)=>{
+ const key=names[weekday]+'-'+index
+ return{skip:skippedSlots[key]?{reason:'skip'}:null,shift:adjustments[key]||0,buffer:bufferChoices[key]}
+}
+const times=text=>{
+ const[a,b]=String(text||'').split('-'),start=mins(a);let end=mins(b)
+ if(end!=null&&start!=null&&end<=start)end+=1440
+ return{start,end}
+}
+const weekly=weekday=>(scheduleData[names[weekday]]?.slots||[]).map((slot,index)=>({slot,index,weekday}))
+P.weekly=weekday=>weekly(weekday).map(x=>x.slot)
+const slotNo=(weekday,index)=>{
+ // Position in weekday and index order, counted from Monday.
+ let n=index;for(const w of [1,2,3,4,5,6,0]){if(w===weekday)break;n+=weekly(w).length}
+ return 10000+n
+}
+const cache=new Map();let version=-1,signature=''
+const examEnd=x=>x.durationMin||(/ete|end/i.test(x.kind||x.name||'')?180:90)
+P.on=date=>{
+ // Legacy views change these maps before they save.
+ const now=S.version()+'|'+JSON.stringify([skippedSlots,adjustments,bufferChoices])
+ if(version!==S.version()||signature!==now){cache.clear();version=S.version();signature=now}
+ if(cache.has(date))return cache.get(date)
+ const weekday=day(date).getDay(),t=term(),info=P.term.dayKind(date)
+ const overrides=t?.overrides.filter(o=>o.date===date)||[],follow=overrides.find(o=>o.follows!=null)
+ const classWeekday=follow?follow.follows:weekday,dated=changes()[date]||{}
+ const source=follow&&classWeekday!==weekday?[...weekly(weekday).filter(x=>kindOf(x.slot.type)!=='class'),...weekly(classWeekday).filter(x=>kindOf(x.slot.type)==='class')]:weekly(weekday)
+ const make=(block,origin,old={})=>{
+  const kind=block.kind||kindOf(block.type),id=block.id||'bk-'+date+'-'+block.time,{start,end}=times(block.time)
+  const skip=dated.skips?.[id]||old.skip,shift=dated.shifts?.[id]
+  const b={...block,id,kind,origin,date,start,end,state:'on',cancelled:false,suspended:false,clashes:[],source:block.source||'student',
+   subjectId:block.subjectId||idFor(block.activity),locked:block.locked??block.source!=='auto'}
+  if(kind==='buffer')b.buffer=dated.buffers?.[id]??old.buffer??null
+  if(shift){Object.assign(b,times(shift.time),{state:'shifted',patternTime:block.time,time:shift.time})}
+  else if(old.shift&&start!=null){
+   Object.assign(b,{start:start+old.shift,end:end==null?null:end+old.shift,state:'shifted',patternTime:block.time})
+   b.time=clock(b.start)+(b.end==null?'':'-'+clock(b.end))
+  }
+  if(skip){b.state='skipped';b.skipReason=skip.reason;b.cancelled=skip.reason==='cancelled'}
+  if(kind==='class'&&origin==='weekly'&&info.kind!=='normal'&&!overrides.some(o=>o.runs&&o.blockId===id)){b.suspended=true;b.suspendedBy=info.label}
+  return b
+ }
+ const blocks=source.map(x=>make({slotNo:slotNo(x.weekday,x.index),...x.slot},'weekly',legacyChange(x.weekday,x.index)))
+ for(const block of dated.blocks||[])blocks.push(make(block,'dated'))
+ for(const c of ttMakeupsOn(date)){
+  const start=mins(c.time)
+  blocks.push({id:'mk-'+c.slot,kind:'class',type:'class',origin:'makeup',date,activity:String(c.name||'').split(':')[0],subjectId:idFor(String(c.name||'').split(':')[0]),
+   courseId:c.subjectId,classType:c.kind,room:c.room,slotNo:c.slot,time:c.time,start,end:start==null?null:start+60,state:'on',cancelled:false,suspended:false,clashes:[],source:'student',locked:true})
+ }
+ for(const x of exams)if(x.date===date){
+  const start=mins(x.time)
+  blocks.push({id:'ex-'+x.id,kind:start==null?'marker':'exam',type:'exam',origin:'exam',date,examId:x.id,activity:x.subject,title:x.name,subjectId:x.subjectId||idFor(x.subject),room:x.room,
+   start,end:start==null?null:start+examEnd(x),time:x.time||'',state:'on',cancelled:false,suspended:false,clashes:[],source:'student',locked:true})
+ }
+ blocks.sort((a,b)=>(a.start??-1)-(b.start??-1)||(a.end??-1)-(b.end??-1)||(a.id<b.id?-1:1))
+ const solid=blocks.filter(busy)
+ for(const a of solid)a.clashes=solid.filter(b=>b!==a&&b.start<a.end&&a.start<b.end).map(b=>b.id)
+ const value={date,weekday,classWeekday,...info,blocks}
+ cache.set(date,value)
+ return value
+}
+P.block=(date,id)=>P.on(date).blocks.find(b=>b.id===id)||null
+P.studies=studies
+P.busy=busy
+const active=b=>occupies(b)&&b.kind!=='marker'
+P.current=(now=new Date())=>{
+ const today=localDate(now),m=nowMin(now)
+ return P.on(today).blocks.find(b=>active(b)&&b.start<=m&&m<b.end)||P.on(add(today,-1)).blocks.find(b=>active(b)&&b.end-1440>m)||null
+}
+P.next=(now=new Date())=>P.on(localDate(now)).blocks.find(b=>active(b)&&b.start>nowMin(now))||null
+P.classesOn=date=>P.on(date).blocks.filter(b=>b.kind==='class'&&!b.suspended)
+P.classesBetween=(from,to,/** @type {any} */{subjectId,blockIds}={})=>range(from,to).flatMap(P.classesOn).filter(b=>(!subjectId||b.subjectId===subjectId)&&(!blockIds||blockIds.includes(b.id)))
+P.hasTimetable=()=>names.some((_,w)=>weekly(w).length)
+
+// ---------- Free time ----------
+
+const goalMin=date=>S.targets.day(date)*60
+P.gaps=(date,/** @type {any} */{from,until,min}={})=>{
+ const o=P.settings(),today=localDate(),now=new Date()
+ if(date<today)return[]
+ let start=Math.max(mins(o.start)??480,from??0);const close=Math.min(mins(o.end)||1440,until??1440)
+ if(date===today)start=Math.max(start,Math.ceil((nowMin(now)+1)/5)*5)
+ const taken=P.on(date).blocks.filter(busy).map(b=>[b.start,b.end])
+ for(const b of P.on(add(date,-1)).blocks)if(busy(b)&&b.end>1440)taken.push([0,b.end-1440])
+ for(const x of o.protected)if(!x.days||x.days.includes(day(date).getDay())){const s=mins(x.start),e=mins(x.end);if(s!=null&&e!=null)taken.push(...(e>s?[[s,e]]:[[s,1440],[0,e]]))}
+ taken.sort((a,b)=>a[0]-b[0])
+ const out=[],least=min??o.minGapMin
+ const push=(a,b)=>{if(b-a>=least)out.push({date,start:a,end:b,minutes:b-a})}
+ for(const[a,b]of taken){if(a>start)push(start,Math.min(a,close));start=Math.max(start,b)}
+ push(start,close)
+ return out
+}
+P.capacity=(from,to)=>{
+ const cap=P.settings().capMin,done=S.sessions.totals({from,to,by:'day'})
+ const days=range(from,to).map(date=>{
+  const gapMin=P.gaps(date).reduce((n,g)=>n+g.minutes,0),rest=S.targets.isRest(date)
+  const capMin=rest?0:cap??goalMin(date)
+  // Planned blocks that already started show up as measured time.
+  const planned=P.on(date).blocks.filter(b=>studies(b)&&(date>localDate()||b.start>=nowMin())).reduce((n,b)=>n+b.end-b.start,0)
+  const plannedMin=planned+Math.round((done[date]||0)/60)
+  return{date,gapMin,capMin,plannedMin,freeMin:Math.max(0,Math.min(gapMin,capMin-plannedMin))}
+ })
+ return{minutes:days.reduce((n,d)=>n+d.freeMin,0),days}
+}
+
+// ---------- Estimates ----------
+
+const median=list=>{const a=[...list].sort((x,y)=>x-y),i=a.length>>1;return a.length%2?a[i]:(a[i-1]+a[i])/2}
+P.tracked=task=>Math.round((S.sessions.total({taskId:task.id})+(+task.accumulatedSeconds||0))/60)
+P.estimate=task=>{
+ const typed=parseFloat(task.estimatedMinutes)||0
+ const finished=todos.filter(t=>t.completed&&t.id!==task.id).map(t=>({t,actual:P.tracked(t)})).filter(x=>x.actual>=5)
+ const pick=(same,scope)=>{
+  const list=finished.filter(x=>same(x.t)).sort((a,b)=>String(b.t.completedAt||'').localeCompare(String(a.t.completedAt||''))).slice(0,10)
+  if(list.length<3)return null
+  if(!typed)return{minutes:Math.max(5,Math.round(median(list.map(x=>x.actual))/5)*5),n:list.length,scope}
+  const ratios=list.filter(x=>+x.t.estimatedMinutes>0).map(x=>x.actual/+x.t.estimatedMinutes)
+  return ratios.length<3?null:{ratio:Math.round(median(ratios)*10)/10,n:ratios.length,scope}
+ }
+ const suggestion=pick(t=>t.subject===task.subject&&(t.category||'')===(task.category||''),[task.subject,task.category].filter(Boolean).join(' '))||
+  (task.category?pick(t=>t.category===task.category,task.category):null)
+ return{minutes:typed||P.settings().taskMin,source:typed?'typed':'default',...(suggestion&&{suggestion})}
+}
+P.left=task=>Math.max(10,P.estimate(task).minutes-P.tracked(task))
+P.topicMinutes=t=>t.estimatedMinutes||({low:60,high:20}[t.confidence]||45)
+
+// ---------- Placement ----------
+
+// The hour with the most measured study for a subject, once it has three sessions.
+const bestHour=subjectId=>{
+ const list=S.sessions.list({subjectId});if(list.length<3)return null
+ const by={};for(const s of list){const h=new Date(s.start).getHours();by[h]=(by[h]||0)+s.durationSec}
+ return+Object.entries(by).sort((a,b)=>b[1]-a[1]||+a[0]-+b[0])[0][0]
+}
+const compare=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]??0,y=b[i]??0;if(x!==y)return x<y?-1:1}return 0}
+const cut=before=>{const[date,time]=String(before||'').split('T');return before?{date,min:time?mins(time.slice(0,5)):1440}:null}
+P.placed=key=>{const[kind,...id]=key.split(':'),ref=id.join(':');return S.links.for(kind,ref).some(l=>l.other.kind==='block'&&(()=>{const[d,b]=String(l.other.id).split('~');return d>=localDate()&&P.block(d,b)?.state!=='skipped'&&P.block(d,b)})())}
+P.propose=({items,from=localDate(),to,replace=[]})=>{
+ const placed=[],unplaced=[],today=localDate()
+ const start=from<today?today:from,o=P.settings()
+ const days=range(start,to).map(date=>({date,gaps:P.gaps(date,{min:5}),free:P.capacity(date,date).days[0].freeMin}))
+ for(const hold of replace){const d=days.find(x=>x.date===hold.date);if(d)take(d,hold)}
+ function take(d,slot){
+  d.gaps=d.gaps.flatMap(g=>slot.end<=g.start||slot.start>=g.end?[g]:[{...g,end:slot.start},{...g,start:slot.end}].filter(x=>x.end>x.start).map(x=>({...x,minutes:x.end-x.start})))
+  d.free=Math.max(0,d.free-(slot.end-slot.start))
+ }
+ const list=[...items].sort((a,b)=>(a.last?1:0)-(b.last?1:0)&&a.ref?.examId===b.ref?.examId?(a.last?1:-1):a.tier-b.tier||compare(a.order||[],b.order||[])||String(a.before||'9').localeCompare(String(b.before||'9'))||(a.key<b.key?-1:1))
+ for(const item of list){
+  if(S.links.dismissed(item.key)||P.placed(item.key))continue
+  const stop=cut(item.before),begin=cut(item.after),fits=[]
+  let longest=0,anyGap=false
+  for(const d of days){
+   if(stop&&d.date>stop.date||begin&&d.date<begin.date)continue
+   for(const g of d.gaps){
+    const a=Math.max(g.start,item.window?.start??0,begin&&d.date===begin.date?begin.min===1440?0:begin.min:0)
+    const b=Math.min(g.end,item.window?.end??1440,stop&&d.date===stop.date?stop.min:1440)
+    if(b-a<Math.min(o.minGapMin,item.minutes))continue
+    longest=Math.max(longest,b-a)
+    if(b-a<item.minutes)continue
+    anyGap=true
+    if(d.free>=item.minutes)fits.push({d,start:a,end:b})
+   }
+  }
+  if(!fits.length){
+   const why=stop&&(stop.date<today||stop.date===today&&stop.min<=nowMin())?'Due date has passed':anyGap?'Daily limit reached':longest?'Longer than any gap':'No gap before '+S.ui.date(stop&&stop.date<=to?stop.date:to,{weekday:'short',day:'numeric',month:'short'})
+   unplaced.push({item,why,...(why==='Longer than any gap'&&longest>=25&&{split:Math.ceil(item.minutes/Math.min(longest,Math.max(25,item.minutes/2)))})})
+   continue
+  }
+  let fit=fits[0],at
+  if(item.last){fit=fits.at(-1);at=fit.end-item.minutes}
+  else if(!item.before&&['subject','topic'].includes(item.kind)){
+   const hour=bestHour(item.subjectId),same=fits.filter(f=>f.d===fit.d)
+   if(hour!=null)fit=same.find(f=>f.start<(hour+1)*60&&f.end>hour*60)||fit
+  }
+  at??=fit.start
+  const slot={date:fit.d.date,start:at,end:at+item.minutes}
+  take(fit.d,slot)
+  placed.push({id:item.key+'@'+slot.date,item,...slot,reason:item.reason||''})
+ }
+ placed.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start-b.start)
+ return{placed,unplaced}
+}
+P.split=(item,parts)=>Array.from({length:parts},(_,i)=>({...item,key:item.key+'#'+(i+1),minutes:Math.max(25,Math.ceil(item.minutes/parts/5)*5),part:i+1}))
+const free=(date,start,end)=>P.gaps(date,{min:5}).some(g=>g.start<=start&&g.end>=end)
+P.replacement=(date,blockId)=>{
+ const b=P.block(date,blockId);if(!b||!studies({...b,state:'on',cancelled:false}))return null
+ const item={key:'replace:'+date+':'+blockId,kind:'subject',subjectId:b.subjectId,minutes:b.end-b.start,tier:5,order:[],reason:'Replaces '+(b.title||b.activity)+' on '+S.ui.date(date)}
+ return P.propose({items:[item],from:date,to:S.parseDay(date)&&add(S.week(day(date)).to,0)}).placed[0]||null
+}
+
+// ---------- Writes ----------
+
+const editDates=fn=>{const all=structuredClone(S.read(DATES,{days:{}}));all.days??={};fn(all.days);for(const[k,v]of Object.entries(all.days)){for(const f of Object.keys(v))if(!Object.keys(v[f]||{}).length)delete v[f];if(!Object.keys(v).length)delete all.days[k]}S.write(DATES,all)}
+const redraw=()=>{for(const fn of ['renderSchedule','updateScheduleStats'])try{window[fn]?.()}catch{}}
+const typeOf=kind=>kind==='revision'?'study':['class','study','break','buffer'].includes(kind)?kind:'other'
+const clean=block=>{
+ const{origin,start,end,state,cancelled,suspended,suspendedBy,clashes,patternTime,skipReason,buffer,date,outcome,...b}=block
+ const kind=b.kind||kindOf(b.type)
+ return{...b,id:b.id||S.uid('bk-'),kind,type:b.type&&kindOf(b.type)===kind?b.type:typeOf(kind),activity:b.activity||(b.subjectId?codeFor(b.subjectId):b.title||''),source:b.source||'student'}
+}
+P.problem=block=>{const t=times(block.time);return t.start==null?'Enter a start time':String(block.time).includes('-')&&t.end==null?'Enter an end time':''}
+const allSlotNos=()=>names.flatMap((_,w)=>weekly(w).map(x=>x.slot.slotNo||slotNo(w,x.index)))
+P.saveBlock=(target,block,options)=>{
+ const problem=P.problem(block);if(problem)return{ok:false,problem}
+ const next=clean(block)
+ return{...S.undo.run((next.title||next.activity||'Block')+' saved',()=>{
+  if(target.date){editDates(days=>{const d=days[target.date]??={},list=d.blocks||[];d.blocks=list.some(b=>b.id===next.id)?list.map(b=>b.id===next.id?next:b):[...list,next]});redraw();return next}
+  // Class numbers are fixed before the order changes, so attendance marks keep their class.
+  for(let w=0;w<7;w++)for(const x of weekly(w))if(x.slot.type==='class')x.slot.slotNo??=slotNo(w,x.index)
+  if(next.kind==='class')next.slotNo??=Math.max(9999,...allSlotNos())+1
+  editWeek(target.weekday,list=>[...list.filter(b=>b.id!==next.id),next])
+  return next
+ },options),block:next}
+}
+function editWeek(weekday,fn){
+ const name=names[weekday];scheduleData[name]??={slots:[]}
+ const old=scheduleData[name].slots,next=fn(old).sort((a,b)=>(times(a.time).start??0)-(times(b.time).start??0))
+ // Undated legacy changes are stored by position and follow their block.
+ for(const map of [skippedSlots,adjustments,bufferChoices]){
+  const kept=next.map(b=>{const i=old.findIndex(x=>x.id===b.id);return i<0?undefined:map[name+'-'+i]})
+  for(const k of Object.keys(map))if(k.startsWith(name+'-'))delete map[k]
+  kept.forEach((v,i)=>{if(v!==undefined)map[name+'-'+i]=v})
+ }
+ scheduleData[name].slots=next
+ saveScheduleState();redraw()
+}
+P.editWeek=editWeek
+P.removeBlock=(ref,options)=>S.undo.run('Block removed',()=>{
+ if(ref.date)editDates(days=>{const d=days[ref.date];if(d?.blocks)d.blocks=d.blocks.filter(b=>b.id!==ref.id)})
+ else editWeek(ref.weekday,list=>list.filter(b=>b.id!==ref.id))
+ redraw()
+},options)
+// Pass null for a field to clear that change.
+P.change=(date,blockId,{skip,shift,buffer,outcome},options)=>{
+ const b=P.block(date,blockId),label=(b?.title||b?.activity||'Block')+' '+(skip?skip==='cancelled'?'cancelled':'skipped':shift?'moved':skip===null?'restored':'updated')
+ return S.undo.run(label+' on '+S.ui.date(date),()=>{
+  editDates(days=>{
+   const d=days[date]??={},set=(name,value)=>{d[name]={...d[name]};if(value===null)delete d[name][blockId];else d[name][blockId]=value}
+   if(skip!==undefined)set('skips',skip&&{reason:skip==='cancelled'?'cancelled':'skip',at:Date.now()})
+   if(shift!==undefined)set('shifts',shift&&{time:shift,at:Date.now()})
+   if(buffer!==undefined)set('buffers',buffer)
+   if(outcome!==undefined){
+    const was=d.outcomes?.[blockId]
+    set('outcomes',outcome===null?null:{followed:outcome,at:Date.now(),corrections:[...(was?.corrections||[]),...(was&&was.followed!==outcome?[{at:Date.now(),was:was.followed}]:[])]})
+   }
+  })
+  redraw()
+ },options)
+}
+P.outcome=(date,blockId)=>{
+ const b=P.block(date,blockId);if(!b||b.end==null)return{followed:null,source:null}
+ const base=day(date).getTime(),from=base+b.start*6e4,to=base+b.end*6e4
+ const hit=S.sessions.list({from:add(date,-1),to:add(date,1)}).some(s=>s.blockId===blockId&&(localDate(new Date(s.start))===date||S.sessions.day(s)===date)||
+  s.subjectId===b.subjectId&&Math.min(to,S.sessions.end(s))-Math.max(from,s.start)>=(to-from)/2)
+ if(hit)return{followed:true,source:'session'}
+ const tap=changes()[date]?.outcomes?.[blockId]
+ return tap?{followed:tap.followed,source:'tap'}:{followed:null,source:null}
+}
+P.accept=(proposals,/** @type {any} */{label,extra}={})=>{
+ const taken=proposals.filter(p=>!free(p.date,p.start,p.end)),good=proposals.filter(p=>!taken.includes(p)),made=[]
+ if(!good.length)return{ok:false,problem:'This time is taken now',taken,blocks:[]}
+ const result=S.undo.run(label||S.ui.plural(good.length,'block')+' planned',()=>{
+  extra?.(good)
+  editDates(days=>{for(const p of good){
+   const kind=p.item.kind==='subject'||p.item.kind==='task'||p.item.kind==='topic'?'study':'revision'
+   const block=clean({id:S.uid('bk-'),kind,time:clock(p.start)+'-'+clock(p.end),subjectId:p.item.subjectId,activity:codeFor(p.item.subjectId),title:p.item.title,source:'auto',reason:p.reason,locked:false,adjustable:true,skippable:true})
+   ;(days[p.date]??={}).blocks=[...(days[p.date].blocks||[]),block]
+   made.push({proposal:p,date:p.date,id:block.id})
+  }})
+  for(const m of made){
+   const{item}=m.proposal
+   const[kind,...id]=item.key.split('#')[0].split(':')
+   if(['task','topic','exam'].includes(kind))S.links.add(kind+'-block',{kind,id:id.join(':'),...(item.kind!==kind&&{part:item.kind})},{kind:'block',id:m.date+'~'+m.id})
+  }
+  redraw()
+ })
+ return{...result,taken,blocks:made}
+}
+
+// ---------- Targets and pace ----------
+
+const weekStart=date=>S.week(day(date)).from
+/** @type {any} */
+const T=S.targets={
+ isRest:date=>S.isRest(day(date).getDay()),
+ day:date=>T.isRest(date)?0:getTodayGoal(undefined,day(date).getDay()),
+ week(date,subjectId){
+  const week=S.read(WEEK,{})[weekStart(date)]||{}
+  if(subjectId){
+   const base=+S.subjects.get(subjectId)?.weeklyHours||0
+   return week[subjectId]==null?{hours:base,base,source:'sum'}:{hours:week[subjectId],base,source:'this-week'}
+  }
+  const base=S.subjects.list().reduce((n,x)=>n+(+x.weeklyHours||0),0)
+  if(settings.weeklyTargetMode==='override')return{hours:+settings.weeklyGoal||0,base,source:'override'}
+  const hours=S.subjects.list().reduce((n,x)=>n+(week[x.id]??(+x.weeklyHours||0)),0)
+  return{hours,base,source:Object.keys(week).length?'this-week':'sum'}
+ },
+ pace(date=localDate(),subjectId){
+  const w=S.week(day(date)),target=T.week(date,subjectId).hours*3600
+  const doneSec=S.sessions.total({from:w.from,to:date<w.to?date:w.to,...(subjectId&&{subjectId})})
+  const goals=range(w.from,w.to).map(k=>[k,T.day(k)]),all=goals.reduce((n,[,h])=>n+h,0)
+  const share=test=>all?goals.filter(([k])=>test(k)).reduce((n,[,h])=>n+h,0)/all:0
+  const expectedSec=Math.round(target*share(k=>k<date)),dueTonightSec=Math.round(target*share(k=>k===date))
+  const gapSec=expectedSec-doneSec
+  return{doneSec,expectedSec,targetSec:target,gapSec,dueTonightSec,status:!target?'none':doneSec>=target?'done':gapSec>=1800?'behind':gapSec<=-1800?'ahead':'on'}
+ },
+ setWeek:(start,subjectId,hours)=>S.undo.run(codeFor(subjectId)+' target changed for this week',()=>{const all=structuredClone(S.read(WEEK,{}));(all[start]??={})[subjectId]=Math.max(0,+hours);S.write(WEEK,all)}),
+ clearWeek:(start,subjectId)=>S.undo.run(codeFor(subjectId)+' target restored',()=>{const all=structuredClone(S.read(WEEK,{}));if(all[start]){delete all[start][subjectId];if(!Object.keys(all[start]).length)delete all[start]}S.write(WEEK,all)}),
+ suggest(start){
+  const rules={examAhead:true,steadyGap:true,...settings.smartRules},out=[],half=n=>Math.round(n*2)/2,today=localDate()
+  for(const x of S.subjects.list()){
+   const key='target:'+x.id+':'+start,base=+x.weeklyHours||0
+   if(!base||S.links.dismissed(key)||S.read(WEEK,{})[start]?.[x.id]!=null)continue
+   const exam=upcoming().find(e=>examSubject(e)===x.id&&between(today,e.date)<=14)
+   if(rules.examAhead&&exam&&start<=exam.date){out.push({key,subjectId:x.id,from:base,to:Math.max(base+.5,half(base*1.2)),rule:'exam',data:{examId:exam.id,date:exam.date},gap:base*.2});continue}
+   if(!rules.steadyGap)continue
+   const weeks=[1,2,3].map(n=>{const from=add(start,-7*n);return S.sessions.total({subjectId:x.id,from,to:add(from,6)})/3600})
+   const first=S.sessions.list().at(-1);if(!first||S.sessions.day(first)>add(start,-21))continue
+   const low=weeks.every(h=>h<base*.75),high=weeks.every(h=>h>base*1.25)
+   if(!low&&!high)continue
+   const mid=median(weeks),to=half(base+Math.sign(mid-base)*Math.max(.5,Math.min(base*.1,Math.abs(mid-base))))
+   if(to>0&&to!==base)out.push({key,subjectId:x.id,from:base,to,rule:'steady',data:{weeks},gap:Math.abs(mid-base)})
+  }
+  return out.sort((a,b)=>b.gap-a.gap).slice(0,3)
+ }
+}
+
+// ---------- Exams ----------
+
+const examSubject=x=>x.subjectId||S.subjects.resolve(x.subject).id
+const examTime=x=>x.date+'T'+(x.time||'23:59')
+const upcoming=()=>exams.filter(x=>x.date&&!x.rating&&examTime(x)>=localDate()+'T'+clock(nowMin())).sort((a,b)=>examTime(a)<examTime(b)?-1:1)
+P.exams=upcoming
+P.readiness=exam=>{
+ const topics=exam.topics||[],open=topics.filter(t=>!t.done)
+ if(!topics.length)return{label:'No topics',tone:'',text:'Add topics to check readiness',work:0,free:0,rank:2}
+ const planned=todos.filter(t=>t.examPlanId===exam.id&&!t.completed).length
+ const past=exam.pastPaperDone?0:90,final=exam.revisionDone?0:45
+ const work=open.reduce((n,t)=>n+P.topicMinutes(t),0)+past+final
+ if(!P.hasTimetable())return{label:'Timetable not set',tone:'',text:'Add your timetable to check free time',work,free:0,rank:2,planned}
+ const last=add(exam.date,-1),free=last>=localDate()?P.capacity(localDate(),last).minutes+scheduled(exam,last):0,h=S.ui.hours
+ return free>=work*1.5?{label:'On track',tone:'good',text:h(work*60)+' left · '+h(free*60)+' free',work,free,rank:3,planned}:
+  work<=free?{label:'Tight',tone:'warn',text:h(work*60)+' left · '+h(free*60)+' free',work,free,rank:1,planned}:
+  {label:'Short',tone:'warn',text:'Short by '+h((work-free)*60),work,free,rank:0,planned}
+}
+// Blocks already placed for this exam are time set aside for its work.
+const scheduled=(exam,last)=>{
+ const refs=new Set([...(exam.topics||[]).map(t=>'topic:'+t.id),...todos.filter(t=>t.examPlanId===exam.id).map(t=>'task:'+t.id)])
+ return range(localDate(),last).flatMap(d=>P.on(d).blocks).filter(b=>studies(b)&&(b.date>localDate()||b.start>=nowMin())&&S.links.for('block',b.date+'~'+b.id).some(l=>refs.has(l.other.kind+':'+l.other.id))).reduce((n,b)=>n+b.end-b.start,0)
+}
+
+// ---------- Task order ----------
+
+S.taskWeights={due:50,later:45,priority:20,exam:15,behind:10,age:5}
+const openTasks=()=>todos.filter(t=>!t.completed&&!t.archived)
+const blocked=t=>{const on=t.dependsOn??t.dependencies;return[].concat(on||[]).some(id=>todos.some(x=>String(x.id)===String(id)&&!x.completed))}
+const dueAt=t=>t.dueDate?t.dueDate+'T'+(t.dueTime||'23:59'):''
+S.taskOrder=(/** @type {any} */{filter}={})=>{
+ const weights={...S.taskWeights,...S.read('study_task_prefs_v1',{}).weights},hidden=new Set(today().notNow.map(x=>x.id))
+ const now=localDate(),near=upcoming(),freeTo=new Map(),paces=new Map()
+ const free=date=>{if(!freeTo.has(date))freeTo.set(date,P.capacity(now,date).minutes);return freeTo.get(date)}
+ const pace=id=>{if(!paces.has(id))paces.set(id,T.pace(now,id));return paces.get(id)}
+ /** @type {any[]} */
+ const rows=openTasks().filter(t=>!filter||filter(t)).map(task=>{
+  const factors=[],put=(name,points,max,text)=>{if(points>0)factors.push({name,points:Math.round(points*10)/10,max,text})}
+  const subjectId=task.subjectId||S.subjects.byCode(task.subject)?.id,left=P.left(task)
+  const days=task.dueDate?between(now,task.dueDate):null
+  if(days!=null&&days<=0)put('Due',weights.due,weights.due,days<0?'Overdue by '+S.ui.plural(-days,'day'):'Due today')
+  else if(days!=null&&days<=60){const room=free(task.dueDate);put('Due later',(room?Math.min(1,left/room):1)*weights.later,weights.later,left+' min left, '+S.ui.hours(room*60)+' free before '+S.ui.due(task.dueDate))}
+  const p=String(task.priority||'').toLowerCase()
+  put('Priority',{urgent:1,high:1,medium:.5}[p]*weights.priority||0,weights.priority,p&&p[0].toUpperCase()+p.slice(1)+' priority')
+  const exam=near.find(x=>task.examPlanId===x.id)||near.find(x=>examSubject(x)&&examSubject(x)===subjectId),until=exam?between(now,exam.date):null
+  if(until!=null&&until<=14)put('Exam',(15-until)/15*weights.exam,weights.exam,(exam.subject||'Exam')+' exam '+S.ui.due(exam.date))
+  if(subjectId&&subjectId!=='s-other'){const g=pace(subjectId);if(g.targetSec&&g.gapSec>0)put('Behind target',Math.min(1,g.gapSec/g.targetSec)*weights.behind,weights.behind,S.ui.hours(g.gapSec)+' behind this week')}
+  const made=new Date(task.createdAt||(+task.id>1e12&&+task.id<8e12?+task.id:NaN)).getTime(),age=Number.isFinite(made)?Math.floor((Date.now()-made)/DAY):0
+  put('Open a while',Math.min(weights.age,Math.floor(Math.max(0,age-7)/7)),weights.age,'Open for '+S.ui.plural(age,'day'))
+  const pinned=!!task.pinned,tier=pinned||days!=null&&days<=0?2:until!=null&&until<=7?3:5
+  const later=hidden.has('task:'+task.id),group=blocked(task)?'waiting':later?'later':!pinned&&(days==null&&!(until!=null&&until<=14)||days>14)?'later':'next'
+  return{task,group,tier,pinned,...(later&&{notToday:true}),points:Math.round(factors.reduce((n,f)=>n+f.points,0)*10)/10,factors,exam:until!=null&&until<=7?exam:null}
+ })
+ const place=new Map(todos.map((t,i)=>[t.id,i])),rank={next:0,waiting:1,later:2}
+ rows.sort((a,b)=>rank[a.group]-rank[b.group]||+b.pinned-+a.pinned||a.tier-b.tier||(a.tier===3&&examTime(a.exam)!==examTime(b.exam)?examTime(a.exam)<examTime(b.exam)?-1:1:0)||b.points-a.points||(dueAt(a.task)||'9').localeCompare(dueAt(b.task)||'9')||
+  ({urgent:0,high:1,medium:2}[a.task.priority]??3)-({urgent:0,high:1,medium:2}[b.task.priority]??3)||place.get(a.task.id)-place.get(b.task.id))
+ // A hand-placed task keeps its position and joins the tier around it.
+ for(const row of rows.filter(r=>r.task.rankPin!=null&&r.group==='next').sort((a,b)=>a.task.rankPin-b.task.rankPin)){
+  rows.splice(rows.indexOf(row),1)
+  const at=Math.min(Math.max(0,row.task.rankPin),rows.filter(r=>r.group==='next').length)
+  rows.splice(at,0,row);row.placed=true
+  row.tier=at?rows[at-1].tier:2
+ }
+ return rows
+}
+
+// ---------- What to do next ----------
+
+const today=()=>{const t=S.read(TODAY,null);return t?.date===localDate()?{pick:null,notNow:[],pins:[],...t}:{date:localDate(),pick:null,notNow:[],pins:[]}}
+const setToday=(label,fn,options)=>S.undo.run(label,()=>{const t=structuredClone(today());fn(t);S.write(TODAY,t)},options)
+const refOf=key=>{const[kind,...id]=key.split(':');return{id:key,kind,ref:id.join(':')}}
+S.today={
+ get:today,
+ pick:key=>setToday('Picked for today',t=>{const r=key&&refOf(key);t.pick=r?{kind:r.kind,id:r.ref}:null},{toast:false}),
+ notNow:key=>setToday('Hidden for today',t=>{t.notNow=[...t.notNow.filter(x=>x.id!==key),refOf(key)];if(t.pick&&t.pick.kind+':'+t.pick.id===key)t.pick=null}),
+ pin:(key,index=0)=>setToday('Order changed for today',t=>{t.pins=t.pins.filter(x=>x.id!==key);t.pins.splice(index,0,refOf(key))}),
+ unpin:key=>setToday('Order restored',t=>{t.pins=t.pins.filter(x=>x.id!==key)})
+}
+const focusMin=()=>Math.round((LOBDELL_STEPS?.[1]?.duration||1800)/60)
+const unmarked=(b,date)=>!(attendanceState.dayLog?.[date]?.classes||[]).some(r=>r.blockId===b.id||r.slot===b.slotNo)
+P.unmarkedClasses=(date=localDate())=>{
+ const now=nowMin(),done=attendanceState.dayLog?.[date]
+ return P.classesOn(date).filter(b=>b.state!=='skipped'&&!b.cancelled&&(date<localDate()||b.start==null||b.start<=now)&&(!done||unmarked(b,date))&&attendanceState.subjects?.some(s=>s.id===b.courseId||S.subjects.resolve(String(s.name).split(':')[0]).id===b.subjectId))
+}
+S.recommend=(/** @type {any} */{limit=5,for:where='today',origin,now=new Date()}={})=>{
+ const date=localDate(now),state=today(),on={now:true,due:true,exam:true,cards:true,pace:true,...settings.todayTiers}
+ const hidden=new Set(state.notNow.map(x=>x.id)),failed=[],more={},next=P.next(now),room=next?next.start-nowMin(now):Infinity
+ const near=upcoming(),order=S.taskOrder()
+ /** @type {any[]} */
+ const rows=[]
+ const safe=(name,fn)=>{try{fn()}catch(error){console.warn('[Study] '+name+' left out',error);failed.push(name)}}
+ const length=n=>room>=10&&n>room?{minutes:Math.floor(room/5)*5||room,fitted:next}:{minutes:n}
+ const context=subjectId=>{
+  if(!subjectId||subjectId==='s-other')return[]
+  const out=[],exam=near.find(x=>examSubject(x)===subjectId),g=T.pace(date,subjectId),dl=(window.v7?.deadlines||[]).filter(d=>d.date>=date&&S.subjects.resolve(d.subject).id===subjectId).sort((a,b)=>a.date<b.date?-1:1)[0]
+  if(exam&&between(date,exam.date)<=21)out.push({text:(exam.name||'Exam')+' '+S.ui.due(exam.date),open:'exam:'+exam.id})
+  if(dl&&between(date,dl.date)<=21)out.push({text:dl.label+' '+S.ui.due(dl.date),open:'deadline:'+dl.id})
+  if(g.status==='behind')out.push({text:S.ui.hours(g.gapSec)+' behind this week',open:'subject:'+subjectId})
+  return out
+ }
+ const taskRow=(r,tier)=>{
+  const t=r.task,subjectId=t.subjectId||S.subjects.byCode(t.subject)?.id,due=r.factors.find(f=>f.name==='Due'||f.name==='Due later')
+  return{key:'task:'+t.id,kind:'task',id:t.id,tier,subjectId,title:t.task,...length(P.left(t)),verb:where==='focus'?'Start':'Done',
+   reasons:[...(due?[{text:due.text,open:'task:'+t.id}]:r.pinned?[{text:'Pinned',open:'task:'+t.id}]:[]),...context(subjectId),...r.factors.filter(f=>f.name==='Open a while').map(f=>({text:f.text,open:'task:'+t.id}))],
+   start:{subjectId,taskId:t.id,examId:t.examPlanId,minutes:length(P.left(t)).minutes}}
+ }
+ const topicRow=(exam,topic,tier)=>({key:topic?'topic:'+topic.id:'exam:'+exam.id,kind:topic?'topic':'exam',id:topic?topic.id:exam.id,tier,subjectId:examSubject(exam),title:topic?topic.name:'Revise for '+(exam.name||exam.subject),
+  ...length(topic?P.topicMinutes(topic):45),verb:'Start',reasons:[{text:(exam.name||exam.subject)+' '+S.ui.due(exam.date),open:'exam:'+exam.id},{text:P.readiness(exam).text,open:'exam:'+exam.id},...context(examSubject(exam)).slice(1)],
+  start:{subjectId:examSubject(exam),examId:exam.id,...(topic&&{topicId:topic.id}),minutes:length(topic?P.topicMinutes(topic):45).minutes}})
+ const subjectRow=(x,tier)=>({key:'subject:'+x.id,kind:'subject',id:x.id,tier,subjectId:x.id,title:x.code,...length(focusMin()),verb:'Start',reasons:context(x.id),start:{subjectId:x.id,minutes:length(focusMin()).minutes}})
+ const blockRow=b=>({key:'block:'+date+'~'+b.id,kind:'block',id:date+'~'+b.id,tier:1,subjectId:b.subjectId,title:b.title||b.activity,minutes:Math.max(5,b.end-nowMin(now)),verb:'Start',
+  reasons:[{text:'Planned until '+clock(b.end),open:'block:'+date+'~'+b.id},...context(b.subjectId)],start:{subjectId:b.subjectId,blockId:b.id,minutes:Math.max(5,b.end-nowMin(now))}})
+ const tier=(n,name,list)=>{const open=list.filter(r=>!hidden.has(r.key)&&!rows.some(x=>x.key===r.key));rows.push(...open.slice(0,2));if(open.length>2)more[n]=open.length-2}
+ const find=key=>{
+  const{kind,ref}=refOf(key);if(hidden.has(key))return null
+  if(kind==='task'){const r=order.find(x=>String(x.task.id)===ref);return r?taskRow(r,2):null}
+  if(kind==='subject'){const x=S.subjects.get(ref);return x&&!x.archived?subjectRow(x,5):null}
+  if(kind==='topic'){const e=near.find(x=>x.topics?.some(t=>String(t.id)===ref));const t=e?.topics.find(t=>String(t.id)===ref&&!t.done);return t?topicRow(e,t,3):null}
+  if(kind==='exam'){const e=near.find(x=>String(x.id)===ref);return e?topicRow(e,null,3):null}
+  if(kind==='block'){const[d,id]=ref.split('~'),b=d===date&&P.block(d,id);return b&&occupies(b)&&b.end>nowMin(now)?blockRow(b):null}
+  return null
+ }
+ const first=[origin&&find(origin),state.pick&&find(state.pick.kind+':'+state.pick.id),...state.pins.map(p=>find(p.id))].filter(Boolean)
+ for(const r of first)if(!rows.some(x=>x.key===r.key))rows.push({...r,pinned:true})
+ if(on.now)safe('Schedule',()=>{
+  const b=P.current(now),list=b&&studies(b)?[blockRow(b)]:[]
+  if(where!=='focus')for(const c of P.unmarkedClasses(date))list.push(/** @type {any} */({key:'class:'+date+'~'+c.id,kind:'class',id:date+'~'+c.id,tier:1,subjectId:c.subjectId,title:c.title||c.activity,verb:'Check in',reasons:[{text:'Class'+(c.start==null?'':' at '+clock(c.start)),open:'feature:attendance'}]}))
+  tier(1,'Now',list)
+ })
+ if(on.due)safe('Tasks',()=>tier(2,'Due',order.filter(r=>r.group==='next'&&r.tier===2).map(r=>taskRow(r,2))))
+ if(on.exam)safe('Exams',()=>tier(3,'Exam',near.filter(x=>between(date,x.date)<=7).sort((a,b)=>examTime(a)<examTime(b)?-1:examTime(a)>examTime(b)?1:P.readiness(a).rank-P.readiness(b).rank).map(exam=>{
+  const plan=order.find(r=>r.group==='next'&&r.tier===3&&r.exam?.id===exam.id),conf={low:0,medium:1,high:2}
+  const topic=(exam.topics||[]).filter(t=>!t.done).sort((a,b)=>(conf[a.confidence]??1)-(conf[b.confidence]??1))[0]
+  return plan?taskRow(plan,3):topicRow(exam,topic,3)
+ })))
+ if(on.cards&&where!=='focus')safe('Flashcards',()=>{
+  const due=Object.values(window.v7?.srs||{}).flatMap(d=>Object.values(d)).filter((/** @type {any} */c)=>!c.suspended&&c.due<=now.getTime()).length
+  if(due)tier(4,'Cards',[{key:'cards:due',kind:'cards',id:'due',tier:4,title:S.ui.plural(due,'card')+' due',minutes:Math.max(1,Math.round(due*.25)),verb:'Review',reasons:[{text:'Due today',open:'feature:srs'}]}])
+ })
+ if(on.pace)safe('Targets',()=>tier(5,'Pace',S.subjects.list().filter(x=>T.pace(date,x.id).status==='behind'&&!rows.some(r=>r.subjectId===x.id)).sort((a,b)=>(window.v7Score?.(b.code)||0)-(window.v7Score?.(a.code)||0)).map(x=>subjectRow(x,5))))
+ const out=rows.slice(0,limit)
+ return Object.assign(out,{more,failed})
+}
+
+// ---------- Records and refresh ----------
+
+S.records.block={label:'Block',feature:'schedule',list:()=>range(add(localDate(),-14),add(localDate(),28)).flatMap(d=>P.on(d).blocks.filter(b=>['weekly','dated'].includes(b.origin)).map(b=>({...b,blockId:b.id,id:d+'~'+b.id}))),
+ title:x=>x.title||x.activity||'Block',subject:x=>x.activity,date:x=>x.date,detail:x=>S.ui.date(x.date)+' '+(x.time||''),search:false}
+S.onRefresh([DATES,TERM,WEEK,TODAY,'study_links_v1'],()=>{redraw();try{v8Render()}catch{}})
 })()
 
 ;(()=>{
@@ -19989,3 +20586,261 @@ function capturedReading(kind){
   new MutationObserver(refreshActivity).observe(entries,{childList:true});
   update();
 })();
+
+// One parser for every typed line. It reads text into chips and never saves by itself.
+;(()=>{
+const S=Study,P=S.planner,ui=S.ui
+const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
+const dayRe='(?:sun|mon|tue|wed|thu|fri|sat)(?:day|s|sday|nesday|rsday|urday)?'
+const dayOf=w=>DAYS.findIndex(d=>d.startsWith(w.toLowerCase().slice(0,3)))
+const dateLabel=k=>ui.date(k,{weekday:'short',day:'numeric',month:'short',...(k.slice(0,4)!==localDate().slice(0,4)&&{year:'numeric'})})
+const length=m=>m%60||m<60?(m>=60?Math.floor(m/60)+' h ':'')+m%60+' min':m/60+' h'
+
+function makeDate(d,m,y){
+ const now=new Date();let year=y?+y+(y<100?2000:0):now.getFullYear(),date=new Date(year,m-1,d)
+ if(date.getMonth()!==m-1||date.getDate()!==+d)return{bad:'That date does not exist'}
+ if(!y&&localDate(date)<localDate()){date=new Date(++year,m-1,d)}
+ const key=localDate(date)
+ return y&&key<localDate()?{key,past:true}:{key}
+}
+const toMin=(h,m,half)=>{h=+h;m=+(m||0);if(half){if(h<1||h>12)return null;h=h%12+(half[0].toLowerCase()==='p'?12:0)}return h<24&&m<60?h*60+m:null}
+
+function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
+ const source=String(text??''),kept=[],chips=[]
+ // Quoted words stay in the title and keep their place.
+ let rest=source.replace(/"([^"]*)"/g,(all,q)=>{kept.push(q);return '\u0001'+(kept.length-1)+'\u0001'+' '.repeat(Math.max(0,all.length-3))})
+ rest=rest.padEnd(source.length)
+ const chip=(type,value,label,m,state='sure',extra={})=>{
+  const at=m.index+(m[0].length-m[0].trimStart().length),end=m.index+m[0].trimEnd().length
+  chips.push({type,value,text:label,from:at,to:end,state,...extra})
+  rest=rest.slice(0,m.index)+' '.repeat(m[0].length)+rest.slice(m.index+m[0].length)
+ }
+ const take=(re,fn)=>{const m=re.exec(rest);if(m)return fn(m)}
+ const today=localDate(),block=context==='block'
+
+ take(/(?:^|\s)!(low|medium|high|urgent)\b/i,m=>chip('priority',m[1].toLowerCase(),m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),m))
+ if(block)take(/(?:^|\s)(\d{1,2}-\d{3}[a-z]?)(?=\s|$)/i,m=>chip('room',m[1],'Room '+m[1],m))
+
+ // Repeats come before single days.
+ take(new RegExp('(?:^|\\s)every\\s+(day|weekday|'+dayRe+'(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+)'+dayRe+')*)(?=\\s|$)','i'),m=>{
+  const w=m[1].toLowerCase(),days=w==='day'?[0,1,2,3,4,5,6]:w==='weekday'?[1,2,3,4,5]:[...new Set((w.match(new RegExp(dayRe,'g'))||[]).map(dayOf))].sort()
+  chip('repeat',{days},'Every '+(w==='day'?'day':w==='weekday'?'weekday':days.map(d=>DAYS[d].slice(0,3).replace(/^./,c=>c.toUpperCase())).join(', ')),m)
+ })
+ if(block)take(new RegExp('(?:^|\\s)('+dayRe+'(?:(?:\\s*,\\s*|\\s+)'+dayRe+')+)(?=\\s|$)','i'),m=>{
+  const days=[...new Set(m[1].toLowerCase().match(new RegExp(dayRe,'g')).map(dayOf))].sort()
+  chip('repeat',{days},days.map(d=>DAYS[d].slice(0,3).replace(/^./,c=>c.toUpperCase())).join(', '),m)
+ })
+
+ const setDate=(m,r)=>{
+  const state=r.bad||r.past&&context!=='log'?'unclear':'sure'
+  chip('date',r.key||null,r.key?dateLabel(r.key):m[0].trim(),m,state,r.bad?{why:r.bad}:r.past&&context!=='log'?{why:'This date has passed'}:{})
+ }
+ const due='(?:^|\\s)(?:(?:due|on|by)\\s+)?'
+ const has=type=>chips.some(c=>c.type===type)
+ take(new RegExp(due+'(today|tonight|tomorrow|tmrw|yesterday)(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,{tomorrow:1,tmrw:1,yesterday:-1}[m[1].toLowerCase()]||0),past:m[1].toLowerCase()==='yesterday'}))
+ if(!has('date'))take(new RegExp(due+'in\\s+(\\d{1,3})\\s+(day|week)s?(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,m[1]*(m[2].toLowerCase()==='week'?7:1))}))
+ if(!has('date'))take(new RegExp(due+'(\\d{4})-(\\d{1,2})-(\\d{1,2})(?=\\s|$)','i'),m=>setDate(m,makeDate(m[3],m[2],m[1])))
+ if(!has('date'))take(new RegExp(due+'(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{4}|\\d{2}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],m[2],m[3])))
+ if(!has('date'))take(new RegExp(due+'(\\d{1,2})(?:st|nd|rd|th)?\\s+('+MONTHS.join('|')+')[a-z]*(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],MONTHS.indexOf(m[2].toLowerCase())+1,m[3])))
+ if(!has('date'))take(new RegExp(due+'('+MONTHS.join('|')+')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[2],MONTHS.indexOf(m[1].toLowerCase())+1,m[3])))
+ if(!has('date'))take(new RegExp(due+'(next\\s+)?('+dayRe+')(?=\\s|$)','i'),m=>{
+  const target=dayOf(m[2]),now=S.parseDay(today).getDay()
+  if(m[1]){const monday=S.week(S.parseDay(today)).from;setDate(m,{key:P.addDays(monday,7+(target+6)%7)})}
+  else setDate(m,{key:P.addDays(today,(target-now+7)%7)})
+ })
+ // A lone due word with an unreadable date is a mistake worth showing.
+ if(!has('date'))take(/(?:^|\s)due\s+(\S+)/i,m=>chip('date',null,m[1],m,'unclear',{why:'Try today, fri or 25/12'}))
+
+ const range=/(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*([ap]m)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?=\s|$)/i
+ take(range,m=>{
+  let a=toMin(m[1],m[2],m[3]||(m[6]&&+m[1]<=+m[4]&&+m[1]!==12?m[6]:'')),b=toMin(m[4],m[5],m[6]),state='sure'
+  if(a==null||b==null||!(block||m[2]||m[3]||m[5]||m[6]))return
+  if(!m[3]&&!m[6]&&a<480&&b<=720&&(previousEnd??0)>a&&previousEnd<=a+720){a+=720;b+=720;state='assumed'}
+  chip('time',{start:P.clock(a),end:P.clock(b)},P.clock(a)+' to '+P.clock(b),m,state)
+ })
+ if(!has('time'))take(/(?:^|\s)(?:at\s+)?(?:(\d{1,2})(?::(\d{2}))?\s*([ap]m)|(\d{1,2}):(\d{2}))(?=\s|$)/i,m=>{
+  const t=m[3]?toMin(m[1],m[2],m[3]):toMin(m[4],m[5]);if(t!=null)chip('time',{start:P.clock(t)},P.clock(t),m)
+ })
+ const addLength=(m,n)=>chip('length',n,length(n),m,n>0&&n<=1440?'sure':'unclear',n>0&&n<=1440?{}:{why:'Use up to 24 hours'})
+ take(/(?:^|\s)(\d+(?:\.\d+)?)\s*h(?:(?:ou)?rs?)?(?:\s*(\d{1,2})\s*m?(?:in(?:ute)?s?)?)?(?=\s|$)/i,m=>addLength(m,Math.round(m[1]*60)+ +(m[2]||0)))
+ if(!has('length'))take(/(?:^|\s)(\d{1,4})\s*m(?:in(?:ute)?s?)?(?=\s|$)/i,m=>addLength(m,+m[1]))
+
+ if(['block','exam','course','any'].includes(context)){
+  const types=block?{class:'class',lecture:'L',lab:'P',practical:'P',tutorial:'T',study:'study',revision:'revision',break:'break'}:context==='exam'?{mte:'mte',midterm:'mte','mid term':'mte',ete:'ete',endterm:'ete','end term':'ete'}:{}
+  for(const[w,v]of Object.entries(types))if(!has('type'))take(new RegExp('(?:^|\\s)'+w+'(?=\\s|$)','i'),m=>chip('type',v,w.length===3?w.toUpperCase():w[0].toUpperCase()+w.slice(1),m))
+  if(context==='exam'&&!has('type'))take(/(?:^|\s)(ca\s?\d?)(?=\s|$)/i,m=>chip('type',m[1].replace(/\s/,'').toLowerCase(),m[1].toUpperCase(),m))
+ }
+
+ // The subject is the longest known name, alias or code in the text.
+ const lower=rest.toLowerCase(),names=S.subjects.list().flatMap(x=>[x.code,x.name,...(x.aliases||[])].filter(Boolean).map(n=>({x,n:String(n)}))).sort((a,b)=>b.n.length-a.n.length)
+ const edge=c=>!c||/[\s:,|]/.test(c)
+ for(const{x,n}of names){
+  const i=lower.indexOf(n.toLowerCase())
+  if(i<0||!edge(lower[i-1])||!edge(lower[i+n.length]))continue
+  chip('subject',x.id,x.code,Object.assign([rest.slice(i,i+n.length)],{index:i}));break
+ }
+ if(!has('subject'))for(const m of rest.matchAll(/(?:^|\s)([a-z]{0,6}\s?\d{3}|[a-z]{2,6})(?=[\s:,|]|$)/gi)){
+  const word=m[1].trim(),t=word.toLowerCase().replace(/\s/g,''),all=S.subjects.list()
+  const hits=all.filter(x=>{const c=x.code.toLowerCase().replace(/\s/g,'');return/^\d+$/.test(t)?c.endsWith(t):c===t||/^[a-z]+$/.test(t)&&t.length>=3&&c.replace(/\d.*$/,'')===t})
+  const near=!hits.length&&/\d/.test(t)&&S.subjects.resolve(word)
+  const first=!rest.slice(0,m.index).trim()||rest[m.index+m[0].length]===':'
+  if(hits.length===1&&(/\d/.test(t)||first)){chip('subject',hits[0].id,hits[0].code,m);break}
+  if(hits.length>1&&(/\d/.test(t)||first)){chip('subject',null,word,m,'unclear',{why:'Several subjects match',options:hits.map(x=>x.id)});break}
+  if(near&&near.id){chip('subject',near.id,near.subject.code,m,'unclear',{why:'Did you mean '+near.subject.code+'?',options:[near.id]});break}
+ }
+ let title=rest.replace(/\u0001(\d+)\u0001/g,(_,i)=>kept[i]).replace(/\s+/g,' ').replace(/^[\s:,]+|[\s:,]+$/g,'')
+ const offer=!has('priority')&&/\b(high|urgent)\b/i.exec(title)
+ if(date&&!has('date')&&!has('repeat'))chips.push({type:'date',value:date,text:dateLabel(date),from:-1,to:-1,state:'assumed'})
+ chips.sort((a,b)=>a.from-b.from)
+ return{text:source,title,chips,...(offer&&{offer:{type:'priority',value:offer[1].toLowerCase(),text:offer[1][0].toUpperCase()+offer[1].slice(1).toLowerCase()+' priority?'}})}
+}
+const value=(r,type)=>r.chips.find(c=>c.type===type&&c.state!=='unclear')?.value
+const unclear=r=>r.chips.find(c=>c.state==='unclear')
+const finish=(kind,r,extra={})=>{
+ const bad=unclear(r),out={kind,...r,first:false,...extra}
+ if(!out.problem&&bad)out.problem=bad.why||'Check '+bad.text
+ return out
+}
+
+const C=S.capture={
+ value,
+ // The first reading is what Enter does. Its order depends only on the text.
+ read(text,options={}){
+  const raw=String(text??'').trim(),context=options.context||'any';if(!raw)return[]
+  const out=[],put=r=>{if(r&&!out.some(x=>x.kind===r.kind))out.push(r)}
+  if(context==='any'||context==='card'){
+   const card=/^card\s+(.+?)\s*\|\s*(.*?)\s*\|\s*(.+)$/is.exec(raw)||context==='card'&&/^()(.+?)\s*(?:\||::|\t)\s*(.+)$/s.exec(raw)
+   if(card){const r=read(card[1]);put(finish('card',{...r,title:card[2],front:card[2],back:card[3]},{problem:!card[2]?'Add a question':card[1]&&!value(r,'subject')?'Unknown subject '+card[1]:''}))}
+   else if(/^card\b/i.test(raw))put(finish('card',read(raw.slice(4)),{problem:'Use card subject | question | answer'}))
+  }
+  if(context==='any'||context==='log'){
+   const m=/^log(?:ged)?\s+/i.exec(raw)
+   if(m||context==='log'){
+    const r=read(m?raw.slice(m[0].length):raw,{...options,context:'log'}),mins=value(r,'length'),d=value(r,'date'),t=value(r,'time')
+    const start=t&&S.parseDay(d||localDate()).getTime()+P.mins(t.start)*6e4,span=t?.end?((P.mins(t.end)-P.mins(t.start)+1440)%1440):mins
+    put(finish('log',r,{minutes:span,problem:!span?'Add a length, such as 40m':(d||'')>localDate()||start&&start+span*6e4>Date.now()+6e4?'A session cannot be in the future':''}))
+   }
+  }
+  if(out.length){out[0].first=true;return out}
+  if(['block','exam'].includes(context)){
+   const r=read(raw,options),t=value(r,'time')
+   const problem=context==='block'?!t?.end&&!value(r,'length')?'Add a time, such as 9-10':'':!value(r,'subject')&&!r.title?'Add a subject':!value(r,'date')?'Add a date':''
+   return[finish(context,r,{problem,first:true})]
+  }
+  const task=/^(todo:?\s+)/i.exec(raw),r=read(task?raw.slice(task[0].length):raw,options),subject=value(r,'subject'),mins=value(r,'length')
+  const kinds=new Set(r.chips.map(c=>c.type)),rich=['date','repeat','priority','time'].some(k=>kinds.has(k))
+  const add=finish('task',r,{problem:!r.title?'Add a task name':''})
+  if(context==='task'||task){add.first=true;return[add]}
+  const number=/^(.+?)\s+(\d{1,4})$/.exec(raw),quick=number&&value(read(number[1]),'subject')&&!read(number[1]).title
+  if(subject&&!rich&&!r.title&&(mins||kinds.size===1)||quick){
+   const s=quick?read(number[1]):r
+   put(finish('start',s,{minutes:quick?+number[2]:mins||null,problem:quick&&!(+number[2]>0&&+number[2]<=1440)?'Use 1 to 1,440 minutes':''}))
+  }
+  put(add);out[0].first=true
+  return out
+ },
+ lines(text,options={}){
+  let previousEnd=0,previousDay
+  return String(text??'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(line=>{
+   const day=options.context==='block'?JSON.stringify(value(C.read(line,options)[0]||{chips:[]},'repeat')??value(C.read(line,options)[0]||{chips:[]},'date')):0
+   if(day!==previousDay)previousEnd=0
+   const readings=C.read(line,{...options,previousEnd}),t=readings[0]&&value(readings[0],'time')
+   previousDay=day;if(t?.end)previousEnd=P.mins(t.end)
+   return{line,readings,...(readings[0]?.problem&&{problem:readings[0].problem})}
+  })
+ },
+ // The nearest repeat that sibling apps understand.
+ legacyRepeat:days=>!days?.length?null:days.length===7?'daily':days.length===5&&days.every(d=>d>0&&d<6)?'weekdays':'weekly',
+ // Exam forms belong to Exams, which replaces this entry with its own.
+ savers:{},
+ commit(r,extra={}){
+  if(r.problem)return{ok:false,problem:r.problem}
+  const id=value(r,'subject'),code=S.subjects.get(id)?.code||'Other'
+  if(C.savers[r.kind])return C.savers[r.kind](r,extra)
+  if(r.kind==='start'){window.v8StartSession(code,r.minutes||null,true);return{ok:true,result:{kind:'start',ids:[]}}}
+  if(r.kind==='log'){
+   const d=value(r,'date')||localDate(),t=value(r,'time'),sec=r.minutes*60
+   const start=t?S.parseDay(d).getTime()+P.mins(t.start)*6e4:d===localDate()?Date.now()-sec*1000:S.parseDay(d).getTime()+12*36e5
+   /** @type {any} */
+   let row
+   const u=S.undo.run(length(r.minutes)+' logged for '+code,()=>{row=S.sessions.add({subject:code,durationSec:sec,start,source:'log',note:r.title||undefined})})
+   return{...u,result:{kind:'session',ids:[row.id]}}
+  }
+  if(r.kind==='card'){
+   const had=new Set(Object.keys(window.v7.srs[code]||{}))
+   const u=S.undo.run('Card added',()=>{S.quietly(()=>window.createSRSCard(code,r.front,r.back))})
+   const ids=Object.keys(window.v7.srs[code]||{}).filter(x=>!had.has(x))
+   return{...u,result:{kind:'card',ids}}
+  }
+  if(r.kind==='block'){
+   const t=value(r,'time'),end=t.end||P.clock(P.mins(t.start)+value(r,'length')),type=value(r,'type'),days=value(r,'repeat')?.days,d=value(r,'date')
+   const kind=['study','revision','break'].includes(type)?type:'class',series=days?.length>1?S.uid('sr-'):undefined,ids=[]
+   const block={time:t.start+'-'+end,kind,subjectId:id||undefined,title:r.title||undefined,room:value(r,'room'),classType:['L','P','T'].includes(type)?type:undefined,seriesId:series,...extra}
+   const u=S.undo.run('Block added',()=>{for(const target of days?days.map(weekday=>({weekday})):[{date:d||localDate()}])ids.push(P.saveBlock(target,JSON.parse(JSON.stringify(block))).block.id)})
+   return{...u,result:{kind:'block',ids}}
+  }
+  if(r.kind==='task'){
+   const repeat=value(r,'repeat'),t=value(r,'time'),before=new Set(todos.map(x=>x.id)),ids=[]
+   let due=value(r,'date')||null
+   if(!due&&repeat)due=Array.from({length:7},(_,i)=>P.addDays(localDate(),i)).find(k=>repeat.days.includes(S.parseDay(k).getDay()))
+   if(!due&&t)due=localDate()
+   const u=S.undo.run('Task added',()=>{
+    S.quietly(()=>createTasks({task:r.title,subjects:[code],priority:value(r,'priority')||'medium',kind:id?'study':'other',dueDate:due,dueTime:t?.start,estimatedMinutes:value(r,'length'),recurring:C.legacyRepeat(repeat?.days),...extra}))
+    for(const x of todos)if(!before.has(x.id)){ids.push(x.id);if(id)x.subjectId=id;if(repeat)x.repeat={days:repeat.days}}
+    saveTodosState();renderTodos()
+   })
+   return{...u,result:{kind:'task',ids}}
+  }
+  return{ok:false,problem:'Open the form to add this'}
+ }
+}
+
+// ---------- Chip row ----------
+
+// A tap changes a chip. × puts its words back in the title by quoting them.
+ui.chips=(host,reading,/** @type {any} */{onChange}={})=>{
+ if(!reading){host.replaceChildren();return}
+ const label={subject:'Subject',date:'Date',time:'Time',length:'Length',repeat:'Repeat',priority:'Priority',type:'Type',room:'Room'}
+ host.classList.add('st-chips')
+ host.innerHTML=reading.chips.map((c,i)=>'<span class="st-chip st-read'+(c.state==='sure'?'':' '+c.state)+'"><button type="button" data-chip="'+i+'" aria-label="'+ui.esc(label[c.type]+' '+c.text+(c.why?'. '+c.why:''))+'">'+ui.esc(c.text)+(c.state==='unclear'?' ?':'')+'</button>'+(c.from<0?'':'<button type="button" data-drop="'+i+'" aria-label="Keep '+ui.esc(c.text)+' as text">×</button>')+'</span>').join('')+
+  (reading.offer?'<button type="button" class="st-chip st-offer" data-offer>'+ui.esc(reading.offer.text)+'</button>':'')
+ const swap=(c,words)=>{const t=reading.text;onChange?.(c.from<0?t+' '+words:t.slice(0,c.from)+words+t.slice(c.to))}
+ host.onclick=e=>{
+  const target=e.target.closest('button');if(!target)return
+  if('offer'in target.dataset)return onChange?.(reading.text+' !'+reading.offer.value)
+  if(target.dataset.drop)return swap(reading.chips[target.dataset.drop],'"'+reading.text.slice(reading.chips[target.dataset.drop].from,reading.chips[target.dataset.drop].to)+'"')
+  const c=reading.chips[target.dataset.chip];if(!c)return
+  const pick=list=>ui.menu(target,list.map(([text,words])=>({label:text,run:()=>swap(c,words)})),label[c.type])
+  if(c.type==='subject')return pick((c.options?c.options.map(S.subjects.get):S.subjects.list()).map(x=>[x.code+(x.name?' · '+x.name:''),x.code]))
+  if(c.type==='priority')return pick(['Low','Medium','High','Urgent'].map(p=>[p,'!'+p.toLowerCase()]))
+  if(c.type==='length')return pick([15,25,30,45,60,90,120].map(n=>[length(n),n+'m']))
+  if(c.type==='repeat')return pick([['Every day','every day'],['Every weekday','every weekday'],...DAYS.map(d=>['Every '+d[0].toUpperCase()+d.slice(1),'every '+d.slice(0,3)])])
+  ui.popover(target,(el,close)=>{
+   const input=document.createElement('input');input.type=c.type==='date'?'date':c.type==='time'&&!c.value?.end?'time':'text'
+   input.value=c.type==='date'?c.value||'':c.type==='time'?c.value?.end?c.value.start+'-'+c.value.end:c.value?.start||'':c.text.replace(/^Room /,'')
+   input.setAttribute('aria-label',label[c.type]);el.append(input)
+   const apply=()=>{if(!input.value)return;close();swap(c,input.value)}
+   input.onchange=()=>{if(input.type==='date')apply()}
+   input.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();apply()}}
+  },{label:label[c.type]})
+ }
+}
+})()
+
+// Each reworked feature gets a host at the top of its section. The old body stays in the page, hidden, because shared code still reads its ids.
+Study.sections={F01:['v8Today'],F02:['scheduleSection'],F03:['todosSection','dailyGoalSection'],F04:['lobdellSection'],F05:['examSection'],F06:['attendanceSection'],F07:['marksSection'],F08:['srsSection'],F09:['analyticsSection','smartSection'],F10:['logsSection'],F11:['settingsSection']}
+Study.replaced=new Set(STUDY_REPLACED)
+for(const id of Study.replaced)for(const[i,name]of(Study.sections[id]||[]).entries()){
+ const section=document.getElementById(name);if(!section)continue
+ const old=document.createElement('div')
+ old.hidden=true;old.inert=true;old.dataset.legacy=id
+ old.append(...section.childNodes)
+ section.append(old)
+ if(i)continue
+ const host=document.createElement('div')
+ host.dataset.feature=id
+ section.prepend(host)
+ section.classList.add('fx-section')
+}
+/** @param {string} id @returns {HTMLElement} */
+Study.host=id=>document.querySelector('[data-feature="'+id+'"]')

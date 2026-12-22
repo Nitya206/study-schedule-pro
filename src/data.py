@@ -4,17 +4,18 @@ DATA = r"""
 (function () {
     const arrays = ['study_subjects_v1','exams_v1','quickNotes_v1','timerHistory_v1','achievements_v1',
         'dailyReviews_v1','customTemplates_v1','lobdellSessions_v1','sessionRatings_v1',
-        'studypro_v7_session_history','studypro_v7_deadlines','study_sessions_v1','study_links_v1'];
+        'studypro_v7_session_history','studypro_v7_deadlines','study_sessions_v1','study_links_v1','study_recent_v1','study_week_reviews_v1','study_log_checks_v1'];
     const objects = ['settings_v4','todosState_v4','scheduleState_v4','attendanceState_v1','lobdellState_v4',
         'analyticsState_v4','activeTimer','collapsedSections_v5','smartFeatures_v5','accessibilitySettings_v5',
         'hourlyStudyData_v1','distractions_v1','subjectColors_v1','scheduleAccuracy_v1','subjectGrades_v1',
         'weeklyGoals_v1','marksState_v1','studypro_v7_srs','studypro_v7_planned','v8_nav_prefs',
-        'sectionLayout_v1','study_custom_timer','exam_view_v1','study_ledger_meta_v1'];
+        'sectionLayout_v1','study_custom_timer','exam_view_v1','study_ledger_meta_v1',
+        'study_task_prefs_v1','study_focus_prefs_v1','study_today_v1','study_schedule_dates_v1','study_term_v1','study_live_session_v1','study_reviews_v1','study_week_targets_v1'];
     const literals = ['lastDailyReview','hapticsEnabled','theme','timerSound','sessionGoal','fontSize','viewMode',
         'pomodoroVariant','v8_last_tab','v8_last_sub_plan','v8_last_sub_review','v8_last_sub_more','studypro_v7_state'];
     const keys = Object.freeze([...arrays,...objects,...literals]);
     // Stores added after version 6 shipped. Older backups restore without them and rebuild them.
-    const newer = ['study_sessions_v1','study_links_v1','study_ledger_meta_v1'];
+    const newer = keys.filter(key => /^study_(sessions|links|recent|week_reviews|log_checks|ledger_meta|task_prefs|focus_prefs|today|schedule_dates|term|live_session|reviews|week_targets)_v1$/.test(key));
     const quarantineKey = 'study_data_recovery_v1';
     window.studyKeys = keys;
     const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -50,6 +51,16 @@ DATA = r"""
             case 'studypro_v7_srs': return Object.values(value).every(deck => object(deck) && Object.values(deck).every(card =>
                 object(card) && string(card.front) && string(card.back)));
             case 'study_sessions_v1': return value.every(session => string(session.id) && string(session.subject) && Number.isFinite(session.start) && Number.isFinite(session.durationSec));
+            case 'study_recent_v1': case 'study_week_reviews_v1': case 'study_log_checks_v1': return records(value) && value.every(row => string(row.id));
+            case 'study_schedule_dates_v1': return object(value) && validFields(value,['days']) && Object.values(value.days || {}).every(/** @param {any} day */ day => object(day) && validFields(day,['skips','shifts','buffers','outcomes']) &&
+                optional(day.blocks, blocks => records(blocks) && blocks.every(block => string(block.id) && string(block.time))));
+            case 'study_term_v1': return object(value) && records(value.terms) && value.terms.every(term => string(term.id) && string(term.start) && string(term.end) && records(term.holidays) && records(term.overrides));
+            case 'study_live_session_v1': return object(value) && string(value.id) && records(value.segments);
+            case 'study_reviews_v1': return object(value) && records(value.rows) && records(value.runs);
+            case 'study_week_targets_v1': return object(value) && Object.values(value).every(/** @param {any} week */ week => object(week) && Object.values(week).every(hours => Number.isFinite(hours)));
+            case 'study_task_prefs_v1': return object(value) && optional(value.views,records) && validFields(value,['weights','switches']);
+            case 'study_focus_prefs_v1': return object(value) && validFields(value,['rules']);
+            case 'study_today_v1': return object(value) && string(value.date) && records(value.notNow) && records(value.pins);
             case 'studypro_v7_planned': return Object.values(value).every(Array.isArray);
             case 'sectionLayout_v1': return Array.isArray(value.hidden) && Array.isArray(value.order);
             case 'v8_nav_prefs': return validFields(value,['off','order']) &&

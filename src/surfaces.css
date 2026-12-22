@@ -59,4 +59,10 @@
 }
 @media(prefers-reduced-motion:reduce){.st-dialog[open],.st-popover,.st-found{animation:none}}
 body:is(.reduce-motion,.reduced-motion) :is(.st-dialog,.st-popover,.st-found){animation:none}
+[data-legacy]{display:none!important}
+.st-chips{display:flex;flex-wrap:wrap;gap:6px}
+.st-read.assumed,.st-offer{border-style:dashed!important}
+.st-read.unclear{border-color:var(--warn,#c98a1b)!important}
+.st-offer{min-height:34px!important;padding:0 12px!important;color:var(--muted)!important;cursor:pointer}
+@media(pointer:coarse){.st-read button,.st-offer{min-height:44px!important}}
 }

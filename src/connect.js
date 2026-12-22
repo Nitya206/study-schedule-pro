@@ -14,7 +14,9 @@ Object.assign(S,{read,write,uid})
 // ---------- Change events ----------
 
 const listeners=new Set()
-let queued=new Set(),quiet=0,source='local'
+let queued=new Set(),quiet=0,source='local',version=0
+// Rises with every stored change, so computed views know when to recompute.
+S.version=()=>version
 function emit(keys,origin){
  for(const l of [...listeners])if(!l.keys||keys.some(k=>l.keys.has(k))){
   try{l.fn({keys,source:origin})}catch(error){console.warn('[Study] listener failed',error)}
@@ -39,7 +41,7 @@ for(const name of ['setItem','removeItem']){
   if(this!==localStorage)return original.call(this,key,...rest)
   const before=this.getItem(key)
   const result=original.call(this,key,...rest)
-  if(before!==this.getItem(key))note(String(key))
+  if(before!==this.getItem(key)){version++;note(String(key))}
   return result
  }
 }
@@ -48,20 +50,24 @@ let pending={}
 const merges=['study_sessions_v1','study_links_v1','study_reviews_v1']
 const savePending=()=>S.device.set('pending',pending)
 function track(key,id){(pending[key]??={})[id]=Date.now();savePending()}
+// Reviews keep their rows inside an object.
+const rowsOf=value=>Array.isArray(value)?value:value?.rows||[]
+const withRows=(value,rows)=>key=>key==='study_reviews_v1'?{v:1,runs:[],...value,rows}:rows
 function mergeRemote(key,oldRaw,newRaw){
  const mine=pending[key]
  if(!mine||!Object.keys(mine).length)return
- const now=parse(newRaw,[]),had=new Set(now.map(x=>x.id)),was=new Map(parse(oldRaw,[]).map(x=>[x.id,x]))
+ const now=rowsOf(parse(newRaw,[])),had=new Set(now.map(x=>x.id)),was=new Map(rowsOf(parse(oldRaw,[])).map(x=>[x.id,x]))
  const lost=[]
  for(const id of Object.keys(mine)){
   if(had.has(id)||!was.has(id)||Date.now()-mine[id]>30*864e5)delete mine[id]
   else lost.push(was.get(id))
  }
  savePending()
- if(lost.length)setTimeout(()=>{const list=read(key,[]);write(key,[...list,...lost.filter(x=>!list.some(y=>y.id===x.id))]);S.refresh([key],'remote')})
+ if(lost.length)setTimeout(()=>{const value=read(key,null),list=rowsOf(value);write(key,withRows(value,[...list,...lost.filter(x=>!list.some(y=>y.id===x.id))])(key));S.refresh([key],'remote')})
 }
 S.track=track
 addEventListener('storage',e=>{
+ version++
  if(e.key&&!e.isTrusted&&merges.includes(e.key))mergeRemote(e.key,e.oldValue,e.newValue)
  if(e.key&&studyKeys.includes(e.key)&&!e.isTrusted)setTimeout(()=>emit([e.key],'remote'),250)
  else if(e.key&&studyKeys.includes(e.key))S.refresh([e.key],'remote')
@@ -120,7 +126,11 @@ const blank={
  timerHistory_v1:()=>{timerHistory=[]},
  analyticsState_v4:()=>{currentWeekSessions=[];dailyHistory=[];weeklyReview={workedWell:'',improve:'',focus:''}},
  marksState_v1:()=>{marksState=getDefaultMarksSeed()},
- hourlyStudyData_v1:()=>{hourlyStudyData={}}
+ hourlyStudyData_v1:()=>{hourlyStudyData={}},
+ scheduleState_v4:()=>{for(const day of Object.values(scheduleData))day.slots=[];adjustments={};skippedSlots={};bufferChoices={}},
+ attendanceState_v1:()=>{attendanceState={subjects:[]}},
+ subjectColors_v1:()=>{subjectColors={}},
+ settings_v4:()=>{settings=structuredClone(settingDefaults)}
 }
 const extra=[]
 S.onRefresh=(keys,fn)=>extra.push({keys:new Set([].concat(keys)),fn})
@@ -300,7 +310,8 @@ const swapKeys=(obj,map,join)=>{
  return out
 }
 const swapName=(x,map)=>{const code=lead(x.name),to=map(code);return to===code?x:{...x,name:to+String(x.name).slice(String(x.name).indexOf(code)+code.length)}}
-const places={
+// A feature adds an entry for each key that stores subject codes.
+const places=S.places={
  todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),allocation:swapKeys(v.allocation||{},m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))}),
  exams_v1:swapField('subject'),
  studypro_v7_deadlines:swapField('subject'),
@@ -636,10 +647,12 @@ const links=S.links={
 // ---------- Streak ----------
 
 // A day counts when it reaches its goal, or the minimum minutes when that setting is on.
-// A day with a goal of 0 is a rest day. It neither adds to a streak nor ends it.
+// A weekday listed as rest, or with a goal of 0, asks for no study.
+S.isRest=weekday=>(settings.restDays||[]).map(Number).includes(weekday)||settings.dailyGoalByDay?.[weekday]!=null&&+settings.dailyGoalByDay[weekday]===0
+// A rest day neither adds to a streak nor ends it.
 S.streak=()=>{
- const min=+settings.streakMinutes||0,byDay=settings.dailyGoalByDay||{}
- const need=d=>{const goal=byDay[d.getDay()];return goal!=null&&+goal===0?0:min?min/60:getTodayGoal(undefined,d.getDay())}
+ const min=+settings.streakMinMinutes||0
+ const need=d=>S.isRest(d.getDay())?0:min?min/60:getTodayGoal(undefined,d.getDay())
  const hours=new Map(dailyHistory.map(d=>[d.date,+d.hours||0]))
  const first=dailyHistory.reduce((a,d)=>d.date<a?d.date:a,localDate())
  const met=d=>need(d)>0&&(hours.get(localDate(d))||0)>=need(d)-1e-6

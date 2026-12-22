@@ -69,6 +69,17 @@ const { open, chromium } = require('./walk.cjs');
         assert.equal(await run(() => Study.device.id()), id);
         assert.equal(await run(i => JSON.stringify({ ...localStorage }).includes(i), id), false);
     });
+    await check('undoing the first change to an empty store clears the page too', async () => {
+        assert.deepEqual(await run(() => {
+            const keys = ['scheduleState_v4', 'attendanceState_v1', 'subjectColors_v1', 'settings_v4'], old = keys.map(k => localStorage.getItem(k));
+            keys.forEach(k => localStorage.removeItem(k)); Study.refresh(keys);
+            const read = () => [scheduleData.monday.slots.length, attendanceState.subjects.length, Object.keys(subjectColors).length, settings.dailyGoal], a = read();
+            const u = Study.undo.run('First', () => { scheduleData.monday.slots.push({ id: 'z', time: '9:00-10:00', activity: 'x', type: 'class' }); saveScheduleState(); attendanceState.subjects.push({ id: 1, name: 'A', history: [] }); saveAttendanceState(); subjectColors.X = '#fff'; Study.write('subjectColors_v1', subjectColors); settings.dailyGoal = 3; Study.write('settings_v4', settings); });
+            const b = read(); u.undo(); const c = read();
+            keys.forEach((k, i) => old[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, old[i])); Study.refresh(keys);
+            return [a, b, c];
+        }), [[0, 0, 0, 8], [1, 1, 1, 3], [0, 0, 0, 8]]);
+    });
     await check('timed dismissal ends after its date', async () => {
         assert.deepEqual(await run(() => {
             Study.links.dismiss('a', { until: localDate() }); Study.links.dismiss('b', { until: '2020-01-01' }); Study.links.dismiss('c');

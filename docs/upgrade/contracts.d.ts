@@ -132,6 +132,7 @@ interface Window {
     v7ShowAddCard(subject: string): void;
     v7SaveCard(subject: string): void;
     createSRSCard(subject: string, front: string, back: string): boolean;
+    v8StartSession: (subject: string, minutes?: number | null, quick?: boolean) => unknown;
     v7DeleteCard(subject: string, id: string): void;
     v7StartReviewDeck(subject: string): void;
     v7FlipCard(): void;
@@ -238,5 +239,6 @@ interface Window {
     Study: StudyAPI;
     v7Reload(): void;
     v7Persist(): void;
+    v7Score: (subject: string) => number;
     refreshSubjectAliases?(): void;
 }
