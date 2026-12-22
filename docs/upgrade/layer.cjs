@@ -76,6 +76,30 @@ const { open, chromium } = require('./walk.cjs');
         });
         assert.deepEqual(r, ['edited', 200, 900, 300, 950, 600]);
     });
+    await check('a redraw keeps half-typed text and saves it once on leaving', async () => {
+        await run(() => {
+            const h = document.createElement('div'); h.id = 'redraw'; h.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:99999;background:#fff'; document.body.append(h);
+            window.saves = []; window.redraw = () => Study.kit.draw(h, '<input name="n" value="old"><button>x</button>');
+            h.addEventListener('change', e => saves.push(e.target.value)); redraw();
+        });
+        await page.locator('#redraw input').fill('');
+        await page.keyboard.type('hal'); await run(() => redraw()); await page.keyboard.type('f'); await run(() => redraw());
+        assert.deepEqual(await run(() => [document.activeElement.value, saves.length]), ['half', 0]);
+        await page.keyboard.press('Tab');
+        assert.deepEqual(await run(() => { const r = [...saves]; document.querySelector('#redraw').remove(); return r; }), ['half']);
+    });
+    await check('undoing a correction keeps a session made after it', async () => {
+        const r = await run(() => {
+            const total = () => [Math.round(Study.sessions.list({ from: localDate(), to: localDate() }).reduce((n, s) => n + s.durationSec, 0)), Math.round((dailyHistory.find(d => d.date === localDate())?.hours || 0) * 3600), Math.round(todayStats.studied)];
+            const base = total(), first = commitStats('CSE205', 600), out = [];
+            const done = Study.sessions.correct(first.id, { start: first.start - 600000, durationSec: 1200 });
+            commitStats('CSE205', 300);
+            out.push(total().map((n, i) => n - base[i])); out.push(done.undo()); out.push(total().map((n, i) => n - base[i]));
+            const removed = Study.sessions.remove(first.id); commitStats('CSE205', 60); out.push(removed.undo(), total().map((n, i) => n - base[i]));
+            return out;
+        });
+        assert.deepEqual(r, [[1500, 1500, 1500], true, [900, 900, 900], true, [960, 960, 960]]);
+    });
     await check('device values survive a reload and never enter localStorage', async () => {
         const id = await run(() => Study.device.id());
         await page.reload(); await page.waitForTimeout(700);

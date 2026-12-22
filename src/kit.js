@@ -32,12 +32,16 @@ const K=S.kit={
   /** @type {any} */
   const el=document.activeElement,keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
   const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
-  host.innerHTML=html;delete host.dataset.stale
+  // Removing a field makes the browser report a change, which would save half-typed text.
+  const hush=e=>e.stopImmediatePropagation()
+  addEventListener('change',hush,true)
+  try{host.innerHTML=html}finally{removeEventListener('change',hush,true)}
+  delete host.dataset.stale
   for(const k of open)host.querySelector('details[data-key="'+CSS.escape(k)+'"]')?.setAttribute('open','')
   for(const[k,x,y]of scrolls){const n=host.querySelector('[data-scroll="'+CSS.escape(k)+'"]');if(n){n.scrollLeft=x;n.scrollTop=y}}
   if(path){
    const next=host.querySelector(path)
-   if(next){if(text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type))next.value=text;next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
+   if(next){if(text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type)&&next.value!==text){next.value=text;carry(next)}next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
   }
   return true
  }
@@ -47,6 +51,12 @@ const keyOf=el=>{
  const own=Object.entries(el.dataset).map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join('')
  const row=el.closest('[data-ref],[data-id]'),scope=row&&row!==el?(row.dataset.ref?'[data-ref="'+CSS.escape(row.dataset.ref)+'"] ':'[data-id="'+CSS.escape(row.dataset.id)+'"] '):''
  return own?scope+own:el.name?scope+'[name="'+CSS.escape(el.name)+'"]':null
+}
+// Text carried into a new field still counts as an edit when the student leaves it.
+const carry=field=>{
+ let told=false
+ field.addEventListener('change',()=>{told=true},{once:true})
+ field.addEventListener('blur',()=>{if(!told&&field.isConnected)field.dispatchEvent(new Event('change',{bubbles:true}))},{once:true})
 }
 // Rows keep their hover and keyboard actions in one listener per host.
 K.on=(host,type,selector,fn)=>host.addEventListener(type,e=>{const el=e.target instanceof Element&&e.target.closest(selector);if(el&&host.contains(el))fn(el,e)})

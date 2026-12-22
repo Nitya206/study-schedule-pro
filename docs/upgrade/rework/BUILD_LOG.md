@@ -53,3 +53,18 @@ Open points from each builder. The lead clears them during joining.
 - Sync keeps the later review of each card, whichever device made it (layer.cjs)
 - Undo notices sit above the buttons of any open sheet
 - A joined build of all ten features opened every page at 1440 dark with no page errors and no key clashes
+
+## F07 Marks (done, f07.cjs 35/35 alone and with F05+F06, marksrules.cjs 69/69)
+
+- regression.cjs, craft-check.cjs, signatures.cjs and academic.cjs use the old marks page. Update them once every builder is done, because solo builds still use them
+- `kit.draw` saved half-typed text when a focused field was replaced. Fixed in kit.js, tested in layer.cjs
+- Run contrast.cjs on Marks
+- User note for REPORT: estimates change on first load (LPU bands, total under 40 is E, 30% rules). The page lists every changed course, and a copy of the old marks is kept
+
+## F10 Logs (done, f10.cjs 28/28 alone and with nine features)
+
+- Undo of a session correction or removal now keeps sessions made later that day. Totals are treated as sums (layer.cjs)
+- F04 already counts only today's distractions
+- regression, craft-check, review, folds and plots use the old Logs page. Update them at joining
+- connect.cjs "subject editor saves a swap" and data.cjs line 63 fail with F11 present. Check them after F11 reports
+- Not checked: contrast, reduced motion, `logged 40m CSE205 yesterday 6pm`

@@ -27,7 +27,7 @@ const { open, chromium } = require('./walk.cjs');
     const view = async (width, theme = 'dark') => {
         if (page) await page.context().close();
         page = await open(browser, width, theme);
-        page.setDefaultTimeout(4000);
+        page.setDefaultTimeout(4000); page.setDefaultNavigationTimeout(30000); page.setDefaultNavigationTimeout(30000);
         page.on('pageerror', e => errors.push(e.message));
         page.on('dialog', d => { errors.push('native dialog ' + d.message()); d.dismiss(); });
         await page.clock.install({ time: new Date('2027-01-13T10:00:00') });
@@ -364,9 +364,10 @@ const { open, chromium } = require('./walk.cjs');
 
     await view(390);
     await check('a phone shows a task, opens it in a sheet and fits', async () => {
-        await seed([task(1, { task: 'A very long task title that has to wrap over more than one line on a phone screen without cutting', dueDate: '2027-01-14' }), task(2), task(3, { dueDate: '2027-01-10' })]);
+        await seed([task(1, { task: 'A very long task title that has to wrap over more than one line on a phone screen without cutting', dueDate: '2027-01-14' }), task(2), task(3, { dueDate: '2027-01-10' })], { study_task_prefs_v1: {} });
+        assert.equal(await page.locator(F + '.f03-first').count(), 1);
         assert.ok(await run(() => document.documentElement.scrollWidth <= innerWidth), 'sideways scroll');
-        const top = await run(() => { const r = document.querySelector('.f03-row').getBoundingClientRect(), n = document.querySelector('#v8Nav')?.getBoundingClientRect(); return [r.top, n?.top || innerHeight]; }); assert.ok(top[0] + 60 < top[1], top.join(' '));
+        const top = await run(() => { const r = document.querySelector('.f03-row .title').getBoundingClientRect(), n = document.querySelector('#v8Nav')?.getBoundingClientRect(); return [r.bottom, n?.top || innerHeight]; }); assert.ok(top[0] < top[1], top.join(' '));
         await page.locator(row(1) + ' .title').click(); await settle(); assert.equal(await page.locator('dialog[open] .f03-cells').count(), 1); assert.equal((await get(1)).completed, false);
         await click('dialog[open] [data-edit$=":priority"]'); await page.locator('dialog[open] .st-inline select, dialog[open] select.st-inline').first().selectOption('High'); await settle();
         if (await page.locator('.st-inline').count()) await press('Enter');

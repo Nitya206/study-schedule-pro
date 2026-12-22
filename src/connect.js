@@ -173,24 +173,36 @@ window.TRACKERS_SYNC_RERENDER=keys=>S.refresh(keys?.length?keys:[...studyKeys],'
 
 // Reverses one action and keeps unrelated edits made since then.
 const CLASH=Symbol('clash')
-function revert(before,after,now){
+// Study totals are sums, so undoing a session takes back only its own share.
+const sums=new Set(['studied','hours'])
+const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)?0:v]))
+function rowKeys(list,derived){
+ const seen={}
+ return new Map(list.map(x=>{
+  const own=x.id??(derived?x.sid??x.date:undefined);let k=own!=null?String(own):JSON.stringify(x)
+  if(own==null){seen[k]=(seen[k]||0)+1;k+='#'+seen[k]}
+  return[k,x]
+ }))
+}
+function revert(before,after,now,derived=false,field=''){
  if(same(after,now))return before
  if(same(before,after))return now
+ if(derived&&sums.has(field)&&[before,after,now].every(Number.isFinite))return Math.max(0,now-after+before)
+ if(derived&&before===undefined&&isObject(after)&&isObject(now)&&Object.keys(after).some(k=>sums.has(k)))before=zeroed(after)
  if(isObject(after)&&isObject(now)&&isObject(before)){
   const out={...now}
   for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
-   const v=revert(before[key],after[key],now[key])
+   const v=revert(before[key],after[key],now[key],derived,key)
    if(v===CLASH)return CLASH
    if(v===undefined)delete out[key]
    else out[key]=v
   }
   return out
  }
- if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&x.id!=null))){
-  const map=list=>new Map(list.map(x=>[String(x.id),x]))
-  const b=map(before),a=map(after),n=map(now),merged=new Map()
+ if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null)))){
+  const b=rowKeys(before,derived),a=rowKeys(after,derived),n=rowKeys(now,derived),merged=new Map()
   for(const id of new Set([...b.keys(),...n.keys()])){
-   const v=revert(b.get(id),a.get(id),n.get(id))
+   const v=revert(b.get(id),a.get(id),n.get(id),derived)
    if(v===CLASH)return CLASH
    if(v!==undefined)merged.set(id,v)
   }
@@ -214,7 +226,7 @@ function undoEntry(entry){
  for(const key of entry.keys){
   const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
   if(n===a){next[key]=b;continue}
-  const value=n===null||b===null||a===null?CLASH:revert(parse(b,b),parse(a,a),parse(n,n))
+  const value=n===null||b===null||a===null?CLASH:revert(parse(b,b),parse(a,a),parse(n,n),entry.keys.includes(LEDGER)&&key!==LEDGER)
   if(value===CLASH){plainToast('This was edited again, so it was left as it is.','warning');return false}
   next[key]=typeof value==='string'?value:JSON.stringify(value)
  }

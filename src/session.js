@@ -8,7 +8,7 @@
 //  prepare({origin:'kind:id', subjectId, taskId, topicId, method})  opens the Timer with the strip filled in
 //  pause() resume() toggle() skip() cancel()
 //  finish({at, keep})  → {ok, saved, ids, undo}. at is a timestamp, keep saves less than a minute
-//  switchTo({subjectId, taskId}) takeBreak(minutes) setLength(minutes|0) distract(reason) mark(label) takeOver()
+//  switchTo({subjectId, taskId}) takeBreak(minutes) setLength(minutes|0) distract(reason) undistract(id) mark(label) takeOver()
 //  current()           → null or {id, state, step, subjectId, taskId, clock, countedSec, plannedSec, mine, endedAt}
 //  on(fn)              calls fn(current()) after every change, and returns a function that stops it
 //  strip(host, {origin}) mounts the start strip in another page, and returns a function that removes it
@@ -230,14 +230,19 @@ function mark(label=''){
   l.markers.push({id:l.id+'-m'+(l.markers.reduce((n,m)=>Math.max(n,+m.id.split('-m').pop()||0),0)+1),at:now,...(label&&{label})})
  })
 }
+// The stored log keeps earlier days. The count covers today.
+const lostLog=()=>S.read('distractions_v1',null)?.log||[]
+function keepLog(log){
+ const today=localDate()
+ distractions={...S.read('distractions_v1',{}),date:today,log,count:log.filter(d=>localDate(new Date(d.time))===today).length}
+ saveDistractions();updateDistractionDisplay()
+}
 function distract(reason=''){
  const l=live(),own=l&&mine(l)&&l.state!=='ended'?l:null,now=Date.now()
  try{
   S.undo.run('Distraction logged',()=>{
-   const today=localDate(),row={time:new Date(now).toISOString(),hour:new Date(now).getHours(),id:S.uid('ds-'),reason,...(own&&{sessionId:own.id})}
-   if(distractions.date!==today)distractions={count:0,date:today,log:[]}
-   distractions.log.push(row);distractions.count++
-   saveDistractions();updateDistractionDisplay()
+   const row={time:new Date(now).toISOString(),hour:new Date(now).getHours(),id:S.uid('ds-'),reason,...(own&&{sessionId:own.id})}
+   keepLog([...lostLog(),row])
    if(own){advance(own,now);own.distractions.push({id:row.id,time:row.time,reason});save(own)}
   },{message:'Distraction logged'})
  }catch{failed()}
@@ -245,16 +250,17 @@ function distract(reason=''){
 }
 // Logged rows and the session keep the same reason.
 function editDistraction(id,fn){
- const apply=list=>{const i=list.findIndex(d=>d.id===id);if(i<0)return false;if(fn)fn(list[i]);else list.splice(i,1);return true}
- if(apply(distractions.log)){distractions.count=distractions.log.length;saveDistractions();updateDistractionDisplay()}
+ const log=lostLog(),apply=list=>{const i=list.findIndex(d=>d.id===id);if(i<0)return false;if(fn)fn(list[i]);else list.splice(i,1);return true}
+ if(apply(log))keepLog(log)
  const l=live()
  if(l&&apply(l.distractions))save(l)
  const rows=S.read(LEDGER,[]),row=rows.find(r=>r.distractions?.some(d=>d.id===id))
  if(row&&apply(row.distractions))S.write(LEDGER,rows)
 }
-const findDistraction=id=>distractions.log.find(d=>d.id===id)||live()?.distractions.find(d=>d.id===id)||S.read(LEDGER,[]).flatMap(r=>r.distractions||[]).find(d=>d.id===id)
+const undistract=id=>{S.undo.run('Distraction removed',()=>editDistraction(id));render()}
+const findDistraction=id=>lostLog().find(d=>d.id===id)||live()?.distractions.find(d=>d.id===id)||S.read(LEDGER,[]).flatMap(r=>r.distractions||[]).find(d=>d.id===id)
 ui.editable('distraction',{reason:{label:'Distraction',get:id=>findDistraction(id)?.reason||'',set:(id,v)=>{editDistraction(id,d=>{d.reason=v});render()}}})
-ui.editable('mark',{label:{label:'Mark',get:id=>live()?.markers.find(m=>m.id===id)?.label||'',set:(id,v)=>{const l=live(),m=l?.markers.find(m=>m.id===id);if(m){m.label=v;save(l)}}}})
+ui.editable('lap',{label:{label:'Mark',get:id=>live()?.markers.find(m=>m.id===id)?.label||'',set:(id,v)=>{const l=live(),m=l?.markers.find(m=>m.id===id);if(m){m.label=v;save(l)}}}})
 // The boundary between two segments moves. The first start is locked.
 const edgeAt=(id,v)=>{
  const l=live(),i=l?l.segments.findIndex(s=>s.id===id):-1
@@ -761,7 +767,7 @@ function doneHtml(){
 function detailHtml(l){
  if(!l||!mine(l)||l.segments.length<2&&!l.distractions.length&&!l.markers.length)return''
  return K.panel('<ol class="fx-list f04-line">'+l.segments.map((s,i)=>'<li class="fx-row"><span class="grow">'+NAMES[s.step]+(!COUNTS.has(s.step)?'':' · '+esc(taskOf(s.taskId)?.task||subjectName(s.subjectId)))+'</span>'+(i?'<button type="button" class="f04-edit fx-num" data-edit="edge:'+esc(s.id)+':start" aria-label="Change start '+timeOf(s.start)+'">'+timeOf(s.start)+'</button>':'<span class="fx-num">'+timeOf(s.start)+'</span>')+'<span class="fx-num">'+(s.end?long(length(s,s.end)):'now')+'</span></li>').join('')+'</ol>'+
-  (l.markers.length?'<h3>Marks</h3><ul class="f04-lost">'+l.markers.map((m,i)=>'<li><time>'+timeOf(m.at)+'</time><button type="button" class="f04-edit" data-edit="mark:'+esc(m.id)+':label">'+(esc(m.label)||'Mark '+(i+1))+'</button><span class="fx-num">+'+clockText((m.at-(i?l.markers[i-1].at:l.startedAt))/1000)+'</span><button type="button" class="f04-x" data-f04-do="unmark:'+esc(m.id)+'" aria-label="Remove mark '+(i+1)+'">×</button></li>').join('')+'</ul>':'')+
+  (l.markers.length?'<h3>Marks</h3><ul class="f04-lost">'+l.markers.map((m,i)=>'<li><time>'+timeOf(m.at)+'</time><button type="button" class="f04-edit" data-edit="lap:'+esc(m.id)+':label">'+(esc(m.label)||'Mark '+(i+1))+'</button><span class="fx-num">+'+clockText((m.at-(i?l.markers[i-1].at:l.startedAt))/1000)+'</span><button type="button" class="f04-x" data-f04-do="unmark:'+esc(m.id)+'" aria-label="Remove mark '+(i+1)+'">×</button></li>').join('')+'</ul>':'')+
   (l.distractions.length?'<h3>Distractions</h3>'+lostList(l.distractions):''),{title:'This session'})
 }
 const toggleRow=(name,label,on,o={})=>'<label class="f04-switch"><span>'+esc(label)+(o.hint?'<small>'+esc(o.hint)+'</small>':'')+'</span><input type="checkbox" role="switch" data-f04="'+name+'"'+(on?' checked':'')+(o.off?' disabled':'')+'></label>'
@@ -961,7 +967,7 @@ const DO={
  dontcount:()=>{const rows=doneRows();S.undo.run('Session not counted',()=>{for(const r of rows)S.sessions.remove(r.id)},{message:'Session not counted'});render()},
  keepshort:()=>finish({keep:true}),
  dismiss:()=>{short=null;if(prefs().done)S.undo.run('Result closed',()=>setPrefs(p=>{delete p.done}),{toast:false});render();focusOn(focusMode?scene:host,'[data-f04-do="begin"]')},
- undistract:id=>{S.undo.run('Distraction removed',()=>editDistraction(id));render()},
+ undistract:id=>undistract(id),
  unmark:id=>change('Mark removed',l=>{l.markers=l.markers.filter(m=>m.id!==id)},{message:'Mark removed'}),
  focus:()=>flipFocus(),
  allow:async()=>{await Notification.requestPermission();render()},
@@ -1058,7 +1064,7 @@ function current(){
  const v=view(l),s=tail(v.l)
  return{id:l.id,state:v.l.state,step:s.step,...pick(s,REFS),clock:v.clock,countedSec:Math.round(v.counted),plannedSec:l.plannedSec||0,mine:mine(l),startedAt:l.startedAt,...(v.ended&&{endedAt:s.end})}
 }
-S.session={start,play,prepare,pause,resume,toggle,skip,finish,cancel,switchTo,takeBreak,setLength,distract,mark,takeOver,current,
+S.session={start,play,prepare,pause,resume,toggle,skip,finish,cancel,switchTo,takeBreak,setLength,distract,undistract,mark,takeOver,current,
  on:fn=>{watchers.add(fn);return()=>watchers.delete(fn)},
  strip:(el,o={})=>{if(o.origin)origin=o.origin;mounts.add(el);render();return()=>{mounts.delete(el);el.replaceChildren()}},
  openFocus:()=>{if(!focusMode)openFocus(true)}}

@@ -139,6 +139,11 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
  .f03-row .f03-reason::after{content:'';position:absolute;inset:-6px 0}
  [data-feature="F03"] .fx-btn.small,.f03-sheet .fx-btn.small,.f03-pop .fx-btn.small,.f03-sheet .st-chip button,[data-feature="F03"] .st-chip button{min-height:44px!important}
  .f03-steptext{min-height:44px!important}
+ [data-part=bar] .fx-btn.small,.f03-overdue .fx-btn.small,.f03-first .fx-btn.small{padding:0 11px!important;font-size:13px!important}
+ [data-part=bar] .f03-bar:first-child,.f03-overdue>header,.f03-first{flex-wrap:nowrap}
+ .f03-search{flex:1 1 0;min-width:0}
+ .f03-overdue{padding:8px 12px!important}
+ .f03-first{padding:2px 12px!important}
  .f03-overdue .fx-row{flex-wrap:wrap}
  .f03-overdue .fx-row>.grow{flex:1 0 100%}
  .f03-overdue>header{margin:0!important}

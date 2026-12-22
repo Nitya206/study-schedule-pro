@@ -65,7 +65,7 @@ const parts = {
             await t.at('2027-01-13T15:00:00');
             assert.equal((await t.live()).state, 'ended'); assert.equal((await t.rows()).length, 0);
             await t.timer(); await t.shot('return');
-            assert.match(await page.locator('.f04-ask').innerText(), /Planned end 10:25.*It is now 3:0/s);
+            assert.match(await page.locator('[data-feature=F04] .f04-ask').innerText(), /Planned end 10:25.*It is now 3:0/s);
             assert.equal(await run(() => document.activeElement.dataset.f04Do), 'endat');
             await page.keyboard.press('Enter'); await t.settle();
             near(total(await t.rows()), 1500);
@@ -79,8 +79,8 @@ const parts = {
         await check('Set time saves up to the chosen time, and refuses one before the start', async () => {
             await t.seed(); await run(() => Study.session.start({ subject: 'MTH166', minutes: 25 }));
             await t.at('2027-01-13T12:00:00'); await t.timer(); await t.press('settime');
-            const box = page.locator('.f04-set input:visible').first();
-            await box.fill('09:00'); await t.press('savetime'); assert.match(await page.locator('.f04-set .st-error').first().innerText(), /started at/);
+            const box = page.locator('[data-feature=F04] .f04-set input:visible').first();
+            await box.fill('09:00'); await t.press('savetime'); assert.match(await page.locator('[data-feature=F04] .f04-set .st-error').first().innerText(), /started at/);
             await box.fill('10:40'); await t.press('savetime'); near(total(await t.rows()), 2400, 4);
         });
         await check('an open-ended session asks after its check-in time', async () => {
@@ -135,7 +135,7 @@ const parts = {
         await check('another device sees Take over, and a second finish repeats the same ids', async () => {
             await t.seed(); await run(() => Study.session.start({ subject: 'CSE205', minutes: 25 })); await t.pass(5);
             await run(k => { const l = JSON.parse(localStorage.getItem(k)); l.device = 'dv-phone'; localStorage.setItem(k, JSON.stringify(l)); Study.refresh([k], 'remote'); }, LIVE);
-            await t.timer(); assert.match(await page.locator('.f04-side').innerText(), /Running on another device/);
+            await t.timer(); assert.match(await page.locator('[data-feature=F04] .f04-side').innerText(), /Running on another device/);
             assert.equal(await run(() => Study.session.finish().ok), false);
             const copy = await run(k => localStorage.getItem(k), LIVE);
             await t.press('takeover'); await run(() => Study.session.finish()); assert.equal((await t.rows()).length, 1);
@@ -145,7 +145,7 @@ const parts = {
         await check('a full disk at Finish keeps the session, and Try again saves it', async () => {
             await t.seed(); await run(() => Study.session.start({ subject: 'CSE205', minutes: 25 })); await t.pass(10); await t.timer();
             await run(k => { const p = Storage.prototype; window.realSet = p.setItem; p.setItem = function (key, v) { if (key === k) throw new DOMException('full', 'QuotaExceededError'); return window.realSet.call(this, key, v); }; }, LEDGER);
-            await t.press('finish'); assert.ok(await t.live()); assert.match(await page.locator('.f04-side').innerText(), /Not saved\. Try again/); await t.shot('fault');
+            await t.press('finish'); assert.ok(await t.live()); assert.match(await page.locator('[data-feature=F04] .f04-side').innerText(), /Not saved\. Try again/); await t.shot('fault');
             await t.pass(5); await run(() => { Storage.prototype.setItem = window.realSet; });
             await t.press('retry'); near(total(await t.rows()), 600, 4); assert.equal(await t.live(), null);
         });
@@ -226,7 +226,8 @@ const parts = {
             await t.shot('done'); await ui('[data-f04^="done-subject"]').selectOption('MTH166'); await t.settle();
             row = (await t.rows())[0]; assert.equal(row.subject, 'MTH166'); assert.ok(row.corrections); await t.undo(); assert.equal((await t.rows())[0].subject, 'CSE205');
             assert.match(await run(() => Study.facts.for('task', 11).map(f => f.text).join()), /Focus 4 of 5 · 1 note/);
-            await run(() => { jump('logs'); renderSessionLog(); }); assert.match(await page.locator('#sessionLog').textContent(), /4 of 5 · Rotations are clear/);
+            await run(() => { jump('logs'); renderSessionLog(); }); await t.settle();
+            const logs = await run(() => (document.querySelector('[data-feature=F10]') || document.querySelector('#sessionLog')).textContent); assert.match(logs, /4 of 5/); assert.match(logs, /Rotations are clear/);
         });
         await check('undo after Finish brings the running session back', async () => {
             await t.seed(); await run(() => Study.session.start({ subject: 'CSE205', minutes: 50 })); await t.pass(10); await run(() => Study.session.finish()); await t.pass(2);
@@ -298,23 +299,48 @@ const parts = {
             }
             await run(() => toggleFocusMode());
         });
+        await check('with no subjects the strip shows Free study, and Start works', async () => {
+            await t.seed({ study_subjects_v1: [], todosState_v4: { todos: [] }, exams_v1: [] }); await t.timer(); await t.shot('empty');
+            const field = page.locator('[data-feature=F04] [data-f04=subject]'); assert.match(await field.evaluate(el => el.selectedOptions[0].textContent), /Free study/);
+            await t.press('begin'); await t.pass(3); await t.press('finish'); const rows = await t.rows(); assert.equal(rows.length, 1); near(rows[0].durationSec, 180, 4);
+        });
+        await check('a missing Wake Lock is named, and its switch is off', async () => {
+            await page.addInitScript(() => { if (sessionStorage.noWake) delete Navigator.prototype.wakeLock; });
+            await run(() => { sessionStorage.noWake = 1; }); await t.seed(); await t.timer();
+            const field = page.locator('[data-feature=F04] [data-f04=wake]'); assert.deepEqual(await field.evaluate(el => [el.checked, el.disabled]), [false, true]);
+            assert.match(await page.locator('[data-feature=F04] .f04-options').textContent(), /Not supported in this browser/); await run(() => { delete sessionStorage.noWake; });
+        });
+        await check('a step end plays the sound and sends one notification', async () => {
+            await t.seed(); await run(() => { window.sent = []; window.played = 0; window.playTimerSound = () => { window.played++; }; window.Notification = class { static permission = 'granted'; constructor(text) { window.sent.push(text); } }; Study.session.start({ subject: 'CSE205' }); });
+            await t.pass(30.1); assert.deepEqual(await run(() => [window.sent, window.played]), [['Study done. Process next'], 1]);
+        });
+        await check('reduced motion stops every transition', async () => {
+            await t.seed(); await t.timer(); await run(() => document.body.classList.add('reduced-motion'));
+            assert.deepEqual(await run(() => [...document.querySelectorAll('[data-feature=F04] .f04-stage *')].filter(el => getComputedStyle(el).transitionDuration.split(',').some(x => parseFloat(x) > .01)).map(el => el.className)), []); await run(() => document.body.classList.remove('reduced-motion'));
+        });
+        await check('a new day keeps earlier distractions, and the count covers today', async () => {
+            await t.seed({ distractions_v1: { count: 1, date: '2027-01-12', log: [{ time: new Date('2027-01-12T15:00:00').toISOString(), hour: 15, id: 'ds-old' }] } });
+            await run(() => Study.session.distract('Phone')); let d = await run(() => JSON.parse(localStorage.distractions_v1)); assert.deepEqual([d.log.length, d.count, d.log[0].id], [2, 1, 'ds-old']);
+            await run(id => Study.session.undistract(id), d.log[1].id); d = await run(() => JSON.parse(localStorage.distractions_v1)); assert.deepEqual([d.log.length, d.count], [1, 0]);
+            await t.undo(); assert.equal(await run(() => JSON.parse(localStorage.distractions_v1).log.length), 2);
+        });
         await check('no key is used twice', async () => assert.deepEqual(await run(() => Study.keys.clashes), []));
         await check('“distract” finds Log Distraction first', async () => { await run(() => { openCommandPalette(); renderCommands('distract'); }); assert.match(await page.locator('.command-item').first().innerText(), /Log Distraction/); await run(() => closeCommandPalette()); });
         await check('the reason chip shows the order, and Not this moves on', async () => {
-            await t.seed(); await t.timer(); const was = await page.locator('[data-f04=task]').first().inputValue();
+            await t.seed(); await t.timer(); const was = await page.locator('[data-feature=F04] [data-f04=task]').first().inputValue();
             await t.press('why'); assert.match(await page.locator('.f04-pop').innerText(), /first match wins/); await page.keyboard.press('Escape'); await t.press('notthis');
-            assert.notEqual(await run(() => Study.today.get().notNow.length), 0); assert.ok(was !== await page.locator('[data-f04=task]').first().inputValue() || !was);
+            assert.notEqual(await run(() => Study.today.get().notNow.length), 0); assert.ok(was !== await page.locator('[data-feature=F04] [data-f04=task]').first().inputValue() || !was);
         });
         await check('with every rule off the strip uses the last values', async () => {
             await t.seed({ study_focus_prefs_v1: { last: { subjectId: 's-phy110', method: '50' }, rules: { block: false, recommend: false, usual: false, fit: false } } }); await t.timer();
-            assert.equal(await page.locator('[data-f04=subject]').first().inputValue(), 'PHY110'); assert.equal(await page.locator('[data-f04-do="method:50"]').first().getAttribute('aria-pressed'), 'true');
+            assert.equal(await page.locator('[data-feature=F04] [data-f04=subject]').first().inputValue(), 'PHY110'); assert.equal(await page.locator('[data-feature=F04] [data-f04-do="method:50"]').first().getAttribute('aria-pressed'), 'true');
         });
         await check('the usual length needs 5 sessions, and a near block offers a fit', async () => {
             const make = n => Array.from({ length: n }, (_, i) => ({ id: 'x' + i, subjectId: 's-mth166', subject: 'MTH166', start: new Date('2027-01-1' + (i % 3) + 'T0' + (i + 1) + ':00:00').getTime(), durationSec: 2100, source: 'focus', createdAt: 1 }));
             const slots = { scheduleState_v4: { currentDay: 'wednesday', slotsByDay: { wednesday: [{ id: 'b1', time: '10:18-11:00', activity: 'PHY110', type: 'class' }] } } };
             const last = { study_ledger_meta_v1: { v: 1 }, study_focus_prefs_v1: { last: { subjectId: 's-mth166' }, rules: { block: false, recommend: false } } };
-            await t.seed({ ...last, ...slots, study_sessions_v1: make(4) }); await t.timer(); let text = await page.locator('.f04-chips').first().innerText(); assert.ok(!/usual/.test(text), text); assert.match(text, /18 min before PHY110/);
-            await t.seed({ ...last, study_sessions_v1: make(5) }); await t.timer(); text = await page.locator('.f04-chips').first().innerText(); assert.match(text, /Your usual 35 min/);
+            await t.seed({ ...last, ...slots, study_sessions_v1: make(4) }); await t.timer(); let text = await page.locator('[data-feature=F04] .f04-chips').first().innerText(); assert.ok(!/usual/.test(text), text); assert.match(text, /18 min before PHY110/);
+            await t.seed({ ...last, study_sessions_v1: make(5) }); await t.timer(); text = await page.locator('[data-feature=F04] .f04-chips').first().innerText(); assert.match(text, /Your usual 35 min/);
         });
         await check('older names forward to the one session', async () => {
             await t.seed(); assert.equal(await run(() => lobdellStart(25, 'MTH166', true)), true); assert.equal(await run(() => lobdellStart()), false);
