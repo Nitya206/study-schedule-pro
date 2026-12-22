@@ -156,6 +156,8 @@ const MODES=[['light','Light','sun'],['dark','Dark','moon'],['auto','System','se
 const modeOf=t=>MODES.find(([v,l])=>[v,l.toLowerCase()].includes(plain(t)))?.[0]
 const setMode=mode=>S.undo.run('Theme set to '+MODES.find(m=>m[0]===mode)[1],()=>chooseMode(mode))
 const deckOf=t=>{const r=S.subjects.resolve(t);return r.subject||S.subjects.get(C.value(C.read(t,{context:'task'})[0]||{chips:[]},'subject'))}
+// The exam that a result belongs to is the latest one that has taken place.
+const resultExam=t=>{const id=t&&deckOf(t)?.id;return attempt(()=>S.records.exam.list().filter(x=>x.date&&ui.daysTo(x.date)<=0&&(!t||S.subjects.byCode(x.subject)?.id===id)),[]).sort((a,b)=>b.date.localeCompare(a.date))[0]}
 const pastHidden=()=>typeof hideCompleted!=='undefined'&&!!hideCompleted
 /** @type {any[]} */
 const OWN=[
@@ -165,6 +167,7 @@ const OWN=[
  {id:'help',title:'Keyboard shortcuts',words:['shortcuts','help','keys'],icon:'keyboard',preview:()=>'Every key that works now',run:()=>help()},
  {id:'suggest',title:'Start the top suggestion',words:['suggested','what next'],icon:'zap',preview:()=>window.v8?._currentTop||'',run:()=>v8StartNow()},
  {id:'deck',title:'Open a flashcard deck',words:['deck'],args:'subject',icon:'layers',problem:t=>t&&!deckOf(t)?'No subject matches '+t:'',preview:t=>t?deckOf(t).code:'Type a subject, such as deck cse205',run:t=>t?v7OpenDeck(deckOf(t).code):goTo('srs')},
+ ...(S.marks?.openEntry?[{id:'result',title:'Enter an exam result',words:['result','score'],args:'subject',icon:'graduation-cap',problem:t=>resultExam(t)?'':'No past exam'+(t?' for '+(deckOf(t)?.code||t):''),preview:t=>{const x=resultExam(t);return x?S.records.exam.title(x)+' · '+ui.date(x.date):''},run:t=>{const x=resultExam(t);if(x){goTo('marks');S.marks.openEntry(x.id)}}}]:[]),
  {id:'deadline',title:'Add a deadline',words:['deadline','due date'],icon:'alarm-clock',preview:()=>'Shows in Analytics and on Today',run:()=>{goTo('analytics');window.v7AddDeadline?S.replaced.has('F09')?window.v7AddDeadline():$('deadlineLabel')?.focus():0}},
  {id:'subject',title:'Add a subject',words:['new subject','new course'],args:'code',icon:'plus',preview:t=>t?t.toUpperCase():'Name, code and weekly hours',run:t=>ui.addSubject(t?t.toUpperCase():'')},
  {id:'past',title:'Show or hide past blocks',words:['completed blocks','hide past'],icon:'check',preview:()=>pastHidden()?'Hidden now':'Shown now',run:()=>{goTo('schedule');toggleCompletedBlocks()}},

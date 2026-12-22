@@ -156,9 +156,9 @@
  #v8Today .f01-row button.title{min-height:24px!important}
  #v8Today .f01-link{padding:12px 0!important}
  .f01-goalrow{gap:12px!important}
- .f01-plan .f01-bar{flex-wrap:nowrap}
+ .f01-plan .f01-bar>:first-child{display:contents}
+ .f01-plan .f01-bar .fx-note{order:3;flex-basis:100%;margin:0!important}
  .f01-plan .f01-bar .fx-btn{white-space:nowrap}
- .f01-plan .f01-bar>:first-child{min-width:0}
  .f01-day .bar{height:76px}
  .f01-days{gap:3px!important}
  #v8Today .f01-share{grid-template-columns:66px minmax(0,1fr) 92px;padding:4px 0!important;gap:10px!important}

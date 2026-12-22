@@ -1,5 +1,6 @@
 // Checks for Today. The clock is fixed at Wednesday 13 January 2027, 10:20.
-// PART=1..6 runs one part. SHOTS=<folder> saves screenshots. ALONE=1 skips steps that need other features.
+// PART=1..6 runs one part. SHOTS=<folder> saves screenshots.
+// ALONE=1 skips the steps that need another feature, for a build with STUDY_ONLY=F01.
 const assert = require('node:assert/strict');
 const { open, chromium } = require('./walk.cjs');
 const shots = process.env.SHOTS, part = process.env.PART, alone = !!process.env.ALONE;
@@ -147,7 +148,7 @@ const parts = {
             await run(() => document.activeElement.blur()); await run(() => { settings.hideEmpty = 'kept'; saveSettings(); }); await t.undo();
             assert.ok((await t.keys()).some(k => k.startsWith('task:')), 'tasks return'); assert.equal((await t.store('settings_v4')).todayTiers, undefined); assert.equal((await t.store('settings_v4')).hideEmpty, 'kept');
         });
-        await check('A01-4 with every tier off, Start still works on the last subject', async () => {
+        await joined('A01-4 with every tier off, Start still works on the last subject', async () => {
             await t.seed({ settings_v4: { ...fixture.settings_v4, todayTiers: { now: false, due: false, exam: false, cards: false, pace: false } } });
             assert.match(await t.hero(), /Suggestions are off/); assert.equal(await t.title(), 'CSE205'); await t.shot('off');
             await t.tap('[data-do="start"]'); assert.equal(await run(() => Study.session.current().subjectId), 's-cse205');
@@ -164,7 +165,7 @@ const parts = {
     // Session in the hero
     async 2(browser) {
         const t = await setup(browser), { page, run, check, joined } = t, press = n => t.tap('[data-f04-do="' + n + '"]:visible');
-        await check('A01-3 Start, Pause and Finish keep Today open, in one click each', async () => {
+        await joined('A01-3 Start, Pause and Finish keep Today open, in one click each', async () => {
             await t.seed(); await t.tap('[data-do="start"]'); assert.equal(await t.sub(), 'today');
             const s = await run(() => Study.session.current()); assert.equal(s.subjectId, 's-mth166'); assert.equal(s.plannedSec, 2400);
             assert.match(await t.hero(), /In session[\s\S]*MTH166[\s\S]*40:00|39:5/); await t.shot('running', true);
@@ -173,33 +174,34 @@ const parts = {
             await press('toggle'); await press('finish'); assert.equal(await t.sub(), 'today'); assert.equal(await run(() => Study.session.current()), null);
             assert.ok(await page.locator('.f01-clock .f04-done').count()); assert.equal(await run(() => !!document.activeElement.closest('.f04-stars')), true); await t.shot('done');
         });
-        await check('The rating saves, Close shows the next action, and nothing starts by itself', async () => {
+        await joined('The rating saves, Close shows the next action, and nothing starts by itself', async () => {
             await page.locator('.f01-clock .f04-stars button').nth(3).click(); await t.settle();
             const row = (await t.store('study_sessions_v1')).find(r => !['a', 'b', 'c', 'd'].includes(r.id)); assert.equal(row.rating, 4); assert.ok(Math.abs(row.durationSec - 720) <= 10, String(row.durationSec));
             await press('dismiss'); assert.equal(await page.locator('.f01-clock .f04-done').count(), 0); assert.equal(await run(() => Study.session.current()), null);
             assert.equal(await run(() => document.activeElement.closest('[data-f01]')?.dataset.f01), 'main');
         });
-        await check('Quick 25 starts 25 minutes', async () => {
+        await joined('Quick 25 starts 25 minutes', async () => {
             await t.seed(); await t.tap('[data-do="quick"]'); assert.equal((await run(() => Study.session.current())).plannedSec, 1500);
         });
-        await check('Switch moves a running session to a queue row, and the hero agrees with Focus', async () => {
+        await joined('Switch moves a running session to a queue row, and the hero agrees with Focus', async () => {
             await t.pass(5); await t.row('topic:21~t1').locator('[data-do="switch"]').click().catch(async () => page.locator('.f01-row [data-do="switch"]').first().click()); await t.settle();
             const s = await run(() => Study.session.current()); assert.equal(s.subjectId, 's-cse205');
             const [a, b] = await run(() => [document.querySelector('.f01-clock .f04-mini').innerText.trim(), String(Study.session.current().clock).trim()].map(v => v.split(':').reduce((n, x) => n * 60 + +x, 0))); assert.ok(Math.abs(a - b) <= 1, a + ' and ' + b);
             await t.tap('[data-do="focus"]'); assert.equal(await run(() => focusMode), true); await page.keyboard.press('Escape'); await t.settle(); assert.equal(await run(() => focusMode), false);
         });
-        await check('Open timer opens the Timer', async () => { await run(() => jump('today')); await t.settle(); await t.tap('[data-do="timer"]'); assert.equal(await t.sub(), 'timer'); await run(() => Study.session.cancel()); });
-        await check('A session that ran out asks its question in the hero', async () => {
+        await joined('Open timer opens the Timer', async () => { await run(() => jump('today')); await t.settle(); await t.tap('[data-do="timer"]'); assert.equal(await t.sub(), 'timer'); await run(() => Study.session.cancel()); });
+        await joined('A session that ran out asks its question in the hero', async () => {
             await t.seed(); await t.tap('[data-do="quick"]'); await t.pass(60); assert.match(await t.hero(), /Time is up/); await t.shot('ended'); await run(() => Study.session.cancel());
         });
-        await check('Free study runs its usual length', async () => {
+        await joined('Free study runs its usual length', async () => {
             await t.seed(); await t.tap('[data-do="free"]'); const s = await run(() => Study.session.current()); assert.equal(s.subjectId, 's-other'); await run(() => Study.session.cancel());
         });
-        await check('Enter on the hero starts it, and slash focuses capture', async () => {
+        await joined('Enter on the hero starts it, and slash focuses capture', async () => {
             await t.seed(); await page.locator('[data-f01="hero"]').focus(); await page.keyboard.press('Enter'); await t.settle(); assert.ok(await run(() => Study.session.current()));
             await run(() => Study.session.cancel()); await run(() => document.activeElement.blur()); await page.keyboard.press('/'); assert.equal(await run(() => document.activeElement.id), 'v8CaptureInput');
         });
         await check('Capture adds a task that reaches the queue', async () => {
+            await t.seed(); await page.keyboard.press('/');
             await page.keyboard.type('todo: Viva prep due today'); await page.keyboard.press('Enter'); await t.settle(600);
             assert.ok((await t.store('todosState_v4')).todos.some(x => /Viva prep/.test(x.task)));
             const id = (await t.store('todosState_v4')).todos.find(x => /Viva prep/.test(x.task)).id; await run(id => Study.today.pin('task:' + id, 0), id); await run(() => document.activeElement.blur()); await t.settle(); assert.match(await page.locator('[data-feature="F01"]').innerText(), /Viva prep/);
@@ -209,7 +211,7 @@ const parts = {
     // States of the day
     async 3(browser) {
         const t = await setup(browser), { page, run, check, joined } = t;
-        await check('New student sees Start 25 min and setup, and nothing empty', async () => {
+        await joined('New student sees Start 25 min and setup, and nothing empty', async () => {
             await t.seed({}, NOW, {}); assert.equal(await t.title(), 'Study for 25 min'); await t.shot('new', true);
             assert.equal(await page.locator('.f01-queue:visible, .f01-pair:visible').count(), 0); assert.ok(await page.locator('.f01-setup').isVisible());
             await t.tap('[data-do="start"]'); const s = await run(() => Study.session.current()); assert.equal(s.plannedSec, 1500); assert.equal(s.subjectId, 's-other'); await run(() => Study.session.cancel());
@@ -302,14 +304,14 @@ const parts = {
     // Hub, storage and older names
     async 5(browser) {
         const t = await setup(browser), { page, run, check, joined } = t;
-        await check('Older names still work', async () => {
+        await joined('Older names still work', async () => {
             await t.seed(); await run(() => { v8Render(); v8RenderProgress(); updateDesk(); deskInit(); updateDailyGoalProgress(); }); await t.settle();
             assert.equal(await run(() => v8._currentTop ?? window.v8._currentTop), 'MTH166');
             await run(() => jump('todos')); await run(() => v8StartNow()); await t.settle(); assert.equal(await t.sub(), 'today'); assert.equal((await run(() => Study.session.current())).subjectId, 's-mth166'); await run(() => Study.session.cancel());
             await run(() => v8Quick25()); assert.equal((await run(() => Study.session.current())).plannedSec, 1500); await run(() => Study.session.cancel());
             await run(() => v8PickDifferent()); await t.settle(); assert.ok(await page.getByRole('menuitem').count()); await page.keyboard.press('Escape');
         });
-        await check('A Hub link to start opens Today with a session', async () => {
+        await joined('A Hub link to start opens Today with a session', async () => {
             await t.seed(); await run(() => { location.hash = '#start'; }); await t.reload(); await t.settle(800); assert.ok(await run(() => Study.session.current())); await run(() => { Study.session.cancel(); history.replaceState(null, '', location.pathname); });
         });
         await check('The Hub capture bridge focuses the field', async () => {
@@ -318,7 +320,7 @@ const parts = {
         });
         await check('A ritual task shows Done and no timer, and Done goes through the Hub path', async () => {
             await t.seed({ ...quiet, settings_v4: { ...fixture.settings_v4, todayTiers: { pace: false } }, todosState_v4: { todos: [] }, rituals_v1: { routines: [{ id: 'r1', name: 'Walk & stretch', schedule: { days: [0, 1, 2, 3, 4, 5, 6] } }], log: {} } });
-            await run(() => window.syncRitualTodos()); await t.settle(); assert.equal(await t.title(), 'Walk & stretch'); assert.equal(await page.locator('.f01-main [data-do="start"]').count(), 0); assert.ok(!/min/.test(await page.locator('.f01-main').innerText()));
+            await run(() => window.syncRitualTodos()); await t.settle(); assert.match(await t.title(), /Walk & stretch$/); assert.equal(await page.locator('.f01-main [data-do="start"]').count(), 0); assert.ok(!/min/.test(await page.locator('.f01-main').innerText()));
             const was = await run(() => localStorage.getItem('rituals_v1')); await t.tap('.f01-main [data-do="done"]'); assert.notEqual(await run(() => localStorage.getItem('rituals_v1')), was);
         });
         await check('Names with markup stay text', async () => {

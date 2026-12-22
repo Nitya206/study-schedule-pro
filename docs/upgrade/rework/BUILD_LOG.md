@@ -94,3 +94,10 @@ Open points from each builder. The lead clears them during joining.
 - Old checks to update: tasks, desk, file-open. The edits are in the builder's scratch copies under scratchpad/F03
 - Not checked: a pointer drag in the task list
 - `StudyUndoOptions` needs `also`. Move the cached `P.tracked` and `P.estimate` from tasklist.js into planner.js
+
+## F04 Focus and timers (done, f04.cjs 61/61 alone and joined)
+
+- Ten features joined have 0 type errors, and f03.cjs passes 39/39 there. A `NaN` points total was seen once while today.js was being edited. Rerun f03.cjs with all twelve
+- Remove src/focus.* at cleanup. session.js has its own scene
+- The session goal is cleared at Finish and not kept
+- Not tried for real: laptop sleep, system notifications, two devices

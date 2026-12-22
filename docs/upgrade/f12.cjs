@@ -317,6 +317,15 @@ const parts = {
             const text = await run(async () => { const d = document.createElement('span'); d.className = 'tsync-navdot'; d.title = 'Synced · 3 pending · click to open'; document.getElementById('utilities').append(d); await Promise.resolve(); const out = d.title; d.remove(); return out; });
             assert.match(text, /3 changes waiting to sync/);
         });
+        await check('a result command names the past exam, or says why not', async () => {
+            assert.equal((await t.rows('result cse205')).find(r => r.id === 'command:f12-result').problem, 'No past exam for CSE205');
+            await t.seed({ exams_v1: [{ ...fixture.exams_v1[0], date: '2027-01-10' }] }); assert.match((await t.first('result cse205')).detail, /CSE205 MTE/);
+            await t.find('result cse205'); await t.press('Enter'); assert.equal(await t.sub(), 'marks');
+        }, ['F05', 'F07']);
+        await check('reduced motion stops the opening movement', async () => {
+            await page.emulateMedia({ reducedMotion: 'reduce' }); await t.find(''); assert.equal(await run(() => getComputedStyle(document.querySelector('.command-palette')).animationName), 'none');
+            await run(() => Study.finder.close()); await page.emulateMedia({ reducedMotion: null });
+        });
         await check('old names still work', async () => {
             await run(() => openCommandPalette()); assert.equal(await page.locator('#commandOverlay.active').count(), 1); await run(() => filterCommands('marks')); assert.match(await page.locator('.command-item').first().innerText(), /Marks/);
             await run(() => closeCommandPalette()); assert.equal(await page.locator('#commandOverlay.active').count(), 0);
