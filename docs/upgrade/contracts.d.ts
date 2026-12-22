@@ -238,6 +238,9 @@ declare var Study: StudyAPI;
 interface Window {
     Study: StudyAPI;
     v7Reload(): void;
+    healthFor?(subject: string): any;
+    f09Redraw?(): void;
+    marksPassFailVerdict?(course: any): any;
     v7Persist(): void;
     v7Score: (subject: string) => number;
     refreshSubjectAliases?(): void;

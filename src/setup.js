@@ -51,7 +51,7 @@ function applyVisual(){
  document.body.classList.remove('font-size-small','font-size-large')
  if(size!=='medium')document.body.classList.add('font-size-'+size)
  const still=settings.reducedMotion||accessibilitySettings.reduceMotion
- for(const[name,ms]of[['--duration-fast',150],['--duration-normal',300],['--duration-slow',500]])root.style.setProperty(name,(still?0:ms)+'ms')
+ for(const[name,ms]of[['--duration-fast',150],['--duration-normal',300],['--duration-slow',500]])root.style.setProperty(String(name),(still?0:ms)+'ms')
  window.paintMode?.()
  syncLegacy()
  try{updatePreferences()}catch{}
@@ -60,10 +60,10 @@ function applyVisual(){
 function syncLegacy(){
  for(const id of ['weeklyGoal','pomodoroDuration','breakDuration','defaultBuffer','weekStart','reminderBefore','accentColor','fontSize']){
   const el=document.getElementById(id),v=settings[id]??DEFAULTS[id]
-  if(el&&v!==undefined)el.value=String(v)
+  if(el instanceof HTMLInputElement||el instanceof HTMLSelectElement){if(v!==undefined)el.value=String(v)}
  }
  for(const id of ['autoHideCompleted','showTimeRemaining','notifyBlockStart','notifyBreaks','notifySounds','reducedMotion','autoDailyReview']){
-  const el=document.getElementById(id);if(el)el.checked=!!(settings[id]??DEFAULTS[id])
+  const el=document.getElementById(id);if(el instanceof HTMLInputElement)el.checked=!!(settings[id]??DEFAULTS[id])
  }
 }
 // What has to repaint elsewhere after a settings change.
@@ -296,7 +296,8 @@ function linked(x){
  const mine=r=>r.subjectId===x.id||r.subject===x.code
  const named=r=>r.subjectId===x.id||String(r.name).split(':')[0].trim().toLowerCase()===x.code.toLowerCase()
  const deck=Object.entries(window.v7?.srs?.[x.code]||{})
- return[
+ /** @type {[string,any[]][]} */
+ const groups=[
   ['Attendance courses',(attendanceState.subjects||[]).filter(named).map(c=>({open:'course:'+c.id,title:c.name}))],
   ['Marks courses',(marksState.semesters||[]).flatMap(t=>t.subjects||[]).filter(named).map(c=>({open:'mark:'+c.id,title:c.name}))],
   ['Exams',exams.filter(mine).map(e=>({open:'exam:'+e.id,title:[e.name||e.kind||'Exam',e.date&&short(e.date)].filter(Boolean).join(' · '),unlink:['exam',e.id]}))],
@@ -305,7 +306,8 @@ function linked(x){
   ['Notes',quickNotes.filter(mine).map(n=>({open:'note:'+n.id,title:n.text,unlink:['note',n.id]}))],
   ['Timetable blocks',ORDER.flatMap(d=>(scheduleData[WEEKDAYS[d].toLowerCase()]?.slots||[]).filter(b=>b.subjectId===x.id).map(b=>({open:'feature:schedule',title:WEEKDAYS[d]+' '+b.time,unlink:b.id!=null&&['block',b.id]})))],
   ['Study sessions',S.sessions.list({subject:x.code}).map(s=>({open:'session:'+s.id,title:short(S.sessions.day(s))+' · '+ui.hours(s.durationSec),unlink:['session',s.id]}))]
- ].filter(([,rows])=>rows.length)
+ ]
+ return groups.filter(([,rows])=>rows.length)
 }
 function pageHtml(x){
  const groups=linked(x)
@@ -514,6 +516,7 @@ function review(){
 }
 
 // Setup steps stay on screen until each one is done or skipped.
+/** @type {[string,string,() => boolean][]} */
 const STEPS=[['term','Term dates',()=>!!P.term.current()],['timetable','Timetable',()=>P.hasTimetable()],['attendance','Attendance',()=>!!attendanceState.subjects?.length],['marks','Marks',()=>(marksState.semesters||[]).some(t=>t.subjects?.length)]]
 function cardHtml(){
  const setup=settings.setup||{}
@@ -601,6 +604,7 @@ async function removeTerm(id){
 // ---------- Backup, restore points and storage ----------
 
 const POINTS=10
+/** @type {Promise<any>} */
 let chain=Promise.resolve()
 const hasData=()=>['study_subjects_v1','todosState_v4','exams_v1','study_sessions_v1','attendanceState_v1','marksState_v1','studypro_v7_srs','scheduleState_v4','quickNotes_v1'].some(k=>localStorage.getItem(k)!==null)
 function savePoint(label,daily){
@@ -635,6 +639,7 @@ function download(){
 
 const jsonOf=raw=>{try{return JSON.parse(raw)}catch{return null}}
 const size=v=>Array.isArray(v)?v.length:0
+/** @type {[string,string,(v: any) => number][]} */
 const MEASURES=[['Subjects','study_subjects_v1',size],['Tasks','todosState_v4',v=>size(v.todos)],['Exams','exams_v1',size],['Study sessions','study_sessions_v1',v=>v.filter(x=>!x.removed).length],
  ['Timetable blocks','scheduleState_v4',v=>Object.values(v.slotsByDay||{}).reduce((n,d)=>n+size(d),0)],['Attendance courses','attendanceState_v1',v=>size(v.subjects)],
  ['Marks courses','marksState_v1',v=>(v.semesters||[]).reduce((n,t)=>n+size(t.subjects),0)],['Flashcards','studypro_v7_srs',v=>Object.values(v).reduce((n,d)=>n+Object.keys(d).length,0)],
@@ -942,7 +947,7 @@ function alertsHtml(){
 // Flashcards keeps its own review settings, so this opens them there.
 function reviewSettings(){
  S.open({feature:'srs'})
- setTimeout(()=>document.querySelector('[data-feature=F08] [data-settings]')?.click(),80)
+ setTimeout(()=>{const b=document.querySelector('[data-feature=F08] [data-settings]');if(b instanceof HTMLElement)b.click()},80)
 }
 function timerHtml(){
  return group('timer','Timer and schedule','focus pomodoro timetable week tasks',
@@ -1329,7 +1334,7 @@ S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','haptic
  schedule()
 })
 document.addEventListener('studyview',e=>{
- if(e.detail!=='settings'){closePage();return}
+ if(/** @type {CustomEvent} */(e).detail!=='settings'){closePage();return}
  state.query='';draw()
 })
 // Stored settings are in memory only once the page has loaded.

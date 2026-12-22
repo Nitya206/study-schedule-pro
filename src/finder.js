@@ -2,6 +2,8 @@
 ;(()=>{
 /** @type {any} */
 const S=Study
+/** @type {any} */
+const W=window
 const P=S.planner,ui=S.ui,esc=ui.esc,C=S.capture
 const RECENT='study_recent_v1',DRAFT='f12-draft'
 const $=id=>/** @type {any} */(document.getElementById(id))
@@ -29,7 +31,7 @@ const SECTIONS=[
 ]
 const sectionOf=id=>SECTIONS.find(x=>x.id===id)
 const nameOf=id=>S.featureName(id)
-const isHidden=id=>!!window.v8Nav?.prefs.off[id]
+const isHidden=id=>!!W.v8Nav?.prefs.off[id]
 const sectionNames=x=>[plain(nameOf(x.id)),x.id,...x.names]
 function goTo(id){
  if(isHidden(id))v8.visit=id
@@ -188,6 +190,7 @@ function commands(){
  return list
 }
 const isSetting=c=>c.id.startsWith('setting-')
+/** @type {any[]} */
 const ICONS=[[/^setting-/,'settings-2'],[/^focus-|^start/,'play'],[/card|review|srs/,'layers'],[/exam/,'target'],[/^f06/,'calendar-check'],[/^f03/,'circle-check'],[/log|daily|weekly/,'notebook-pen'],[/marks/,'graduation-cap'],[/plan|block|calendar/,'calendar-days']]
 const commandIcon=c=>c.icon&&/^[a-z0-9-]+$/.test(c.icon)?c.icon:(ICONS.find(([re])=>re.test(c.id))||[0,'command'])[1]
 // "goal 5h" is the goal command with "5h" as its argument.
@@ -303,7 +306,7 @@ const isOpen=()=>dialog.open
 panel.querySelector('.command-input-wrapper').insertAdjacentHTML('afterbegin',icon('search'))
 panel.querySelector('.command-input-wrapper').insertAdjacentHTML('beforeend','<button type="button" class="f12-close" data-f12="close">Close</button>')
 results.insertAdjacentHTML('beforebegin','<div class="f12-kinds" role="group" aria-label="Add as" hidden></div>')
-const kindBar=panel.querySelector('.f12-kinds')
+const kindBar=/** @type {HTMLElement} */(panel.querySelector('.f12-kinds'))
 results.setAttribute('role','grid');results.setAttribute('aria-label','Results')
 for(const[k,v]of Object.entries({role:'combobox','aria-label':'Search study','aria-expanded':'true','aria-haspopup':'grid','aria-controls':'commandResults','aria-autocomplete':'list'}))input.setAttribute(k,v)
 const say=text=>{state.note=text;const el=panel.querySelector('.f12-note');if(el)el.textContent=text}
@@ -398,8 +401,11 @@ function run(r){
  }
  if(r.kind==='capture')return r.run()
  if(r.stay){r.run();return true}
+ const from=activeSub()
  close();clear()
  r.run()
+ // A new section takes focus to its tab, unless the page has placed it on a record.
+ if(from!==activeSub()&&!document.querySelector('dialog[open],.st-popover')&&(document.activeElement===document.body||document.activeElement?.closest('#mast')))/** @type {HTMLElement|null} */($('v8Nav').querySelector('.active'))?.focus({preventScroll:true})
  return true
 }
 const clear=()=>{input.value='';state.forced='';keepDraft()}
@@ -438,7 +444,7 @@ function openActions(r){
  state.actions={rows,title:r.title,from:state.at};state.at=0;draw();input.focus()
 }
 function closeActions(){const at=state.actions.from;state.actions=null;draw();mark(at)}
-S.actions.register('subject',x=>[{id:'f12-start',label:'Start a session',letter:'S',run:()=>v8StartSession(x.code,null)},{id:'f12-deck',label:'Open flashcards',letter:'F',run:()=>v7OpenDeck(x.code)},{id:'f12-task',label:'Add a task',letter:'T',run:()=>open(x.code+' ')}])
+S.actions.register('subject',x=>[{id:'f12-start',label:'Start a session',letter:'S',run:()=>W.v8StartSession(x.code,null)},{id:'f12-deck',label:'Open flashcards',letter:'F',run:()=>v7OpenDeck(x.code)},{id:'f12-task',label:'Add a task',letter:'T',run:()=>open(x.code+' ')}])
 
 async function createSubject(r){
  const made=await ui.addSubject(r.missing.toUpperCase());if(!isOpen())return
@@ -497,7 +503,7 @@ addEventListener('keydown',e=>{
 // ---------- Section strip ----------
 
 function strip(tab){
- const nav=window.v8Nav,wrap=$('v8SubNav'),config=nav.config[tab]
+ const nav=W.v8Nav,wrap=$('v8SubNav'),config=nav.config[tab]
  if(!wrap)return
  let note=$('f12Visit')
  if(!note){note=document.createElement('p');note.id='f12Visit';wrap.after(note)}
@@ -509,12 +515,12 @@ function strip(tab){
  note.innerHTML=off?'<span>'+esc(nameOf(now))+' is hidden. It shows for this visit.</span><button type="button" class="fx-btn small" data-show="'+now+'">Turn back on</button>':''
 }
 document.addEventListener('click',e=>{const b=e.target instanceof Element&&/** @type {HTMLElement} */(e.target.closest('#f12Visit [data-show]'));if(b)window.v8NavEnable(b.dataset.show)})
-const redrawStrip=()=>{strip(v8._currentTab);if(v8._currentTab!=='today')window.v8Nav.ordered(v8._currentTab).length&&document.querySelectorAll('#v8SubNav button').forEach(b=>b.classList.contains('active')&&b.setAttribute('aria-current','page'));drawArrange()}
+const redrawStrip=()=>{strip(v8._currentTab);if(v8._currentTab!=='today')W.v8Nav.ordered(v8._currentTab).length&&document.querySelectorAll('#v8SubNav button').forEach(b=>b.classList.contains('active')&&b.setAttribute('aria-current','page'));drawArrange()}
 function changeNav(label,fn){
- return S.undo.run(label,()=>{fn(window.v8Nav.prefs);window.v8Nav.save();window.applyLayoutState?.();S.quietly(redrawStrip)})
+ return S.undo.run(label,()=>{fn(W.v8Nav.prefs);W.v8Nav.save();window.applyLayoutState?.();S.quietly(redrawStrip)})
 }
 window.v8NavDisable=id=>{
- const nav=window.v8Nav,tab=nav.tabOf(id)
+ const nav=W.v8Nav,tab=nav.tabOf(id)
  if(nav.ordered(tab).filter(x=>!isHidden(x.id)).length<2&&!isHidden(id))return void showToast('Keep at least one section in this tab','warning')
  changeNav(nameOf(id)+' hidden',p=>{p.off={...p.off,[id]:true}})
  if(v8.visit===id)v8.visit=''
@@ -522,17 +528,17 @@ window.v8NavDisable=id=>{
 }
 window.v8NavEnable=id=>{changeNav(nameOf(id)+' is back',p=>{p.off={...p.off};delete p.off[id]})}
 window.v8NavMove=(id,step)=>{
- const nav=window.v8Nav,tab=nav.tabOf(id),list=nav.ordered(tab).map(x=>x.id),from=list.indexOf(id)
+ const nav=W.v8Nav,tab=nav.tabOf(id),list=nav.ordered(tab).map(x=>x.id),from=list.indexOf(id)
  moveTo(id,from+step)
 }
 function moveTo(id,to){
- const nav=window.v8Nav,tab=nav.tabOf(id),list=nav.ordered(tab).map(x=>x.id),from=list.indexOf(id)
+ const nav=W.v8Nav,tab=nav.tabOf(id),list=nav.ordered(tab).map(x=>x.id),from=list.indexOf(id)
  if(from<0||to<0||to>=list.length||to===from)return
  list.splice(to,0,list.splice(from,1)[0])
  changeNav(nameOf(id)+' moved',p=>{p.order={...p.order,[tab]:list}})
 }
 window.v8GoSub=id=>{
- const tab=v8._currentTab;if(!window.v8Nav.config[tab])return
+ const tab=v8._currentTab;if(!W.v8Nav.config[tab])return
  if(isHidden(id))v8.visit=id
  v8._currentSub[tab]=id
  attempt(()=>localStorage.setItem('v8_last_sub_'+tab,id))
@@ -544,7 +550,7 @@ window.v8GoSub=id=>{
 let arranging=/** @type {any} */(null)
 function drawArrange(){
  if(!arranging?.el.isConnected)return
- const nav=window.v8Nav,box=arranging.body.querySelector('#v8NavTools'),at=/** @type {any} */(document.activeElement)?.dataset?.k
+ const nav=W.v8Nav,box=arranging.body.querySelector('#v8NavTools'),at=/** @type {any} */(document.activeElement)?.dataset?.k
  for(const tab of['plan','review']){
   const list=nav.ordered(tab),shown=list.filter(x=>!isHidden(x.id)).length
   box.querySelector('[data-tab="'+tab+'"]').innerHTML=list.map((x,i)=>{
@@ -572,7 +578,7 @@ function arrange(){
 }
 if($('arrangeSections')){$('arrangeSections').onclick=arrange;$('arrangeSections').setAttribute('aria-haspopup','dialog')}
 S.onRefresh(['v8_nav_prefs','sectionLayout_v1'],()=>{
- const nav=window.v8Nav;if(!nav)return
+ const nav=W.v8Nav;if(!nav)return
  if(!localStorage.getItem('v8_nav_prefs')&&!localStorage.getItem('sectionLayout_v1'))Object.assign(nav.prefs,{off:{},order:{}})
  nav.load();redrawStrip()
 })
@@ -667,7 +673,7 @@ S.back=()=>{
 const decode=t=>attempt(()=>decodeURIComponent(t),t)
 function startWithCancel(subject){
  const code=subject||v8._currentTop||firstSubject()
- if(!S.session)return v8StartSession(code,null)
+ if(!S.session)return W.v8StartSession(code,null)
  if(S.session.start({subject:code,go:true,toast:false}))showToast('Started · '+(S.subjects.byCode(code)?.code||'Study'),'success',{label:'Cancel',fn:()=>S.session.cancel()})
 }
 // The address part after # opens a section or a record, starts a session or fills the input.
@@ -725,7 +731,7 @@ function drawReminders(){
  if(!reminderBox?.isConnected)return
  const s=reminderState()
  reminderBox.innerHTML='<h3>While the app is open</h3><p>'+s.text+'</p><div class="fx-actions">'+(s.p==='default'?'<button type="button" class="fx-btn primary" data-do="allow">Allow</button>':'')+(s.p==='granted'?'<button type="button" class="fx-btn" data-do="test">Send test</button>':'')+'<button type="button" class="fx-btn" data-do="choose">Choose reminders</button></div>'+
-  (window.TrackersPush?.openSettings?'<h3>When the app is closed</h3><p>This needs a paired device.</p><div class="fx-actions"><button type="button" class="fx-btn" data-do="push">Set up</button></div>':'')
+  (W.TrackersPush?.openSettings?'<h3>When the app is closed</h3><p>This needs a paired device.</p><div class="fx-actions"><button type="button" class="fx-btn" data-do="push">Set up</button></div>':'')
 }
 function reminders(anchor){
  ui.popover(anchor,(el,done)=>{
@@ -735,7 +741,7 @@ function reminders(anchor){
    if(act==='allow')requestNotificationPermission()
    if(act==='test')sendTestNotification()
    if(act==='choose'){done(false);S.commands.get('setting-notifyBlockStart')?S.commands.get('setting-notifyBlockStart').run():goTo('settings')}
-   if(act==='push'){done(false);window.TrackersPush.openSettings()}
+   if(act==='push'){done(false);W.TrackersPush.openSettings()}
   })
  },{label:'Reminders'})
 }
@@ -838,7 +844,7 @@ window.runDeskCapture=()=>$('v8CaptureInput')?.value.trim()?void runField():void
 // ---------- Older names ----------
 
 const oldRun=window.runCommand
-window.openCommandPalette=text=>{if(!isOpen()||typeof text==='string')open(typeof text==='string'?text:undefined)}
+W.openCommandPalette=text=>{if(!isOpen()||typeof text==='string')open(typeof text==='string'?text:undefined)}
 window.closeCommandPalette=close
 window.filterCommands=window.renderCommands=query=>{if(isOpen())setText(String(query??''))}
 window.runCommand=id=>{close();const c=S.commands.get(id)||S.commands.get(NEWER[id]);if(sectionOf(id))return goTo(id);return c?c.run(''):oldRun(id)}

@@ -4,3 +4,4 @@ work/
 *.zip
 .DS_Store
 __pycache__/
+docs/upgrade/typecheck-draft*

@@ -277,7 +277,9 @@ const dailySum=()=>[0,1,2,3,4,5,6].reduce((n,w)=>n+(S.isRest(w)?0:+getTodayGoal(
 function matchDaily(){
  const target=T.week(localDate()).hours,total=dailySum()
  if(!target||!total)return
- const next={...settings.dailyGoalByDay},open=[0,1,2,3,4,5,6].filter(w=>!S.isRest(w)).map(w=>({w,now:+getTodayGoal(undefined,w)||0}))
+ /** @type {any[]} */
+ const open=[0,1,2,3,4,5,6].filter(w=>!S.isRest(w)).map(w=>({w,now:+getTodayGoal(undefined,w)||0}))
+ const next={...settings.dailyGoalByDay}
  let left=Math.round(target*4)
  open.forEach(x=>{x.q=Math.floor(x.now/total*target*4);x.rest=x.now/total*target*4-x.q;left-=x.q})
  for(const x of [...open].sort((a,b)=>b.rest-a.rest))if(left>0){x.q++;left--}
@@ -441,7 +443,7 @@ function popList(anchor,heading,rows,empty,extra=''){
  ui.popover(anchor,(el,close)=>{
   el.classList.add('f09-pop')
   el.innerHTML='<h3>'+esc(heading)+'</h3>'+(rows.length?'<ul class="fx-list">'+rows.join('')+'</ul>':'<p class="fx-note">'+esc(empty)+'</p>')+extra
-  el.addEventListener('click',e=>{if(e.target.closest('[data-open],[data-f09]')){const b=e.target.closest('[data-f09]');close();if(b)act(b,anchor)}})
+  el.addEventListener('click',e=>{if(e.target.closest('[data-open],[data-f09]')){const b=e.target.closest('[data-f09]');close();if(b)act(b)}})
  },{label:heading})
 }
 const plainRow=(title,detail='',open='')=>'<li class="fx-row">'+(open?'<button type="button" class="f09-link grow" data-open="'+esc(open)+'">':'<span class="grow">')+'<span class="title">'+esc(title)+'</span><span class="fx-meta">'+esc(detail)+'</span>'+(open?'</button>':'</span>')+'</li>'
@@ -624,7 +626,7 @@ S.onOpen('analytics',({kind,id})=>{
 // ---------- Names other code calls ----------
 
 const logsOld=!S.replaced.has('F10')
-const keep=(name,fn)=>{const old=window[name];Object.assign(window,{[name](...args){if(logsOld&&typeof old==='function')old.apply(this,args);return fn()}})}
+const keep=(name,fn)=>{const old=/** @type {any} */(window)[name];Object.assign(window,{[name](...args){if(logsOld&&typeof old==='function')old.apply(this,args);return fn()}})}
 // The old log page keeps its own charts until F10 replaces it.
 for(const name of ['initCharts','updateCharts','renderStreakHeatmap'])keep(name,redraw)
 Object.assign(window,Object.fromEntries(['renderWeekOverview','updateWeeklyComparison','updateRecoveryPlan','renderBestHoursChart','renderTimeReport','updateWeeklyGoalsDisplay','renderSubjectHealth','renderSuggestList','renderHeatmap','renderStreakAndQuality','renderDeadlines'].map(name=>[name,redraw])))
@@ -650,8 +652,9 @@ window.generateWeeklyReport=()=>openReport()
 window.downloadWeeklyReport=()=>exportText()
 window.editWeeklyGoals=()=>act({dataset:{f09:'goals'}})
 window.saveWeeklyGoalsFromModal=()=>{
+ /** @returns {number} */
  const value=id=>parseInt(document.getElementById(id)?.value,10)
- const next=Object.fromEntries(Object.entries({tasks:'editTasksGoal',sessions:'editSessionsGoal',streak:'editStreakGoal'}).map(([k,id])=>[k,value(id)]).filter(([,v])=>v>0))
+ const next=Object.fromEntries(Object.entries({tasks:'editTasksGoal',sessions:'editSessionsGoal',streak:'editStreakGoal'}).map(([k,id])=>[k,value(id)]).filter(x=>+x[1]>0))
  if(Object.keys(next).length)saveGoals(next)
  document.getElementById('weeklyGoalsModal')?.remove()
 }

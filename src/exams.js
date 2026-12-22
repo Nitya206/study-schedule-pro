@@ -701,7 +701,7 @@ const courseFor=x=>{
 }
 function failed(x){
  if(x.kind!=='end'||!past(x)||exams.some(o=>o!==x&&o.subject===x.subject&&o.cat==='reappear'&&o.date>x.date))return false
- try{const v=marksPassFailVerdict(courseFor(x)||{components:[]});return!!v&&v.complete&&v.pass===false}catch{return false}
+ try{const v=window.marksPassFailVerdict(courseFor(x)||{components:[]});return!!v&&v.complete&&v.pass===false}catch{return false}
 }
 window.deleteExam=async id=>{
  const x=find(id);if(!x)return

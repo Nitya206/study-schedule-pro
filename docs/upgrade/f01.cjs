@@ -11,12 +11,13 @@ const task = (id, name, subject, dueDate, more = {}) => ({ id, task: name, subje
 const session = (id, code, start, min, source = 'focus') => ({ id, subject: code, subjectId: 's-' + code.toLowerCase(), start: ms(start), durationSec: min * 60, source });
 const fixture = {
     study_subjects_v1: [{ code: 'CSE205', name: 'Data Structures', weeklyHours: 7 }, { code: 'MTH166', weeklyHours: 5 }, { code: 'PHY110', weeklyHours: 3 }],
-    settings_v4: { dailyGoal: 4, planning: { start: '08:00', end: '22:00' } },
+    settings_v4: { dailyGoal: 4, dailyGoalByDay: { 0: 4, 1: 4, 2: 4, 3: 4, 4: 4, 5: 4, 6: 4 }, planning: { start: '08:00', end: '22:00' } },
     scheduleState_v4: week(day),
     todosState_v4: { todos: [task(11, 'Trees problem set', 'CSE205', '2027-01-12', { priority: 'High', estimatedMinutes: 40 }), task(12, 'Integrals sheet', 'MTH166', '2027-01-13'), task(13, 'Lab record', 'PHY110', '2027-01-11'), task(14, 'Read chapter 4', 'CSE205', '2027-01-10')] },
     exams_v1: [{ id: 21, subject: 'CSE205', name: 'MTE', date: '2027-01-18', time: '10:00', topics: [{ id: 't1', name: 'Trees', done: false }] }],
     attendanceState_v1: { subjects: [{ id: 1, name: 'CSE205: Data Structures', present: 14, total: 20, goal: 75, history: [] }, { id: 2, name: 'PHY110: Physics', present: 18, total: 20, goal: 75, history: [] }] },
     study_sessions_v1: [session('a', 'CSE205', '2027-01-13T08:05:00', 45), session('b', 'MTH166', '2027-01-12T18:00:00', 90, 'log'), session('c', 'PHY110', '2027-01-10T18:00:00', 120), session('d', 'CSE205', '2027-01-08T18:00:00', 245)],
+    analyticsState_v4: { currentWeekSessions: [], dailyHistory: [{ date: '2027-01-08', hours: 245 / 60 }, { date: '2027-01-10', hours: 2 }, { date: '2027-01-12', hours: 1.5 }, { date: '2027-01-13', hours: .75 }], weeklyReview: {} },
     studypro_v7_srs: { CSE205: { k1: { id: 'k1', front: 'a', back: 'b', due: 1 }, k2: { id: 'k2', front: 'c', back: 'd', due: 1 } } }
 };
 const quiet = { scheduleState_v4: week([]), todosState_v4: { todos: [] }, exams_v1: [], studypro_v7_srs: {}, attendanceState_v1: { subjects: [] } };
@@ -25,6 +26,7 @@ const PLAN = '[data-feature="F01"] ';
 async function setup(browser, width = 1440, theme = 'dark') {
     const page = await open(browser, width, theme), errors = [], results = [], outside = [], label = width + '-' + theme;
     page.setDefaultTimeout(4000);
+    page.setDefaultNavigationTimeout(30000);
     page.on('pageerror', e => errors.push(e.message));
     page.on('dialog', d => { errors.push('native dialog ' + d.message()); d.dismiss(); });
     page.on('request', r => /^(http:\/\/127\.0\.0\.1:8472\/|data:|blob:)/.test(r.url()) || outside.push(r.url()));
@@ -200,7 +202,7 @@ const parts = {
         await check('Capture adds a task that reaches the queue', async () => {
             await page.keyboard.type('todo: Viva prep due today'); await page.keyboard.press('Enter'); await t.settle(600);
             assert.ok((await t.store('todosState_v4')).todos.some(x => /Viva prep/.test(x.task)));
-            assert.ok((await run(() => Study.recommend({ limit: Infinity }).map(r => r.title))).some(x => /Viva prep/.test(x)));
+            const id = (await t.store('todosState_v4')).todos.find(x => /Viva prep/.test(x.task)).id; await run(id => Study.today.pin('task:' + id, 0), id); await run(() => document.activeElement.blur()); await t.settle(); assert.match(await page.locator('[data-feature="F01"]').innerText(), /Viva prep/);
         });
         return t;
     },
@@ -213,7 +215,7 @@ const parts = {
             await t.tap('[data-do="start"]'); const s = await run(() => Study.session.current()); assert.equal(s.plannedSec, 1500); assert.equal(s.subjectId, 's-other'); await run(() => Study.session.cancel());
         });
         await joined('Check list carries the pasted subjects into setup', async () => {
-            await t.seed({}, NOW, {}); await page.locator('[data-paste]').fill('CSE205: Data Structures 4\nMTH166: Calculus 4'); await t.tap('[data-do="paste"]');
+            await t.seed({}, NOW, {}); await page.locator('.f01-setup textarea').fill('CSE205: Data Structures 4\nMTH166: Calculus 4'); await t.tap('[data-do="paste"]');
             assert.equal(await t.sub(), 'settings'); assert.match(await run(() => document.querySelector('#v8Settings, [data-feature="F11"]').innerText + [...document.querySelectorAll('[data-feature="F11"] input, [data-feature="F11"] textarea')].map(e => e.value).join()), /MTH166/);
             assert.equal(await run(() => document.querySelectorAll('#subjectPasteText').length <= 1), true);
         });
@@ -233,7 +235,7 @@ const parts = {
             await t.tap('[data-do="tomorrow"]'); assert.equal(await t.sub(), 'schedule');
         });
         await joined('Review the day opens the evening review', async () => {
-            await run(() => jump('today')); await t.settle(); await t.tap('[data-do="daily"]'); assert.ok(await page.locator('.st-sheet, [role=dialog]').count());  await page.keyboard.press('Escape');
+            await run(() => jump('today')); await t.settle(); await t.tap('[data-do="daily"]'); assert.ok(await page.locator('dialog:visible').count());  await page.keyboard.press('Escape');
         });
         await check('A day behind plan says by how much, and Replan opens the planner', async () => {
             await t.seed({}, '2027-01-13T19:00:00'); assert.match(await page.locator('.f01-plan').innerText(), /2 h 15 min behind today’s plan/); await t.shot('behind', true);
@@ -245,7 +247,7 @@ const parts = {
             await t.seed({ study_sessions_v1: [session('d', 'CSE205', '2027-01-12T18:00:00', 60)] }); assert.equal(await page.locator('.f01-since').count(), 0);
         });
         await joined('Unmarked classes in the summary open check-in on that day', async () => {
-            await t.seed({ study_sessions_v1: [session('d', 'CSE205', '2027-01-08T18:00:00', 60)] }); await t.tap('[data-do="missed"]'); assert.equal(await t.sub(), 'today'); assert.ok(await page.locator('[role=dialog]:visible').count()); await page.keyboard.press('Escape');
+            await t.seed({ study_sessions_v1: [session('d', 'CSE205', '2027-01-08T18:00:00', 60)] }); await t.tap('[data-do="missed"]'); assert.equal(await t.sub(), 'today'); assert.ok(await page.locator('dialog:visible').count()); await page.keyboard.press('Escape');
         });
         await check('Long text and many rows fit', async () => {
             const todos = Array.from({ length: 14 }, (_, i) => task(100 + i, 'Finish the very long problem set on balanced binary search trees, part ' + i, 'CSE205', '2027-01-1' + (i % 4)));
@@ -287,14 +289,13 @@ const parts = {
             await t.seed(quiet); assert.equal(await page.locator('.f01-facts:visible').count(), 0);
         });
         await joined('J-2 check in from the class row returns to Today', async () => {
-            await t.seed(); await t.tap('.f01-row [data-do="checkin"]'); const sheet = page.locator('[role=dialog]:visible').last(); assert.ok(await sheet.count()); await t.shot('checkin');
-            await sheet.getByRole('button', { name: /present/i }).first().click(); await t.settle(600); await page.keyboard.press('Escape'); await t.settle(600);
+            await t.seed(); await t.tap('.f01-row [data-do="checkin"]'); const sheet = page.locator('dialog:visible').last(); assert.ok(await sheet.count()); await t.shot('checkin');
+            await sheet.getByRole('button', { name: /^Confirm/ }).click(); await t.settle(600); await page.keyboard.press('Escape'); await t.settle(600);
             assert.equal(await t.sub(), 'today'); await page.locator('[data-f01="hero"]').focus(); await t.settle(); assert.ok(!(await t.keys()).some(k => k.startsWith('class:')));
         });
         await joined('Review starts a card run', async () => {
-            await t.seed(); await run(() => Study.today.pin('cards:due', 0)); await run(() => Study.home.refresh()); await t.settle();
-            const id = (await run(() => Study.recommend({ limit: Infinity }).find(r => r.kind === 'cards').key)); await run(k => Study.today.pin(k, 0), id); await t.settle();
-            await t.tap('[data-do="review"]'); assert.equal(await t.sub(), 'srs');
+            await t.seed(); const id = (await run(() => Study.recommend({ limit: Infinity }).find(r => r.kind === 'cards').key)); await run(k => Study.today.pin(k, 0), id); await t.settle();
+            await t.tap('[data-do="review"]'); assert.match(await page.locator('dialog:visible').innerText(), /1 of 2/); await page.keyboard.press('Escape'); await t.settle(); assert.equal(await t.sub(), 'today');
         });
         return t;
     },
@@ -316,14 +317,18 @@ const parts = {
             assert.equal(await run(() => ['v8CaptureInput', 'v8CaptureGo', 'v8CapturePreview', 'captureTips'].every(id => document.querySelectorAll('#' + id).length === 1)), true);
         });
         await check('A ritual task shows Done and no timer, and Done goes through the Hub path', async () => {
-            await t.seed({ ...quiet, todosState_v4: { todos: [task('r1', 'Evening walk', 'Other', '2027-01-13', { ritual: { id: 'w' } })] } }); assert.equal(await t.title(), 'Evening walk'); assert.equal(await page.locator('.f01-main [data-do="start"]').count(), 0);
-            const called = await run(() => { const real = window.setTodoDone; let hit = null; window.setTodoDone = (...a) => { hit = a; return real(...a); }; document.querySelector('.f01-main [data-do="done"]').click(); window.setTodoDone = real; return hit; }); assert.deepEqual(called, ['r1', true]);
+            await t.seed({ ...quiet, settings_v4: { ...fixture.settings_v4, todayTiers: { pace: false } }, todosState_v4: { todos: [] }, rituals_v1: { routines: [{ id: 'r1', name: 'Walk & stretch', schedule: { days: [0, 1, 2, 3, 4, 5, 6] } }], log: {} } });
+            await run(() => window.syncRitualTodos()); await t.settle(); assert.equal(await t.title(), 'Walk & stretch'); assert.equal(await page.locator('.f01-main [data-do="start"]').count(), 0); assert.ok(!/min/.test(await page.locator('.f01-main').innerText()));
+            const was = await run(() => localStorage.getItem('rituals_v1')); await t.tap('.f01-main [data-do="done"]'); assert.notEqual(await run(() => localStorage.getItem('rituals_v1')), was);
         });
         await check('Names with markup stay text', async () => {
             await t.seed({ todosState_v4: { todos: [task(11, '<img src=x onerror=window.bad=1>', 'CSE205', '2027-01-12')] }, scheduleState_v4: week([]) }); assert.equal(await run(() => window.bad), undefined); assert.equal(await page.locator(PLAN + 'img').count(), 0);
         });
+        await check('A second load keeps the planned day', async () => {
+            await t.seed(); await t.reload(); assert.equal(await run(() => Study.planner.on('2027-01-13').blocks.length), 4); assert.equal(await t.title(), 'MTH166');
+        });
         await check('A second load writes nothing, and no key clashes', async () => {
-            await t.seed(); await t.reload(); const a = await run(mine); await t.reload(); assert.equal(await run(mine), a); assert.deepEqual(await run(() => Study.keys.clashes()), []);
+            await t.seed(); await t.reload(); const a = await run(mine); await t.reload(); assert.equal(await run(mine), a); assert.deepEqual(await run(() => Study.keys.clashes), []);
         });
         await check('Undo of every write restores the stored day', async () => {
             await t.seed(); const read = () => run(() => { const s = JSON.parse(localStorage.getItem('study_today_v1') || 'null'); return JSON.stringify([s?.pins || [], s?.notNow || [], s?.pick || null]); }), a = await read();

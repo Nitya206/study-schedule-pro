@@ -112,6 +112,15 @@ const { open, chromium } = require('./walk.cjs');
         });
         assert.deepEqual(r, [true, ['09:00', '14:00']]);
     });
+    await check('saving a setting keeps the automatic theme', async () => {
+        const p = await open(browser, 820, 'light');
+        const mode = () => p.evaluate(() => [document.documentElement.dataset.mode, JSON.parse(localStorage.getItem('settings_v4') || '{}').themeMode]);
+        await p.evaluate(() => { localStorage.setItem('study_subjects_v1', JSON.stringify([{ code: 'CSE205', weeklyHours: 6 }])); localStorage.removeItem('settings_v4'); localStorage.removeItem('theme'); });
+        await p.reload(); await p.waitForTimeout(500);
+        await p.evaluate(() => Study.settings.set('weekStart', 'sunday')); await p.reload(); await p.waitForTimeout(500);
+        assert.deepEqual(await mode(), ['light', 'auto']);
+        await p.context().close();
+    });
     await check('device values survive a reload and never enter localStorage', async () => {
         const id = await run(() => Study.device.id());
         await page.reload(); await page.waitForTimeout(700);

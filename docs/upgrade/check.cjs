@@ -6,7 +6,10 @@ const {Linter} = require('eslint');
 const root = path.resolve(__dirname, '../..');
 const outputs = path.join(root, 'outputs');
 const original = path.join(__dirname, 'original.html');
-const current = path.join(outputs, 'Study-Schedule-Pro.html');
+// STUDY_FILE checks another build. Set STUDY_ONLY to the features it holds.
+const draft = process.env.STUDY_FILE;
+const current = draft || path.join(outputs, 'Study-Schedule-Pro.html');
+delete process.env.STUDY_OUT;
 
 function scripts(html) {
   return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -37,7 +40,7 @@ try {
 } finally { fs.rmSync(buildDir,{recursive:true,force:true}); }
 
 for (const filename of fs.readdirSync(outputs).filter(f => /\.(?:html|js)$/.test(f))) {
-  const text = fs.readFileSync(path.join(outputs,filename),'utf8');
+  const text = fs.readFileSync(filename==='Study-Schedule-Pro.html'?current:path.join(outputs,filename),'utf8');
   const parts = filename.endsWith('.js') ? [{text,line:1}] : scripts(text);
   for (const part of parts) {
     try { if (part.module) { const messages = new Linter().verify(part.text,{ languageOptions:{ecmaVersion:2023,sourceType:"module"},rules:{} }); if (messages.some(m=>m.fatal)) throw new Error(messages[0].message); } else new vm.Script(part.text, { filename, lineOffset:part.line-1 }); scriptCount++; }
@@ -126,7 +129,7 @@ const typecheck = (label,source) => {
   return [...output.matchAll(/error TS(\d+): ([^\n]+)/g)].map(m=>'TS'+m[1]+': '+m[2].trim());
 };
 const beforeTypes=typecheck('original',original);
-const afterTypes=typecheck('current',current);
+const afterTypes=typecheck(draft?'draft':'current',current);
 console.log('TypeScript diagnostics:',beforeTypes.length,'baseline,',afterTypes.length,'current. Full logs saved.');
 if (afterTypes.length) console.log('TypeScript check remains incomplete. Run with --strict-types to enforce a zero-diagnostic gate.');
 if (errorCount || (process.argv.includes('--strict-types')&&afterTypes.length)) process.exitCode=1;

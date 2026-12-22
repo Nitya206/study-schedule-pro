@@ -40,6 +40,9 @@ function chooseMode(mode){
  settings.themeMode=mode
  paintMode()
 }
+// Without a saved choice the app follows the system, and saving another setting keeps that.
+settingDefaults.themeMode='auto'
+if(!localStorage.getItem('theme')&&!JSON.parse(localStorage.getItem('settings_v4')||'{}')?.themeMode)settings.themeMode='auto'
 paintMode()
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paintMode)
 window.addEventListener('storage',e=>{if(e.key==='theme')paintMode()})

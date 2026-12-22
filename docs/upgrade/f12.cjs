@@ -191,7 +191,7 @@ const parts = {
             await run(() => Study.finder.close());
         });
         await check('the actions of a record open with the right arrow and run by letter', async () => {
-            await t.find('Trees problem set'); await t.press('ArrowRight');
+            await t.find('mth'); await t.press('ArrowRight');
             const letters = await page.locator('.f12-row .f12-icon kbd').allInnerTexts(); assert.ok(letters.length > 1); assert.equal(new Set(letters).size, letters.length);
             await t.press('ArrowLeft'); assert.equal(await page.locator('.f12-back').count(), 0);
             await page.locator('.f12-more').first().click(); await t.settle(); assert.equal(await page.locator('.f12-back').count(), 1);

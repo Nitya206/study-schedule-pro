@@ -78,3 +78,19 @@ Open points from each builder. The lead clears them during joining.
 - regression.cjs should write its screenshots outside tracked folders
 - Type errors to clear at joining: insights.js and insights.py, setup.js, exams.js 704 (`marksPassFailVerdict`), then finder, records and academiccraft
 - Undo from an old notice can be refused after later marks on that course. The header Undo works in order
+
+## F11 Settings (done, f11.cjs 34/34 alone, with F08 and joined)
+
+- Old checks to update: regression, data, usability, signatures, craft-interactions, folds
+- Unlink is missing for attendance courses, marks courses and decks, because they link by name
+- Settings has no row for the streak minimum, Today tiers, focus method, log checks and learned places. Add rows that open them
+- The old settings markup and the desk.js code that arranges it can go
+- "walk.cjs" go() allows 2 s for a click, which is short under load
+- Not tested: granted notification permission, sync between two devices, Safari, Firefox
+
+## F03 Tasks (done, f03.cjs 39/39 alone, with F04 and with most features)
+
+- Fixed in shell.js. The default theme was stored as dark, so the first saved setting turned Auto off (layer.cjs)
+- Old checks to update: tasks, desk, file-open. The edits are in the builder's scratch copies under scratchpad/F03
+- Not checked: a pointer drag in the task list
+- `StudyUndoOptions` needs `also`. Move the cached `P.tracked` and `P.estimate` from tasklist.js into planner.js

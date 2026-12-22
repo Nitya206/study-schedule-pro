@@ -112,6 +112,7 @@ S.session?.strip?.(part('clock'),{origin:''})
 const act=(name,label,options={})=>K.button(label,{...options,attrs:{'data-do':name,...options.attrs}})
 const chip=r=>r.open?'<button type="button" class="f01-chip" data-open="'+esc(r.open)+'">'+esc(r.text)+'</button>':'<span class="f01-chip">'+esc(r.text)+'</span>'
 const taskOf=r=>r.kind==='task'?todos.find(t=>String(t.id)===String(r.id)):null
+const overdue=t=>!t.completed&&!t.archived&&!t.notDone&&!t.ritual&&!!t.dueDate&&t.dueDate<today()
 const isStudy=t=>!!t&&!t.ritual&&!t.shopping&&!t.budget&&t.kind!=='other'
 const timed=r=>r.minutes&&(r.kind!=='task'||isStudy(taskOf(r)))
 const span=n=>n<60?n+' min':Math.floor(n/60)+' h'+(n%60?' '+n%60+' min':'')
@@ -194,7 +195,7 @@ function queueRow(r,m){
 function restLinks(m){
  const n=m.left,out=[],shown=new Set([m.lead,...m.queue].map(r=>r.key)),hidden=new Set(m.state.notNow.map(x=>x.id))
  if(n[2]){
-  const late=todos.filter(t=>!t.completed&&!t.archived&&t.dueDate&&t.dueDate<today()&&!shown.has('task:'+t.id)&&!hidden.has('task:'+t.id)).length
+  const late=todos.filter(t=>overdue(t)&&!shown.has('task:'+t.id)&&!hidden.has('task:'+t.id)).length
   out.push(late>=n[2]?['overdue',n[2]+' more overdue']:['duetoday',n[2]+(late?' more due':' more due today')])
  }
  if(n[3])out.push(['exams',plural(n[3],'more exam')])
@@ -239,7 +240,7 @@ const seenDay=t=>{const d=new Date(t.completedAt||NaN);return Number.isFinite(d.
 function drawSince(){
  const last=[S.sessions.list()[0]&&S.sessions.day(S.sessions.list()[0]),...todos.filter(t=>t.completed).map(seenDay)].filter(Boolean).sort().at(-1)
  if(live()||!last||-ui.daysTo(last)<3)return put('since','')
- const late=todos.filter(t=>!t.completed&&!t.archived&&t.dueDate&&t.dueDate>=last&&t.dueDate<today()).length
+ const late=todos.filter(t=>overdue(t)&&t.dueDate>=last).length
  const missed=guard(()=>S.attendance?.unmarkedDays?.()||[],[]).filter(d=>d.date>=last),classes=missed.reduce((n,d)=>n+d.list.length,0),out=[]
  if(late)out.push(act('go:overdue',plural(late,'task')+' overdue',{small:true}))
  if(classes)out.push(act('missed',plural(classes,'class','classes')+' unmarked',{small:true,attrs:{'data-date':missed.at(-1).date}}))
@@ -302,7 +303,7 @@ function drawSetup(){
 
 /** @type {any} */
 let shown=null
-let pressed=false,late=false,queued=false,force=false,anchorIn=false
+let pressed=false,late=false,queued=false,force=false,anchorIn=false,ready=false
 const visible=()=>document.body.dataset.activeSub==='today'
 const busy=()=>queueBox.contains(document.activeElement)||pressed||anchorIn&&!!document.querySelector('.st-popover')
 const same=(a,b)=>a.length===b.length&&a.every((r,i)=>r.key===b[i].key)
@@ -319,6 +320,7 @@ function badges(){
 }
 function draw(){
  queued=false
+ if(!ready)return
  guard(badges)
  if(!visible()){late=true;return}
  if(pressed){late=true;return}
@@ -333,7 +335,7 @@ function draw(){
  for(const fn of [()=>drawFacts(m),drawSince,()=>drawPlan(m),drawGoal,drawTrends,drawSetup])guard(fn)
 }
 const refresh=()=>{if(!queued){queued=true;queueMicrotask(()=>guard(draw))}}
-const now=()=>{force=true;queued=true;draw()}
+const now=()=>{force=true;pressed=false;queued=true;draw()}
 
 // ---------- Actions ----------
 
@@ -420,7 +422,7 @@ const checkIn=date=>S.attendance?.openCheckIn?S.attendance.openCheckIn(date):S.o
 /** @type {Record<string,(r:any,el:HTMLElement,arg?:string)=>any>} */
 const DO={
  start:r=>begin(r),quick:r=>begin(r,{minutes:25}),free:()=>begin(freeRow()),switch:r=>S.session.switchTo({subjectId:r.start.subjectId,taskId:r.start.taskId??null}),
- done:(r,el)=>{const row=!!el.closest('.f01-row');window.setTodoDone(r.id,true);refresh();queueMicrotask(()=>row?focusRow(r.key):focusStart())},undone:r=>{window.setTodoDone(r.id,false);refresh();queueMicrotask(()=>focusRow(r.key))},
+ done:(r,el)=>{const row=!!el.closest('.f01-row');window.setTodoDone(r.id,true);pressed=false;draw();row?focusRow(r.key):focusStart()},undone:r=>{window.setTodoDone(r.id,false);pressed=false;draw();focusRow(r.key)},
  checkin:()=>checkIn(today()),review:()=>window.v7OpenReviewQueue(),missed:(_,el)=>checkIn(el.dataset.date),
  change:(_,el)=>{anchorIn=false;change(el)},unpick:()=>choose(null),later:r=>{later(r);focusStart()},
  use:()=>{const b=P.current(),key='block:'+today()+'~'+b.id;S.undo.run('Back to your schedule',()=>{S.today.pick(null);if(ranked().rows[0]?.key!==key)S.today.pick(key)},{toast:false});now();focusStart()},
@@ -482,5 +484,8 @@ S.on('settings_v4',()=>{const kept=S.read('settings_v4',{});for(const key of ['t
 S.on(null,refresh);S.onRefresh([...window.studyKeys],refresh);S.tick(refresh);S.session?.on?.(refresh)
 S.on('study_subjects_v1',deskTips)
 document.addEventListener('studyview',()=>{if(visible()){force=true;refresh()}})
-rank();deskTips();refresh()
+// The stored timetable and settings are read while the page loads, so the first drawing waits.
+const open=()=>setTimeout(()=>{ready=true;refresh()},0)
+if(document.readyState==='complete')open();else addEventListener('load',open)
+rank();deskTips()
 })()
