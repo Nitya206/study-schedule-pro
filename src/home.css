@@ -1,9 +1,9 @@
 @layer studio{
 body.v8-active #main-content #v8Today{padding:0!important;margin:0 auto!important;width:100%!important;max-width:var(--wrap)!important;background:none!important}
-#v8Today .v8-heatmap-cell,#v8Today .v8-heatmap-dot,#v8Today .v8-heatmap-day-label,#v8Today .v8-heatmap-hours,#v8Today #v8CaptureInput,#v8Today #v8CaptureGo,#v8Today #v8SubjRows,#v8Today .v8-subj-row,#v8Today .v8-subj-name,#v8Today .v8-subj-pct{font-family:InterPro,sans-serif!important;color:var(--ink)!important;font-size:13px!important;opacity:1!important}
+#v8Today .v8-heatmap-cell,#v8Today .v8-heatmap-dot,#v8Today .v8-heatmap-day-label,#v8Today .v8-heatmap-hours,#v8Today #v8CaptureInput,#v8Today #v8CaptureGo:not(.fx-btn),#v8Today #v8SubjRows,#v8Today .v8-subj-row,#v8Today .v8-subj-name,#v8Today .v8-subj-pct{font-family:InterPro,sans-serif!important;color:var(--ink)!important;font-size:13px!important;opacity:1!important}
 #v8Today #v8CaptureInput{font-size:15px!important;background:none!important;padding:0!important;outline:none!important;border:none!important;box-shadow:none!important;height:42px!important;flex:1!important;min-width:0!important}
-#v8Today #v8CaptureGo{width:auto!important;background:var(--well)!important;padding:0 14px!important;border-radius:10px!important;gap:7px!important}
-#v8Today #v8CaptureGo:hover{color:var(--blue)!important;background:var(--wash)!important}
+#v8Today #v8CaptureGo:not(.fx-btn){width:auto!important;background:var(--well)!important;padding:0 14px!important;border-radius:10px!important;gap:7px!important}
+#v8Today #v8CaptureGo:not(.fx-btn):hover{color:var(--blue)!important;background:var(--wash)!important}
 #v8Today #v8HeatmapDays{display:grid!important;grid-template-columns:repeat(7,1fr)!important;gap:8px!important;margin-top:16px!important}
 #v8Today .v8-heatmap-cell{display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important}
 #v8Today .v8-heatmap-dot{height:32px!important;width:100%!important;border-radius:8px!important;aspect-ratio:auto!important}

@@ -105,12 +105,15 @@ const put=(name,html)=>{
 // The field, its preview and its examples keep their ids, which the Hub and typed links use.
 const capture=document.querySelector('.captureDesk')
 if(capture)part('capture').append(capture)
+capture?.querySelector('#v8CaptureGo')?.classList.add('fx-btn','small','primary')
 const tide=document.querySelector('#v8Today .vision-tide')
 if(tide)hero.prepend(tide)
 S.session?.strip?.(part('clock'),{origin:''})
 
 const act=(name,label,options={})=>K.button(label,{...options,attrs:{'data-do':name,...options.attrs}})
-const chip=r=>r.open?'<button type="button" class="f01-chip" data-open="'+esc(r.open)+'">'+esc(r.text)+'</button>':'<span class="f01-chip">'+esc(r.text)+'</span>'
+const chip=r=>K.chip(r.text,{tone:'auto f01-chip',attrs:r.open?{'data-open':r.open}:undefined})
+// The hero's one action and its partner use the large button.
+const big=(name,label,options={})=>act(name,label,{...options,kind:((options.kind||'')+' large').trim()})
 const taskOf=r=>r.kind==='task'?todos.find(t=>String(t.id)===String(r.id)):null
 const overdue=t=>!t.completed&&!t.archived&&!t.notDone&&!t.ritual&&!!t.dueDate&&t.dueDate<today()
 // Ritual and shopping names are stored with escaped characters.
@@ -132,12 +135,12 @@ function heroReasons(r){
 }
 function heroRow(m){
  const r=m.lead,t=taskOf(r),startable=!!r.start&&(!t||isStudy(t)),buttons=[]
- if(startable)buttons.push(act('start','Start',{kind:'primary',iconName:'play'}))
- if(t)buttons.push(act('done','Done',{kind:startable?'':'primary',iconName:'check'}))
- if(r.kind==='class')buttons.push(act('checkin','Check in',{kind:'primary',iconName:'calendar-check'}))
- if(r.kind==='cards')buttons.push(act('review','Review',{kind:'primary',iconName:'layers'}))
- if(startable&&!t&&r.minutes>25)buttons.push(act('quick','Quick 25',{iconName:'zap'}))
- if(r.soon&&!r.start)buttons.push(K.button('View '+(P.block(...r.id.split('~'))?.kind==='class'?'class':'block'),{attrs:{'data-open':r.key}}))
+ if(startable)buttons.push(big('start','Start',{kind:'primary',iconName:'play'}))
+ if(t)buttons.push(big('done','Done',{kind:startable?'':'primary',iconName:'check'}))
+ if(r.kind==='class')buttons.push(big('checkin','Check in',{kind:'primary',iconName:'calendar-check'}))
+ if(r.kind==='cards')buttons.push(big('review','Review',{kind:'primary',iconName:'layers'}))
+ if(startable&&!t&&r.minutes>25)buttons.push(big('quick','Quick 25',{iconName:'zap'}))
+ if(r.soon&&!r.start)buttons.push(K.button('View '+(P.block(...r.id.split('~'))?.kind==='class'?'class':'block'),{kind:'large',attrs:{'data-open':r.key}}))
  const b=P.current(),now=b&&P.studies(b)&&r.key!=='block:'+today()+'~'+b.id&&r.subjectId!==b.subjectId?b:null
  const links=[]
  if(subjects().length)links.push(act('change','Change subject',{kind:'quiet',small:true}))
@@ -152,13 +155,13 @@ function heroRow(m){
   (now?'<p class="f01-booked">'+esc(blockName(now))+' is scheduled until '+esc(P.clock(now.end))+act('use','Use',{small:true})+'</p>':'')+
   '<div class="fx-actions f01-go">'+buttons.join('')+'</div>'+(links.length?'<div class="fx-actions f01-links">'+links.join('')+'</div>':'')
 }
-const newStudent=()=>'<p class="f01-kicker">Start here</p><h3 id="f01-title">Study for 25 min</h3><p class="f01-about">No setup needed. The time is saved as free study.</p><div class="fx-actions f01-go">'+act('start','Start 25 min',{kind:'primary',iconName:'play'})+'</div>'
-const restDay=()=>'<p class="f01-kicker">Rest day</p><h3 id="f01-title">Nothing is due today</h3><p class="f01-about">A rest day keeps your streak.</p><div class="fx-actions f01-go">'+act('free','Free study',{iconName:'play'})+'</div><div class="fx-actions f01-links">'+act('change','Choose a subject',{kind:'quiet',small:true})+'</div>'
+const newStudent=()=>'<p class="f01-kicker">Start here</p><h3 id="f01-title">Study for 25 min</h3><p class="f01-about">No setup needed. The time is saved as free study.</p><div class="fx-actions f01-go">'+big('start','Start 25 min',{kind:'primary',iconName:'play'})+'</div>'
+const restDay=()=>'<p class="f01-kicker">Rest day</p><h3 id="f01-title">Nothing is due today</h3><p class="f01-about">A rest day keeps your streak.</p><div class="fx-actions f01-go">'+big('free','Free study',{iconName:'play'})+'</div><div class="fx-actions f01-links">'+act('change','Choose a subject',{kind:'quiet',small:true})+'</div>'
 function dayOver(){
  const goal=goalSec(),done=doneSec(),date=P.addDays(today(),1),first=P.on(date).blocks.find(b=>P.busy(b)&&b.start!=null)
  return'<p class="f01-kicker">Day is over</p><h3 id="f01-title">'+(done?esc(ui.hours(done))+' studied today':'That’s it for today')+'</h3><p class="f01-about">'+(goal&&done>=goal?'You reached your goal. ':goal&&done?esc(ui.hours(goal-done))+' under your goal. ':'')+
-  (first?'Tomorrow starts with '+esc(blockName(first))+' at '+esc(P.clock(first.start))+'.':'Nothing is scheduled tomorrow.')+'</p><div class="fx-actions f01-go">'+(S.logbook?.daily?act('daily','Review the day',{kind:'primary',iconName:'notebook-pen'}):'')+
-  K.button('See tomorrow',{iconName:'calendar-days',attrs:{'data-do':'tomorrow'}})+'</div><div class="fx-actions f01-links">'+act('change','Keep studying',{kind:'quiet',small:true})+'</div>'
+  (first?'Tomorrow starts with '+esc(blockName(first))+' at '+esc(P.clock(first.start))+'.':'Nothing is scheduled tomorrow.')+'</p><div class="fx-actions f01-go">'+(S.logbook?.daily?big('daily','Review the day',{kind:'primary',iconName:'notebook-pen'}):'')+
+  K.button('See tomorrow',{kind:'large',iconName:'calendar-days',attrs:{'data-do':'tomorrow'}})+'</div><div class="fx-actions f01-links">'+act('change','Keep studying',{kind:'quiet',small:true})+'</div>'
 }
 function liveLead(l){
  const t=todos.find(x=>String(x.id)===String(l.taskId)),title=t?taskTitle(t):codeOf(l.subjectId),word=l.mine===false?'Running on another device':l.state==='paused'?'Paused':l.state==='ended'?'Time is up':l.step==='break'?'On a break':'In session'
@@ -178,8 +181,10 @@ function drawHero(m){
 // ---------- Queue ----------
 
 const GONE={task:'Done',class:'Checked in',cards:'Reviewed'}
+const goneWord=r=>{const t=taskOf(r);return r.kind==='task'&&!t?.completed?'Removed':GONE[r.kind]||'Finished'}
 function verbOf(r,m){
- if(r.gone){const t=taskOf(r);return'<span class="f01-gone">'+(r.kind==='task'&&!t?.completed?'Removed':GONE[r.kind]||'Finished')+'</span>'+(t?.completed?act('undone','Undo',{small:true}):'')}
+ // Undo takes the place of Done, so the row keeps its width and height.
+ if(r.gone)return taskOf(r)?.completed?act('undone','Undo',{small:true,attrs:{'aria-label':'Undo done: '+r.title}}):'<span class="f01-slot" aria-hidden="true"></span>'
  const label=r.title
  if(r.kind==='task')return act('done','Done',{small:true,attrs:{'aria-label':'Done: '+label}})
  if(r.kind==='class')return act('checkin','Check in',{small:true})
@@ -191,7 +196,7 @@ function queueRow(r,m){
  const place=placeOf(r),reason=r.reasons[0],length=lengthOf(r),code=!['subject','class','cards'].includes(r.kind)&&r.subjectId&&r.subjectId!=='s-other'&&codeOf(r.subjectId)!==r.title?codeOf(r.subjectId):''
  return'<li class="fx-row f01-row'+(r.gone?' gone':'')+'" tabindex="-1" data-id="'+esc(r.key)+'"><button type="button" class="f01-grip" data-handle tabindex="-1" aria-hidden="true"></button><div class="grow">'+
   (place?'<button type="button" class="title" data-open="'+esc(place)+'">'+esc(r.title)+'</button>':'<span class="title">'+esc(r.title)+'</span>')+
-  '<span class="fx-meta">'+(code?'<span>'+esc(code)+'</span>':'')+(reason?'<span'+(/^Overdue|behind/.test(reason.text)?' class="fx-warn"':'')+'>'+esc(reason.text)+'</span>':'')+(length?'<span>'+esc(length)+'</span>':'')+'</span></div>'+
+  '<span class="fx-meta">'+(code?'<span>'+esc(code)+'</span>':'')+(r.gone?'<span class="f01-gone">'+esc(goneWord(r))+'</span>':reason?'<span'+(/^Overdue|behind/.test(reason.text)?' class="fx-warn"':'')+'>'+esc(reason.text)+'</span>':'')+(length?'<span>'+esc(length)+'</span>':'')+'</span></div>'+
   '<div class="f01-verb">'+verbOf(r,m)+'<button type="button" class="fx-btn quiet small only f01-more" data-do="more" aria-label="More for '+esc(r.title)+'"'+(r.gone?' disabled':'')+'>⋯</button></div></li>'
 }
 function restLinks(m){
@@ -207,9 +212,10 @@ function restLinks(m){
 const FAILED={Schedule:'schedule',Tasks:'todos',Exams:'exams',Flashcards:'srs',Targets:'analytics'}
 function drawQueue(m){
  const on=Object.values(tiers()).some(Boolean)
- put('queue-head','<header class="f01-bar"><h3>Up next</h3><div class="fx-actions">'+(m.changed?act('fresh','New suggestions',{small:true,iconName:'sparkle'}):m.state.pins.length?act('unorder','Suggested order',{kind:'quiet',small:true}):'')+act('why','Why this order',{kind:'quiet',small:true})+'</div></header>')
+ put('queue-head','<header class="f01-bar"><h3>Up next</h3><div class="fx-actions">'+(m.state.pins.length&&!m.changed?act('unorder','Suggested order',{kind:'quiet',small:true}):'')+act('why','Why this order',{kind:'quiet',small:true})+'</div></header>')
  K.draw(list,m.queue.map(r=>queueRow(r,m)).join(''))
- const links=restLinks(m)
+ // New suggestions sits with the footer links, so the header never gains a line.
+ const links=(m.changed?act('fresh','New suggestions',{kind:'quiet',small:true,iconName:'sparkle'}):'')+restLinks(m)
  put('queue-foot',(m.queue.length?'':'<p class="fx-note f01-clear">'+(!on?'Suggestions are off.':m.lead.kind==='new'?'Your tasks, classes and exams will show here.':'Nothing else needs you today.')+'</p>')+
   (links?'<div class="fx-actions f01-rest">'+links+'</div>':'')+(m.failed.length?'<p class="fx-note fx-warn">Some items could not load. '+m.failed.map(x=>'<button type="button" class="f01-link" data-open="feature:'+FAILED[x]+'">Open '+esc(S.featureName(FAILED[x]))+'</button>').join(' ')+'</p>':''))
 }
@@ -255,7 +261,7 @@ const word=b=>b.cancelled?'Cancelled':b.suspended?'No class':b.state==='skipped'
 function drawPlan(m){
  const date=today(),day=P.on(date),blocks=day.blocks.filter(b=>b.start!=null&&b.end!=null),active=blocks.filter(b=>P.busy(b)),now=minute(),rows=S.sessions.list({from:date,to:date})
  const head=(sub,actions)=>'<header class="f01-bar"><div><h3>Today’s plan</h3>'+(sub?'<p class="fx-note">'+sub+'</p>':'')+'</div><div class="fx-actions">'+actions+'</div></header>'
- if(!blocks.length&&!rows.length)return put('plan',head(day.label?esc(day.label):'Nothing scheduled today',P.hasTimetable()||!subjects().length?K.button('Open schedule',{small:true,attrs:{'data-open':'feature:schedule'}}):K.button('Add timetable',{small:true,attrs:{'data-do':'timetable'}})))
+ if(!blocks.length&&!rows.length)return put('plan',head('','')+K.empty(day.label||'Nothing scheduled today',P.hasTimetable()||!subjects().length?K.button('Open schedule',{small:true,attrs:{'data-open':'feature:schedule'}}):K.button('Add timetable',{small:true,attrs:{'data-do':'timetable'}}),'calendar-days'))
  const open=P.mins(P.settings().start)??480,close=P.mins(P.settings().end)??1320,at=s=>Math.max(0,(s.start-S.parseDay(date).getTime())/6e4)
  const from=Math.floor(Math.min(open,now,...active.map(b=>b.start),...rows.map(at))/60)*60,to=Math.ceil(Math.max(close,...active.map(b=>Math.min(1440,b.end)),now+1)/60)*60
  const x=n=>((Math.min(to,Math.max(from,n))-from)/(to-from)*100).toFixed(2)
@@ -289,9 +295,9 @@ function drawTrends(){
  const from=P.addDays(today(),-6),all=S.sessions.list({from,to:today()}),list=subjects()
  if(!all.length&&!list.length)return put('trends','')
  const days=Array.from({length:7},(_,i)=>P.addDays(from,i)),sums=S.sessions.totals({from,to:today(),by:'day'}),top=1.12*Math.max(3600,...days.map(d=>Math.max(sums[d]||0,S.targets.day(d)*3600)))
- const bars=days.map(d=>{const sec=sums[d]||0,goal=S.targets.day(d)*3600,n=groups(all.filter(r=>S.sessions.day(r)===d));return'<button type="button" class="f01-day'+(d===today()?' now':'')+'" data-do="sessions" data-date="'+d+'" aria-label="'+esc(ui.date(d)+', '+ui.hours(sec)+', '+plural(n,'session'))+'"><span class="bar"><i style="height:'+(sec/top*100).toFixed(1)+'%"></i>'+(goal?'<b style="bottom:'+(goal/top*100).toFixed(1)+'%"></b>':'')+'</span><small>'+esc(ui.date(d,{weekday:'short'}))+'</small><span class="fx-num">'+(sec?ui.hours(sec):'0')+'</span></button>'}).join('')
+ const bars=days.map(d=>{const sec=sums[d]||0,goal=S.targets.day(d)*3600,n=groups(all.filter(r=>S.sessions.day(r)===d));return'<button type="button" class="f01-day'+(d===today()?' now':'')+'" data-do="sessions" data-date="'+d+'" aria-label="'+esc(ui.date(d)+', '+ui.hours(sec)+', '+plural(n,'session'))+'"><span class="bar"><i style="height:'+(sec/top*100).toFixed(1)+'%"></i>'+(goal?'<b style="bottom:'+(goal/top*100).toFixed(1)+'%"></b>':'')+'</span><small>'+esc(ui.date(d,{weekday:'short'}))+'</small><span class="fx-num">'+(sec?ui.hours(sec).split(' ').map(x=>'<span>'+esc(x)+'</span>').join(' '):'0m')+'</span></button>'}).join('')
  const week=S.week(),rows=list.map(x=>({x,goal:S.targets.week(today(),x.id).hours*3600,done:S.sessions.total({from:week.from,to:week.to,subjectId:x.id})})).filter(r=>r.goal).sort((a,b)=>a.done/a.goal-b.done/b.goal)
- put('trends','<section class="fx-panel" aria-label="Last 7 days"><header class="f01-bar"><div><h3>Last 7 days</h3><p class="fx-note">The line marks each day’s goal</p></div></header><div class="f01-days">'+bars+'</div></section>'+
+ put('trends','<section class="fx-panel f01-week" aria-label="Last 7 days"><header class="f01-bar"><div><h3>Last 7 days</h3><p class="fx-note">The line marks each day’s goal</p></div></header><div class="f01-days">'+bars+'</div></section>'+
   '<section class="fx-panel" aria-label="Subjects this week"><header class="f01-bar"><h3>Subjects this week</h3>'+K.button('Analytics',{kind:'quiet',small:true,attrs:{'data-open':'feature:analytics'}})+'</header>'+
   (rows.length?rows.slice(0,6).map(r=>'<button type="button" class="f01-share" data-open="subject:'+esc(r.x.id)+'"><strong>'+esc(r.x.code)+'</strong>'+K.meter({value:r.done,target:r.goal,max:Math.max(r.goal,r.done),color:r.x.color||'',label:ui.hours(r.done)+' of '+ui.hours(r.goal)})+'<span class="fx-num">'+ui.hours(r.done)+' / '+ui.hours(r.goal)+'</span></button>').join('')+(rows.length>6?'<p class="fx-note">'+(rows.length-6)+' more in Analytics</p>':''):K.empty('Weekly targets show your balance here.',act('subjects','Set targets',{small:true})))+'</section>')
 }
