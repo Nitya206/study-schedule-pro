@@ -38,3 +38,12 @@ Open points from each builder. The lead clears them during joining.
 - Typing in a list editor saves on Enter or on leaving, and a pointer choice saves at once
 - Bare hours from 1 to 6 read as afternoon and are marked as assumed
 - One date can clear an older weekly buffer choice. An older weekly skip still restores for every week, and its button says so
+
+## F05 Exams (done, f05.cjs 30 checks, alone and with F02, F03, F04, F07, F08)
+
+- regression.cjs, craft-check.cjs, academic.cjs and signatures.cjs use the old exam controls. Update them
+- Undo notices cover the main button of a sheet at 1440. Fix in surfaces.css for every sheet
+- `Study.capture.read` gives an exam only with `context:'exam'`. F12 needs "cse205 mte 12 jan" to work in general
+- Not tested: high contrast, reduced motion, old backups, subject rename and merge, axe at 820
+- Two close exams can both count the same free hours. The popover says so
+- "Link to Marks" lists components only. Retakes link from Marks

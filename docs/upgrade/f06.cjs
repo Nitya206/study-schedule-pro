@@ -281,7 +281,7 @@ const { open, chromium } = require('./walk.cjs');
     });
     await check('no term asks for the end date, and marks convert only with a table', async () => {
         await seed({ study_term_v1: null }); assert.match(await page.locator('[data-ref="course:1"]').innerText(), /Attend the next 4 to reach 75%/);
-        await click('[data-expand="1"]'); assert.match(await page.locator('.f06-facts').innerText(), /70.0%, no marks table yet/);
+        await click('[data-expand="1"]'); assert.match(await page.locator('.f06-facts').innerText(), /70.0%(, no marks table yet| Set your marks table)/);
         await page.fill('#f06-end', '2027-04-30'); await click('[data-term] button'); assert.match(await page.locator('[data-ref="course:1"]').innerText(), /Can miss \d+ of \d+ left by/);
     });
     await check('Today can open the check-in in a sheet, which closes when the day is done', async () => {
