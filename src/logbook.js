@@ -1,0 +1,882 @@
+// F10 Logs. The record checks sit above a searchable day-by-day timeline.
+;(()=>{
+const S=Study,ui=S.ui,kit=S.kit,P=S.planner,esc=ui.esc,host=S.host('F10')
+if(!host)return
+const NOTES='quickNotes_v1',DAILY='dailyReviews_v1',WEEKS='study_week_reviews_v1',CHECKS='study_log_checks_v1',DIST='distractions_v1'
+const ASK=[['workedWell','What worked well this week?'],['improve','What can be improved?'],['focus','Next week’s focus']]
+const DAILY_ASK=[['wentWell','reviewWentWell','What went well today?'],['toImprove','reviewToImprove','What to improve tomorrow?']]
+const state={kind:'all',query:'',subject:'',date:'',days:14,open:null,edit:null,logIt:null,note:'',noteSubject:null,noteFor:null,week:null,drafts:{},editWeek:null,flash:null,flashing:0}
+const list=key=>{const v=S.read(key,[]);return Array.isArray(v)?v:[]}
+const narrow=()=>matchMedia('(max-width:819px)').matches
+
+// ---------- Dates and labels ----------
+
+const today=()=>localDate()
+const dayKey=ms=>localDate(new Date(ms))
+const hm=ms=>new Date(ms).toTimeString().slice(0,5)
+const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+const startOf=(date,clock)=>S.parseDay(date).getTime()+P.mins(clock)*6e4
+const dur=sec=>ui.hours(sec)
+const dayLabel=key=>key===today()?'Today, '+ui.date(key):key===P.addDays(today(),-1)?'Yesterday, '+ui.date(key):ui.date(key,{weekday:'short',day:'numeric',month:'short',...(key.slice(0,4)!==today().slice(0,4)&&{year:'numeric'})})
+const weekOf=date=>S.week(S.parseDay(date))
+const weekName=from=>ui.date(from,{day:'numeric',month:'short'})+' to '+ui.date(P.addDays(from,6),{day:'numeric',month:'short'})
+const nameOf=b=>b.subjectId&&S.subjects.get(b.subjectId)?.code||b.title||b.activity||'Study block'
+const dot=code=>'<i class="f10-dot" style="background:'+esc(S.subjects.color(code))+'" aria-hidden="true"></i>'
+const source=s=>s.fromPlan?'Confirmed from plan':({log:'Logged',backfill:'Earlier record',cards:'Flashcards',srs:'Flashcards'})[s.source]||'Timer'
+const taskOf=s=>todos.find(t=>String(t.id)===String(s.taskId))?.task||s.taskText||''
+const examName=x=>[x.subject,x.name].filter(Boolean).join(' ')
+const examText=s=>{
+ const x=exams.find(e=>String(e.id)===String(s.examId)),t=x?.topics?.find(t=>t.id===s.topicId)
+ return x?examName(x)+(t?', '+t.name:''):''
+}
+const field=(label,html,cls='')=>'<label class="f10-field '+cls+'"><span>'+esc(label)+'</span>'+html+'</label>'
+const input=(name,type,value,attrs='')=>'<input class="fx-input" name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'>'
+const select=(name,options,attrs='')=>'<select class="fx-input" name="'+name+'" '+attrs+'>'+options+'</select>'
+const options=(rows,value)=>rows.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(value??'')?' selected':'')+'>'+esc(l)+'</option>').join('')
+const lastSubject=()=>{const s=S.sessions.list().filter(x=>x.source!=='backfill').sort((a,b)=>b.createdAt-a.createdAt)[0]||S.sessions.list()[0];return s?.subject||S.subjects.list()[0]?.code||'Other'}
+
+// ---------- Record checks ----------
+
+const switches=()=>({missed:true,overlap:true,long:true,...settings.logChecks})
+const answered=()=>new Set(list(CHECKS).filter(c=>c.action!=='logged').map(c=>c.id))
+function missedBlocks(done){
+ const rows=S.sessions.list(),out=[],now=Date.now()
+ // Days before the first record are left alone, so a new timetable raises nothing.
+ const first=rows.reduce((a,s)=>S.sessions.day(s)<a?S.sessions.day(s):a,'9999')
+ for(let n=0;n<7;n++){
+  const date=P.addDays(today(),-n),base=S.parseDay(date).getTime()
+  if(date<first)break
+  for(const b of P.on(date).blocks){
+   if(!P.studies(b))continue
+   const from=base+b.start*6e4,to=base+b.end*6e4,key='unlogged:'+date+':'+b.id
+   if(to>now||done.has(key)||P.outcome(date,b.id).followed!==null)continue
+   let covered=0,same=false
+   for(const s of rows){
+    const overlap=Math.min(to,S.sessions.end(s))-Math.max(from,s.start)
+    if(overlap<=0)continue
+    covered+=overlap
+    if(b.subjectId&&s.subjectId===b.subjectId)same=true
+   }
+   if(!same&&covered<(to-from)/2)out.push({type:'missed',key,date,block:b,from,to})
+  }
+ }
+ return out
+}
+function checks(){
+ const on=switches(),done=answered(),out=on.missed?missedBlocks(done):[]
+ const since=P.addDays(today(),-6),all=S.sessions.list().filter(s=>s.source!=='backfill'),recent=all.filter(s=>S.sessions.day(s)>=since)
+ if(on.overlap)for(let i=0;i<recent.length;i++)for(let j=i+1;j<recent.length;j++){
+  const a=recent[i],b=recent[j],sec=Math.round((Math.min(S.sessions.end(a),S.sessions.end(b))-Math.max(a.start,b.start))/1000)
+  const key='overlap:'+[a.id,b.id].sort().join(':')
+  if(sec>60&&!done.has(key))out.push({type:'overlap',key,a:b,b:a,sec})
+ }
+ if(on.long)for(const s of recent){
+  const others=all.filter(x=>x.subjectId===s.subjectId&&x.id!==s.id).map(x=>x.durationSec).sort((a,b)=>a-b),key='long:'+s.id
+  if(others.length<5||done.has(key))continue
+  const mid=Math.floor(others.length/2),median=others.length%2?others[mid]:(others[mid-1]+others[mid])/2
+  if(s.durationSec>5400&&s.durationSec>median*3)out.push({type:'long',key,a:s,median})
+ }
+ return out
+}
+function mark(key,action){S.write(CHECKS,[...list(CHECKS).filter(c=>c.id!==key),{id:key,action,at:Date.now()}])}
+const short=s=>s.subject+', '+ui.date(S.sessions.day(s))+' at '+time(s.start)
+function checkRow(c){
+ const btn=(label,act,id,kind='')=>kit.button(label,{kind,small:true,attrs:{'data-act':act,'data-key':c.key,...(id&&{'data-sid':id})}})
+ let text,actions,extra=''
+ if(c.type==='missed'){
+  text='<strong>'+esc(nameOf(c.block))+'</strong> was planned '+esc(time(c.from))+' to '+esc(time(c.to))+', nothing logged<span class="fx-meta">'+esc(dayLabel(c.date))+'</span>'
+  if(state.logIt?.key===c.key){
+   actions=''
+   extra='<form class="f10-form f10-logit" data-form="logit" data-key="'+esc(c.key)+'">'+field('Start',input('start','time',state.logIt.start,'required'))+field('Minutes',input('minutes','number',state.logIt.minutes,'min="1" max="1440" required'))+
+    '<div class="fx-actions"><button type="submit" class="fx-btn primary" data-save>Save</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'logit-cancel'}})+'</div><p class="st-error" role="alert">'+esc(state.logIt.error||'')+'</p></form>'
+  }else actions=btn('Log it','logit',null,'primary')+btn('Didn’t study','missed')+btn('Ignore','ignore',null,'quiet')
+ }else if(c.type==='overlap'){
+  text='<strong>'+esc(c.a.subject)+'</strong> and <strong>'+esc(c.b.subject)+'</strong> overlap by '+esc(dur(c.sec))+'<span class="fx-meta">'+esc(dayLabel(S.sessions.day(c.a)))+', '+esc(time(c.a.start))+' and '+esc(time(c.b.start))+'</span>'
+  actions=btn('Correct '+time(c.a.start),'correct',c.a.id)+btn('Correct '+time(c.b.start),'correct',c.b.id)+btn('Ignore','ignore',null,'quiet')
+ }else{
+  text='<strong>'+esc(c.a.subject)+'</strong> ran '+esc(dur(c.a.durationSec))+', and it is usually '+esc(dur(c.median))+'<span class="fx-meta">'+esc(dayLabel(S.sessions.day(c.a)))+' at '+esc(time(c.a.start))+'</span>'
+  actions=btn('Correct','correct',c.a.id)+btn('It is right','ignore',null,'quiet')
+ }
+ return'<li class="f10-check" data-id="'+esc(c.key)+'"><div class="grow">'+text+'</div>'+(actions?'<div class="fx-actions">'+actions+'</div>':'')+extra+'</li>'
+}
+let allChecks=false
+function checkPanel(){
+ const found=checks()
+ if(!found.length)return''
+ const shown=allChecks||found.length<6?found:found.slice(0,4)
+ return kit.panel('<ul class="fx-list">'+shown.map(checkRow).join('')+'</ul>'+(found.length>shown.length?kit.button(ui.plural(found.length-shown.length,'more item'),{kind:'quiet',small:true,attrs:{'data-act':'all-checks'}}):''),
+  {title:'Check your record',actionsHtml:kit.badge(String(found.length),'warn')+kit.button('Choose checks',{kind:'quiet',small:true,attrs:{'data-act':'choose-checks'}}),cls:'f10-checks'})
+}
+const switchList=()=>[['missed','Planned study with nothing logged'],['overlap','Sessions that overlap'],['long','Sessions far longer than usual']]
+ .map(([k,label])=>'<label class="f10-switch"><input type="checkbox" data-switch="'+k+'"'+(switches()[k]?' checked':'')+'><span>'+esc(label)+'</span></label>').join('')
+function saveLogIt(form){
+ const c=checks().find(x=>x.key===form.dataset.key);if(!c)return draw()
+ const clock=form.elements.start.value,min=+form.elements.minutes.value,start=clock?startOf(c.date,clock):NaN
+ const problem=!clock?'Enter a start time':!(min>0&&min<=1440)?'Use 1 to 1440 minutes':start+min*6e4>Date.now()+6e4?'A session cannot be in the future':''
+ if(problem){state.logIt={...state.logIt,start:clock,minutes:form.elements.minutes.value,error:problem};return draw()}
+ const code=S.subjects.get(c.block.subjectId)?.code||'Other'
+ state.logIt=null
+ S.undo.run(dur(min*60)+' logged for '+code,()=>{
+  const row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',fromPlan:true,blockId:c.block.id}))
+  state.flash='session:'+row.id
+  mark(c.key,'logged')
+ })
+}
+
+// ---------- Log time sheet ----------
+
+function openLog(prefill={}){
+ const now=Date.now(),date=prefill.date||today()
+ const subject=prefill.subjectId?S.subjects.get(prefill.subjectId)?.code:prefill.subject||lastSubject()
+ let typed=!!prefill.start,sheet
+ const from=document.body.dataset.activeSub
+ const tasks=[['','No task'],...todos.filter(t=>!t.completed&&!t.archived||String(t.id)===String(prefill.taskId)).map(t=>[t.id,t.task+(t.subject?' · '+t.subject:'')])]
+ const html='<form class="f10-form f10-log" novalidate>'+
+  '<fieldset class="f10-wide"><legend>Length</legend><div class="f10-presets">'+[25,30,40,45,60,90].map(n=>'<button type="button" class="fx-btn small" data-min="'+n+'" aria-pressed="false">'+n+'m</button>').join('')+
+  input('minutes','number',prefill.minutes||'','min="1" max="1440" aria-label="Length in minutes" placeholder="Minutes"')+'</div></fieldset>'+
+  field('Subject',select('subject',ui.subjectOptions(subject)),'f10-wide')+
+  '<fieldset class="f10-wide"><legend>Day</legend><div class="f10-presets"><button type="button" class="fx-btn small" data-day="0" aria-pressed="false">Today</button><button type="button" class="fx-btn small" data-day="-1" aria-pressed="false">Yesterday</button>'+
+  input('date','date',date,'max="'+today()+'" aria-label="Date"')+'</div></fieldset>'+
+  field('Start time',input('start','time',prefill.start||''))+
+  field('Task',select('task',options(tasks,prefill.taskId)))+
+  field('Note',input('note','text','','maxlength="500" placeholder="Optional"'),'f10-wide')+
+  '<p class="f10-wide fx-note" data-hint></p><p class="f10-wide st-error" role="alert" data-error></p></form>'
+ const form=()=>sheet.body.querySelector('form')
+ const read=()=>{
+  const f=form(),min=+f.elements.minutes.value,d=f.elements.date.value
+  if(!typed)f.elements.start.value=d===today()&&min>0?hm(now-min*6e4):''
+  const clock=f.elements.start.value
+  // An untouched start means the session ended just now.
+  const start=!typed&&d===today()&&min>0?now-min*6e4:d&&clock?startOf(d,clock):NaN
+  return{min,date:d,clock,start}
+ }
+ const sync=()=>{
+  const{min,date:d,start}=read(),f=form()
+  for(const b of f.querySelectorAll('[data-min]'))b.setAttribute('aria-pressed',String(+b.dataset.min===min))
+  for(const b of f.querySelectorAll('[data-day]'))b.setAttribute('aria-pressed',String(P.addDays(today(),+b.dataset.day)===d))
+  const hit=min>0&&Number.isFinite(start)&&S.sessions.list().find(s=>s.start<start+min*6e4-6e4&&S.sessions.end(s)>start+6e4)
+  const hint=f.querySelector('[data-hint]')
+  hint.textContent=hit?'Overlaps '+hit.subject+', '+time(hit.start)+' to '+time(S.sessions.end(hit))+'. You can still save.':!typed&&d===today()&&min>0?'Ends just now.':''
+  hint.classList.toggle('fx-warn',!!hit)
+  f.querySelector('[data-error]').textContent=''
+ }
+ const save=()=>{
+  const{min,date:d,start}=read(),f=form()
+  const problem=!(min>0&&min<=1440)?'Enter a length from 1 to 1440 minutes':!d?'Choose a day':!Number.isFinite(start)?'Enter a start time':start+min*6e4>Date.now()+6e4?'A session cannot be in the future':''
+  if(problem){f.querySelector('[data-error]').textContent=problem;return f.elements[problem.startsWith('Enter a length')?'minutes':problem.includes('day')?'date':'start'].focus()}
+  const code=f.elements.subject.value,task=todos.find(t=>String(t.id)===f.elements.task.value),note=f.elements.note.value.trim()
+  sheet.close()
+  let row
+  const label=dur(min*60)+' logged for '+code
+  S.undo.run(label,()=>{row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',taskId:task?.id,note,examId:prefill.examId,topicId:prefill.topicId,blockId:prefill.blockId,fromPlan:prefill.fromPlan}))})
+  state.flash='session:'+row.id
+  Object.assign(state,{kind:'all',query:'',subject:'',date:''})
+  state.days=Math.max(state.days,ui.daysTo(d)*-1+2)
+  draw()
+  // A second button on the notice leads to the saved row or to that week's review.
+  const notice=[...document.querySelectorAll('#toastContainer .toast')].at(-1)
+  const next=d<today()?{label:'Weekly review',run:()=>showReview(weekOf(d).from)}:from!=='logs'?{label:'Open',run:()=>S.open({kind:'session',id:row.id})}:null
+  if(notice&&next){
+   const b=document.createElement('button')
+   b.type='button';b.className=notice.querySelector('.toast-action')?.className||'toast-action';b.textContent=next.label
+   b.onclick=()=>{notice.remove();next.run()}
+   notice.querySelector('.toast-action')?.before(b)
+  }
+ }
+ sheet=ui.sheet({title:'Log time',content:html,actions:[{label:'Cancel'},{label:'Save',primary:true,run:save}]})
+ const f=form()
+ f.addEventListener('input',e=>{if(e.target.name==='start')typed=!!e.target.value;if(e.target.name==='date'&&!typed)f.elements.start.value='';sync()})
+ f.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return
+  if(b.dataset.min)f.elements.minutes.value=b.dataset.min
+  if(b.dataset.day)f.elements.date.value=P.addDays(today(),+b.dataset.day)
+  sync()
+ })
+ f.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();save()}})
+ f.addEventListener('submit',e=>e.preventDefault())
+ sync()
+ ;(f.elements.minutes.value?sheet.el.querySelector('footer .primary'):f.querySelector('[data-min]')).focus()
+ return sheet
+}
+
+// ---------- Correcting a session ----------
+
+const valuesOf=s=>({subject:s.subject,date:dayKey(s.start),start:hm(s.start),minutes:String(Math.round(s.durationSec/60)),task:s.taskId??'',exam:s.examId?String(s.examId)+(s.topicId?'|'+s.topicId:''):'',rating:s.rating??'',note:s.note??''})
+function correctForm(s,v){
+ const tasks=[['','No task'],...todos.filter(t=>!t.archived||String(t.id)===String(s.taskId)).map(t=>[t.id,t.task+(t.subject?' · '+t.subject:'')])]
+ const topics=[['','No exam'],...exams.flatMap(x=>[[x.id,examName(x)],...(x.topics||[]).filter(t=>t.id).map(t=>[x.id+'|'+t.id,examName(x)+': '+t.name])])]
+ return'<form class="f10-form" data-form="correct" data-sid="'+esc(s.id)+'" novalidate>'+
+  field('Minutes',input('minutes','number',v.minutes,'min="1" max="1440" data-first'))+field('Subject',select('subject',ui.subjectOptions(v.subject,{add:false})))+
+  field('Day',input('date','date',v.date,'max="'+today()+'"'))+field('Start',input('start','time',v.start))+
+  field('Task',select('task',options(tasks,v.task)))+field('Exam or topic',select('exam',options(topics,v.exam)))+
+  field('Rating',select('rating',options([['','Not rated'],...[1,2,3,4,5].map(n=>[n,n+' of 5'])],v.rating)))+
+  field('Note',input('note','text',v.note,'maxlength="500"'),'f10-wide')+
+  '<p class="f10-wide st-error" role="alert" data-error></p>'+
+  '<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">Save correction</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'correct-cancel'}})+'</div></form>'
+}
+function saveCorrection(form){
+ const s=S.sessions.get(form.dataset.sid);if(!s)return{ok:false,problem:'This item was removed'}
+ const v=Object.fromEntries(Object.keys(valuesOf(s)).map(k=>[k,form.elements[k].value])),was=valuesOf(s),changed=k=>String(v[k])!==String(was[k])
+ const fields={},min=+v.minutes
+ if(!(min>0&&min<=1440))return{ok:false,problem:'Use 1 to 1440 minutes'}
+ if(!v.date||!v.start)return{ok:false,problem:'Enter the day and start time'}
+ if(changed('minutes'))fields.durationSec=Math.round(min*60)
+ if(changed('date')||changed('start'))fields.start=startOf(v.date,v.start)
+ if((fields.start??s.start)+(fields.durationSec??s.durationSec)*1000>Date.now()+6e4)return{ok:false,problem:'A session cannot be in the future'}
+ if(changed('subject'))fields.subject=v.subject
+ if(changed('task'))fields.taskId=todos.find(t=>String(t.id)===v.task)?.id??null
+ if(changed('exam')){const[exam,topic]=v.exam.split('|');fields.examId=exams.find(x=>String(x.id)===exam)?.id??null;fields.topicId=topic||null}
+ if(changed('rating'))fields.rating=v.rating?+v.rating:null
+ if(changed('note'))fields.note=v.note.trim()
+ if(!Object.keys(fields).length)return{ok:true}
+ state.flash='session:'+s.id
+ return S.sessions.correct(s.id,fields)
+}
+let sheetFor=null
+function startCorrect(id){
+ const s=S.sessions.get(id);if(!s)return showToast('This item was removed','info')
+ if(narrow()){
+  sheetFor=ui.sheet({title:'Correct session',content:correctForm(s,valuesOf(s)),onClose:()=>sheetFor=null})
+  const form=sheetFor.body.querySelector('form')
+  form.addEventListener('submit',e=>{e.preventDefault();const r=saveCorrection(form);if(r.ok){sheetFor.close();draw()}else form.querySelector('[data-error]').textContent=r.problem})
+  form.querySelector('[data-act]').onclick=()=>sheetFor.close()
+  form.elements.minutes.focus();form.elements.minutes.select()
+  return
+ }
+ reveal(s)
+ state.open=id;state.edit={id,values:valuesOf(s)}
+ draw()
+ const el=host.querySelector('[data-form="correct"] [name="minutes"]')
+ if(el){el.focus({preventScroll:true});el.select();el.closest('.f10-item').scrollIntoView({block:'nearest'})}
+}
+function removeSession(id){
+ const rows=[...host.querySelectorAll('[data-session]')],i=rows.findIndex(x=>x.dataset.session===id),next=rows[i+1]?.dataset.session||rows[i-1]?.dataset.session
+ S.sessions.remove(id)
+ state.open=null;state.edit=null
+ draw()
+ if(next)host.querySelector('[data-session="'+CSS.escape(next)+'"]')?.focus()
+}
+// Filters that would hide a record are cleared before it is shown.
+function reveal(s){
+ if(host.querySelector('[data-session="'+CSS.escape(s.id)+'"]'))return
+ Object.assign(state,{kind:'all',query:'',subject:'',date:''})
+ state.days=Math.max(state.days,buildDays().findIndex(d=>d.key===S.sessions.day(s))+1)
+}
+
+// ---------- Notes ----------
+
+const saveNotes=()=>saveQuickNotes()
+const subjectIdOf=code=>{const r=S.subjects.resolve(code);return r.match==='exact'?r.id:undefined}
+const noteSubject=()=>state.noteSubject??quickNotes.slice().sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0]?.subject??'General'
+const noteSubjects=value=>'<option value="General"'+(value==='General'?' selected':'')+'>General</option>'+ui.subjectOptions(value==='General'?'':value,{add:false})
+function saveNote(){
+ const legacy=/** @type {HTMLTextAreaElement} */(document.getElementById('quickNotesInput'))
+ const text=(state.note||legacy?.value||'').trim()
+ if(!text){showToast('Please enter a note','warning');host.querySelector('[name="f10note"]')?.focus();return}
+ const session=state.noteFor&&S.sessions.get(state.noteFor),subject=session?session.subject:noteSubject()
+ const id=Math.max(Date.now(),...quickNotes.map(n=>+n.id+1||0))
+ const note={id,text:text.slice(0,2000),subject,createdAt:new Date().toISOString(),...(subjectIdOf(subject)&&{subjectId:subjectIdOf(subject)})}
+ state.note='';state.noteFor=null;state.flash='note:'+id
+ const box=/** @type {HTMLTextAreaElement} */(host.querySelector('[name="f10note"]'))
+ if(box)box.value=''
+ if(legacy)legacy.value=''
+ S.undo.run('Note saved',()=>{
+  quickNotes.unshift(note);saveNotes()
+  if(session)S.links.add('note-link',{kind:'note',id},{kind:'session',id:session.id})
+ })
+ draw()
+}
+const patchNote=(id,fields,label)=>S.undo.run(label,()=>{
+ const note=quickNotes.find(n=>String(n.id)===String(id));if(!note)return
+ Object.assign(note,fields,{editedAt:Date.now()})
+ saveNotes()
+})
+function removeNote(id){
+ const i=quickNotes.findIndex(n=>String(n.id)===String(id));if(i<0)return
+ S.undo.run('Note deleted',()=>{quickNotes.splice(i,1);saveNotes()})
+}
+S.ui.editable('note',{
+ text:{label:'Note',type:'textarea',maxlength:2000,required:true,get:id=>quickNotes.find(n=>String(n.id)===id)?.text,set:(id,v)=>patchNote(id,{text:v},'Note changed')},
+ subject:{label:'Note subject',type:'select',get options(){return[['General','General'],...S.subjects.list().map(x=>[x.code,x.code]),['Other','Other']]},get:id=>quickNotes.find(n=>String(n.id)===id)?.subject,
+  set:(id,v)=>patchNote(id,{subject:v,subjectId:subjectIdOf(v)},'Note subject changed')}
+})
+const linkedSession=id=>S.links.for('note',id).some(l=>l.other.kind==='session')
+// A note written during a session, or within 10 minutes after it, offers that link.
+function offer(note,sessions){
+ if(linkedSession(note.id))return null
+ const at=new Date(note.createdAt).getTime()
+ const s=sessions.find(s=>at>=s.start&&at<=S.sessions.end(s)+6e5)
+ return s&&!S.links.dismissed('note-link:'+note.id+':'+s.id)?s:null
+}
+function composer(){
+ const s=state.noteFor&&S.sessions.get(state.noteFor)
+ return kit.panel('<form class="f10-compose" data-form="note"><textarea class="fx-input" name="f10note" data-draft="note" rows="2" maxlength="2000" aria-label="New note" placeholder="Write a note">'+esc(state.note)+'</textarea>'+
+  '<div class="f10-composeBar">'+(s?'<span class="st-chip"><button type="button" data-open="session:'+esc(s.id)+'"><small>Linked to</small> '+esc(short(s))+'</button><button type="button" data-act="unfor" aria-label="Remove link">×</button></span>':select('noteSubject',noteSubjects(noteSubject()),'aria-label="Note subject"'))+
+  '<small class="fx-note" data-count>'+state.note.length+' / 2000</small><button type="submit" class="fx-btn">Save note</button></div></form>',{cls:'f10-composer'})
+}
+function linkSheet(noteId){
+ const has=new Set(S.links.for('note',noteId).map(l=>l.other.kind+':'+l.other.id))
+ const groups=[['session',S.sessions.list().slice(0,60)],['task',todos.filter(t=>!t.archived)],['topic',S.records.topic.list()],['card',S.records.card.list()]]
+ const all=groups.flatMap(([kind,rows])=>rows.filter(x=>x.id!=null&&!has.has(kind+':'+x.id)).map(x=>({kind,id:x.id,label:S.records[kind].label,title:String(kind==='session'?short(x)+', '+dur(x.durationSec):S.records[kind].title(x))})))
+ const sheet=ui.sheet({title:'Link note',content:'<input type="search" class="fx-input" aria-label="Find a session, task, topic or card" placeholder="Find a session, task, topic or card"><ul class="fx-list f10-pick"></ul>'})
+ const box=sheet.body.querySelector('input'),ul=sheet.body.querySelector('ul')
+ const show=()=>{
+  const q=box.value.trim().toLowerCase(),hits=all.filter(x=>(x.label+' '+x.title).toLowerCase().includes(q))
+  const shown=q?hits.slice(0,40):['session','task','topic','card'].flatMap(k=>hits.filter(x=>x.kind===k).slice(0,6))
+  ul.innerHTML=shown.map(x=>'<li><button type="button" class="f10-option" data-pick="'+esc(x.kind+':'+x.id)+'"><small>'+esc(x.label)+'</small><span>'+esc(x.title)+'</span></button></li>').join('')||'<li class="fx-note">Nothing to link matches</li>'
+ }
+ box.addEventListener('input',show)
+ ul.addEventListener('click',e=>{
+  const b=e.target.closest('[data-pick]');if(!b)return
+  const[kind,...id]=b.dataset.pick.split(':'),hit=all.find(x=>x.kind===kind&&String(x.id)===id.join(':'))
+  sheet.close()
+  S.links.add('note-link',{kind:'note',id:quickNotes.find(n=>String(n.id)===String(noteId))?.id??noteId},{kind,id:hit.id})
+  draw()
+ })
+ show();box.focus()
+}
+
+// ---------- Daily reviews ----------
+
+const dailyFor=date=>list(DAILY).filter(r=>r.date===date).at(-1)
+const dayFacts=date=>{
+ const rows=S.sessions.list({from:date,to:date})
+ const sec=Math.max(rows.reduce((n,s)=>n+s.durationSec,0),(+dailyHistory.find(d=>d.date===date)?.hours||0)*3600)
+ return dur(sec)+' studied, '+ui.plural(todos.filter(t=>t.completed&&t.completedAt&&localDate(new Date(t.completedAt))===date).length,'task')+' done, '+ui.plural(rows.length,'session')
+}
+let daily=null
+function openDaily(date=today()){
+ if(daily)return
+ const origin=document.activeElement,review=dailyFor(date)
+ const sheet=ui.sheet({title:'Daily review',onClose:()=>{daily=null;if(origin instanceof HTMLElement&&origin.isConnected)origin.focus()},
+  content:'<p class="f10-facts">'+esc(dayLabel(date)+' · '+dayFacts(date))+'</p><form class="f10-form">'+DAILY_ASK.map(([key,id,label])=>field(label,'<textarea class="fx-input" id="'+id+'" rows="3" maxlength="2000">'+esc(review?.[key]||'')+'</textarea>','f10-wide')).join('')+'</form>',
+  actions:[review?{label:'Cancel'}:{label:date===today()?'Skip':'Cancel',run:()=>date===today()?window.skipDailyReview():daily.sheet.close()},{label:'Save review',primary:true,run:()=>window.saveDailyReview()}]})
+ daily={sheet,date,id:review?.id}
+ sheet.body.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();window.saveDailyReview()}})
+ sheet.body.querySelector('textarea').focus()
+}
+function saveDaily(){
+ const value=id=>/** @type {any} */(document.getElementById(id))?.value.trim()||''
+ const date=daily?.date||today(),id=daily?.id,fields={wentWell:value('reviewWentWell'),toImprove:value('reviewToImprove')}
+ daily?.sheet.close()
+ if(date===today())localStorage.setItem('lastDailyReview',date)
+ S.undo.run('Daily review saved',()=>{
+  const rows=list(DAILY),old=id&&rows.find(r=>r.id===id)
+  if(old){S.write(DAILY,rows.map(r=>r===old?{...r,...fields,editedAt:Date.now()}:r));return}
+  const row={id:S.uid('dr-'),date,...fields,timestamp:date+'T'+new Date().toTimeString().slice(0,8)}
+  state.flash='daily:'+row.id
+  S.write(DAILY,[...rows,row])
+ })
+ draw()
+}
+let prompted=''
+function promptDaily(){
+ const box=/** @type {HTMLInputElement} */(document.getElementById('autoDailyReview'))
+ if(!(settings.autoDailyReview??box?.checked??true))return
+ const date=today()
+ if(new Date().getHours()<21||prompted===date||localStorage.getItem('lastDailyReview')===date||dailyFor(date))return
+ prompted=date
+ setTimeout(()=>showToast('Ready to reflect on today?','info',{label:'Daily review',fn:()=>openDaily()}),5000)
+}
+
+// ---------- Weekly review ----------
+
+const weekRows=()=>list(WEEKS)
+const weekRow=from=>weekRows().find(r=>r.id===from)
+const hasText=a=>!!a&&ASK.some(([k])=>a[k]?.trim())
+function facts(from){
+ const to=P.addDays(from,6),rows=S.sessions.list({from,to}),within=key=>key>=from&&key<=to
+ const subjects=S.subjects.list().map(x=>({subjectId:x.id,subject:x.code,doneSec:rows.filter(s=>s.subjectId===x.id).reduce((n,s)=>n+s.durationSec,0),targetSec:Math.round(S.targets.week(from,x.id).hours*3600)})).filter(x=>x.doneSec||x.targetSec)
+ let planned=0,followed=0,missed=0
+ for(let date=from;date<=to&&date<=today();date=P.addDays(date,1))for(const b of P.on(date).blocks){
+  if(!P.studies(b)||S.parseDay(date).getTime()+b.end*6e4>Date.now())continue
+  planned++
+  const hit=P.outcome(date,b.id).followed
+  if(hit)followed++
+  else if(hit===false)missed++
+ }
+ return{totalSec:rows.reduce((n,s)=>n+s.durationSec,0),targetSec:Math.round(S.targets.week(from).hours*3600),sessions:rows.length,days:new Set(rows.map(S.sessions.day)).size,
+  tasksDone:todos.filter(t=>t.completed&&t.completedAt&&within(localDate(new Date(t.completedAt)))).length,
+  subjects,planned,followed,missed,unlogged:planned-followed-missed,
+  notes:quickNotes.filter(n=>within(localDate(new Date(n.createdAt)))).length,
+  distractions:(S.read(DIST,{}).log||[]).filter(d=>within(localDate(new Date(d.time)))).length}
+}
+function factsHtml(f){
+ const behind=f.subjects.filter(x=>x.targetSec-x.doneSec>=1800).sort((a,b)=>(b.targetSec-b.doneSec)-(a.targetSec-a.doneSec))
+ return'<div class="f10-stats">'+kit.stat('Studied',dur(f.totalSec),f.targetSec?'of '+dur(f.targetSec):'')+kit.stat('Days studied',String(f.days),ui.plural(f.sessions,'session'))+kit.stat('Tasks done',String(f.tasksDone))+
+  (f.planned?kit.stat('Planned blocks',f.followed+' of '+f.planned,[f.missed&&f.missed+' missed',f.unlogged&&f.unlogged+' unlogged'].filter(Boolean).join(', ')||'followed'):'')+'</div>'+
+  (behind.length?'<ul class="f10-short" aria-label="Short of target">'+behind.map(x=>'<li>'+dot(x.subject)+'<span>'+esc(x.subject)+'</span><span class="fx-num">'+esc(dur(x.targetSec-x.doneSec))+' short</span></li>').join('')+'</ul>':'')+
+  (f.notes||f.distractions?'<p class="fx-note">'+esc([f.notes&&ui.plural(f.notes,'note'),f.distractions&&ui.plural(f.distractions,'distraction')].filter(Boolean).join(' and '))+' this week.</p>':'')
+}
+const exact=sec=>dur(Math.round(sec/60)*60)||'0m'
+function sinceLine(row){
+ if(!row.facts)return''
+ const now=S.sessions.total({from:row.from,to:row.to})
+ return Math.abs(now-row.facts.totalSec)<60?'':'<p class="f10-since fx-warn">'+esc(exact(row.facts.totalSec))+' when saved, '+esc(exact(now))+' now</p>'
+}
+function proposals(from){
+ if(!S.targets.accept)return''
+ const next=P.addDays(from,7),rows=next>=S.week().from?S.targets.suggest(next):[]
+ if(!rows.length)return''
+ return'<div class="f10-proposals"><h4>Target changes for '+esc(next===S.week().from?'this week':'next week')+'</h4>'+rows.map(x=>{
+  const code=S.subjects.get(x.subjectId).code
+  const why=x.rule==='exam'?'Exam on '+ui.date(x.data.date):'Last three weeks: '+x.data.weeks.map(h=>dur(Math.round(h*3600))).join(', ')
+  return'<div class="f10-proposal fx-proposed"><div><strong>Suggested: '+esc(code)+' '+esc(dur(x.from*3600))+' to '+esc(dur(x.to*3600))+'</strong><small>'+esc(why)+'</small></div><div class="fx-actions">'+
+   kit.button('Accept',{small:true,attrs:{'data-act':'accept','data-key':x.key,'data-week':next,'aria-label':'Accept '+code+' target'}})+kit.button('Not now',{kind:'quiet',small:true,attrs:{'data-act':'later','data-key':x.key,'aria-label':'Not now for '+code}})+'</div></div>'
+ }).join('')+'</div>'
+}
+const answerFields=(from,values)=>ASK.map(([k,label])=>field(label,'<textarea class="fx-input" name="'+k+'" data-draft="week" data-week="'+from+'" rows="2" maxlength="4000">'+esc(values?.[k]||'')+'</textarea>','f10-wide')).join('')
+const draftOf=from=>state.drafts[from]||weekRow(from)?.answers||{}
+const lastWeek=()=>P.addDays(S.week().from,-7)
+function reviewWeek(){
+ if(state.week)return state.week
+ const now=S.week().from,early=ui.daysTo(now)>=-1
+ return early&&!weekRow(lastWeek())?.facts&&S.sessions.list({from:lastWeek(),to:P.addDays(now,-1)}).length?lastWeek():now
+}
+function reviewPanel(){
+ const from=reviewWeek(),now=S.week().from,row=weekRow(from),saved=!!row?.facts
+ const weeks=[{id:now,label:'This week'},{id:lastWeek(),label:'Last week'}]
+ if(!weeks.some(w=>w.id===from))weeks.push({id:from,label:ui.date(from,{day:'numeric',month:'short'})})
+ const f=saved?row.facts:facts(from)
+ let html=kit.seg('week',weeks,from,'Week to review')+'<p class="fx-note">'+esc(weekName(from))+(saved?' · saved '+esc(ui.date(dayKey(row.savedAt))):'')+'</p>'+factsHtml(f)+(saved?sinceLine(row):'')+proposals(from)
+ if(S.backup?.due())html+='<p class="fx-note fx-warn">No recent backup. <button type="button" class="f10-link" data-open="feature:settings">Open settings</button></p>'
+ html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">'+(saved?'Save changes':'Save review')+'</button>'+
+  (saved&&S.replaced.has('F02')?kit.button('Plan next week',{attrs:{'data-act':'plan','data-week':P.addDays(from,7)}}):'')+'</div></form>'
+ return kit.panel(html,{title:'Weekly review',cls:'f10-review',attrs:{'data-review':from}})
+}
+const answersIn=form=>Object.fromEntries(ASK.map(([k])=>[k,form.elements[k].value.trim()]))
+// The older weekly review field stays written for the current week.
+function mirror(from,answers){
+ if(from!==S.week().from)return
+ weeklyReview={workedWell:answers.workedWell||'',improve:answers.improve||'',focus:answers.focus||''}
+ saveAnalyticsState()
+}
+const putWeek=row=>S.write(WEEKS,[...weekRows().filter(r=>r.id!==row.id),row].sort((a,b)=>a.id<b.id?-1:1))
+function saveWeek(from=reviewWeek(),answers=draftOf(from)){
+ const row=weekRow(from),at=Date.now()
+ answers=Object.fromEntries(ASK.map(([k])=>[k,String(answers[k]||'').trim()]))
+ if(row?.facts&&ASK.every(([k])=>(row.answers[k]||'')===answers[k]))return showToast('No answer has changed','info')
+ delete state.drafts[from]
+ S.undo.run('Weekly review saved',()=>{
+  putWeek({id:from,from,to:P.addDays(from,6),facts:row?.facts||facts(from),answers,savedAt:row?.facts?row.savedAt:at,versions:[...(row?.facts?row.versions||[]:[]),{at,answers}]})
+  mirror(from,answers)
+ })
+ state.week=from;state.editWeek=null
+ draw()
+}
+// Typing is kept as a draft row for its week until Save stores the facts.
+let draftTimer
+function keepDraft(){
+ clearTimeout(draftTimer)
+ draftTimer=setTimeout(()=>{
+  for(const[from,answers]of Object.entries(state.drafts)){
+   const row=weekRow(from)
+   if(row?.facts||!row&&!hasText(answers))continue
+   putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:[]})
+   mirror(from,answers)
+  }
+ },800)
+}
+function showReview(from){
+ state.week=from||null
+ if(document.body.dataset.activeSub!=='logs')S.open({feature:'logs'})
+ draw()
+ const panel=host.querySelector('[data-review]')
+ panel?.scrollIntoView({block:'start',behavior:studyReduced()?'auto':'smooth'})
+ panel?.querySelector('textarea')?.focus({preventScroll:true})
+}
+function pastPanel(){
+ const rows=weekRows().filter(r=>r.facts||r.id<S.week().from&&hasText(r.answers)).sort((a,b)=>a.id<b.id?1:-1)
+ const days=list(DAILY).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+ if(!rows.length&&!days.length)return''
+ const answer=(label,text)=>text?'<dt>'+esc(label)+'</dt><dd>'+esc(text)+'</dd>':''
+ const weeks=rows.map(r=>{
+  const editing=state.editWeek===r.id,earlier=(r.versions||[]).slice(0,-1).reverse()
+  return'<details class="f10-past" data-key="w-'+r.id+'"'+(editing?' open':'')+'><summary><span>'+esc(weekName(r.id))+'</span><small class="fx-num">'+esc(r.facts?dur(r.facts.totalSec):'no saved totals')+'</small></summary>'+
+   (r.facts?factsHtml(r.facts)+sinceLine(r):'')+
+   (editing?'<form class="f10-form" data-form="week" data-week="'+r.id+'">'+answerFields(r.id,draftOf(r.id))+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">Save changes</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'week-cancel','data-week':r.id}})+'</div></form>'
+    :'<dl>'+(ASK.map(([k,label])=>answer(label,r.answers?.[k])).join('')||'<dt>No answers written</dt>')+'</dl>'+kit.button('Edit answers',{small:true,attrs:{'data-act':'week-edit','data-week':r.id}}))+
+   (earlier.length?'<details data-key="v-'+r.id+'"><summary>'+esc(ui.plural(earlier.length,'earlier version'))+'</summary>'+earlier.map(v=>'<dl><dt class="fx-num">'+esc(ui.date(dayKey(v.at))+' at '+time(v.at))+'</dt></dl><dl>'+ASK.map(([k,label])=>answer(label,v.answers[k])).join('')+'</dl>').join('')+'</details>':'')+'</details>'
+ }).join('')
+ const dailies=days.map(r=>'<li class="fx-row"><button type="button" class="f10-option" data-act="daily" data-date="'+esc(r.date)+'"><small>'+esc(ui.date(r.date))+'</small><span>'+esc([r.wentWell,r.toImprove].filter(Boolean).join(' · ')||'No answers written')+'</span></button></li>').join('')
+ return kit.panel(weeks+(days.length?'<details class="f10-past" data-key="dailies"><summary><span>Daily reviews</span><small class="fx-num">'+days.length+'</small></summary><ul class="fx-list">'+dailies+'</ul></details>':''),{title:'Past reviews'})
+}
+
+// ---------- Distractions ----------
+
+const distLog=()=>S.read(DIST,{}).log||[]
+const patchDistraction=(id,fn,label)=>{
+ S.quietly(S.giveIds)
+ S.undo.run(label,()=>{
+  const v=S.read(DIST,{}),today_=today()
+  const log=fn(v.log||[])
+  distractions={...v,date:today_,log,count:log.filter(d=>localDate(new Date(d.time))===today_).length}
+  S.write(DIST,distractions)
+ })
+}
+if(!S.session?.undistract)S.ui.editable('distraction',{reason:{label:'Reason',maxlength:120,get:id=>distLog().find(d=>d.id===id)?.reason||'',set:(id,v)=>patchDistraction(id,log=>log.map(d=>d.id===id?{...d,reason:v||undefined}:d),'Reason changed')}})
+function addDistraction(){
+ if(typeof window.logDistraction!=='function')return
+ S.quietly(S.giveIds)
+ S.undo.run('Distraction logged',()=>{
+  window.logDistraction()
+  const v=S.read(DIST,{}),last=v.log?.at(-1)
+  if(last&&!last.id){last.id=S.uid('ds-');S.write(DIST,v)}
+  distractions=v
+ })
+ draw()
+}
+function hourView(rows){
+ if(!rows.length)return''
+ const counts={};for(const d of rows){const h=new Date(d.time).getHours();counts[h]=(counts[h]||0)+1}
+ const hours=Object.keys(counts).map(Number),lo=Math.min(...hours),hi=Math.max(...hours),max=Math.max(...Object.values(counts)),peak=hours.find(h=>counts[h]===max)
+ const label=h=>new Date(2000,0,1,h).toLocaleTimeString([],{hour:'numeric'})
+ return'<figure class="f10-hours"><figcaption>Most distractions start around '+esc(label(peak))+', '+esc(String(max))+' of '+rows.length+'.</figcaption><div role="list">'+
+  Array.from({length:hi-lo+1},(_,i)=>lo+i).map(h=>'<span role="listitem" aria-label="'+esc(label(h)+', '+ui.plural(counts[h]||0,'distraction'))+'"><b style="height:'+Math.round((counts[h]||0)/max*56)+'px"></b><small>'+esc(label(h))+'</small></span>').join('')+'</div></figure>'
+}
+
+// ---------- Timeline ----------
+
+// One entry per day that holds anything, newest first.
+function buildDays(){
+ const q=state.query.trim().toLowerCase(),days={},want=kind=>state.kind==='all'||state.kind===kind
+ const add=(key,item)=>{if(state.date&&key!==state.date)return;(days[key]??={key,items:[],sec:0}).items.push(item)}
+ const match=text=>!q||String(text).toLowerCase().includes(q)
+ const code=state.subject
+ if(want('sessions'))for(const s of S.sessions.list()){
+  if(code&&s.subject!==code||!match([s.subject,taskOf(s),examText(s),s.note,source(s),s.subjectText].join(' ')))continue
+  add(S.sessions.day(s),{type:'session',at:s.start,s})
+ }
+ if(state.kind!=='notes'&&want('sessions')&&!q)for(const s of S.sessions.list({removed:true}))if(s.removed&&(!code||s.subject===code))add(S.sessions.day(s),{type:'removed',at:0,s})
+ if(want('notes'))for(const n of quickNotes){
+  if(n.pinned||code&&n.subject!==code||!match(n.text+' '+n.subject))continue
+  add(localDate(new Date(n.createdAt)),{type:'note',at:new Date(n.createdAt).getTime(),n})
+ }
+ if(want('reviews')&&!code)for(const r of list(DAILY)){
+  if(match('daily review '+r.wentWell+' '+r.toImprove))add(r.date,{type:'daily',at:new Date(r.timestamp||r.date).getTime(),r})
+ }
+ if(state.kind==='reviews'&&!code)for(const r of weekRows())if(hasText(r.answers)&&match('weekly review '+ASK.map(([k])=>r.answers[k]).join(' ')))add(r.to,{type:'weekly',at:S.parseDay(r.to).getTime()+86e6,r})
+ if(want('distractions')&&!code)for(const d of distLog())if(match('distraction '+(d.reason||'')))add(localDate(new Date(d.time)),{type:'distraction',at:new Date(d.time).getTime(),d})
+ if(want('sessions')){
+  for(const day of Object.values(days))day.sec=day.items.reduce((n,x)=>n+(x.type==='session'?x.s.durationSec:0),0)
+  const known=new Set(S.sessions.list({removed:true}).map(S.sessions.day))
+  // Older days hold a total without sessions.
+  if(!q&&!code)for(const d of dailyHistory)if(+d.hours>0&&!known.has(d.date)&&(!state.date||d.date===state.date)){
+   const day=days[d.date]??={key:d.date,items:[],sec:0}
+   day.sec=d.hours*3600;day.totalOnly=true
+  }
+ }
+ return Object.values(days).sort((a,b)=>a.key<b.key?1:-1).map(day=>{day.items.sort((a,b)=>b.at-a.at);return day})
+}
+const rating=n=>n?'Rated '+n+' of 5':''
+function history(s){
+ if(!s.corrections?.length)return''
+ const first={};for(const c of s.corrections)for(const[k,v]of Object.entries(c.was))if(!(k in first))first[k]=v
+ const names={subject:['Subject',v=>v],start:['Start',v=>ui.date(dayKey(v))+' at '+time(v)],durationSec:['Length',v=>dur(v)],taskId:['Task',v=>todos.find(t=>t.id===v)?.task||(v==null?'none':'removed task')],
+  examId:['Exam',v=>{const x=exams.find(e=>e.id===v);return x?examName(x):v==null?'none':'removed exam'}]}
+ return'<div class="f10-history"><h5>First recorded</h5><dl>'+Object.entries(first).filter(([k])=>names[k]).map(([k,v])=>'<dt>'+names[k][0]+'</dt><dd>'+esc(names[k][1](v))+'</dd>').join('')+'</dl>'+
+  '<p class="fx-note">Corrected '+esc(s.corrections.map(c=>ui.date(dayKey(c.at))+' at '+time(c.at)).join(', '))+'.</p></div>'
+}
+function sessionItem(s){
+ const open=state.open===s.id,editing=state.edit?.id===s.id,task=taskOf(s),exam=examText(s),dist=s.distractions?.length||0
+ const range=time(s.start)+' to '+time(S.sessions.end(s))
+ const chips=S.links.chips('session',s.id)
+ return'<li class="f10-item f10-session'+(open?' open':'')+'" data-ref="session:'+esc(s.id)+'" data-session="'+esc(s.id)+'" tabindex="0" aria-label="'+esc(s.subject+', '+dur(s.durationSec)+', '+range+'. Enter opens, C corrects, Delete removes')+'">'+
+  '<div class="f10-line">'+dot(s.subject)+'<div class="grow"><div class="f10-title"><strong>'+esc(s.subject)+'</strong><span class="fx-num">'+esc(dur(s.durationSec))+'</span>'+(s.corrections?.length?kit.badge('Corrected'):'')+'</div>'+
+  '<div class="fx-meta"><span>'+esc(range)+'</span><span>'+esc(source(s))+'</span>'+[task,exam,rating(s.rating),dist&&ui.plural(dist,'distraction')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
+  (s.note?'<p class="f10-text">'+esc(s.note)+'</p>':'')+(chips?'<div class="f10-chips">'+chips+'</div>':'')+'</div>'+
+  '<div class="f10-acts">'+kit.button('Correct',{kind:'quiet',small:true,attrs:{'data-act':'correct','data-sid':s.id,'aria-label':'Correct '+s.subject+' session'}})+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-act':'remove','data-sid':s.id,'aria-label':'Remove '+s.subject+' session'}})+'</div></div>'+
+  (editing?correctForm(s,state.edit.values):open?'<div class="f10-more">'+history(s)+(s.segments?.length?'<p class="fx-note">'+esc(s.segments.map(g=>g.step+' '+dur(((typeof g.end==='number'?g.end:new Date(g.end).getTime())-new Date(g.start).getTime())/1000)).join(', '))+'</p>':'')+
+   (s.markers?.length?'<p class="fx-note">'+esc(s.markers.map(m=>time(m.at)+' '+(m.label||'mark')).join(', '))+'</p>':'')+kit.button('Add note',{small:true,attrs:{'data-act':'note-for','data-sid':s.id}})+'</div>':'')+'</li>'
+}
+function noteItem(n,sessions){
+ const hit=offer(n,sessions),key=esc('note:'+n.id)
+ return'<li class="f10-item f10-note" data-ref="'+key+'"><div class="f10-line"><i class="f10-mark note" aria-hidden="true"></i><div class="grow"><button type="button" class="f10-body" data-edit="'+key+':text">'+esc(n.text)+'</button>'+
+  '<div class="fx-meta"><button type="button" class="f10-link" data-edit="'+key+':subject" aria-label="Note subject '+esc(n.subject)+'">'+esc(n.subject)+'</button><span>Note, '+esc(n.pinned?ui.date(localDate(new Date(n.createdAt))):time(new Date(n.createdAt).getTime()))+'</span>'+(n.editedAt?'<span>Edited</span>':'')+'</div>'+
+  '<div class="f10-chips">'+S.links.chips('note',n.id)+'</div>'+
+  (hit?'<div class="f10-offer fx-proposed"><span>Written during or just after '+esc(short(hit))+'</span>'+kit.button('Link',{small:true,attrs:{'data-act':'offer','data-note':n.id,'data-sid':hit.id}})+kit.button('No',{kind:'quiet',small:true,attrs:{'data-act':'offer-no','data-note':n.id,'data-sid':hit.id,'aria-label':'Do not link'}})+'</div>':'')+'</div>'+
+  '<div class="f10-acts">'+kit.button(n.pinned?'Unpin':'Pin',{kind:'quiet',small:true,attrs:{'data-act':'pin','data-note':n.id}})+kit.button('Link',{kind:'quiet',small:true,attrs:{'data-act':'link','data-note':n.id,'aria-label':'Link note'}})+
+  kit.button('Delete',{kind:'quiet',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Delete note'}})+'</div></div></li>'
+}
+function item(x,sessions){
+ if(x.type==='session')return sessionItem(x.s)
+ if(x.type==='note')return noteItem(x.n,sessions)
+ if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
+ if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
+ const d=x.d
+ return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
+  (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
+}
+function dayBlock(day,sessions){
+ let items=day.items
+ const removed=items.filter(x=>x.type==='removed'),dist=items.filter(x=>x.type==='distraction')
+ items=items.filter(x=>x.type!=='removed'&&(state.kind!=='all'||x.type!=='distraction'))
+ const total=day.sec?exact(day.sec)+(day.totalOnly?' · day total only':''):''
+ return'<section class="f10-day"><header><h4>'+esc(dayLabel(day.key))+'</h4><span class="fx-num">'+esc(total)+'</span></header><ul>'+items.map(x=>item(x,sessions)).join('')+'</ul>'+
+  (state.kind==='all'&&dist.length?'<button type="button" class="f10-link f10-quiet" data-act="dist-day" data-date="'+day.key+'">'+esc(ui.plural(dist.length,'distraction'))+'</button>':'')+
+  (removed.length?'<details data-key="r-'+day.key+'" class="f10-removed"><summary>'+esc(ui.plural(removed.length,'removed session'))+'</summary><ul>'+removed.map(x=>'<li class="fx-meta"><span>'+esc(x.s.subject)+'</span><span>'+esc(dur(x.s.durationSec))+'</span><span>'+esc(time(x.s.start))+'</span></li>').join('')+'</ul></details>':'')+'</section>'
+}
+function timelineBody(){
+ const days=buildDays(),sessions=S.sessions.list(),filtered=state.query.trim()||state.subject||state.date
+ const pinned=state.kind==='all'||state.kind==='notes'?quickNotes.filter(n=>n.pinned&&(!state.subject||n.subject===state.subject)&&(!state.date||localDate(new Date(n.createdAt))===state.date)&&(n.text+' '+n.subject).toLowerCase().includes(state.query.trim().toLowerCase())):[]
+ let out=pinned.length?'<section class="f10-day f10-pinned"><header><h4>Pinned notes</h4></header><ul>'+pinned.map(n=>noteItem(n,sessions)).join('')+'</ul></section>':''
+ if(state.kind==='distractions')out+='<div class="f10-distBar">'+kit.button('Log distraction',{small:true,attrs:{'data-act':'dist-add'}})+'</div>'+hourView(distLog())
+ out+=days.slice(0,state.days).map(d=>dayBlock(d,sessions)).join('')
+ if(days.length>state.days)out+=kit.button('Show earlier days',{attrs:{'data-act':'more'}})
+ if(!days.length&&!pinned.length){
+  const noun={all:'record',sessions:'session',notes:'note',reviews:'review',distractions:'distraction'}[state.kind]
+  if(filtered)out+=kit.empty('No '+noun+' matches '+(state.query.trim()||state.subject||ui.date(state.date)),kit.button('Clear',{attrs:{'data-act':'clear'}}))
+  else if(state.kind==='all'||state.kind==='sessions')out+=kit.empty('Finished sessions appear here',kit.button('Start',{kind:'primary',attrs:{'data-act':'start'}})+kit.button('Log time',{attrs:{'data-act':'log'}}),'clock-3')
+  else out+=kit.empty({notes:'Notes you write appear here',reviews:'Saved reviews appear here',distractions:'Distractions you log appear here'}[state.kind])
+ }
+ else if(!sessions.length&&!filtered&&state.kind==='all')out=kit.empty('Finished sessions appear here',kit.button('Start',{kind:'primary',attrs:{'data-act':'start'}})+kit.button('Log time',{attrs:{'data-act':'log'}}))+out
+ return out
+}
+function timeline(){
+ const codes=[...new Set([...S.subjects.list().map(x=>x.code),...S.sessions.list().map(s=>s.subject),...quickNotes.map(n=>n.subject)])]
+ return kit.panel('<div class="f10-filters"><input class="fx-input f10-search" type="search" name="query" value="'+esc(state.query)+'" aria-label="Search sessions, notes and reviews" placeholder="Search sessions, notes and reviews">'+
+  select('fsubject',options([['','All subjects'],...codes.map(c=>[c,c])],state.subject),'aria-label="Subject"')+input('fdate','date',state.date,'aria-label="Show one date"')+'</div>'+
+  kit.seg('kind',[{id:'all',label:'All'},{id:'sessions',label:'Sessions'},{id:'notes',label:'Notes'},{id:'reviews',label:'Reviews'},{id:'distractions',label:'Distractions'}],state.kind,'Show')+
+  (state.date||state.subject?kit.button('Clear filters',{kind:'quiet',small:true,attrs:{'data-act':'clear'}}):'')+
+  '<div class="f10-days">'+timelineBody()+'</div>',{cls:'f10-timeline',attrs:{'aria-label':'Timeline'}})
+}
+
+// ---------- Records ----------
+
+const MILESTONES=[...[1,5,10,25,50,100,200,300,500,1000,1500,2000].map((n,i)=>['hours',n,['First Hour','Dedicated Learner','Knowledge Seeker','Committed Scholar','Study Master','Expert Level','Academic Warrior','Knowledge Master','Study Legend','1000 Hour Club','Elite Scholar','Mastery Achieved'][i]]),
+ ['streak',7,'7-Day Streak'],['streak',14,'14-Day Streak'],['streak',30,'30-Day Streak'],['tasks',10,'Task Champion'],['tasks',50,'Task Master'],['tasks',100,'Task Legend']]
+function recordsPanel(){
+ const rows=S.sessions.list(),byDay={}
+ for(const s of rows)byDay[S.sessions.day(s)]=(byDay[S.sessions.day(s)]||0)+s.durationSec/3600
+ for(const d of dailyHistory)byDay[d.date]=Math.max(byDay[d.date]||0,+d.hours||0)
+ const hours=Object.values(byDay).reduce((a,b)=>a+b,0),streak=S.streak(),done=todos.filter(t=>t.completed).length
+ const marks=MILESTONES.map(([type,target,name])=>{
+  const current=type==='hours'?hours:type==='tasks'?done:streak.current,best=type==='streak'?streak.longest:current,met=best>=target
+  const what=type==='hours'?target+(target===1?' hour':' hours')+' studied':type==='tasks'?target+' tasks done':'daily goal met '+target+' days in a row'
+  return{met,type,target,html:'<li class="f10-milestone'+(met?' met':'')+'"><div><strong>'+esc(name)+'</strong><small>'+esc(what)+'</small></div><span class="fx-num">'+(met?'Reached':esc((type==='hours'?Math.floor(current*10)/10:current)+' / '+target))+'</span>'+kit.meter({value:met?target:current,max:target,label:name+', '+(met?'reached':'not reached')})+'</li>'}
+ })
+ const next=['hours','streak','tasks'].map(t=>marks.find(m=>m.type===t&&!m.met)).filter(Boolean),reached=marks.filter(m=>m.met)
+ const since=P.addDays(today(),-6),rated=rows.filter(s=>s.rating),cycles=list('lobdellSessions_v1'),cr=cycles.filter(c=>c.rating)
+ const average=a=>a.length?(a.reduce((n,x)=>n+ +x.rating,0)/a.length).toFixed(1):'none'
+ const timers=list('timerHistory_v1').slice().reverse()
+ return kit.panel('<details data-key="milestones"><summary><span>Milestones</span><small class="fx-num">'+reached.length+' of '+marks.length+'</small></summary><ul class="f10-milestones">'+next.map(m=>m.html).join('')+'</ul>'+
+   '<details data-key="all-milestones"><summary>All milestones</summary><ul class="f10-milestones">'+marks.map(m=>m.html).join('')+'</ul></details></details>'+
+  '<details data-key="stats"><summary>Timer stats</summary><div class="f10-stats">'+kit.stat('Sessions',String(rows.length))+kit.stat('Today',String(rows.filter(s=>S.sessions.day(s)===today()).length))+kit.stat('Last 7 days',String(rows.filter(s=>S.sessions.day(s)>=since).length))+kit.stat('Average rating',(rated.length?average(rated):'Not rated'))+'</div>'+
+   (cycles.length?'<p class="fx-note">30/12/5 cycles: '+cycles.length+' in all, '+cycles.filter(c=>c.date===today()).length+' today, '+cycles.filter(c=>new Date(c.date)>=S.parseDay(since)).length+' in the last 7 days, average rating '+average(cr)+'.</p>':'')+'</details>'+
+  (timers.length?'<details data-key="timers"><summary><span>Older timer history</span><small class="fx-num">'+timers.length+'</small></summary><ul class="fx-list" data-scroll="timers">'+timers.map(h=>'<li class="fx-row"><div class="grow"><span class="title">'+esc(h.subject)+'</span><span class="fx-meta">'+esc([h.task,ui.date(String(h.timestamp).slice(0,10))+' at '+time(new Date(h.timestamp).getTime())].filter(Boolean).join(' · '))+'</span></div><span class="fx-num">'+esc(exact(h.duration))+'</span></li>').join('')+'</ul></details>':'')+
+  '<details data-key="switches"><summary>Record checks</summary>'+switchList()+'</details>',{title:'Records'})
+}
+
+// ---------- Page ----------
+
+let queued=false,stale=true
+const visible=()=>!!host.closest('.v8-show')
+function schedule(){
+ stale=true
+ if(queued||!visible())return
+ queued=true
+ queueMicrotask(()=>{queued=false;if(stale)draw()})
+}
+function draw(){
+ stale=false
+ const week=S.week(),sec=S.sessions.total({from:week.from,to:week.to}),count=S.sessions.list({from:week.from,to:week.to}).length
+ const top=ui.daysTo(week.to)<=1,review=reviewPanel()
+ kit.draw(host,kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
+   actionsHtml:kit.button('Weekly review',{kind:'quiet',attrs:{'data-act':'review'}})+kit.button('Daily review',{kind:'quiet',attrs:{'data-act':'daily'}})+kit.button('Log time',{kind:'primary',attrs:{'data-act':'log'}})})+
+  '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>')
+ if(state.flash){
+  const el=host.querySelector('[data-ref="'+CSS.escape(state.flash)+'"]')
+  if(el){
+   el.classList.add('f10-new')
+   if(!state.flashing){state.flashing=setTimeout(()=>{state.flash=null;state.flashing=0;host.querySelector('.f10-new')?.classList.remove('f10-new')},2000);window.studyPulse?.(el,3,260)}
+  }
+ }
+}
+function redrawTimeline(){const box=host.querySelector('.f10-days');if(box)box.innerHTML=timelineBody()}
+
+// ---------- Events ----------
+
+const noteId=el=>quickNotes.find(n=>String(n.id)===el.dataset.note)?.id
+const acts={
+ log:()=>openLog(),
+ start:()=>window.v8StartNow(),
+ daily:el=>openDaily(el.dataset.date),
+ review:()=>showReview(state.week),
+ 'week-open':el=>showReview(el.dataset.week),
+ 'week-edit':el=>{state.editWeek=el.dataset.week;draw();host.querySelector('.f10-past textarea')?.focus()},
+ 'week-cancel':el=>{delete state.drafts[el.dataset.week];state.editWeek=null;draw()},
+ plan:el=>S.open({feature:'schedule',date:el.dataset.week,action:'plan'}),
+ accept:el=>{
+  const x=S.targets.suggest(el.dataset.week).find(s=>s.key===el.dataset.key);if(!x)return draw()
+  S.undo.run(S.subjects.get(x.subjectId).code+' target accepted',()=>{S.targets.accept(x,el.dataset.week);S.links.dismiss(x.key)})
+  draw()
+ },
+ later:el=>{S.undo.run('Suggestion hidden for today',()=>S.links.dismiss(el.dataset.key,{until:today()}));draw()},
+ 'all-checks':()=>{allChecks=true;draw()},
+ 'choose-checks':el=>ui.popover(el,box=>{box.innerHTML=switchList();box.addEventListener('change',e=>flip(e.target))},{label:'Record checks'}),
+ logit:el=>{
+  const c=checks().find(x=>x.key===el.dataset.key);if(!c)return draw()
+  state.logIt={key:c.key,start:hm(c.from),minutes:String(Math.round((c.to-c.from)/6e4))}
+  draw();host.querySelector('[data-form="logit"] [data-save]')?.focus()
+ },
+ 'logit-cancel':()=>{state.logIt=null;draw()},
+ missed:el=>{
+  const c=checks().find(x=>x.key===el.dataset.key);if(!c)return draw()
+  S.undo.run(nameOf(c.block)+' marked as missed',()=>{P.change(c.date,c.block.id,{outcome:false});mark(c.key,'missed')})
+  draw()
+ },
+ ignore:el=>{S.undo.run('Check ignored',()=>mark(el.dataset.key,'ignored'));draw()},
+ correct:el=>startCorrect(el.dataset.sid),
+ 'correct-cancel':()=>{const id=state.edit?.id;state.edit=null;draw();host.querySelector('[data-session="'+CSS.escape(id||'')+'"]')?.focus()},
+ remove:el=>removeSession(el.dataset.sid),
+ 'note-for':el=>{state.noteFor=el.dataset.sid;draw();const box=host.querySelector('[name="f10note"]');box.scrollIntoView({block:'center'});box.focus({preventScroll:true})},
+ unfor:()=>{state.noteFor=null;draw()},
+ pin:el=>{const n=quickNotes.find(x=>String(x.id)===el.dataset.note);patchNote(n.id,{pinned:!n.pinned},n.pinned?'Note unpinned':'Note pinned')},
+ link:el=>linkSheet(el.dataset.note),
+ offer:el=>{S.links.add('note-link',{kind:'note',id:noteId(el)},{kind:'session',id:el.dataset.sid});draw()},
+ 'offer-no':el=>{S.undo.run('Suggestion hidden',()=>S.links.dismiss('note-link:'+el.dataset.note+':'+el.dataset.sid));draw()},
+ 'delete-note':el=>removeNote(el.dataset.note),
+ 'dist-add':()=>addDistraction(),
+ 'dist-day':el=>{state.kind='distractions';state.date=el.dataset.date;draw()},
+ 'dist-remove':el=>{
+  const id=el.dataset.id
+  if(id&&S.session?.undistract)S.session.undistract(id)
+  else patchDistraction(id,log=>log.filter(d=>id?d.id!==id:d.time!==el.dataset.time),'Distraction removed')
+  draw()
+ },
+ more:()=>{state.days+=14;redrawTimeline()},
+ clear:()=>{Object.assign(state,{query:'',subject:'',date:'',kind:'all'});draw()}
+}
+const flip=box=>{if(box.dataset?.switch)S.settings.set('logChecks.'+box.dataset.switch,box.checked,'Record check '+(box.checked?'on':'off'))}
+kit.on(host,'click','[data-act]',el=>acts[el.dataset.act]?.(el))
+kit.on(host,'click','[data-kind]',el=>{state.kind=el.dataset.kind;state.days=14;draw()})
+kit.on(host,'click','[data-week][aria-pressed]',el=>{state.week=el.dataset.week;draw()})
+kit.on(host,'click','[data-session]',(el,e)=>{
+ if(e.target.closest('button,a,input,select,textarea,label,form,summary,.f10-more'))return
+ const id=el.dataset.session
+ state.open=state.open===id?null:id;state.edit=null;draw()
+})
+host.addEventListener('keydown',e=>{
+ const t=/** @type {HTMLElement} */(e.target)
+ if(t.closest('.st-inline'))return
+ const form=t.closest('form')
+ if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&form){e.preventDefault();return form.requestSubmit()}
+ if(e.key==='Escape'&&form?.dataset.form==='correct'){e.preventDefault();return acts['correct-cancel']()}
+ if(e.key==='Escape'&&form?.dataset.form==='logit'){e.preventDefault();return acts['logit-cancel']()}
+ if(!t.dataset.session)return
+ if(e.key==='Enter'){e.preventDefault();state.open=state.open===t.dataset.session?null:t.dataset.session;state.edit=null;draw()}
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  const rows=/** @type {HTMLElement[]} */([...host.querySelectorAll('[data-session]')])
+  const next=rows[rows.indexOf(t)+(e.key==='ArrowDown'?1:-1)]
+  if(next){e.preventDefault();next.focus()}
+ }
+})
+const onRow=e=>!!(e.target instanceof HTMLElement&&e.target.dataset.session)
+S.keys.register({key:'c',scope:'logs',label:'Correct the focused session',when:onRow,run:e=>startCorrect(e.target.dataset.session)})
+for(const key of['Delete','Backspace'])S.keys.register({key,scope:'logs',label:'Remove the focused session',when:onRow,run:e=>removeSession(e.target.dataset.session)})
+host.addEventListener('input',e=>{
+ const t=/** @type {HTMLInputElement} */(e.target),form=t.closest('form')
+ if(t.name==='query'){state.query=t.value;state.days=14;return redrawTimeline()}
+ if(t.dataset.draft==='note'){state.note=t.value;form.querySelector('[data-count]').textContent=t.value.length+' / 2000'}
+ else if(t.dataset.draft==='week'){const from=t.dataset.week;state.drafts[from]={...draftOf(from),[t.name]:t.value};keepDraft()}
+ else if(form?.dataset.form==='correct'&&state.edit)state.edit.values[t.name]=t.value
+ else if(form?.dataset.form==='logit'&&state.logIt)state.logIt[t.name]=t.value
+})
+host.addEventListener('change',e=>{
+ const t=/** @type {HTMLInputElement} */(e.target)
+ if(t.name==='fsubject'){state.subject=t.value;state.days=14;draw()}
+ else if(t.name==='fdate'){state.date=t.value;draw()}
+ else if(t.name==='noteSubject')state.noteSubject=t.value
+ else flip(t)
+})
+host.addEventListener('submit',e=>{
+ e.preventDefault()
+ const form=/** @type {HTMLFormElement} */(e.target),type=form.dataset.form
+ if(type==='note')saveNote()
+ else if(type==='logit')saveLogIt(form)
+ else if(type==='week'){clearTimeout(draftTimer);saveWeek(form.dataset.week,answersIn(form))}
+ else if(type==='correct'){
+  const id=form.dataset.sid,open=state.edit
+  state.edit=null
+  const r=saveCorrection(form)
+  if(!r.ok){state.edit=open;form.querySelector('[data-error]').textContent=r.problem;return}
+  draw();host.querySelector('[data-session="'+CSS.escape(id)+'"]')?.focus()
+ }
+})
+
+// ---------- Connections ----------
+
+S.logbook={open:openLog,review:showReview,daily:openDaily,checks}
+S.onOpen('logs',target=>{
+ Object.assign(state,{kind:'all',query:'',subject:'',date:''})
+ if(target.kind==='session'&&target.record){state.open=target.record.id;state.days=Math.max(state.days,buildDays().findIndex(d=>d.key===S.sessions.day(target.record))+1)}
+ if(target.kind==='note'&&target.record&&!target.record.pinned){const key=localDate(new Date(target.record.createdAt));state.days=Math.max(state.days,buildDays().findIndex(d=>d.key===key)+1)}
+ draw()
+})
+S.actions.register('session',s=>[{id:'correct',label:'Correct',letter:'C',run:()=>{S.open({kind:'session',id:s.id});startCorrect(s.id)}},{id:'remove',label:'Remove',letter:'R',danger:true,run:()=>S.sessions.remove(s.id)}])
+S.actions.register('note',n=>[{id:'link',label:'Link',letter:'L',run:()=>linkSheet(n.id)},{id:'delete',label:'Delete',letter:'D',danger:true,run:()=>removeNote(n.id)}])
+S.actions.register('subject',x=>({id:'log',label:'Log time',letter:'L',run:()=>openLog({subjectId:x.id})}))
+S.commands.register({id:'log-time',title:'Log time',words:['log','study time','add session'],preview:()=>'Add a past study session',run:()=>openLog()})
+S.commands.register({id:'daily-review',title:'Daily review',words:['reflect','review today'],preview:()=>'Write today’s review',run:()=>openDaily()})
+S.commands.register({id:'weekly-review',title:'Weekly review',words:['review week'],preview:()=>'Open this week’s review',run:()=>showReview()})
+S.places[WEEKS]=(rows,map)=>rows.map(r=>r.facts?{...r,facts:{...r.facts,subjects:(r.facts.subjects||[]).map(x=>({...x,subject:map(x.subject)}))}}:r)
+
+// Older code calls these names. Each one forwards to the page above.
+Object.assign(window,{
+ renderSessionLog:schedule,
+ renderSubjectNotes:schedule,
+ renderTimerHistory:schedule,
+ renderMilestones:schedule,
+ updatePomodoroStats:schedule,
+ loadWeeklyReview:schedule,
+ saveWeeklyReview:()=>saveWeek(),
+ debounceSaveReview:keepDraft,
+ checkDailyReview:promptDaily,
+ showDailyReviewPrompt:()=>openDaily(),
+ saveDailyReview:saveDaily,
+ skipDailyReview(){localStorage.setItem('lastDailyReview',today());daily?.sheet.close()},
+ saveQuickNote:saveNote,
+ deleteNote:removeNote,
+ filterNotesBySubject(subject){state.subject=subject==='all'?'':subject;state.kind='notes';draw()},
+ findNotes(){state.query=/** @type {HTMLInputElement} */(document.getElementById('notesSearch'))?.value||state.query;draw()},
+ moreNotes(){state.days+=14;draw()},
+ updateCharCount(){const el=host.querySelector('[data-count]');if(el)el.textContent=state.note.length+' / 2000'},
+ // The stored log keeps every day. The older loader empties it in memory each morning.
+ updateDistractionDisplay(){
+  const stored=S.read(DIST,null)
+  if(stored?.log){
+   const count=stored.log.filter(d=>localDate(new Date(d.time))===today()).length
+   distractions={...stored,date:today(),count}
+   // The count is for today, and an edit elsewhere may have counted every kept row.
+   if(stored.date===today()&&stored.count!==count)S.write(DIST,distractions)
+  }
+  const el=document.getElementById('distractionCount');if(el)el.textContent=String(distractions.count)
+  schedule()
+ }
+})
+window.updateDistractionDisplay()
+
+// The single weekly review from before becomes the first saved row.
+if(localStorage.getItem(WEEKS)===null){
+ const old=S.read('analyticsState_v4',{}).weeklyReview
+ if(hasText(old)){
+  const from=S.week().from
+  S.device.set('f10-before-weeks',localStorage.getItem('analyticsState_v4'))
+  S.write(WEEKS,[{id:from,from,to:P.addDays(from,6),facts:null,answers:{workedWell:old.workedWell||'',improve:old.improve||'',focus:old.focus||''},savedAt:0,versions:[]}])
+ }
+}
+S.on(null,schedule)
+
+// The settings loader merges, so an undone switch would otherwise stay in memory.
+S.onRefresh(['settings_v4'],()=>{if(!S.read('settings_v4',{}).logChecks)delete settings.logChecks})
+document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='logs')draw()})
+new MutationObserver(()=>{if(stale&&visible())draw()}).observe(document.getElementById('logsSection'),{attributes:true,attributeFilter:['class']})
+let minute=''
+S.tick(now=>{
+ // Planned blocks end and days turn over while the page is open.
+ const key=localDate(now)+now.getHours()+':'+Math.floor(now.getMinutes()/5)
+ if(key!==minute){minute=key;schedule()}
+ promptDaily()
+})
+draw()
+})()
