@@ -364,19 +364,21 @@ function confirmRows(list){
 }
 const confirmDay=()=>confirmRows(ready(dayOf(shown())))
 const segs=(now,saved,label)=>'<div class="f06-set" role="group" aria-label="'+esc(label)+'">'+TYPES.map(([t,w])=>'<button type="button" data-set="'+t+'" aria-pressed="'+(now===t)+'" class="'+t+(now===t?saved?' saved':' draft':'')+'">'+w+'</button>').join('')+'</div>'
+// Menu button, drawn as the app's three dots.
+const more=a=>K.button('',{kind:'quiet',small:true,attrs:{...a,'aria-haspopup':'menu'}}).replace('></button>','>⋯</button>')
 const unitText=c=>'Counts as '+plural(c.units,'class','classes')
 function classRow(c){
  const own=course(c.courseId),code=own?codeOf(own):c.name,p=c.mark?{type:c.mark.type,why:''}:proposal(c)
  const title=c.title&&clean(c.title)!==clean(code)?c.title:own?titleOf(own):S.subjects.get(c.subjectId)?.name||''
  const tags=[c.mark?c.mark.dutyPending?K.badge('Duty leave pending','auto'):c.mark.corrections?.length?K.badge('Corrected'):'':p.why?'<span class="f06-why">'+esc(p.why)+'</span>':'',c.source==='makeup'?K.badge('Extra class'):''].join('')
- const units=(c.lab||c.sureUnits)&&!c.mark&&c.courseId!=null?'<button type="button" class="f06-link" data-units="'+esc(c.id)+'">'+unitText(c)+'</button>':''
+ const units=(c.lab||c.sureUnits)&&!c.mark&&c.courseId!=null?'<button type="button" class="st-link" data-units="'+esc(c.id)+'">'+unitText(c)+'</button>':''
  const side=c.suspended?K.button('Class is on',{small:true,attrs:{'data-ison':c.blockId}})
   :c.ask?'<div class="f06-ask"><span>Which course is this?</span>'+c.ask.map(x=>K.button(titleOf(x)?codeOf(x)+' '+titleOf(x):codeOf(x),{small:true,attrs:{'data-which':c.blockId,'data-course':x.id}})).join('')+'</div>'
   :c.courseId==null?'<div class="f06-ask"><span>Not tracked</span>'+K.button('Track',{small:true,attrs:{'data-trackone':c.blockId}})+K.button('Ignore',{small:true,kind:'quiet',attrs:{'data-ignore':c.blockId}})+'</div>'
   :segs(p.type,!!c.mark,code+(c.time?' at '+c.time:''))
  return'<li class="f06-class'+(c.mark?' marked':open(c)&&p.type?' proposed':'')+'" data-id="'+esc(c.id)+'" tabindex="0" aria-label="'+esc([code,c.time,c.mark?WORD[c.mark.type]:p.type?WORD[p.type]+', not saved':'Not marked'].filter(Boolean).join(', '))+'">'+
   '<time class="fx-num">'+esc(c.time||'No time')+'</time><div class="grow"><span class="title">'+esc(code)+(title?' <span class="f06-title">'+esc(title)+'</span>':'')+'</span><span class="fx-meta">'+[kindWord(c.kind),c.room].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+tags+units+'</span></div>'+
-  (c.courseId!=null&&!c.suspended?K.button('',{kind:'quiet',small:true,iconName:'chevron-down',attrs:{'data-classmore':c.id,'aria-label':'More for '+code+(c.time?' at '+c.time:'')}}):'<span></span>')+side+'</li>'
+  (c.courseId!=null&&!c.suspended?more({'data-classmore':c.id,'aria-label':'More for '+code+(c.time?' at '+c.time:'')}):'<span></span>')+side+'</li>'
 }
 function checkIn(){
  const date=shown(),info=P.on(date),rows=dayOf(date).filter(c=>!c.ignored),active=rows.filter(c=>!c.suspended),off=rows.filter(c=>c.suspended)
@@ -385,7 +387,7 @@ function checkIn(){
  const holiday=info.kind!=='normal'?(info.kind==='holiday'?'Holiday, ':info.kind==='exam'?'Exam days, ':'')+info.label:''
  const nav='<div class="f06-day">'+K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-day':P.addDays(date,-1),'aria-label':'Previous day'}}).replace('fx-btn','fx-btn f06-flip')+'<h3>'+(old?'':'Today, ')+esc(day(date))+'</h3>'+(old?K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-day':P.addDays(date,1),'aria-label':'Next day'}})+K.button('Today',{small:true,attrs:{'data-day':today()}}):'')+'</div>'
  const source=active.some(c=>c.source==='schedule')?'<span class="fx-note">From schedule</span>':active.some(c=>c.source==='old')?'<span class="fx-note">From the old attendance timetable</span>':''
- const strips=(past.length?'<div class="f06-strip"><span>Not marked yet</span>'+past.slice(0,4).map(d=>'<button type="button" class="f06-chip" data-day="'+d.date+'">'+esc(day(d.date))+' <b>'+d.list.length+' unmarked</b></button>').join('')+(past.length>4?'<span class="fx-note">and '+plural(past.length-4,'more day','more days')+'</span>':'')+'<button type="button" class="f06-link" data-do="clearpast">Stop asking about these</button></div>':'')+
+ const strips=(past.length?'<div class="f06-strip"><span>Not marked yet</span>'+past.slice(0,4).map(d=>K.chip('',{attrs:{'data-day':d.date},html:esc(day(d.date))+' <b>'+d.list.length+' unmarked</b>'}).replace('fx-chip ','fx-chip f06-chip')).join('')+(past.length>4?'<span class="fx-note">and '+plural(past.length-4,'more day','more days')+'</span>':'')+'<button type="button" class="st-link" data-do="clearpast">Stop asking about these</button></div>':'')+
   pendingLeave().map(x=>'<div class="f06-strip"><span>'+esc(codeOf(x.c))+(x.h.day?', '+esc(day(x.h.day)):'')+' <b>Duty leave pending</b></span>'+K.button('Approved',{small:true,attrs:{'data-approve':x.c.id+'|'+x.h.id}})+K.button('Not approved',{small:true,kind:'quiet',attrs:{'data-deny':x.c.id+'|'+x.h.id}})+'</div>').join('')+
   (handover().length?'<div class="f06-strip"><span>Your schedule also has classes for '+esc(handover().map(w=>DAYS[w].slice(0,3)).join(', '))+'.</span>'+K.button('Use schedule',{small:true,attrs:{'data-do':'useall'}})+'</div>':'')
  let body=''
@@ -394,8 +396,8 @@ function checkIn(){
  if(off.length)body+='<p class="f06-off">'+esc(holiday||'Off')+'</p><ul class="f06-classes off">'+off.map(classRow).join('')+'</ul>'
  const foot=list.length?'<div class="f06-confirm">'+K.button('Confirm '+tally(list.map(x=>x.type)),{kind:'primary',iconName:'check',attrs:{'data-do':'confirm'}})+(blank>0?'<span class="fx-note">'+blank+' left unmarked</span>':'')+'</div>'
   :todo.some(c=>c.courseId!=null)?'<p class="fx-note">Choose a result for each class, then confirm.</p>':''
- const saved=done.length?'<div class="f06-saved"><span><b>Saved</b> '+tally(done.map(c=>c.mark.type))+'</span><button type="button" class="f06-link" data-do="undoday">Undo day</button></div>':''
- return'<section class="fx-panel f06-checkin" aria-label="Daily check-in"><header>'+nav+source+'</header>'+strips+body+(sync?'<p class="fx-note">Your last portal sync may already count this day.</p>':'')+saved+foot+(active.length?'<button type="button" class="f06-link f06-extra" data-do="extra">Add an extra class</button>':'')+'</section>'
+ const saved=done.length?'<div class="f06-saved"><span><b>Saved</b> '+tally(done.map(c=>c.mark.type))+'</span><button type="button" class="st-link" data-do="undoday">Undo day</button></div>':''
+ return'<section class="fx-panel f06-checkin" aria-label="Daily check-in"><header>'+nav+source+'</header>'+strips+body+(sync?'<p class="fx-note">Your last portal sync may already count this day.</p>':'')+saved+foot+(active.length?'<button type="button" class="st-link f06-extra" data-do="extra">Add an extra class</button>':'')+'</section>'
 }
 const pendingLeave=()=>courses().flatMap(c=>(c.history||[]).filter(h=>h.dutyPending).map(h=>({c,h})))
 const handover=()=>[1,2,3,4,5,6,0].filter(w=>usesOld(w)&&scheduled(w).length)
@@ -439,15 +441,15 @@ function details(c,o){
  const table=marksState?.attendanceTable||[],mark=table.length&&S.marksRules?.suggestAttendance?S.marksRules.suggestAttendance(o.pct??0,table,Infinity):null
  const facts=[['Code',edit(c.id,'code',codeOf(c),'Code')],['Title',edit(c.id,'title',titleOf(c)||'Add a title','Title')],
   ['Before these marks',start.held>=0&&start.present>=0&&start.present<=start.held?edit(c.id,'startPresent',String(start.present),'Attended before these marks')+' of '+edit(c.id,'startHeld',String(start.held),'Held before these marks'):'<span>Adjusted by the portal sync</span>'],
-  ['Classes left',edit(c.id,'upcoming',o.source==='typed'?String(o.R):o.source==='schedule'?o.R+' from schedule':'Type a count','Classes left')+(o.source==='typed'?' '+K.badge('Entered')+' <button type="button" class="f06-link" data-clearleft="'+id+'">Clear</button>':'')],
+  ['Classes left',edit(c.id,'upcoming',o.source==='typed'?String(o.R):o.source==='schedule'?o.R+' from schedule':'Type a count','Classes left')+(o.source==='typed'?' '+K.badge('Entered')+' <button type="button" class="st-link" data-clearleft="'+id+'">Clear</button>':'')],
   ['Portal',s?'Synced '+esc(day(localDate(new Date(s.at))))+', '+s.now.present+' of '+s.now.held+(s.now.duty?' and '+s.now.duty+' duty':''):'Never synced']]
  return'<div class="f06-more">'+path(c,o)+(effect(o)?'<p class="fx-note">'+esc(effect(o))+'.'+(o.planned?' '+plural(o.planned,'planned absence','planned absences')+' would leave '+(o.R==null?'less room':Math.max(0,o.misses-o.planned))+'.':'')+'</p>':'')+
   '<div class="fx-actions">'+K.button('Sync',{small:true,attrs:{'data-sync':c.id}})+K.button('Show on schedule',{small:true,attrs:{'data-next':c.id}})+K.button('Add an extra class',{small:true,attrs:{'data-extrafor':c.id}})+K.button('Archive',{small:true,kind:'quiet',attrs:{'data-archive':c.id}})+K.button('Delete',{small:true,kind:'quiet danger',attrs:{'data-delete':c.id}})+'</div>'+
   '<div><h4>Goal</h4><div class="f06-ladder">'+[...new Set([75,80,85,90,o.goal])].sort((a,b)=>a-b).map(g=>{const x=outlook(c,g);return'<button type="button" data-goal="'+id+'|'+g+'" aria-pressed="'+(g===o.goal)+'"><b>'+g+'%</b><span>'+(x.R==null?x.need===Infinity?'Not reachable':x.need?'Attend '+x.need:'Can miss '+x.misses:x.misses<0?'Not reachable':'Can miss '+Math.min(x.misses,x.R))+'</span></button>'}).join('')+'</div></div>'+
-  '<dl class="f06-facts">'+facts.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'<div><dt>Marks</dt><dd>'+(mark?esc(mark.marks)+' from your table':pctText(o.pct)+(S.marks?.openAttendanceTable&&!table.length?' <button type="button" class="f06-link" data-do="table">Set your marks table</button>':table.length?', below your table':', no marks table yet'))+'</dd></div></dl>'+
+  '<dl class="f06-facts">'+facts.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'<div><dt>Marks</dt><dd>'+(mark?esc(mark.marks)+' from your table':pctText(o.pct)+(S.marks?.openAttendanceTable&&!table.length?' <button type="button" class="st-link" data-do="table">Set your marks table</button>':table.length?', below your table':', no marks table yet'))+'</dd></div></dl>'+
   (plan.length?'<div><h4>Planned absences</h4><ul class="fx-list">'+plan.map(planLine).join('')+'</ul></div>':'')+
   (made.length?'<div><h4>Extra classes</h4><ul class="fx-list">'+made.slice(0,6).map(e=>{const k='f06x:'+e.date+'~'+e.slot+':';return'<li class="fx-row"><div class="grow"><span class="title">'+esc(day(e.date))+' <button type="button" class="f06-edit" data-edit="'+k+'time" aria-label="Time">'+esc(e.time||'Add time')+'</button></span><span class="fx-meta"><button type="button" class="f06-edit" data-edit="'+k+'kind" aria-label="Type">'+(kindWord(e.kind)||'Other')+'</button><button type="button" class="f06-edit" data-edit="'+k+'room" aria-label="Room">'+esc(e.room||'Add room')+'</button></span></div>'+(e.marked?K.badge('Marked'):K.button('Remove',{small:true,kind:'quiet',attrs:{'data-unextra':e.date+'|'+e.slot}}))+'</li>'}).join('')+'</ul></div>':'')+
-  '<div><h4>History</h4>'+(rows.length?'<ul class="fx-list">'+(all?rows:rows.slice(0,6)).map(h=>historyRow(c,h)).join('')+'</ul>'+(rows.length>6?'<button type="button" class="f06-link" data-all="'+id+'">'+(all?'Show fewer':'Show all '+rows.length)+'</button>':''):'<p class="fx-note">Marks appear here after you confirm a class.</p>')+'</div>'+
+  '<div><h4>History</h4>'+(rows.length?'<ul class="fx-list">'+(all?rows:rows.slice(0,6)).map(h=>historyRow(c,h)).join('')+'</ul>'+(rows.length>6?'<button type="button" class="st-link" data-all="'+id+'">'+(all?'Show fewer':'Show all '+rows.length)+'</button>':''):'<p class="fx-note">Marks appear here after you confirm a class.</p>')+'</div>'+
   '<details data-key="calc-'+id+'"><summary>How this is calculated</summary><div class="f06-calc"><p>Attended '+o.present+' and duty leave '+o.duty+' make '+o.P+'. Held is '+o.H+(o.pct==null?'.':', so attendance is '+pctText(o.pct,o.goal)+'.')+'</p>'+
   (o.R==null?'<p>Classes left are unknown, so the line counts the classes in a row from now.</p>':'<p>Classes left are '+o.R+(o.source==='typed'?', which you entered.':', read from your schedule'+(o.by?o.by:'')+'.')+' The budget is the most you can miss while ('+o.P+' + '+o.R+' − missed) ÷ ('+o.H+' + '+o.R+') stays at '+o.goal+'% or more.</p>')+
   (off.length?'<p>Left out: '+esc(off.map(h=>h.name+' '+short(h.start)+(h.end!==h.start?' to '+short(h.end):'')).join(', '))+'.</p>':'')+'<p>Cancelled and unmarked classes do not count.</p></div></details></div>'
@@ -456,10 +458,10 @@ function courseRow(c){
  const o=outlook(c),isOpen=view.open.has(String(c.id)),risk=o.risk&&!quietRisk(c.id),id=esc(c.id),main=o.more?o.text.slice(0,-o.more.length):o.text,rest=o.more+(o.below&&o.R!=null&&o.misses>=0&&o.need?'. Attend the next '+o.need+' to reach '+o.goal+'%':'')
  return'<li class="f06-course'+(risk?' risk':'')+(isOpen?' open':'')+'" data-id="'+id+'" data-ref="course:'+id+'"><div class="f06-line">'+
   (courses().length>1?'<button type="button" class="f06-grip" data-handle aria-label="Move '+esc(codeOf(c))+'. Alt with an arrow key also moves it.">'+icon('equal')+'</button>':'')+
-  '<button type="button" class="f06-name" data-expand="'+id+'" aria-expanded="'+isOpen+'"><b>'+esc(codeOf(c))+'</b>'+(titleOf(c)?'<span>'+esc(titleOf(c))+'</span>':'')+'</button>'+
+  '<button type="button" class="f06-name" data-expand="'+id+'" aria-expanded="'+isOpen+'"'+(titleOf(c)?' title="'+esc(codeOf(c)+' '+titleOf(c))+'"':'')+'><b>'+esc(codeOf(c))+'</b>'+(titleOf(c)?'<span>'+esc(titleOf(c))+'</span>':'')+'</button>'+
   '<div class="f06-pct"><strong>'+pctText(o.pct,o.goal)+'</strong><span>goal '+edit(c.id,'goal',o.goal+'%','Goal')+'</span></div>'+
-  '<p class="f06-budget">'+esc(main)+(rest?'<span class="f06-long">'+esc(rest)+'</span>':'')+(o.source==='typed'?' '+K.badge('Entered'):'')+(risk?' <button type="button" class="f06-link" data-quiet="'+id+'">Not now</button>':'')+(o.R!=null&&effect(o)&&o.misses>=0&&o.H?'<span class="f06-effect">'+esc(effect(o))+'</span>':'')+'</p>'+
-  '<div class="f06-tools">'+K.button('Mark',{small:true,iconName:'plus',attrs:{'data-mark':c.id,'aria-label':'Mark '+codeOf(c)}})+K.button('',{small:true,kind:'quiet',iconName:'chevron-down',attrs:{'data-more':'course:'+c.id,'aria-label':'More for '+codeOf(c)}})+'</div></div>'+
+  '<p class="f06-budget">'+esc(main)+(rest?'<span class="f06-long">'+esc(rest)+'</span>':'')+(o.source==='typed'?' '+K.badge('Entered'):'')+(risk?' <button type="button" class="st-link" data-quiet="'+id+'">Not now</button>':'')+(o.R!=null&&effect(o)&&o.misses>=0&&o.H?'<span class="f06-effect">'+esc(effect(o))+'</span>':'')+'</p>'+
+  '<div class="f06-tools">'+K.button('Mark',{small:true,iconName:'plus',attrs:{'data-mark':c.id,'aria-label':'Mark '+codeOf(c)}})+more({'data-more':'course:'+c.id,'aria-label':'More for '+codeOf(c)})+'</div></div>'+
   K.meter({value:o.pct||0,target:o.goal,max:100,label:codeOf(c)+' '+pctText(o.pct,o.goal)+', goal '+o.goal+'%',color:risk?'var(--warm)':''})+(isOpen?details(c,o):'')+'</li>'
 }
 // Scheduled subjects that have no attendance course yet.

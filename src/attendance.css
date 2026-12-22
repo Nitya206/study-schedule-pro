@@ -7,28 +7,32 @@
 .f06-day{display:flex;align-items:center;gap:4px;min-width:0}
 .f06-flip svg{transform:scaleX(-1)}
 
-.f06-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px!important;border:1px dashed var(--rim);border-radius:12px;font-size:14px}
+.f06-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px!important;border:1px solid var(--line);border-radius:12px;background:var(--well);font-size:14px}
 .f06-courses .f06-strip{margin-bottom:14px!important}
 .f06-strip>span:first-child,.f06-strip>label{flex:1 1 150px;min-width:0}
+/* A strip of day chips puts its label on its own line, so the chips flow from the left edge. */
+.f06-strip:has(.f06-chip)>span:first-child{flex-basis:100%}
 .f06-strip .fx-input{width:auto!important}
-.f06-chip{min-height:34px!important;width:auto!important;margin:0!important;padding:0 10px!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--panel)!important;color:var(--ink)!important;font:500 13px InterPro,system-ui,sans-serif!important}
 .f06-chip b{color:var(--warm);font-weight:560}
-.f06-link{display:inline-flex!important;align-items:center;min-height:28px!important;width:auto!important;margin:0!important;padding:0 2px!important;border:0!important;background:none!important;color:var(--blue)!important;font:500 13px InterPro,system-ui,sans-serif!important;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--rim)}
-.f06-edit{display:inline-flex!important;align-items:center;min-height:28px!important;width:auto!important;margin:0!important;padding:0 2px!important;border:0!important;border-bottom:1px dashed var(--rim)!important;border-radius:0!important;background:none!important;color:var(--ink)!important;font:inherit!important;text-align:left;overflow-wrap:anywhere}
-:is(.f06-link,.f06-edit):hover{color:var(--blue)!important}
+.f06-strip .f06-chip{--chip-bg:var(--panel)}
+.f06-edit{display:inline-flex!important;align-items:center;min-height:28px!important;width:auto!important;margin:0!important;padding:0 2px!important;border:0!important;background:none!important;color:var(--ink)!important;font:inherit!important;text-align:left;overflow-wrap:anywhere}
+.f06-edit:hover{color:var(--blue)!important}
 
 .f06-classes{display:grid;gap:10px;margin:0!important;padding:0!important;list-style:none!important}
-.f06-class{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding:12px!important;border:1px solid var(--line)!important;border-radius:14px!important;background:var(--panel);transition:border-color var(--settle),background var(--settle)}
+.f06-class{scroll-margin-bottom:96px;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding:12px!important;border:1px solid var(--line)!important;border-radius:14px!important;background:var(--panel);transition:border-color var(--settle),background var(--settle)}
 .f06-class.proposed{border:1px dashed var(--rim)!important;background:repeating-linear-gradient(135deg,transparent 0 7px,color-mix(in srgb,var(--blue) 6%,transparent) 7px 8px)}
 .f06-class.marked{background:var(--well)}
+.f06-class.marked .f06-set{background:var(--panel)}
 .f06-class>time{color:var(--muted);font-size:13px!important}
-.f06-class .title{display:block;font-weight:600;overflow-wrap:anywhere}
+.f06-class .title{display:block;font-weight:600;overflow-wrap:anywhere;text-wrap:balance}
 .f06-title{font-weight:400;color:var(--muted)}
 .f06-class .fx-meta{align-items:center}
 .f06-why{font-style:normal;color:var(--blue)}
 .f06-set,.f06-ask{grid-column:1/-1}
 .f06-set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px!important;border:1px solid var(--line);border-radius:12px;background:var(--well)}
 .f06-set button{min-height:40px!important;width:auto!important;margin:0!important;padding:0 2px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:var(--muted)!important;font:560 13px InterPro,system-ui,sans-serif!important;white-space:nowrap}
+.f06-set button:not([aria-pressed=true]):hover{color:var(--ink)!important;background:var(--panel)!important}
+.f06-set button:focus-visible{outline-offset:-2px!important}
 .f06-set button.draft{border:1px dashed var(--tone,var(--blue))!important;color:var(--tone,var(--blue))!important;background:var(--panel)!important}
 .f06-set button.saved{background:var(--panel)!important;color:var(--tone,var(--blue))!important;box-shadow:inset 0 0 0 1.5px var(--tone,var(--blue))!important}
 .f06-set button.absent{--tone:var(--warm)}
@@ -37,6 +41,7 @@
 .f06-classes.off .f06-class{opacity:.85}
 .f06-off{margin:0!important;font-weight:560;color:var(--ink)}
 .f06-confirm{position:sticky;bottom:14px;z-index:3;display:grid;gap:6px;text-align:center}
+.f06-confirm::before{content:'';position:absolute;inset:-16px -16px -14px;z-index:-1;background:linear-gradient(transparent,var(--panel) 45%);pointer-events:none}
 .f06-confirm .fx-btn{width:100%!important;min-height:52px!important;font-size:16px!important;box-shadow:var(--float)!important}
 .f06-saved{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted)}
 .f06-saved b{color:var(--blue);font-weight:600}
@@ -48,11 +53,16 @@
 .f06-line{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"grip name pct tools" "grip budget budget tools";gap:2px 12px;align-items:center;margin-bottom:10px!important}
 .f06-grip{grid-area:grip;display:grid!important;place-items:center;width:26px!important;min-height:44px!important;margin:0 -6px 0 -8px!important;padding:0!important;border:0!important;background:none!important;color:var(--muted)!important;cursor:grab;touch-action:none}
 .f06-grip svg{width:16px;height:16px}
-.f06-name{grid-area:name;display:flex!important;flex-wrap:wrap;align-items:baseline;gap:0 8px;width:100%!important;min-height:32px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--ink)!important;font:400 15px InterPro,system-ui,sans-serif!important;text-align:left}
+.f06-grip:hover{color:var(--ink)!important}
+.f06-name{grid-area:name;display:flex!important;flex-direction:column;align-items:start;gap:1px;width:100%!important;min-height:32px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--ink)!important;font:400 15px InterPro,system-ui,sans-serif!important;text-align:left}
 .f06-name b{font-size:17px;font-weight:600;letter-spacing:-.01em}
-.f06-name span{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.f06-name span{max-width:100%;color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f06-course.open .f06-name span{white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
 .f06-name:hover b{color:var(--blue)}
 .f06-pct{grid-area:pct;display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--muted)}
+.f06-pct{min-width:0}
+.f06-pct .st-inline{min-width:0!important;width:4.5em!important}
+.f06-pct .st-inline input{text-align:right}
 .f06-pct strong{font-size:22px!important;font-weight:600!important;letter-spacing:-.03em;color:var(--ink)!important;font-variant-numeric:tabular-nums}
 .f06-budget{grid-area:budget;margin:0!important;font-size:14px!important;color:var(--ink)!important}
 .f06-effect{display:block;font-size:13px;color:var(--muted)}
@@ -93,7 +103,7 @@
 [data-feature=F06]>details.fx-panel{padding:8px 22px!important}
 [data-feature=F06]>details.fx-panel[open]{padding-bottom:22px!important}
 .f06-tick{display:flex!important;align-items:center;gap:10px;min-height:44px;margin:0!important;font-size:15px!important;color:var(--ink)!important;cursor:pointer}
-.f06-tick input{width:20px!important;height:20px!important;min-height:0!important;margin:0!important;flex:none;accent-color:var(--action)}
+.f06-tick input{min-height:0!important;margin:0!important;flex:none}
 .f06-mini{display:grid!important;gap:3px;margin:0!important;font-size:12px!important;color:var(--muted)!important;min-width:0}
 .f06-track .f06-tick{flex:1;min-width:0}
 .f06-track .f06-mini{width:84px}
@@ -122,9 +132,9 @@ dialog.st-dialog:has(.f06-plan,.f06-sync,.f06-track) #toastContainer{bottom:92px
  .f06-main{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:760px){
- .f06-line{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"grip name pct" "budget budget tools";gap:2px 8px}
- .f06-course:not(.open) :is(.f06-effect,.f06-long,.f06-budget .f06-link){display:none!important}
- .f06-course:not(.open) .f06-name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .f06-line{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"grip name pct" "grip budget tools";gap:2px 8px}
+ .f06-grip{margin:0 -6px 0 0!important}
+ .f06-course:not(.open) :is(.f06-effect,.f06-long,.f06-budget .st-link){display:none!important}
  .f06-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .f06-tools .fx-btn[data-more]{display:none!important}
  .f06-course.open .f06-tools .fx-btn[data-more]{display:inline-flex!important}
@@ -132,13 +142,15 @@ dialog.st-dialog:has(.f06-plan,.f06-sync,.f06-track) #toastContainer{bottom:92px
  .f06-set button{min-height:44px!important}
  .f06-more{margin-inline:-4px!important;padding:14px 12px!important}
  .f06-confirm{bottom:calc(82px + env(safe-area-inset-bottom))}
- :is(.f06-link,.f06-edit,.f06-chip){min-height:44px!important}
- .f06-class .f06-link{min-height:32px!important}
+ .f06-edit{min-height:44px!important}
  .f06-track .fx-row{flex-wrap:wrap}
  .f06-track .f06-tick{flex-basis:100%}
  .f06-track .f06-mini{flex:1}
  [data-feature=F06]>details.fx-panel{padding:6px 16px!important}
 }
+@media(max-width:420px){.f06-set{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(pointer:coarse){.f06-class .fx-meta .st-link{min-height:32px;line-height:32px}}
+@media(pointer:fine) and (min-width:761px){.f06-pct .st-inline input{min-height:34px!important;padding:5px 10px!important;font-size:15px!important}}
 @media(prefers-reduced-motion:reduce){.f06-class{transition:none}}
 body:is(.reduce-motion,.reduced-motion) .f06-class{transition:none}
 }
