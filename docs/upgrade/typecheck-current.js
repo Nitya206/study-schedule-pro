@@ -11416,7 +11416,7 @@ function v8RenderProgress() { window.Study?.home?.refresh(); }
 })();
 
 const STUDY_REPLACED=["F02", "F04", "F07", "F08", "F11", "F03", "F05", "F06", "F09", "F10", "F01", "F12"];
-const icons={"book-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-book-open\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 5v16\" />\n  <path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\" />\n</svg>", "sun": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-sun\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"4\" />\n  <path d=\"M12 2v2\" />\n  <path d=\"M12 20v2\" />\n  <path d=\"m4.93 4.93 1.41 1.41\" />\n  <path d=\"m17.66 17.66 1.41 1.41\" />\n  <path d=\"M2 12h2\" />\n  <path d=\"M20 12h2\" />\n  <path d=\"m6.34 17.66-1.41 1.41\" />\n  <path d=\"m19.07 4.93-1.41 1.41\" />\n</svg>", "moon": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-moon\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />\n</svg>", "calendar-days": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-calendar-days\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 2v3\" />\n  <path d=\"M16 2v3\" />\n  <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M8 13h.01\" />\n  <path d=\"M12 13h.01\" />\n  <path d=\"M16 13h.01\" />\n  <path d=\"M8 17h.01\" />\n  <path d=\"M12 17h.01\" />\n  <path d=\"M16 17h.01\" />\n</svg>", "panels-top-left": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-panels-top-left\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M9 21V9\" />\n</svg>", "settings-2": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-settings-2\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M14 17H5\" />\n  <path d=\"M19 7h-9\" />\n  <circle cx=\"17\" cy=\"17\" r=\"3\" />\n  <circle cx=\"7\" cy=\"7\" r=\"3\" />\n</svg>", "layers": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-layers\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" />\n  <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" />\n  <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />\n</svg>", "search": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-search\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 21-4.34-4.34\" />\n  <circle cx=\"11\" cy=\"11\" r=\"8\" />\n</svg>", "bell": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-bell\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10.268 21a2 2 0 0 0 3.464 0\" />\n  <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />\n</svg>", "layout-grid": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-layout-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />\n</svg>", "graduation-cap": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-graduation-cap\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" />\n  <path d=\"M22 10v6\" />\n  <path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />\n</svg>", "circle-check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"m16 9-5.5 5.5L8 12\" />\n</svg>", "flame": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-flame\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\" />\n</svg>", "timer": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-timer\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" />\n  <line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" />\n  <circle cx=\"12\" cy=\"14\" r=\"8\" />\n</svg>", "play": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />\n</svg>", "plus": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-plus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>", "arrow-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-arrow-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"m12 5 7 7-7 7\" />\n</svg>", "arrow-up-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-arrow-up-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M7 7h10v10\" />\n  <path d=\"M7 17 17 7\" />\n</svg>", "clock-3": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-clock-3\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6h4\" />\n</svg>", "chevron-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chevron-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m9 18 6-6-6-6\" />\n</svg>", "chevron-down": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chevron-down\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m6 9 6 6 6-6\" />\n</svg>", "zap": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-zap\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />\n</svg>", "target": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-target\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <circle cx=\"12\" cy=\"12\" r=\"6\" />\n  <circle cx=\"12\" cy=\"12\" r=\"2\" />\n</svg>", "notebook-pen": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-notebook-pen\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" />\n  <path d=\"M2 6h4\" />\n  <path d=\"M2 10h4\" />\n  <path d=\"M2 14h4\" />\n  <path d=\"M2 18h4\" />\n  <path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />\n</svg>", "chart-no-axes-column": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chart-no-axes-column\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 21v-6\" />\n  <path d=\"M12 21V3\" />\n  <path d=\"M19 21V9\" />\n</svg>", "calendar-check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-calendar-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 2v3\" />\n  <path d=\"M16 2v3\" />\n  <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"m9 15 2 2 4-4\" />\n</svg>", "list-checks": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-list-checks\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13 5h8\" />\n  <path d=\"M13 12h8\" />\n  <path d=\"M13 19h8\" />\n  <path d=\"m3 17 2 2 4-4\" />\n  <path d=\"m3 7 2 2 4-4\" />\n</svg>", "command": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-command\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3\" />\n</svg>", "x": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>", "circle-help": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-help\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" />\n  <path d=\"M12 17h.01\" />\n</svg>", "watch": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-watch\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 10v2.2l1.6 1\" />\n  <path d=\"m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05\" />\n  <path d=\"m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05\" />\n  <circle cx=\"12\" cy=\"12\" r=\"6\" />\n</svg>", "maximize": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-maximize\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 3H5a2 2 0 0 0-2 2v3\" />\n  <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" />\n  <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" />\n  <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" />\n</svg>", "audio-lines": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-audio-lines\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 10v3\" />\n  <path d=\"M6 6v11\" />\n  <path d=\"M10 3v18\" />\n  <path d=\"M14 8v7\" />\n  <path d=\"M18 5v13\" />\n  <path d=\"M22 10v3\" />\n</svg>", "waves": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-waves\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 12q2.5 2 5 0t5 0 5 0 5 0\" />\n  <path d=\"M2 19q2.5 2 5 0t5 0 5 0 5 0\" />\n  <path d=\"M2 5q2.5 2 5 0t5 0 5 0 5 0\" />\n</svg>", "cloud-rain": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-cloud-rain\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" />\n  <path d=\"M16 14v6\" />\n  <path d=\"M8 14v6\" />\n  <path d=\"M12 16v6\" />\n</svg>", "volume-x": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-volume-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z\" />\n  <path d=\"m16.5 14.5 5-5\" />\n  <path d=\"m16.5 9.5 5 5\" />\n</svg>", "sparkle": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-sparkle\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" />\n</svg>", "coffee": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-coffee\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 2v2\" />\n  <path d=\"M14 2v2\" />\n  <path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\" />\n  <path d=\"M6 2v2\" />\n</svg>", "pencil-line": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-pencil-line\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13 21h8\" />\n  <path d=\"m15 5 4 4\" />\n  <path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" />\n</svg>", "equal": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-equal\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" />\n  <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />\n</svg>", "settings": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-settings\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" />\n  <circle cx=\"12\" cy=\"12\" r=\"3\" />\n</svg>", "library": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-library\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m16 6 4 14\" />\n  <path d=\"M12 6v14\" />\n  <path d=\"M8 8v12\" />\n  <path d=\"M4 4v16\" />\n</svg>", "book-marked": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-book-marked\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 2v7.751a.25.25 0 0 0 .407.195l2.28-1.834a.5.5 0 0 1 .627 0l2.28 1.834A.25.25 0 0 0 16 9.751V2\" />\n  <path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\" />\n</svg>", "alarm-clock": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-alarm-clock\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"13\" r=\"8\" />\n  <path d=\"M12 9v4l2 2\" />\n  <path d=\"M5 3 2 6\" />\n  <path d=\"m22 6-3-3\" />\n  <path d=\"M6.38 18.7 4 21\" />\n  <path d=\"M17.64 18.67 20 21\" />\n</svg>", "circle-play": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\" />\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n</svg>", "activity": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-activity\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\" />\n</svg>", "trending-up": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-trending-up\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M16 7h6v6\" />\n  <path d=\"m22 7-8.5 8.5-5-5L2 17\" />\n</svg>", "chart-column": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chart-column\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 3v16a2 2 0 0 0 2 2h16\" />\n  <path d=\"M18 17V9\" />\n  <path d=\"M13 17V5\" />\n  <path d=\"M8 17v-3\" />\n</svg>", "check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>", "folder-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-folder-open\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\" />\n</svg>", "keyboard": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-keyboard\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 8h.01\" />\n  <path d=\"M12 12h.01\" />\n  <path d=\"M14 8h.01\" />\n  <path d=\"M16 12h.01\" />\n  <path d=\"M18 8h.01\" />\n  <path d=\"M6 8h.01\" />\n  <path d=\"M7 16h10\" />\n  <path d=\"M8 12h.01\" />\n  <rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" />\n</svg>"};const icon=name=>icons[name]||"";
+const icons={"book-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-book-open\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 5v16\" />\n  <path d=\"M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z\" />\n</svg>", "sun": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-sun\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"4\" />\n  <path d=\"M12 2v2\" />\n  <path d=\"M12 20v2\" />\n  <path d=\"m4.93 4.93 1.41 1.41\" />\n  <path d=\"m17.66 17.66 1.41 1.41\" />\n  <path d=\"M2 12h2\" />\n  <path d=\"M20 12h2\" />\n  <path d=\"m6.34 17.66-1.41 1.41\" />\n  <path d=\"m19.07 4.93-1.41 1.41\" />\n</svg>", "moon": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-moon\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />\n</svg>", "calendar-days": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-calendar-days\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 2v3\" />\n  <path d=\"M16 2v3\" />\n  <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M8 13h.01\" />\n  <path d=\"M12 13h.01\" />\n  <path d=\"M16 13h.01\" />\n  <path d=\"M8 17h.01\" />\n  <path d=\"M12 17h.01\" />\n  <path d=\"M16 17h.01\" />\n</svg>", "panels-top-left": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-panels-top-left\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M9 21V9\" />\n</svg>", "settings-2": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-settings-2\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M14 17H5\" />\n  <path d=\"M19 7h-9\" />\n  <circle cx=\"17\" cy=\"17\" r=\"3\" />\n  <circle cx=\"7\" cy=\"7\" r=\"3\" />\n</svg>", "layers": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-layers\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" />\n  <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" />\n  <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />\n</svg>", "search": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-search\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 21-4.34-4.34\" />\n  <circle cx=\"11\" cy=\"11\" r=\"8\" />\n</svg>", "bell": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-bell\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10.268 21a2 2 0 0 0 3.464 0\" />\n  <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />\n</svg>", "layout-grid": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-layout-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />\n</svg>", "graduation-cap": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-graduation-cap\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" />\n  <path d=\"M22 10v6\" />\n  <path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />\n</svg>", "circle-check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"m16 9-5.5 5.5L8 12\" />\n</svg>", "flame": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-flame\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\" />\n</svg>", "timer": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-timer\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" />\n  <line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" />\n  <circle cx=\"12\" cy=\"14\" r=\"8\" />\n</svg>", "play": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />\n</svg>", "plus": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-plus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>", "arrow-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-arrow-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"m12 5 7 7-7 7\" />\n</svg>", "arrow-up-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-arrow-up-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M7 7h10v10\" />\n  <path d=\"M7 17 17 7\" />\n</svg>", "clock-3": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-clock-3\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6h4\" />\n</svg>", "chevron-right": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chevron-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m9 18 6-6-6-6\" />\n</svg>", "chevron-down": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chevron-down\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m6 9 6 6 6-6\" />\n</svg>", "zap": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-zap\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />\n</svg>", "target": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-target\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <circle cx=\"12\" cy=\"12\" r=\"6\" />\n  <circle cx=\"12\" cy=\"12\" r=\"2\" />\n</svg>", "notebook-pen": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-notebook-pen\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" />\n  <path d=\"M2 6h4\" />\n  <path d=\"M2 10h4\" />\n  <path d=\"M2 14h4\" />\n  <path d=\"M2 18h4\" />\n  <path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />\n</svg>", "chart-no-axes-column": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chart-no-axes-column\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 21v-6\" />\n  <path d=\"M12 21V3\" />\n  <path d=\"M19 21V9\" />\n</svg>", "calendar-check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-calendar-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 2v3\" />\n  <path d=\"M16 2v3\" />\n  <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"m9 15 2 2 4-4\" />\n</svg>", "list-checks": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-list-checks\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13 5h8\" />\n  <path d=\"M13 12h8\" />\n  <path d=\"M13 19h8\" />\n  <path d=\"m3 17 2 2 4-4\" />\n  <path d=\"m3 7 2 2 4-4\" />\n</svg>", "command": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-command\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3\" />\n</svg>", "x": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>", "circle-help": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-help\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" />\n  <path d=\"M12 17h.01\" />\n</svg>", "watch": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-watch\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 10v2.2l1.6 1\" />\n  <path d=\"m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05\" />\n  <path d=\"m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05\" />\n  <circle cx=\"12\" cy=\"12\" r=\"6\" />\n</svg>", "maximize": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-maximize\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 3H5a2 2 0 0 0-2 2v3\" />\n  <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" />\n  <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" />\n  <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" />\n</svg>", "audio-lines": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-audio-lines\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 10v3\" />\n  <path d=\"M6 6v11\" />\n  <path d=\"M10 3v18\" />\n  <path d=\"M14 8v7\" />\n  <path d=\"M18 5v13\" />\n  <path d=\"M22 10v3\" />\n</svg>", "waves": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-waves\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 12q2.5 2 5 0t5 0 5 0 5 0\" />\n  <path d=\"M2 19q2.5 2 5 0t5 0 5 0 5 0\" />\n  <path d=\"M2 5q2.5 2 5 0t5 0 5 0 5 0\" />\n</svg>", "cloud-rain": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-cloud-rain\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" />\n  <path d=\"M16 14v6\" />\n  <path d=\"M8 14v6\" />\n  <path d=\"M12 16v6\" />\n</svg>", "volume-x": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-volume-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z\" />\n  <path d=\"m16.5 14.5 5-5\" />\n  <path d=\"m16.5 9.5 5 5\" />\n</svg>", "sparkle": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-sparkle\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" />\n</svg>", "coffee": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-coffee\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 2v2\" />\n  <path d=\"M14 2v2\" />\n  <path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\" />\n  <path d=\"M6 2v2\" />\n</svg>", "pencil-line": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-pencil-line\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M13 21h8\" />\n  <path d=\"m15 5 4 4\" />\n  <path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" />\n</svg>", "equal": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-equal\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" />\n  <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />\n</svg>", "settings": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-settings\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" />\n  <circle cx=\"12\" cy=\"12\" r=\"3\" />\n</svg>", "library": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-library\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m16 6 4 14\" />\n  <path d=\"M12 6v14\" />\n  <path d=\"M8 8v12\" />\n  <path d=\"M4 4v16\" />\n</svg>", "book-marked": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-book-marked\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 2v7.751a.25.25 0 0 0 .407.195l2.28-1.834a.5.5 0 0 1 .627 0l2.28 1.834A.25.25 0 0 0 16 9.751V2\" />\n  <path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\" />\n</svg>", "alarm-clock": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-alarm-clock\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"13\" r=\"8\" />\n  <path d=\"M12 9v4l2 2\" />\n  <path d=\"M5 3 2 6\" />\n  <path d=\"m22 6-3-3\" />\n  <path d=\"M6.38 18.7 4 21\" />\n  <path d=\"M17.64 18.67 20 21\" />\n</svg>", "circle-play": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-circle-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\" />\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n</svg>", "activity": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-activity\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\" />\n</svg>", "trending-up": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-trending-up\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M16 7h6v6\" />\n  <path d=\"m22 7-8.5 8.5-5-5L2 17\" />\n</svg>", "chart-column": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chart-column\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 3v16a2 2 0 0 0 2 2h16\" />\n  <path d=\"M18 17V9\" />\n  <path d=\"M13 17V5\" />\n  <path d=\"M8 17v-3\" />\n</svg>", "check": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>", "folder-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-folder-open\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\" />\n</svg>", "keyboard": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-keyboard\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 8h.01\" />\n  <path d=\"M12 12h.01\" />\n  <path d=\"M14 8h.01\" />\n  <path d=\"M16 12h.01\" />\n  <path d=\"M18 8h.01\" />\n  <path d=\"M6 8h.01\" />\n  <path d=\"M7 16h10\" />\n  <path d=\"M8 12h.01\" />\n  <rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" />\n</svg>", "ellipsis": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-ellipsis\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"1\" />\n  <circle cx=\"19\" cy=\"12\" r=\"1\" />\n  <circle cx=\"5\" cy=\"12\" r=\"1\" />\n</svg>", "chevron-left": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-chevron-left\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"20\"\n  height=\"20\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m15 18-6-6 6-6\" />\n</svg>"};const icon=name=>icons[name]||"";
 /** @param {string} id */
 const byId=id=>document.getElementById(id)
 const topbar=document.createElement('header')
@@ -12534,6 +12534,10 @@ return S
 ;(()=>{
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const make=(tag,cls,html='')=>{const el=document.createElement(tag);if(cls)el.className=cls;el.innerHTML=html;return el}
+// A pointer press just before a surface opens means its first focus needs no ring.
+let pressed=0
+addEventListener('pointerdown',()=>{pressed=Date.now()},true)
+const calm=el=>el.focus({preventScroll:true,focusVisible:Date.now()-pressed>800})
 /** @type {any} */
 const ui=Study.ui={esc}
 const plural=(n,word,many=word+'s')=>n+' '+(n===1?word:many)
@@ -12551,7 +12555,7 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
  const opener=document.activeElement,id='st-'+(++serial)
  const el=/** @type {HTMLDialogElement} */(make('dialog','st-dialog st-'+kind))
  el.setAttribute('aria-labelledby',id)
- el.innerHTML='<header><h2 id="'+id+'">'+esc(title||label)+'</h2><button type="button" class="st-close" aria-label="Close">×</button></header><div class="st-body"></div><footer></footer>'
+ el.innerHTML='<header><h2 id="'+id+'">'+esc(title||label)+'</h2><button type="button" class="st-close" aria-label="Close">'+(icon('x')||'×')+'</button></header><div class="st-body"></div><footer></footer>'
  const body=el.querySelector('.st-body'),footer=el.querySelector('footer')
  let closed=false
  const close=value=>{
@@ -12585,13 +12589,13 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
  const toasts=document.getElementById('toastContainer')
  if(toasts)el.append(toasts)
  const first=el.querySelector('[autofocus],.st-body :is(input,select,textarea,button)')
- if(first instanceof HTMLElement)first.focus({preventScroll:true})
+ if(first instanceof HTMLElement)calm(first)
  return api
 }
 ui.confirm=({title,body='',action='Continue',cancel='Cancel',danger=false})=>new Promise(resolve=>{
  const sheet=ui.sheet({title,kind:'ask',content:'<p>'+esc(body)+'</p>',onClose:v=>resolve(v===true),
   actions:[{label:cancel,value:false},{label:action,value:true,primary:!danger,danger}]})
- sheet.el.querySelector('footer button').focus()
+ calm(sheet.el.querySelector('footer button'))
 })
 const NEW='__new'
 ui.subjectOptions=(selected='',{other=true,any='',add=true}={})=>{
@@ -12669,18 +12673,28 @@ ui.popover=(anchor,content,{label='Options'}={})=>{
   if(popover?.el!==el)return
   popover=null
   removeEventListener('pointerdown',away,true);removeEventListener('keydown',keys,true)
+  removeEventListener('scroll',place,true);removeEventListener('resize',place)
   el.remove()
   if(refocus&&anchor.isConnected)anchor.focus({preventScroll:true})
  }
  popover={el,close}
  ;(anchor.closest('dialog')||document.body).append(el)
  content(el,close)
- const a=anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,vh=visualViewport?.height||innerHeight
- const base=anchor.closest('dialog')?.getBoundingClientRect()||{left:0,top:0}
- const top=a.bottom+6+h>vh-8&&a.top-h-6>8?a.top-h-6:Math.min(a.bottom+6,Math.max(8,vh-h-8))
- el.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))-base.left+'px'
- el.style.top=top-base.top+'px'
+ // Stays beside its control while the page scrolls, and closes once the control leaves the screen.
+ function place(){
+  if(!anchor.isConnected)return close(false)
+  const a=anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,vh=visualViewport?.height||innerHeight
+  if(a.bottom<0||a.top>vh)return close(false)
+  const base=anchor.closest('dialog')?.getBoundingClientRect()||{left:0,top:0}
+  const above=a.bottom+6+h>vh-8&&a.top-h-6>8,top=above?a.top-h-6:Math.min(a.bottom+6,Math.max(8,vh-h-8))
+  el.classList.toggle('st-above',above)
+  el.style.left=Math.max(8,Math.min(a.left,innerWidth-w-8))-base.left+'px'
+  el.style.top=top-base.top+'px'
+  el.style.transformOrigin=(above?'bottom':'top')+' left'
+ }
+ place()
  addEventListener('pointerdown',away,true);addEventListener('keydown',keys,true)
+ addEventListener('scroll',place,{capture:true,passive:true});addEventListener('resize',place)
  const first=el.querySelector('[autofocus],input,select,button')
  if(first instanceof HTMLElement)first.focus({preventScroll:true})
  return{el,close}
@@ -13002,7 +13016,9 @@ const K=S.kit={
  panel:(html,/** @type {any} */{title='',actionsHtml='',cls='',attrs:a}={})=>'<section class="fx-panel '+cls+'"'+attrs(a)+'>'+(title||actionsHtml?'<header><h3>'+esc(title)+'</h3><div class="fx-actions">'+actionsHtml+'</div></header>':'')+html+'</section>',
  // A set of exclusive views. Items are {id, label}. Clicks bubble as [data-<name>="<id>"].
  seg:(name,items,active,label='View')=>'<div class="fx-seg" role="group" aria-label="'+esc(label)+'">'+items.map(x=>'<button type="button" data-'+name+'="'+esc(x.id)+'" aria-pressed="'+(x.id===active)+'">'+esc(x.label)+(x.count==null?'':' <small>'+esc(x.count)+'</small>')+'</button>').join('')+'</div>',
- empty:(text,actionHtml='',iconName='')=>'<div class="fx-empty">'+(iconName?icon(iconName):'')+'<p>'+esc(text)+'</p>'+actionHtml+'</div>',
+ empty:(text,actionHtml='',iconName='')=>'<div class="fx-empty">'+(iconName?icon(iconName):'')+'<p>'+esc(text)+'</p>'+(actionHtml?'<div class="fx-actions">'+actionHtml+'</div>':'')+'</div>',
+ // A chip is a small pill for a fact or a quick choice. tone is auto, warn or good. attrs makes it a button.
+ chip:(text,/** @type {any} */{tone='',attrs:a,html=''}={})=>a?'<button type="button" class="fx-chip '+tone+'"'+attrs(a)+'>'+(html||esc(text))+'</button>':'<span class="fx-chip '+tone+'">'+(html||esc(text))+'</span>',
  badge:(text,tone='')=>'<span class="fx-badge '+tone+'">'+esc(text)+'</span>',
  stat:(label,value,detail='')=>'<div class="fx-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</div>',
  // Solid is measured, hatched is planned, and the notch is the target. The label carries the same facts as text.
@@ -13014,7 +13030,7 @@ const K=S.kit={
  dial({value=0,text='',sub='',label,marks=[],size=148}){
   const r=62,c=2*Math.PI*r,v=Math.max(0,Math.min(1,value)),at=(m,d)=>{const a=m*2*Math.PI-Math.PI/2;return[(74+Math.cos(a)*d).toFixed(1),(74+Math.sin(a)*d).toFixed(1)]}
   return'<div class="fx-dial" style="width:'+size+'px" role="img" aria-label="'+esc(label)+'"><svg viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="'+r+'"/><circle class="on" cx="74" cy="74" r="'+r+'" stroke-dasharray="'+(c*v).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 74 74)"'+(v?'':' opacity="0"')+'/>'+
-   marks.map(m=>{const[x1,y1]=at(m,52),[x2,y2]=at(m,70);return'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'}).join('')+'</svg><div><strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>'
+   marks.map(m=>{const[x1,y1]=at(m,56),[x2,y2]=at(m,68);return'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'}).join('')+'</svg><div><strong>'+esc(text)+'</strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>'
  },
  // Redraws a host without losing the caret, focus, scroll, open details or an open inline editor.
  draw(host,html){
@@ -16847,7 +16863,7 @@ function strip(){
   const d=P.on(date),classes=d.blocks.filter(b=>isClass(b)&&P.busy(b)).length,study=hours(date,P.studies),exam=d.blocks.some(b=>b.origin==='exam'),off=badDay(d),pending=st.plan?.placed.some(p=>p.date===date)
   const map=d.blocks.filter(b=>P.busy(b)&&b.end!=null).map(b=>{const l=Math.max(0,(b.start-420)/1020*100),r=Math.min(100,(b.end-420)/1020*100);return r>l?'<i class="'+(P.studies(b)?'study':b.kind)+(st.filter&&b.subjectId!==st.filter?' dim':'')+'" style="left:'+l.toFixed(1)+'%;width:'+(r-l).toFixed(1)+'%"></i>':''}).join('')
   const text=off||(classes?ui.plural(classes,'class','classes'):study?'':d.blocks.length?ui.plural(d.blocks.length,'block'):'Free'),more=study?dur(study)+' study':''
-  return'<button type="button" data-day="'+date+'" aria-pressed="'+(date===st.date)+'"'+(date===today()?' aria-current="date"':'')+' aria-label="'+esc([ui.date(date,{weekday:'long',day:'numeric',month:'long'}),date===today()&&'today',text,more,exam&&'exam',pending&&'suggestions waiting'].filter(Boolean).join(', '))+'"><span><small>'+esc(ui.date(date,{weekday:'short'}))+'</small><strong>'+S.parseDay(date).getDate()+'</strong>'+(exam?'<em>Exam</em>':'')+'</span><span class="f02-map">'+map+'</span><span class="f02-load">'+esc([text,more].filter(Boolean)[0])+(text&&more?'<br>'+esc(more):'')+'</span></button>'
+  return'<button type="button" data-day="'+date+'" aria-pressed="'+(date===st.date)+'"'+(date===today()?' aria-current="date"':'')+' aria-label="'+esc([ui.date(date,{weekday:'long',day:'numeric',month:'long'}),date===today()&&'today',text,more,exam&&'exam',pending&&'suggestions waiting'].filter(Boolean).join(', '))+'"><span><small>'+esc(ui.date(date,{weekday:'short'}))+'</small><strong>'+S.parseDay(date).getDate()+'</strong>'+(exam?'<em>Exam</em>':'')+'</span><span class="f02-map">'+map+'</span><span class="f02-load">'+[text&&esc(text),study&&esc(dur(study))+'<span class="f02-unit"> study</span>'].filter(Boolean).join('<br>')+'</span></button>'
  }).join('')+'</div></nav>'
 }
 
@@ -17323,7 +17339,8 @@ const COUNTS=new Set(['study','process']),NAMES={study:'Study',process:'Process'
 const METHODS=[['30/12/5','Study, process, break','lobdell'],['25/0/5','Pomodoro','pomodoro'],['50/0/10','Deep work','deepwork'],['90/0/20','Ultradian','ultradian'],['15/0/3','Sprint','sprint']]
 const REFS=['subjectId','taskId','topicId','examId','blockId']
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o?.[k]!=null).map(k=>[k,o[k]]))
-const timeOf=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+// Clock times read HH:MM, like the rest of the app.
+const timeOf=ms=>hhmm(ms)
 const hhmm=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 const clockText=sec=>{const n=Math.max(0,sec),h=Math.floor(n/3600),two=x=>String(Math.floor(x)).padStart(2,'0');return(h?h+':'+two(n%3600/60):two(n/60))+':'+two(n%60)}
 const long=sec=>sec<60?Math.round(sec)+' sec':ui.hours(sec).replace(/(\d+)m$/,(_,m)=>m+' min').replace('h ',' h ').replace(/h$/,' h')
@@ -17974,12 +17991,12 @@ function strip(){
  const typed=/^\d+$/.test(v.method)&&!items.includes(v.method)?v.method:draft.typed||''
  const custom=(customMethod()||'40/10/5').split('/')
  return'<div class="f04-strip" data-state="ready">'+
-  '<div class="f04-what">'+subjectSelect(v.subjectId,'subject')+taskSelect(v.taskId,v.subjectId,'task')+act('begin','Start',{kind:'primary',iconName:'play',attrs:{'aria-label':'Start '+methodName(v.method)+' on '+subjectName(v.subjectId)}})+'</div>'+
+  '<div class="f04-what">'+subjectSelect(v.subjectId,'subject')+taskSelect(v.taskId,v.subjectId,'task')+act('begin','Start',{kind:'primary large',iconName:'play',attrs:{'aria-label':'Start '+methodName(v.method)+' on '+subjectName(v.subjectId)}})+'</div>'+
   '<div class="f04-length"><div class="fx-seg" role="group" aria-label="Length">'+items.map(m=>'<button type="button" data-f04-do="method:'+m+'" aria-pressed="'+(m===v.method)+'">'+esc(m.includes('/')||m==='open'?methodName(m):m)+'</button>').join('')+'</div>'+
   '<label class="f04-minutes"><input class="fx-input" data-f04="minutes" type="number" min="1" max="180" inputmode="numeric" placeholder="Other" aria-label="Minutes" value="'+esc(typed)+'"'+(typed?' data-on':'')+'><span>min</span></label></div>'+
   (topic?'<p class="fx-note">Topic · '+esc(topic.topic.name)+'</p>':'')+
-  (v.text||chips.length?'<div class="f04-chips">'+(v.text?'<button type="button" class="fx-badge auto" data-f04-do="why" aria-haspopup="dialog">'+esc(v.text)+'</button>'+(v.key?act('notthis','Not this',{kind:'quiet',small:true}):''):'')+
-   chips.map(([m,text])=>'<button type="button" class="fx-badge auto" data-f04-do="method:'+m+'">'+esc(text)+'</button>').join('')+'</div>':'')+
+  (v.text||chips.length?'<div class="f04-chips">'+(v.text?'<button type="button" class="fx-chip auto" data-f04-do="why" aria-haspopup="dialog">'+esc(v.text)+'</button>'+(v.key?act('notthis','Not this',{kind:'quiet',small:true}):''):'')+
+   chips.map(([m,text])=>'<button type="button" class="fx-chip auto" data-f04-do="method:'+m+'">'+esc(text)+'</button>').join('')+'</div>':'')+
   '<details data-key="f04-more"><summary>More methods</summary><div class="f04-more"><div class="f04-methods">'+METHODS.map(([m,name])=>'<button type="button" data-f04-do="method:'+m+'" aria-pressed="'+(m===v.method)+'"><b>'+esc(methodName(m))+'</b><span>'+esc(name)+'</span></button>').join('')+
    ['45','60','90'].map(m=>'<button type="button" data-f04-do="method:'+m+'" aria-pressed="'+(m===v.method)+'"><b>'+m+' min</b><span>One stretch</span></button>').join('')+'</div>'+
    '<div class="f04-custom" role="group" aria-label="Custom steps">'+['Study','Process','Break'].map((name,i)=>'<label>'+name+'<input class="fx-input" data-f04="custom'+i+'" type="number" min="'+(i?0:1)+'" max="'+(i?60:180)+'" inputmode="numeric" value="'+esc(draft['custom'+i]??custom[i])+'"></label>').join('')+act('custom','Start these steps')+'</div>'+
@@ -18010,7 +18027,7 @@ const arcs=v=>v.parts.filter(x=>x[2]>0).map(([kind,from,size])=>{
  const a=+(from*1000).toFixed(1),n=+(Math.min(1-from,size)*1000).toFixed(1)
  if(kind==='over'){let dash='';for(let i=0;i<n;i+=9)dash+='4 5 ';return'<circle class="over" r="142" cx="160" cy="160" pathLength="1000" stroke-dasharray="'+dash+'0 1000" stroke-dashoffset="'+-a+'"/>'}
  return kind==='break'?'':'<circle class="'+kind+'" r="142" cx="160" cy="160" pathLength="1000" stroke-dasharray="'+n+' 1000" stroke-dashoffset="'+-a+'"/>'
-}).join('')+v.ticks.map(t=>'<line x1="160" y1="5" x2="160" y2="31" transform="rotate('+(t*360).toFixed(1)+' 160 160)"/>').join('')
+}).join('')+v.ticks.map(t=>'<line x1="160" y1="13" x2="160" y2="23" transform="rotate('+(t*360).toFixed(1)+' 160 160)"/>').join('')
 const dial=v=>'<div class="f04-dial" data-live data-state="'+esc(v.state||'ready')+'" role="img" aria-label="'+esc(v.label)+'"><svg viewBox="0 0 320 320" aria-hidden="true"><circle class="track" r="142" cx="160" cy="160"/><g transform="rotate(-90 160 160)" class="arcs">'+arcs({...v,ticks:[]})+'</g><g class="ticks">'+arcs({parts:[],ticks:v.ticks})+'</g></svg>'+
  '<div><small data-f04-out="status">'+esc(v.status)+'</small><strong data-f04-out="clock"'+(v.clock.length>5?' class="long"':'')+'>'+esc(v.clock)+'</strong><span data-f04-out="sub">'+esc(v.sub)+'</span></div></div>'
 function readyView(){
@@ -18045,8 +18062,8 @@ function runningHtml(v,where){
   (v.ended&&!broken?question(l,where):'')+
   (v.ended||broken?'':'<div class="f04-what">'+subjectSelect(s.subjectId,'live-subject')+taskSelect(s.taskId,s.subjectId,'live-task')+'</div>'+journey(l)+
   (v.step==='break'?'<p class="fx-note">'+esc(TIPS[l.segments.length%TIPS.length])+'</p>':'')+
-  '<div class="f04-main">'+act('toggle',l.state==='paused'?'Resume':'Pause',{iconName:l.state==='paused'?'play':'',kind:l.state==='paused'?'primary':''})+(l.plan[s.p+1]?act('skip','Skip step'):'')+act('finish','Finish',{kind:l.state==='paused'?'':'primary',attrs:{'aria-label':'Finish and save '+long(v.counted)}})+'</div>'+
-  '<div class="f04-tools">'+act('distract','Distraction'+(lost?' · '+lost:''),{kind:'quiet'})+act('mark','Mark time'+(l.markers.length?' · '+l.markers.length:''),{kind:'quiet'})+(v.step==='break'?'':act('break','Break',{kind:'quiet'}))+act('length','Length',{kind:'quiet',attrs:{'aria-haspopup':'dialog'}})+act('discard','Discard',{kind:'quiet'})+'</div>'+
+  '<div class="f04-main">'+act('toggle',l.state==='paused'?'Resume':'Pause',{iconName:l.state==='paused'?'play':'',kind:l.state==='paused'?'primary large':'large'})+(l.plan[s.p+1]?act('skip','Skip step',{kind:'large'}):'')+act('finish','Finish',{kind:l.state==='paused'?'large':'primary large',attrs:{'aria-label':'Finish and save '+long(v.counted)}})+'</div>'+
+  '<div class="f04-tools">'+act('distract','Distraction'+(lost?' · '+lost:''),{kind:'quiet'})+act('mark','Mark time'+(l.markers.length?' · '+l.markers.length:''),{kind:'quiet'})+(v.step==='break'?'':act('break','Break',{kind:'quiet'}))+act('length','Length',{kind:'quiet',attrs:{'aria-haspopup':'dialog'}})+act('discard','Discard',{kind:'quiet danger'})+'</div>'+
   '<div class="f04-extra">'+goalField(l)+sounds()+'</div>')
 }
 const stars=rating=>'<div class="f04-stars" role="group" aria-label="Focus rating">'+[1,2,3,4,5].map(n=>'<button type="button" data-f04-do="rate:'+n+'" aria-pressed="'+(n===rating)+'" aria-label="'+ui.plural(n,'star')+'"'+(n<=rating?' class="on"':'')+'>★</button>').join('')+'</div>'
@@ -18129,7 +18146,9 @@ function paint(){
   if(g&&g.getAttribute('data-arcs')!==html){g.setAttribute('data-arcs',html);g.innerHTML=html}
  }
 }
-const focusDone=()=>{const root=focusMode?scene:document.body.dataset.activeSub==='timer'?host:null;focusOn(root,'.f04-stars button')}
+// The result rises in once, so finishing reads as one step.
+const arrive=el=>{if(el instanceof HTMLElement&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.body.matches('.reduce-motion,.reduced-motion'))el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.21,1.35,.32,1)'})}
+const focusDone=()=>{const root=focusMode?scene:document.body.dataset.activeSub==='timer'?host:null;focusOn(root,'.f04-stars button');arrive(root?.querySelector('.f04-done'))}
 
 // ---------- Focus ----------
 
@@ -19127,7 +19146,7 @@ function startHtml(){
  const list=S.subjects.list()
  return K.panel(
   '<form class="f07-start" data-start><p class="fx-note">Pick this term\'s courses. You can change anything later.</p><label class="f07-field"><span>Term name</span><input class="fx-input" name="term" maxlength="60" value="'+esc(nextTermName())+'"></label>'+
-  (list.length?'<div class="f07-ticks">'+list.map(s=>'<div class="f07-tick" data-id="'+esc(s.id)+'"><label><input type="checkbox" name="on" checked><span><b>'+esc(s.code)+'</b>'+(s.name?' '+esc(s.name):'')+'</span></label><input class="fx-input" name="credits" inputmode="decimal" aria-label="Credits for '+esc(s.code)+'" placeholder="Credits" value="'+esc(s.credits??'')+'">'+typeSelect(typeOfSubject(s),'Course type for '+s.code)+'</div>').join('')+'</div>'
+  (list.length?'<div class="f07-ticks">'+list.map(s=>'<div class="f07-tick" data-id="'+esc(s.id)+'"><label><input type="checkbox" name="on" checked><span><b>'+esc(s.code)+'</b>'+(s.name?' '+esc(s.name):'')+'</span></label><span class="f07-unit"><input class="fx-input" name="credits" inputmode="decimal" aria-label="Credits for '+esc(s.code)+'" placeholder="Credits" value="'+esc(s.credits??'')+'"><span class="fx-note" aria-hidden="true">credits</span></span>'+typeSelect(typeOfSubject(s),'Course type for '+s.code)+'</div>').join('')+'</div>'
    :'<p class="fx-note">You have no saved subjects yet. Start the term, then type each course.</p>')+
   '<div class="fx-actions"><button class="fx-btn primary" type="submit"><span>Start term</span></button>'+doButton('Paste portal marks','paste')+'</div></form>',{title:'Start with this term',cls:'f07-first'})
 }
@@ -19158,8 +19177,8 @@ function standHtml(m){
  const cg=marksState.semesters.length>1||plan.kind==='cgpa'
  return K.panel('<div class="f07-now">'+K.dial({value:(tgpa.value||0)/10,text:tgpa.display,sub:'TGPA so far',label:text,marks:plan.kind==='tgpa'&&goal!==null?[Math.min(1,goal/10)]:[],size:164})+
   '<div class="f07-next">'+nextHtml(m)+
-  '<div class="f07-figures"><div class="fx-stat"><small>'+esc(m.term?.name||'')+'</small><span>'+(tgpa.graded||tgpa.credits?badge(tgpa.label)+' '+esc(credited(tgpa)):'No credits yet')+'</span>'+(tgpa.unknown?'<span class="fx-warn">'+plural(tgpa.unknown,'course')+' without credits left out</span>':'')+'</div>'+
-  (cg?'<div class="fx-stat"><small>CGPA</small><strong>'+cgpa.display+'</strong><span>'+badge(cgpa.label)+' '+esc(credited(cgpa))+'</span></div>':'')+'</div></div>'+
+  '<div class="f07-figures"><div class="fx-stat"><small>'+esc(m.term?.name||'')+' TGPA</small><strong>'+esc(tgpa.display)+'</strong><span>'+(tgpa.graded||tgpa.credits?badge(tgpa.label)+' '+esc(credited(tgpa)):'No credits yet')+'</span>'+(tgpa.unknown?'<span class="fx-warn">'+plural(tgpa.unknown,'course')+' without credits left out</span>':'')+'</div>'+
+  (cg?'<div class="fx-stat"><small>CGPA</small><strong>'+esc(cgpa.display)+'</strong><span>'+badge(cgpa.label)+' '+esc(credited(cgpa))+'</span></div>':'')+'</div></div>'+
   '<div class="f07-goal"><div class="f07-goalrow"><span>Goal</span>'+K.seg('goal',[{id:'tgpa',label:'TGPA'},{id:'cgpa',label:'CGPA'}],plan.kind,'Goal type')+'<input class="fx-input" data-goalvalue inputmode="decimal" autocomplete="off" aria-label="'+(plan.kind==='cgpa'?'CGPA':'TGPA')+' goal out of 10" placeholder="None" value="'+esc(goal??'')+'"></div>'+
   (range.low!==null?'<div class="f07-range">'+K.meter({value:range.low,planned:range.high-range.low,target:plan.kind==='tgpa'&&goal!==null?goal:0,max:10,label:'TGPA for this term can end between '+range.low.toFixed(2)+' and '+range.high.toFixed(2)})+'<p class="fx-note">'+(range.high-range.low<.005?'TGPA for this term is settled at '+R.showGpa(range.low,m.r):'This term can end between <b>'+R.showGpa(range.low,m.r)+'</b> and <b>'+R.showGpa(range.high,m.r)+'</b>')+'</p></div>':'')+'</div></div>',{cls:'f07-stand'})
 }
@@ -19170,7 +19189,7 @@ function migrationHtml(m){
  const live=(g.rows||[]).map(row=>({row,hit:locate(row.courseId)})).filter(x=>x.hit)
  const custom=marksState.cutoffsSource==='custom',old=m.all.filter(x=>x.course.attemptsReview)
  return K.panel('<p class="fx-note">'+(custom?'Your own grade bands were kept. They differ from the LPU bands'+(marksState.cutoffsFilled?.length?', and '+esc(marksState.cutoffsFilled.join(', '))+' was filled from LPU':'')+'.':'Grade bands now follow LPU, and every pass is checked against the 40 and 30% rules.')+' Your marks and actual grades did not change.</p>'+
-  (live.length?'<ul class="fx-list f07-changed">'+live.map(({row,hit})=>'<li class="fx-row"><b class="f07-code">'+esc(short(hit.course))+'</b><span class="fx-num">'+esc(row.was||'—')+' → '+esc(row.now||'—')+'</span><span class="grow fx-note">'+esc(row.why)+'</span></li>').join('')+'</ul>':'')+
+  (live.length?'<ul class="fx-list f07-changed">'+live.map(({row,hit})=>'<li class="fx-row"><b class="f07-code">'+esc(short(hit.course))+'</b><span class="f07-shift">'+esc(row.was||'—')+' → '+esc(row.now||'—')+'</span><span class="grow fx-note">'+esc(row.why)+'</span></li>').join('')+'</ul>':'')+
   (old.length?'<ul class="fx-list f07-old">'+old.map(x=>'<li class="fx-row"><span class="grow"><b>'+esc(short(x.course))+'</b> had '+plural(x.course.attemptsBefore,'earlier attempt')+' recorded. This counts towards F once you confirm it.</span><div class="fx-actions">'+doButton('Confirm','before:yes',x.id,{small:true})+doButton('Change','details',x.id,{small:true,kind:'quiet'})+'</div></li>').join('')+'</ul>':'')+
   '<div class="fx-actions">'+doButton('Got it','seen',null,{kind:'primary'})+(custom?doButton('Use LPU bands','lpuAll')+doButton('Compare bands','bands'):marksState.cutoffsBefore?.cutoffs?doButton('Use my old bands','oldBands'):'')+'</div>',
   {title:live.length?plural(live.length,'estimate')+' changed':'Grade rules updated',cls:'f07-review'})
@@ -19183,7 +19202,7 @@ function tipsHtml(m){
  return'<section class="f07-tips fx-proposed" aria-label="To confirm"><header><h3>To confirm</h3>'+(subs.length>1?doButton('Add all '+subs.length+' courses','tipAll',null,{small:true}):'')+'</header><ul class="fx-list">'+
   shown.map(t=>'<li class="fx-row" data-id="'+esc(t.key)+'"><div class="grow"><span class="title">'+esc(t.text)+'</span><span class="fx-note">'+esc(t.why)+'</span></div><div class="fx-actions">'+
    doButton(t.accept,'tip:accept',t.key,{small:true})+doButton('Edit','tip:edit',t.key,{small:true,kind:'quiet'})+doButton('Dismiss','tip:dismiss',t.key,{small:true,kind:'quiet'})+'</div></li>').join('')+'</ul>'+
-  (list.length>3?doButton(allTips?'Show fewer':'Show all '+list.length,'tipMore',null,{small:true,kind:'quiet'}):'')+'</section>'
+  (list.length>3?doButton(allTips?'Show fewer':'Show all '+list.length,'tipMore',null,{small:true,kind:'quiet flush'}):'')+'</section>'
 }
 
 function lineHtml(m,x){
@@ -19209,12 +19228,12 @@ function planHtml(m){
  const reach=plan.goal===null?'':plan.top!==null&&plan.goal>plan.top+1e-9?'<p class="f07-reach fx-warn">Highest possible is '+floor(plan.top).toFixed(2)+' '+doButton('Use '+floor(plan.top).toFixed(2),'useTop',String(floor(plan.top)),{small:true})+'</p>'
   :!plan.feasible?'<p class="f07-reach fx-warn">The aims you hold stop the plan at '+R.showGpa(plan.met,m.r)+'. Reset them to reach '+fmt(plan.goal)+'.</p>':''
  return K.panel(
-  (news?'<p class="f07-news" role="status">'+esc(news)+'</p>':'')+reach+
+  reach+
   (lines.length?'<ul class="f07-lines">'+lines.map(x=>lineHtml(m,x)).join('')+'</ul>':'<p class="fx-note">Every course has a grade.</p>')+
   (moved.length?'<p class="f07-moved" role="status">'+moved.map(x=>esc(x.code)+' aim '+esc(x.from)+' → '+esc(x.to)).join(' · ')+'</p>':'')+
-  '<div class="f07-foot"><p>'+(plan.met!==null?'If every aim is met, '+unit+' is <b class="fx-num">'+R.showGpa(plan.met,m.r)+'</b>':lines.length?'Set a goal above to give each course an aim.':'')+'</p><div class="fx-actions">'+
+  '<div class="f07-foot"><p>'+(plan.met!==null?'If every aim is met, '+unit+' is <b>'+R.showGpa(plan.met,m.r)+'</b>':lines.length?'Set a goal above to give each course an aim.':'')+'</p><div class="fx-actions">'+
   (plan.pinned?doButton('Reset aims','aim:reset',null,{small:true}):'')+doButton('Set all aims','aimAll',null,{small:true,kind:'quiet'})+doButton('Save plan','savePlan',null,{small:true,kind:'quiet'})+doButton('Turn plan off','planOff',null,{small:true,kind:'quiet'})+'</div></div>'+
-  retakeHtml(m,options)+savedHtml(m),{title:'Plan',cls:'f07-plan'})
+  retakeHtml(m,options)+savedHtml(m),{title:'Plan',actionsHtml:'<p class="f07-news" role="status"'+(news?' title="'+esc(news)+'"':'')+'>'+esc(news)+'</p>',cls:'f07-plan'})
 }
 function retakes(m){
  const min=num(marksState.improveThreshold)??7
@@ -19251,12 +19270,12 @@ function partHtml(x,c,fixing){
  const assumed=R.entered(shown)&&!!c.totalAssumed,a=role==='attendance'?suggestAttendance(x.id):null
  const blank=num(c.weight)===null
  return'<div class="f07-part" data-ref="component:'+esc(c.id)+'"><span class="f07-partname">'+esc(c.label)+'</span>'+
-  scoreField('comp:'+c.id,shown,short(x.course)+' '+c.label+' score',max?'<span class="fx-num">/'+fmt(max)+'</span>':'')+
+  scoreField('comp:'+c.id,shown,short(x.course)+' '+c.label+' score',max?'<span class="f07-max">/'+fmt(max)+'</span>':'')+
   '<div class="fx-meta">'+(fixing||blank?'<label class="f07-weight"><input class="fx-input" data-weight="'+esc(c.id)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(short(x.course)+' '+c.label)+' weight" value="'+esc(c.weight??'')+'"><span>% weight</span></label>':'<span>'+fmt(num(c.weight)||0)+'%</span>')+
   (assumed?'<button type="button" class="f07-mini warn" data-do="max" data-id="'+esc(c.id)+'">max assumed</button>':'')+
   (c.source==='attendance'?'<span>From attendance</span>':'')+
   (legacy?'<span>First sitting not stored</span>':'')+
-  (a?(num(marksState.attendanceTable?.length)?'<span>'+fmt(a.percent)+'% attended</span>':'<button type="button" class="f07-mini" data-do="table">'+fmt(a.percent)+'% attended. Set your marks table</button>'):'')+
+  (a?(num(marksState.attendanceTable?.length)?'<span>'+fmt(a.percent)+'% attended</span>':'<button type="button" class="f07-mini" data-do="table" aria-label="'+fmt(a.percent)+'% attended. Set your attendance marks table">'+fmt(a.percent)+'% attended · Set table</button>'):'')+
   (exam?'<span class="f07-exam"><button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button><button type="button" class="f07-mini" data-unlink="'+esc(S.links.for('component',c.id,LINK)[0]?.id)+'" aria-label="Unlink the '+esc(c.label)+' exam">Unlink</button></span>':'')+'</div></div>'
 }
 function chipsHtml(x){
@@ -19265,7 +19284,7 @@ function chipsHtml(x){
   const list=R.TARGETS.map(g=>({g,...(needsOf(x,g).find(n=>n.paper===paper)||{status:'none'})})).filter(n=>n.status!=='none')
   if(!list.length)return''
   const done=list.filter(n=>n.status==='secured').at(-1),need=list.filter(n=>n.status==='needed'),out=list.filter(n=>!['secured','needed'].includes(n.status))
-  const chip=(n,label,sub)=>'<button type="button" class="f07-chip'+(x.course.goal===n.g&&x.course.pinnedGoal?' on':'')+'" data-do="chip:'+paper+':'+esc(n.g)+'" data-id="'+esc(x.id)+'"><b>'+label+'</b><small>'+esc(sub)+'</small></button>'
+  const chip=(n,label,sub)=>'<button type="button" class="fx-chip tall f07-chip'+(x.course.goal===n.g&&x.course.pinnedGoal?' on':'')+'" data-do="chip:'+paper+':'+esc(n.g)+'" data-id="'+esc(x.id)+'"><b>'+label+'</b><small>'+esc(sub)+'</small></button>'
   return'<div class="f07-chips" role="group" aria-label="'+paperName(paper)+' marks needed for '+esc(short(x.course))+'"><span class="f07-paper">'+paperName(paper)+'</span>'+
    (done?chip(done,targetName(done.g)+' secured','already met'):'')+need.map(n=>chip(n,targetName(n.g)+' '+needMarks(n),n.binding==='cutoff'?'total '+fmt(n.floor):ruleText(n))).join('')+
    (out.length?out.length===list.length&&out[0].status==='blocked'?chip(out[0],'Cannot pass',ruleText(out[0])):chip(out[0],need.length||done?'+'+out.length+' out of reach':'Pass not reachable',out[0].status==='not-reachable-as-assumed'?'if '+out[0].waiting.join(' and '):'even with full marks'):'')+'</div>'
@@ -19306,7 +19325,7 @@ function attemptsHtml(x){
  return'<ol class="f07-attempts">'+row('first','First sitting',x.res.first,'','')+list.map(a=>{
   const e=x.res.attempts.find(y=>y.id===a.id),title=(a.kind==='reappear'?'Reappear ':'Improvement ')+(++n[a.kind]),exam=linkedExam('attempt',a.id)
   const parts=R.sitting(c,a,marksState.rules).filter(p=>p.retake)
-  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+' <small>'+fmt(p.weight)+'%</small></span>'+scoreField('att:'+a.id+':'+p.role,p,short(c)+' '+title+' '+paperName(p.role)+' score','<span class="fx-num">/'+fmt(R.maxOf(p))+'</span>')+
+  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+' <small>'+fmt(p.weight)+'%</small></span>'+scoreField('att:'+a.id+':'+p.role,p,short(c)+' '+title+' '+paperName(p.role)+' score','<span class="f07-max">/'+fmt(R.maxOf(p))+'</span>')+
     (R.entered(p)&&p.totalAssumed?'<small class="fx-warn">Max assumed. Type it like 40/100</small>':'')+(parts.length>1&&!R.entered(p)&&firstPaper(c,p.role)?'<button type="button" class="f07-mini" data-do="samePaper:'+p.role+'" data-id="'+esc(a.id)+'">Same as first sitting</button>':'')+'</div>').join('')+'</div>',
    '<div class="fx-actions">'+(exam?'<button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button>':'')+doButton('Delete','dropAttempt',a.id,{small:true,kind:'quiet',attrs:{'aria-label':'Delete '+title+' for '+short(c)}})+'</div>')
  }).join('')+'</ol>'
@@ -19325,13 +19344,13 @@ function courseHtml(x){
   issueHtml(x)+(c.attemptsReview?'<div class="f07-issue"><p>'+esc(name)+' had '+plural(c.attemptsBefore,'attempt')+' recorded before. Is that right?</p><div class="fx-actions">'+doButton('Confirm','before:yes',c.id,{small:true})+doButton('Change','details',c.id,{small:true})+'</div></div>':'')+
   (c.components.length?'<div class="f07-parts">'+c.components.map(p=>partHtml(x,p,fixing)).join('')+'</div>':'')+
   verdictHtml(x)+(x.open?chipsHtml(x):'')+attemptsHtml(x)+
-  (!x.attempt&&(x.grade||fails)&&x.grade!=='S'&&c.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))?'<div class="fx-actions">'+doButton('Add attempt','attempt',c.id,{small:true,kind:'quiet',iconName:'plus'})+(fails&&S.replaced.has('F05')?doButton('Add reappear exam','reexam',c.id,{small:true,kind:'quiet'}):'')+'</div>':'')+'</article>'
+  (!x.attempt&&(x.grade||fails)&&x.grade!=='S'&&c.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))?'<div class="fx-actions">'+doButton('Add attempt','attempt',c.id,{small:true,kind:'quiet flush',iconName:'plus'})+(fails&&S.replaced.has('F05')?doButton('Add reappear exam','reexam',c.id,{small:true,kind:'quiet'}):'')+'</div>':'')+'</article>'
 }
 function termHtml(m,t){
  const rows=m.all.filter(x=>x.term===t),g=R.gpa(rows,m.r),current=t===m.term,open=current?!opened.has('shut-'+t.id):opened.has('term-'+t.id),d=drafts[t.id]||{}
  const missing=S.subjects.list().filter(s=>!m.all.some(x=>x.course.subjectId===s.id||subjectOf(x.course)?.id===s.id)&&!S.links.dismissed('marks-subject:'+s.id))
  return'<details class="f07-term" data-ref="term:'+esc(t.id)+'" data-term="'+esc(t.id)+'"'+(open?' open':'')+'><summary><span class="f07-termname">'+esc(t.name)+'</span><span class="fx-note">'+(rows.length?'TGPA '+g.display+' · '+esc(g.label)+' · '+esc(credited(g)):'No courses yet')+'</span></summary>'+
-  '<div class="f07-termbar"><button type="button" class="f07-mini" data-edit="term:'+esc(t.id)+':name">Rename term</button><button type="button" class="f07-mini" data-more="term:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">More</button></div>'+
+  '<div class="f07-termbar">'+K.button('Rename term',{small:true,kind:'quiet flush',attrs:{'data-edit':'term:'+t.id+':name'}})+K.button('More',{small:true,kind:'quiet',attrs:{'data-more':'term:'+t.id,'aria-label':'More for '+t.name}})+'</div>'+
   '<div class="f07-courses" data-list="'+esc(t.id)+'">'+rows.map(courseHtml).join('')+'</div>'+
   '<form class="f07-add" data-add="'+esc(t.id)+'"><input class="fx-input" name="name" autocomplete="off" maxlength="120" aria-label="New course name" placeholder="CSE205: Data Structures" value="'+esc(d.name||'')+'"><input class="fx-input" name="credits" inputmode="decimal" autocomplete="off" aria-label="Credits" placeholder="Credits" value="'+esc(d.credits??'')+'">'+typeSelect(d.type||'theory','Course type')+'<button class="fx-btn" type="submit"><span>Add course</span></button><small class="st-error" role="alert">'+esc(d.error||'')+'</small></form>'+
   (current&&missing.length?'<div class="f07-quick"><span class="fx-note">From your subjects</span>'+missing.map(s=>doButton(s.code,'quick',s.id,{small:true,kind:'quiet',iconName:'plus'})).join('')+'</div>':'')+'</details>'
@@ -19349,8 +19368,8 @@ function bandsHtml(){
  const c=cuts(),bad=R.cutoffProblems(c),cal=R.calibrate(everyCourse().map(x=>x.course),c,marksState.rules)
  return'<div class="f07-bandwrap"><table class="f07-bands"><caption class="fx-note">LPU grades are relative, so these bands only drive estimates.</caption><thead><tr><th scope="col">Grade</th><th scope="col">Starts at</th><th scope="col">LPU</th><th scope="col">Your results suggest</th></tr></thead><tbody>'+['O','A+','A','B+','B','C'].map(g=>{
   const b=cal.brackets[g],err=errors['cut:'+g]
-  return'<tr'+(bad.includes(g)?' class="bad"':'')+'><th scope="row">'+esc(g)+'</th><td><input class="fx-input" data-cut="'+esc(g)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(g)+' starts at" value="'+esc(err?.text??c[g]??'')+'"'+(err||bad.includes(g)?' aria-invalid="true"':'')+'>'+(err?'<small class="st-error" role="alert">'+esc(err.why)+'</small>':'')+'</td><td>'+(num(c[g])===R.BANDS[g]?'<span class="fx-num">'+R.BANDS[g]+'</span>':doButton('Use '+R.BANDS[g],'lpu',g,{small:true}))+'</td><td>'+(b.estimate===null?'<span class="fx-note">—</span>':'<span class="fx-num">'+(b.lo!==null&&b.lo<b.hi?fmt(b.lo)+' to '+fmt(b.hi):'at most '+fmt(b.hi))+'</span> '+(num(c[g])===b.estimate?'':doButton('Use '+fmt(b.estimate),'band:'+g,String(b.estimate),{small:true,kind:'quiet'})))+'</td></tr>'
- }).join('')+'<tr><th scope="row">D</th><td><span class="fx-num">40</span></td><td><span class="fx-num">40</span></td><td><span class="fx-note">Fixed by the pass rule</span></td></tr></tbody></table></div>'+
+  return'<tr'+(bad.includes(g)?' class="bad"':'')+'><th scope="row">'+esc(g)+'</th><td><input class="fx-input" data-cut="'+esc(g)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(g)+' starts at" value="'+esc(err?.text??c[g]??'')+'"'+(err||bad.includes(g)?' aria-invalid="true"':'')+'>'+(err?'<small class="st-error" role="alert">'+esc(err.why)+'</small>':'')+'</td><td>'+(num(c[g])===R.BANDS[g]?'<span class="f07-fig">'+R.BANDS[g]+'</span>':doButton('Use '+R.BANDS[g],'lpu',g,{small:true}))+'</td><td>'+(b.estimate===null?'<span class="fx-note">—</span>':'<span class="f07-fig">'+(b.lo!==null&&b.lo<b.hi?fmt(b.lo)+' to '+fmt(b.hi):'at most '+fmt(b.hi))+'</span> '+(num(c[g])===b.estimate?'':doButton('Use '+fmt(b.estimate),'band:'+g,String(b.estimate),{small:true,kind:'quiet'})))+'</td></tr>'
+ }).join('')+'<tr><th scope="row">D</th><td><span class="f07-fig">40</span></td><td><span class="f07-fig">40</span></td><td><span class="fx-note">Fixed by the pass rule</span></td></tr></tbody></table></div>'+
  '<div class="fx-actions">'+(R.TARGETS.some(g=>g!=='D'&&num(c[g])!==R.BANDS[g])?doButton('Use all LPU bands','lpuAll',null,{small:true}):'')+'</div>'
 }
 function rulesHtml(){
@@ -19366,7 +19385,7 @@ function rulesHtml(){
 
 function render(){
  const m=model(),any=marksState.semesters.length
- const head=K.head('Marks',{sub:any?'Where you stand and what each paper needs':'See what every paper needs, by LPU rules',actionsHtml:(any?doButton('Paste portal marks','paste')+doButton('Term','newTerm',null,{iconName:'plus'}):'')+K.button('More',{attrs:{'data-do':'page','aria-label':'More for Marks'}})})
+ const head=K.head('Marks',{sub:'What each paper needs, by LPU rules',actionsHtml:(any?doButton('Paste portal marks','paste')+doButton('Term','newTerm',null,{iconName:'plus'}):'')+K.button('More',{attrs:{'data-do':'page','aria-label':'More for Marks'}})})
  return head+(any?standHtml(m)+migrationHtml(m)+tipsHtml(m)+planHtml(m)+ledgerHtml(m):startHtml())+rulesHtml()
 }
 // A redraw waits until focus has moved and a press has ended, so Tab and clicks still find their target.
@@ -20355,7 +20374,7 @@ function startRun(list,{practice=false,minutes=0,title='Review'}={}){
  if(minutes)list=list.slice(0,Math.max(1,Math.floor(minutes*60/secPerCard())))
  if(!list.length){showToast('Nothing due','info');return}
  ui.closePopover()
- run={id:S.uid('run-'),title,practice,queue:list.map(e=>e.id),waiting:[],history:[],done:0,total:list.length,shown:false,editing:false,covered:false,time:null,current:null}
+ run={id:S.uid('run-'),title,practice,queue:list.map(e=>e.id),waiting:[],history:[],done:0,total:list.length,shown:false,editing:false,covered:false,time:null,current:null,pct:null,fresh:false}
  document.body.dataset.keyScope='run'
  run.sheet=ui.sheet({title,kind:'f08-run',content:body=>{
   body.addEventListener('click',onRunClick)
@@ -20377,7 +20396,7 @@ function nextCard(){
  id??=run.waiting.shift()?.id
  if(id==null){run.current=null;return finishRun()}
  if(!find(id))return nextCard()
- run.current=String(id);run.at=Date.now()
+ run.current=String(id);run.at=Date.now();run.fresh=true
  drawRun()
 }
 // In Classic timing a card seen again after Again keeps the date Again gave it.
@@ -20388,8 +20407,10 @@ function drawRun(){
  const e=find(run.current),{card}=e,body=run.sheet.body,exam=examFor(e),idx=linkIndex()
  const topic=(idx.cards[e.id]||[]).map(x=>topicName(x.topic)).filter(Boolean)[0]
  run.sheet.el.querySelector('h2').textContent=e.code+' · '+(run.done+1)+' of '+Math.max(run.total,run.done+1+run.queue.length+run.waiting.length)
+ const pct=(Math.min(1,run.done/run.total)).toFixed(3),fresh=run.fresh
+ run.fresh=false
  const why=card.fitFor&&card.baseDue&&exam?'Moved up for '+examName(exam):exam?examName(exam)+' '+ui.due(exam.date):topic||''
- const bar='<div class="f08-progress" role="progressbar" aria-label="Cards reviewed" aria-valuemin="0" aria-valuemax="'+run.total+'" aria-valuenow="'+Math.min(run.done,run.total)+'"><i style="width:'+Math.min(100,run.done/run.total*100)+'%"></i></div>'
+ const bar='<div class="f08-progress" role="progressbar" aria-label="Cards reviewed" aria-valuemin="0" aria-valuemax="'+run.total+'" aria-valuenow="'+Math.min(run.done,run.total)+'"><i style="--p:'+pct+';--from:'+(run.pct??pct)+'"></i></div>'
  if(run.editing){
   body.innerHTML=bar+'<form class="f08-edit"><label>Question<textarea name="front" class="fx-input" rows="3">'+esc(card.front)+'</textarea></label><label>Answer<textarea name="back" class="fx-input" rows="4">'+esc(card.back)+'</textarea></label><div class="f08-under">'+K.button('Cancel',{attrs:{'data-cancel':true}})+K.button('Save',{kind:'primary',attrs:{'data-save':true}})+'</div></form>'
   body.querySelector('textarea').focus()
@@ -20400,11 +20421,12 @@ function drawRun(){
   return'<button type="button" class="f08-rate f08-g'+g+'" data-rate="'+g+'" aria-keyshortcuts="'+g+'"><strong>'+name+'</strong><span>'+esc(when)+'</span></button>'
  }).join('')
  body.innerHTML=bar+(why||run.practice?'<p class="f08-why">'+esc([run.practice?'Practice':'',why].filter(Boolean).join(' · '))+'</p>':'<p class="f08-why"></p>')+
-  '<div class="f08-card'+(run.shown?' shown':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-label="'+(run.shown?'Hide answer':'Show answer')+'"><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<div class="f08-face f08-answer" aria-live="polite">'+esc(card.back)+'</div>':'')+'</div>'+
+  '<div class="f08-card'+(run.shown?' shown':'')+(fresh?' fresh':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-label="'+(run.shown?'Hide answer':'Show answer')+'"><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<div class="f08-face f08-answer" aria-live="polite">'+esc(card.back)+'</div>':'')+'</div>'+
   (card.lapses>=HARD_LAPSES?'<p class="f08-hard">Hard to hold. Press E and make the question smaller.</p>':'')+
   '<div class="f08-dock">'+(run.shown?'<div class="f08-rates">'+rates()+'</div>':K.button('Show answer',{kind:'primary',attrs:{'data-flip':true,'aria-keyshortcuts':'Space'}}))+
   '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length,'aria-keyshortcuts':'z'}})+K.button('Edit card',{kind:'quiet',small:true,attrs:{'data-editcard':true,'aria-keyshortcuts':'e'}})+'</div></div>'
  body.querySelector('.f08-card').focus({preventScroll:true})
+ run.pct=pct
 }
 function flip(){if(!run?.current||run.editing)return;run.shown=!run.shown;drawRun()}
 
@@ -20512,9 +20534,9 @@ function finishRun(){
  run.sheet.body.innerHTML='<div class="f08-summary"><p class="f08-total"><strong>'+new Set(rows.map(r=>r.cardId)).size+'</strong><span>'+(new Set(rows.map(r=>r.cardId)).size===1?'card':'cards')+' reviewed</span></p>'+
   '<dl class="f08-counts">'+RATINGS.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+rows.filter(r=>r.rating===i+1).length+'</dd></div>').join('')+'</dl>'+
   '<p>'+esc(plural(count,'card'))+' due tomorrow.</p>'+
-  (added?'<p class="f08-time">'+esc(added)+(run.time?.undo&&run.time.text?' '+K.button('Undo',{small:true,attrs:{'data-untime':true}}):'')+'</p>':'')+
+  (added?'<p class="f08-time">'+esc(added)+(run.time?.undo&&run.time.text?' '+K.button('Undo',{kind:'quiet',small:true,attrs:{'data-untime':true}}):'')+'</p>':'')+
   (run.time?.covered?'<p class="fx-note">Time inside another study session is counted there, so it is not added again.</p>':'')+
-  '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',attrs:{'data-back':true,disabled:!run.history.length}})+K.button('Back to Today',{attrs:{'data-today':true}})+K.button('Done',{kind:'primary',attrs:{'data-close':true}})+'</div></div>'
+  '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length}})+K.button('Back to Today',{attrs:{'data-today':true}})+K.button('Done',{kind:'primary',attrs:{'data-close':true}})+'</div></div>'
  run.sheet.body.querySelector('[data-close]').focus()
  run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{run.time.undo();run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
 }
@@ -20615,7 +20637,7 @@ function hero(all,due){
 function offer(all){
  if(!all.length||timing()!=='classic'||opt('offered'))return''
  return'<section class="f08-strip fx-proposed" aria-label="Memory timing"><div><strong>Try Memory timing</strong><p>It estimates what you remember and sets the next review when recall nears '+Math.round(opt('target')*100)+'%. Dates change only as you rate each card.</p></div><div class="fx-actions">'+
-  K.button('Accept',{kind:'primary',small:true,attrs:{'data-timing':'memory'}})+K.button('Keep Classic',{small:true,attrs:{'data-timing':'classic'}})+K.button('Settings',{kind:'quiet',small:true,attrs:{'data-settings':true}})+'</div></section>'
+  K.button('Accept',{kind:'primary',small:true,attrs:{'data-timing':'memory'}})+K.button('Keep Classic',{small:true,attrs:{'data-timing':'classic'}})+'</div></section>'
 }
 function strip(due){
  const perDay=dailyCap()
@@ -20690,7 +20712,7 @@ function render(){
  const side=forecast(all)+examPanel(all)
  const decks=K.panel('<ul class="f08-decks">'+codes.map(c=>deckRow(c,by[c],idx,coming)).join('')+'</ul>',{title:'Decks',cls:'f08-library'})
  K.draw(el,K.head('Flashcards',{sub,actionsHtml:K.button('Review settings',{kind:'quiet',iconName:'settings-2',attrs:{'data-settings':true}})})+offer(all)+strip(due)+
-  '<div class="f08-grid'+(all.length?'':' f08-first')+'"><div class="f08-main">'+hero(all,due)+composer(all)+'</div>'+(side?'<div class="f08-side-col">'+side+'</div>':'')+'</div>'+decks)
+  '<div class="f08-grid'+(all.length?'':' f08-first')+'"><div class="f08-main">'+hero(all,due)+'</div>'+(side?'<div class="f08-side-col">'+side+'</div>':'')+'</div>'+composer(all)+decks)
 }
 let queued=false
 function queueDraw(){if(!queued){queued=true;queueMicrotask(()=>{queued=false;render()})}}
@@ -21688,7 +21710,7 @@ function reviewImport(data){
  const values=studyBackup.prepare(data),added=addMissing(values),n=Object.keys(added).length
  const made=new Date(data.exported)
  ui.sheet({title:'Import a backup',kind:'sheet',
-  content:'<p>Made '+esc(isNaN(made.getTime())?String(data.exported):made.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}))+'. Version '+esc(data.version)+'.</p>'+compare(values)+
+  content:'<p>Made '+esc(isNaN(made.getTime())?String(data.exported):made.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+'. Version '+esc(data.version)+'.</p>'+compare(values)+
    '<p class="fx-note"><strong>Replace</strong> makes this device match the file, settings included. <strong>Add missing</strong> only adds records that are not here, and changes nothing you have.'+(n?'':' This file has nothing new to add.')+' A restore point is saved first.</p>',
   actions:[{label:'Cancel'},
    {label:'Add missing',run:s=>{if(!n)return showToast('Nothing new to add','info');s.close();replaceAll(added,'Missing records added','Before adding from a backup')}},
@@ -21716,7 +21738,7 @@ function reviewPoint(id){
  ui.sheet({title:'Restore '+when(point.at)+'?',content:'<p>'+esc(point.label)+'</p>'+compare(values)+'<p class="fx-note">The current state is saved as a restore point first.</p>',
   actions:[{label:'Cancel'},{label:'Restore',primary:true,run:s=>{s.close();replaceAll(values,'Restored '+when(point.at),'Before restoring '+when(point.at))}}]})
 }
-const when=at=>ui.date(localDate(new Date(at)))+', '+new Date(at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})
+const when=at=>ui.date(localDate(new Date(at)))+', '+new Date(at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 async function clearAll(){
  const v=await ui.form({title:'Clear all data?',action:'Clear everything',danger:true,
   body:'This removes every subject, task, exam, record and setting from this device. Devices that sync with it lose the data too. Restore points on this device stay.',
@@ -21827,7 +21849,7 @@ function moveSection(tab,id,index){
 
 // ---------- Page ----------
 
-const row=(key,label,control,{hint='',find='',id='f11-'+key,cls=''}={})=>'<div class="f11-row '+cls+'" data-row="'+key+'" data-find="'+esc((label+' '+find).toLowerCase())+'"><div class="f11-label"><label for="'+id+'">'+esc(label)+'</label>'+(hint?'<small>'+esc(hint)+'</small>':'')+'</div><div class="f11-control">'+control+error(key)+'</div></div>'
+const row=(key,label,control,{hint='',find='',id='f11-'+key,cls='',hintCls=''}={})=>'<div class="f11-row '+cls+'" data-row="'+key+'" data-find="'+esc((label+' '+find).toLowerCase())+'"><div class="f11-label"><label for="'+id+'">'+esc(label)+'</label>'+(hint?'<small'+(hintCls?' class="'+hintCls+'"':'')+'>'+esc(hint)+'</small>':'')+'</div><div class="f11-control">'+control+error(key)+'</div></div>'
 const error=key=>state.errors[key]?'<small class="f11-error" role="alert">'+esc(state.errors[key])+'</small>':''
 const toggle=(key,on)=>'<input type="checkbox" role="switch" class="f11-switch" id="f11-'+key+'" data-k="on:'+key+'"'+(on?' checked':'')+'>'
 const select=(key,options,value)=>'<select class="fx-input" id="f11-'+key+'" data-k="set:'+key+'">'+options.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>'
@@ -21964,7 +21986,7 @@ function alertsHtml(){
   row('notifyBreaks','Break reminders',toggle('notifyBreaks',settings.notifyBreaks),{find:'notification rest'})+
   row('breakReminders','Class warnings',toggle('breakReminders',smartFeatures.breakReminders),{hint:'10 and 5 minutes before a block, and when a class ends.',find:'enhanced notifications'})+
   row('adaptiveReminders','Break nudges while studying',toggle('adaptiveReminders',smartFeatures.adaptiveReminders),{hint:'Fixed at 45, 90 and 120 minutes.',find:'adaptive break reminders smart'})+
-  row('autoDailyReview','Daily review reminder',toggle('autoDailyReview',settings.autoDailyReview!==false),{hint:'Asks at 9 pm.',find:'evening reflect'})+
+  row('autoDailyReview','Daily review reminder',toggle('autoDailyReview',settings.autoDailyReview!==false),{hint:'Asks at 21:00.',find:'evening reflect'})+
   row('notifySounds','Sound effects',toggle('notifySounds',settings.notifySounds),{find:'audio alert'})+
   row('timerSound','Timer sound',select('timerSound',[['beep','Beep'],['chime','Chime'],['bell','Bell'],['none','None']],localStorage.getItem('timerSound')||'beep'),{hint:'Plays when a timer ends.',find:'audio beep chime bell mute'}))
 }
@@ -22018,14 +22040,14 @@ function sectionsHtml(){
 function dataHtml(){
  const used=space(),limit=5*1024*1024,estimate=state.space,full=used>limit*.8||estimate?.usage>estimate?.quota*.9
  const points=state.points
- const reminder=backup.due()?'<div class="f11-reminder" role="status"><p>'+(state.lastDownload?'Your last backup was downloaded on '+esc(short(localDate(new Date(state.lastDownload))))+'.':'You have not downloaded a backup yet.')+'</p><div class="fx-actions">'+button('Download now','download',{small:true,kind:'primary'})+button('Later','later',{small:true,kind:'quiet'})+'</div></div>':''
+ const reminder=backup.due()?'<div class="f11-reminder" role="status"><p>'+(state.lastDownload?'Your last backup was downloaded on '+esc(short(localDate(new Date(state.lastDownload))))+'.':'You have not downloaded a backup yet.')+'</p><div class="fx-actions">'+button('Download now','download',{small:true})+button('Later','later',{small:true,kind:'quiet'})+'</div></div>':''
  const body=reminder+
   row('download','Backup file',button('Download backup','download',{kind:'primary'}),{hint:state.lastDownload?'Downloaded '+when(state.lastDownload):'Not downloaded on this device yet.',find:'export save backup json file',id:'f11-download'})+
   row('import','Import a backup',button('Choose file','import'),{hint:'You see what changes before anything is written.',find:'restore load upload json',id:'f11-import'})+
   row('points','Restore points',points===null||!state.deviceReady?'<span class="fx-note">Updating</span>':points.length?'<details data-key="points"><summary>'+ui.plural(points.length,'restore point')+'</summary><ul class="fx-list">'+points.map(p=>'<li class="fx-row"><span class="grow"><span class="title">'+esc(when(p.at))+'</span><span class="fx-meta">'+esc(p.label)+'</span></span>'+kit.button('Restore',{small:true,attrs:{'data-point':p.id,'data-k':'point:'+p.id}})+'</li>').join('')+'</ul></details>':'<span class="fx-note">None yet. If this browser blocks device storage, risky actions download a file first.</span>',
    {hint:'On this device only. Saved daily and before import, reset, merge and clear. The last 10 stay.',find:'history undo recover version',id:'f11-points',cls:'wide'})+
-  (estimate?.quota?row('storage','Storage','<span class="fx-note'+(full?' fx-warn':'')+'">'+esc(Math.max(1,Math.round(used/1024))+' KB of about 5 MB used by this site'+(full?'. Space is low, so download a backup.':'.'))+(state.persisted===true?' The browser will keep it.':state.persisted===false?' The browser may clear it when the device is short of space.':'')+'</span>'+(state.persisted===false?button('Ask to keep it','persist',{small:true}):''),{find:'space quota full persistent',id:'f11-storage'}):'')+
-  row('sync','Syncing','<span class="fx-note">If two devices are offline, both keep the rows they create. Other edits follow the last save.</span>',{find:'sync devices offline conflict',id:'f11-sync'})+
+  (estimate?.quota?row('storage','Storage',state.persisted===false?button('Ask to keep it','persist',{small:true}):'',{hint:Math.max(1,Math.round(used/1024))+' KB of about 5 MB used by this site'+(full?'. Space is low, so download a backup.':'.')+(state.persisted===true?' The browser will keep it.':state.persisted===false?' The browser may clear it when the device is short of space.':''),hintCls:full?'f11-warnHint':'',find:'space quota full persistent',id:'f11-storage',cls:state.persisted===false?'':'wide'}):'')+
+  row('sync','Syncing','',{hint:'If two devices are offline, both keep the rows they create. Other edits follow the last save.',find:'sync devices offline conflict',id:'f11-sync',cls:'wide'})+
   (S.replaced.has('F12')?(()=>{const recent=read('study_recent_v1',[]),n=Array.isArray(recent)?recent.length:0;return row('learnPlaces','Learned places','<span class="f11-actionsLine">'+(n?button('Forget all','forgetPlaces',{small:true,kind:'quiet'}):'')+toggle('learnPlaces',settings.learnPlaces!==false)+'</span>',{hint:n?ui.plural(n,'recent place')+' learned for search ranking. Turn off to stop reordering.':'No recent places learned yet. Turn off to stop reordering search results.',find:'learned places recent search ranking forget clear history'})})():'')+
   row('report','Weekly report',button('Open report','report',{small:true}),{find:'summary progress',id:'f11-report'})+
   row('reset','Reset settings',button('Reset settings','reset'),{hint:'Choose which groups. Subjects, term and records stay.',find:'default restore factory',id:'f11-reset'})+
@@ -22039,7 +22061,7 @@ function draw(){
  const search='<div class="f11-search">'+icon('search')+'<input type="search" class="fx-input" data-k="search" aria-label="Find a setting" placeholder="Find a setting" autocomplete="off" value="'+esc(state.query)+'"><small role="status"></small></div>'
  kit.draw(host,kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
   '<div class="f11-layout"><nav class="f11-index" aria-label="Settings groups">'+GROUPS.map(([id,l])=>'<button type="button" data-go="'+id+'" data-k="go:'+id+'">'+l+'</button>').join('')+'</nav><div class="f11-main">'+
-  cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
+  cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet flush',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
   subjectsHtml()+targetsHtml()+appearanceHtml()+alertsHtml()+timerHtml()+termHtml()+dataHtml()+sectionsHtml()+
   '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p></div></div>')
  for(const el of host.querySelectorAll('.f11-subjects'))ui.reorder(el,{onMove:reorder})
@@ -22647,15 +22669,17 @@ function toggle(id){
  hapticFeedback(done?'success':'light')
  autoHideCompletedTodos()
 }
-// The finished row shows its tick for a moment before the list closes the gap.
+// The finished row shows its tick for a moment, then folds away before the list closes the gap.
+const back=new Set()
 function tickRow(id){
  const row=host.querySelector('[data-rows]>[data-id="'+CSS.escape(String(id))+'"]'),t=find(id)
  if(!row||!t||t.completed||!canComplete(t)||studyReduced()){toggle(id);focusNear(row,id);return}
  const at=[...host.querySelectorAll('.f03-row')].indexOf(row),inside=row.contains(document.activeElement)
  holding=true
  try{toggle(id)}finally{
-  row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
-  setTimeout(()=>{holding=false;paint();if(inside)/** @type {any} */([...host.querySelectorAll('.f03-row')][at]||byId('todoInput'))?.focus({preventScroll:true})},260)
+  row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3);back.add(String(id))
+  setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)
+  setTimeout(()=>{holding=false;paint();if(inside)/** @type {any} */([...host.querySelectorAll('.f03-row')][at]||byId('todoInput'))?.focus({preventScroll:true})},340)
  }
 }
 const focusNear=(row,id)=>{if(row&&!row.isConnected&&document.activeElement===document.body)/** @type {any} */(host.querySelector('.f03-row')||byId('todoInput'))?.focus({preventScroll:true})}
@@ -22873,7 +22897,8 @@ const reasonsOf=r=>{
  const list=r?[...r.factors].sort((a,b)=>b.points-a.points):[],told=list.filter(f=>!/^(medium|low) priority$/i.test(f.text))
  return(told.length?told:list).slice(0,2)
 }
-const reasonHtml=r=>reasonsOf(r).map(f=>'<button type="button" class="f03-reason" data-act="why" data-factor="'+esc(f.name)+'">'+esc(f.text)+'</button>').join('')
+// Reasons are suggestions, so they use the dashed chip. Overdue takes the warm tone.
+const reasonHtml=r=>reasonsOf(r).map(f=>K.chip(f.text,{tone:'auto f03-reason'+(/^Overdue/.test(f.text)?' warn':''),attrs:{'data-act':'why','data-factor':f.name},html:'<span>'+esc(f.text)+'</span>'})).join('')
 function rowHtml(t,r,lead){
  const inline=wide.matches,lock=hub(t),title=titleOf(t),on=nowRunning&&String(nowRunning.id)===String(t.id),chosen=selectedTodos.has(t.id),open=inline&&String(openId)===String(t.id),done=!!t.completed
  const est=Math.round(+t.estimatedMinutes||0),rep=repeatOf(t),n=steps(t).length,plan=planned.get(String(t.id))
@@ -22948,12 +22973,21 @@ const wire=root=>{
  }
 }
 const visible=()=>document.body.dataset.activeSub==='todos'
+// A row brought back by undo unfolds into its place instead of pushing the list at once.
+function unfold(){
+ for(const id of back){
+  const t=find(id),row=t&&!t.completed&&host.querySelector('[data-rows]>[data-id="'+CSS.escape(id)+'"]');if(!row)continue
+  back.delete(id);if(studyReduced())continue
+  const h=row.offsetHeight;row.style.height=h+'px';row.style.overflow='hidden';row.classList.add('f03-gone','f03-still');void row.offsetHeight
+  row.classList.remove('f03-gone','f03-still');setTimeout(()=>{row.style.height='';row.style.overflow=''},220)
+ }
+}
 function paint(){
  if(holding||!visible())return
  readPlans();nowRunning=running()
  const p=prefs(),fresh=rows(),rank=sortNow()==='rank',list=todos.filter(t=>matches(t))
  paintHead(fresh);paintLive();paintBanner(p);paintBar(p,rank,fresh);paintList(p,rank,fresh,list);paintBulk();paintFoot()
- archiveApi?.draw()
+ archiveApi?.draw();if(back.size)unfold()
  if(sheet){const t=find(sheet.id);if(!t)sheet.api.close();else put(sheet.api.body,detailHtml(t,true))}
 }
 function paintHead(fresh){
@@ -23004,7 +23038,7 @@ function paintBar(p,rank,fresh){
  put(part('bar'),wide.matches?
   '<div class="f03-bar">'+K.seg('list',lists,view.list,'List')+search+btn('select',bulkMode?'Cancel select':'Select',{iconName:'list-checks',attrs:{'aria-pressed':String(bulkMode)}})+'</div>'+
   '<div class="f03-bar">'+K.seg('status',STATUS.filter(x=>quick.includes(x[0])||x[0]===view.status).map(([id,label])=>({id,label,count:id==='overdue'||id==='today'?count({status:id}):null})),view.status,'Status')+
-  btn('statusmenu','More status',{kind:'quiet'})+btn('subjectmenu',subjectName(),{iconName:'book-open'})+btn('prioritymenu',view.priority?view.priority+' priority':'Any priority',{kind:view.priority?'':'quiet'})+btn('sort',sort,{kind:'quiet'})+views+btn('views','Views',{kind:'quiet'})+(filtered()?btn('clear','Clear filters',{kind:'quiet'}):'')+'</div>':
+  btn('statusmenu','More status',{kind:'quiet'})+btn('subjectmenu',subjectName(),{iconName:'book-open',kind:view.subjectId?'f03-set':'quiet'})+btn('prioritymenu',view.priority?view.priority+' priority':'Any priority',{kind:view.priority?'f03-set':'quiet'})+btn('sort',sort,{kind:'quiet'})+views+btn('views','Views',{kind:'quiet'})+(filtered()?btn('clear','Clear filters',{kind:'quiet'}):'')+'</div>':
   '<div class="f03-bar">'+search+btn('filters',active?'Filter ('+active+')':'Filter')+btn('select',bulkMode?'Cancel':'Select')+'</div>'+(views?'<div class="f03-bar" data-scroll="views">'+views+'</div>':''))
  mirror()
 }
@@ -23588,7 +23622,7 @@ const CLASSIC=[['Review all # notes',7],['Practice problems - #',5],['Past paper
 const RATE=['Terrible','Not great','Okay','Good','Nailed it']
 const SORTS=[['date','Date'],['attention','Needs attention'],['subject','Subject'],['category','Type']]
 /** @type {any} */
-const view={text:'',when:'',sticky:null,open:new Set(),month:localDate().slice(0,7),sheet:null}
+const view={text:'',when:'',sticky:null,open:new Set(),arrive:null,noticed:new Set(),month:localDate().slice(0,7),sheet:null}
 if(S.read('exam_view_v1',{}).sort==='attention')examSort='attention'
 
 // ---------- Reading an exam ----------
@@ -23886,7 +23920,7 @@ function offers(){
 }
 const kindName=k=>EXAM_KINDS.academic.find(x=>x.id===k)?.label||''
 const kindWord={mid:'MTE',end:'ETE',ca1:'CA1',ca2:'CA2',ca3:'CA3'}
-const composer=()=>'<section class="fx-panel f05-composer" aria-label="Add an exam"><div class="f05-field"><label class="f05-sr" for="f05-line">Add an exam</label><input id="f05-line" class="fx-input" autocomplete="off" spellcheck="false" aria-describedby="f05-say" placeholder="Add an exam, such as cse205 mte 12 jan 10am" value="'+esc(view.text)+'">'+K.button('Add',{attrs:{'data-add':true}})+'</div><div id="f05-read"></div><div class="f05-tools">'+
+const composer=()=>'<section class="fx-panel f05-composer" aria-label="Add an exam"><div class="f05-field"><label class="f05-sr" for="f05-line">Add an exam</label><input id="f05-line" class="fx-input" autocomplete="off" spellcheck="false" aria-describedby="f05-say" placeholder="cse205 mte 12 jan 10am" value="'+esc(view.text)+'">'+K.button('Add',{attrs:{'data-add':true}})+'</div><div id="f05-read"></div><div class="f05-tools">'+
  K.button('More details',{kind:'quiet',small:true,attrs:{'data-form':true}})+K.button('Paste a datesheet',{kind:'quiet',small:true,attrs:{'data-sheet':true}})+'</div></section>'
 function drawReading(){
  const box=$('f05-read');if(!box)return
@@ -23902,7 +23936,7 @@ function drawReading(){
  }
  const list=offers()
  box.innerHTML=(view.when?'<div class="f05-date"><span class="fx-badge">'+esc(ui.date(view.when))+'</span>'+K.button('Clear date',{kind:'quiet',small:true,attrs:{'data-cleardate':true}})+'</div>':'')+
-  (list.length?'<div class="f05-offers" role="group" aria-label="Exams without a date">'+list.map(o=>'<button type="button" class="f05-offer" data-offer="'+esc(o.subject.id+'|'+o.kind)+'">'+esc(o.subject.code+' · '+kindName(o.kind))+'</button>').join('')+'</div>':'')+'<p id="f05-say" class="fx-note" role="status">'+(view.when?list.length?'Choose one to add it on this date, or type a subject.':'Type a subject to add it on this date.':'')+'</p>'
+  (list.length?'<div class="f05-offers" role="group" aria-label="Exams without a date">'+list.map(o=>'<button type="button" class="fx-chip auto f05-offer" data-offer="'+esc(o.subject.id+'|'+o.kind)+'">'+esc(o.subject.code+' · '+kindName(o.kind))+'</button>').join('')+'</div>':'')+'<p id="f05-say" class="fx-note" role="status">'+(view.when?list.length?'Choose one to add it on this date, or type a subject.':'Type a subject to add it on this date.':'')+'</p>'
 }
 const clearLine=()=>{view.text=view.when='';const line=$('f05-line');if(line)line.value=''}
 function added(ids,focus=true){
@@ -24014,7 +24048,7 @@ window.renderExamForm=()=>{
  const comp=f.cat==='competitive',kinds=examKindsFor(f.cat)
  const field=(name,text,control,hint='')=>'<div class="st-field"><label for="f05-f-'+name+'">'+text+'</label>'+control+(hint?'<small>'+hint+'</small>':'')+'<small class="st-error" role="alert" id="f05-e-'+name+'"></small></div>'
  const input=(name,type='text',more='')=>'<input id="f05-f-'+name+'" data-f="'+name+'" type="'+type+'" value="'+esc(f[name])+'" '+more+'>'
- const picks=(name,list,active,text)=>'<div class="st-field" role="group" aria-label="'+text+'"><span class="f05-flabel">'+text+'</span><div class="f05-picks">'+list.map(([id,l])=>'<button type="button" data-form'+name+'="'+id+'" aria-pressed="'+(id===active)+'">'+esc(l)+'</button>').join('')+'</div></div>'
+ const picks=(name,list,active,text)=>'<div class="st-field" role="group" aria-label="'+text+'"><span class="f05-flabel">'+text+'</span><div class="f05-picks">'+list.map(([id,l])=>'<button type="button" class="fx-chip" data-form'+name+'="'+id+'" aria-pressed="'+(id===active)+'">'+esc(l)+'</button>').join('')+'</div></div>'
  const options=(comp?(f.subject?'':'<option value="" selected>Choose an exam</option>')+EXAM_COMPETITIVE.map(n=>'<option'+(n===f.subject?' selected':'')+'>'+esc(n)+'</option>').join(''):ui.subjectOptions(f.subject==='__other'?'':f.subject,{other:false}))+'<option value="__other"'+(f.subject==='__other'?' selected':'')+'>'+(comp?'Another exam':'Not in my subjects')+'</option>'
  K.draw(form,picks('cat',EXAM_CATS.map(c=>[c.id,c.label]),f.cat,'Category')+
   field('subject',comp?'Exam':'Subject','<select id="f05-f-subject" data-f="subject">'+options+'</select>')+
@@ -24095,7 +24129,7 @@ function planSheet(x){
   K.draw(box,(message?'<p class="fx-note fx-warn" role="alert">'+esc(message)+'</p>':'')+K.seg('mode',[{id:'timed',label:'Timed blocks'},{id:'due',label:'Due dates only'},{id:'classic',label:'Classic steps'}],mode,'How to plan')+
    '<p class="f05-total">'+(use.length?plural(use.length,'step')+(min?', '+ui.hours(min*60):'')+' on '+plural(groups.size,'day'):rows.length?'No step fits yet':'Everything here is already planned')+'</p><p class="fx-note">Suggested. Nothing is added until you apply it.'+(x.topics?.length||mode==='classic'?'':' Add topics to plan more than revision.')+'</p>'+
    [...groups].sort((a,b)=>a[0]<b[0]?-1:1).map(([d,list])=>'<h3 class="f05-day">'+esc(ui.date(d))+'<small>'+esc(ui.due(d))+'</small></h3><ul class="f05-steps">'+list.sort((a,b)=>(a.slot?.start??0)-(b.slot?.start??0)).map(line).join('')+'</ul>').join('')+
-   (miss.length?'<h3 class="f05-day fx-warn">Does not fit</h3><ul class="f05-steps">'+miss.map(line).join('')+'</ul><p class="fx-note">Shorten a step, leave it with a due date, or <button type="button" class="f05-link" data-open="feature:schedule">change your free time</button>.</p>':'')+
+   (miss.length?'<h3 class="f05-day fx-warn">Does not fit</h3><ul class="f05-steps">'+miss.map(line).join('')+'</ul><p class="fx-note">Shorten a step, leave it with a due date, or <button type="button" class="f05-link st-link" data-open="feature:schedule">change your free time</button>.</p>':'')+
    (off.length?'<h3 class="f05-day">Left out</h3><ul class="f05-steps">'+off.map(line).join('')+'</ul>':'')+
    (join.length?'<h3 class="f05-day">Already in Tasks</h3><p class="fx-note">Tick a task to add it to this plan. Its date stays yours.</p><ul class="f05-steps">'+join.map((j,i)=>'<li class="f05-step"><input type="checkbox" data-join="'+i+'" aria-label="Add '+esc(j.task.task)+' to the plan"'+(j.on?' checked':'')+'><div class="grow"><span class="title">'+esc(j.task.task)+'</span><span class="fx-meta">'+(j.task.dueDate?'Due '+esc(ui.date(j.task.dueDate)):'No due date')+'</span></div></li>').join('')+'</ul>':''))
   sheet.setActions([{label:'Cancel'},...(n?[{label:'Apply '+plural(n,'step'),primary:true,run:apply}]:[])])
@@ -24200,10 +24234,10 @@ function topicsHtml(x){
  const{topicOf,tasks}=plan(x),from=source(x),linked=new Map()
  for(const l of S.links.all())if(!l.off&&l.type==='task-topic'){const t=todos.find(t=>String(t.id)===String(l.from.id));if(t)linked.set(String(l.to.id),[...(linked.get(String(l.to.id))||[]),t])}
  const list=x.topics||[]
- return'<div class="f05-topics" data-exam="'+esc(x.id)+'">'+(from?'<div class="f05-copy">'+K.button('Copy '+plural(from.topics.filter(t=>!t.done).length,'open topic')+' from '+label(from),{small:true,attrs:{'data-copy':x.id}})+'</div>':'')+
+ return'<div class="f05-topics'+(view.arrive===String(x.id)?' arrive':'')+'" data-exam="'+esc(x.id)+'">'+(from?'<div class="f05-copy">'+K.button('Copy '+plural(from.topics.filter(t=>!t.done).length,'open topic')+' from '+label(from),{small:true,attrs:{'data-copy':x.id}})+'</div>':'')+
   (list.length?'<ol class="fx-list f05-topiclist" data-list="'+esc(x.id)+'">'+list.map(t=>{
    const mine=linked.get(String(t.id))||[],offer=!t.done&&mine.length&&mine.every(k=>k.completed)
-   return'<li class="fx-row f05-topic'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'" data-ref="topic:'+esc(t.id)+'"><button type="button" class="f05-grip" data-handle aria-label="Move '+esc(t.name)+'. Alt and arrow keys also work"></button><input type="checkbox" data-done="'+esc(t.id)+'" aria-label="'+esc(t.name)+' is done"'+(t.done?' checked':'')+'><div class="grow"><button type="button" class="f05-edit title" data-edit="topic:'+esc(t.id)+':name">'+esc(t.name)+'</button><div class="f05-facts">'+S.facts.html('topic',t.id)+(offer?K.button('Mark done',{small:true,attrs:{'data-markdone':t.id}}):'')+'</div></div><button type="button" class="f05-edit f05-conf '+(t.confidence||'')+'" data-conf="'+esc(t.id)+'" aria-label="Confidence for '+esc(t.name)+', '+(confidence[t.confidence]||'not set')+'">'+(confidence[t.confidence]||'Confidence')+'</button><button type="button" class="f05-edit fx-num" data-edit="topic:'+esc(t.id)+':minutes" aria-label="Estimate for '+esc(t.name)+', '+P.topicMinutes(t)+' minutes">'+P.topicMinutes(t)+' min</button><button type="button" class="f05-icon" data-more="topic:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">⋯</button></li>'
+   return'<li class="fx-row f05-topic'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'" data-ref="topic:'+esc(t.id)+'"><button type="button" class="f05-grip" data-handle aria-label="Move '+esc(t.name)+'. Alt and arrow keys also work"></button><input type="checkbox" data-done="'+esc(t.id)+'" aria-label="'+esc(t.name)+' is done"'+(t.done?' checked':'')+'><div class="grow"><button type="button" class="f05-edit title" data-edit="topic:'+esc(t.id)+':name">'+esc(t.name)+'</button><div class="f05-facts">'+S.facts.html('topic',t.id)+(offer?K.button('Mark done',{small:true,attrs:{'data-markdone':t.id}}):'')+'</div></div><button type="button" class="f05-edit f05-conf '+(t.confidence||'')+'" data-conf="'+esc(t.id)+'" aria-label="Confidence for '+esc(t.name)+', '+(confidence[t.confidence]||'not set')+'">'+(confidence[t.confidence]||'Confidence')+'</button><button type="button" class="f05-edit fx-num" data-edit="topic:'+esc(t.id)+':minutes" aria-label="Estimate for '+esc(t.name)+', '+P.topicMinutes(t)+' minutes">'+P.topicMinutes(t)+' min</button><button type="button" class="fx-btn quiet small only f05-more" data-more="topic:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">⋯</button></li>'
   }).join('')+'</ol>':'')+
   '<div class="f05-field"><label class="f05-sr" for="f05-topic-'+esc(x.id)+'">Add a topic to '+esc(title(x))+'</label><input class="fx-input" id="f05-topic-'+esc(x.id)+'" data-newtopic="'+esc(x.id)+'" autocomplete="off" placeholder="Add a topic, or paste a list">'+K.button('Add',{attrs:{'data-addtopic':x.id}})+'</div>'+
   '<div class="f05-parts">'+Object.entries(PARTS).map(([k,p])=>'<label><input type="checkbox" data-part="'+k+'"'+(x[p.flag]?' checked':'')+'><span>'+p.label+'</span><small>'+p.minutes+' min</small></label>').join('')+'</div>'+
@@ -24218,7 +24252,7 @@ function toggleTopics(x,on=!view.open.has(String(x.id)),focus=true){
   view.sheet={id,sheet,box:sheet.body.querySelector('.f05-topicsheet')}
   wire(view.sheet.box);drawSheet()
  }else{
-  view.open[on?'add':'delete'](id);render()
+  view.open[on?'add':'delete'](id);view.arrive=on?id:null;render();view.arrive=null
  }
  if(on&&focus)$('f05-topic-'+id)?.focus({preventScroll:phone()})
 }
@@ -24348,7 +24382,7 @@ function needHtml(x){
   const{part,course}=at,done=part&&part.scored!=null&&part.scored!==''
   return'<button type="button" class="f05-need" data-open="mark:'+esc(course.id)+'">'+esc(!part?'Linked to Marks':done?part.scored+'/'+part.total+' entered in Marks':[part.weight&&'Counts for '+part.weight+' of 100',['mid','ca1','ca2','ca3','test','quiz'].includes(x.kind)&&'No separate pass rule'].filter(Boolean).join('. ')||'Linked to Marks')+'</button>'
  }
- return x.cat==='competitive'||!linkChoices(x).length?'':'<button type="button" class="f05-need link" data-link="'+esc(x.id)+'">Link to Marks</button>'
+ return x.cat==='competitive'||!linkChoices(x).length?'':'<button type="button" class="f05-need link st-link" data-link="'+esc(x.id)+'">Link to Marks</button>'
 }
 const linked=x=>{
  const l=S.marks?.linkFor?.(x.id)||markLinks(x)[0]?.other,all=(marksState.semesters||[]).flatMap(t=>t.subjects||[])
@@ -24365,23 +24399,25 @@ function examRow(x,lead){
  const id=esc(x.id),done=past(x),n=done?null:nextStep(x),r=done?null:P.readiness(x),[big,small]=countdown(x),c=examCat(x),topics=x.topics||[],open=view.open.has(String(x.id))&&!phone()
  const fix=done?null:broken(x),notice=fix&&!S.links.dismissed(repairKey(x)),first=lead===x
  const text=need(x)?.text,facts=S.facts.for('exam',x.id).filter(f=>!f.home&&f.text!==text).slice(0,4).map(f=>'<button type="button" class="st-fact '+esc(f.tone||'')+'"'+(f.open?' data-open="'+esc(f.open)+'"':'')+(f.why?' title="'+esc(f.why)+'"':'')+'>'+esc(f.text)+'</button>').join('')
+ // A notice rises in only on the draw that first shows it.
+ const fresh=notice&&!view.noticed.has(String(x.id));view.noticed[notice?'add':'delete'](String(x.id))
  const running=done&&x.date===today()&&P.mins(x.time)+length(x)>nowMin(),rate=done||!x.time&&x.date===today()
  return'<article class="f05-exam'+(done?' done':'')+(!done&&daysTo(x)<=3?' near':'')+'" tabindex="0" data-id="'+id+'" data-ref="exam:'+id+'" aria-label="'+esc(title(x)+', '+ui.date(x.date))+'">'+
   '<div class="f05-count"><strong>'+esc(big)+'</strong><small>'+esc(small)+'</small></div>'+
   '<div class="f05-what"><div class="f05-name"><i style="background:'+esc(S.subjects.color(x.subject))+'" aria-hidden="true"></i><button type="button" class="f05-edit strong" data-edit="exam:'+id+':subject">'+esc(x.subject||'Add subject')+'</button><button type="button" class="f05-edit" data-kind="'+id+'" aria-label="Type, '+esc(label(x))+'">'+esc(label(x))+'</button>'+(c.id==='regular'?'':K.badge(c.label))+'</div>'+
   '<div class="f05-when"><button type="button" class="f05-edit" data-edit="exam:'+id+':date" aria-label="Date, '+esc(ui.date(x.date))+'">'+esc(ui.date(x.date))+'</button><button type="button" class="f05-edit" data-edit="exam:'+id+':time" aria-label="Time, '+esc(x.time||'not set')+'">'+esc(x.time||'Add time')+'</button>'+(x.room?'<button type="button" class="f05-edit" data-edit="exam:'+id+':room">Room '+esc(x.room)+'</button>':'')+(x.seat?'<button type="button" class="f05-edit" data-edit="exam:'+id+':seat">Seat '+esc(x.seat)+'</button>':'')+'</div></div>'+
   (r?'<div class="f05-ready"><button type="button" class="f05-verdict '+(r.tone||'')+'" data-why="'+id+'" aria-label="'+esc(r.label+'. '+r.text)+'. Show the sum"><b>'+esc(r.label)+'</b><span>'+esc(r.text)+'</span></button>'+(r.work&&r.free?K.meter({planned:r.work,target:r.free,max:Math.max(r.free,r.work),label:ui.hours(r.work*60)+' of work, '+ui.hours(r.free*60)+' free',color:r.tone==='warn'?'var(--warm)':''}):'')+'</div>':
-   '<div class="f05-ready"><span class="f05-verdict"><b>'+(running?'In progress':'How did it go?')+'</b></span></div>')+
-  '<div class="f05-corner"><button type="button" class="f05-icon" data-more="exam:'+id+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="f05-icon del" data-delete="'+id+'" aria-label="Delete '+esc(title(x))+'">×</button></div>'+
+   '<div class="f05-ready">'+(running?'<span class="f05-verdict"><b>In progress</b></span>':'')+'</div>')+
+  '<div class="f05-corner"><button type="button" class="fx-btn quiet small only f05-more" data-more="exam:'+id+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="fx-btn quiet small only f05-del" data-delete="'+id+'" aria-label="Delete '+esc(title(x))+'">'+K.icon('x')+'</button></div>'+
   '<div class="f05-foot"><div class="f05-facts">'+needHtml(x)+facts+'</div><div class="f05-acts">'+
-   (rate?'<div class="f05-rate" role="group" aria-label="Rate '+esc(title(x))+'">'+RATE.map((l,i)=>'<button type="button" data-rate="'+(i+1)+'">'+l+'</button>').join('')+'</div>':'')+(done?resultButtons(x):'')+
+   (rate?'<div class="f05-rate" role="group" aria-label="Rate '+esc(title(x))+'">'+RATE.map((l,i)=>'<button type="button" class="fx-chip" data-rate="'+(i+1)+'">'+l+'</button>').join('')+'</div>':'')+(done?resultButtons(x):'')+
    (n?.plan?K.button('Plan',{small:true,attrs:{'data-plan':x.id}}):'')+(n?K.button(n.text,{small:true,kind:first&&!notice?'primary':'',attrs:n.attrs}):'')+
    (topics.length||open?K.button(open?'Hide topics':'Topics '+topics.filter(t=>t.done).length+' of '+topics.length,{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':String(open)}}):'')+'</div></div>'+
-  (notice?'<div class="f05-notice" role="status"><span><b>Plan needs a change</b> '+esc(fix.text)+'</span><div class="fx-actions">'+K.button('Not now',{kind:'quiet',small:true,attrs:{'data-notnow':x.id}})+K.button('Review change',{kind:first?'primary':'',small:true,attrs:{'data-repair':x.id}})+'</div></div>':'')+
+  (notice?'<div class="f05-notice'+(fresh?' arrive':'')+'" role="status"><span><b>Plan needs a change</b> '+esc(fix.text)+'</span><div class="fx-actions">'+K.button('Not now',{kind:'quiet',small:true,attrs:{'data-notnow':x.id}})+K.button('Review change',{kind:first?'primary':'',small:true,attrs:{'data-repair':x.id}})+'</div></div>':'')+
   (open?topicsHtml(x):'')+'</article>'
 }
 const resultButtons=x=>(typeof S.marks?.openEntry==='function'&&(linked(x)||need(x)||linkChoices(x).length)?K.button('Enter marks',{small:true,attrs:{'data-marks':x.id}}):'')+(x.topics?.length?K.button('Weak topics',{small:true,kind:'quiet',attrs:{'data-weaktopics':x.id}}):'')+(failed(x)?K.button('Add reappear exam',{small:true,attrs:{'data-reappear':x.id}}):'')
-const pastRow=x=>'<li class="fx-row f05-past" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(ui.date(x.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+'</span>'+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span></div><div class="f05-acts">'+resultButtons(x)+K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}})+'</div><div class="f05-corner"><button type="button" class="f05-icon" data-more="exam:'+esc(x.id)+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="f05-icon del" data-delete="'+esc(x.id)+'" aria-label="Delete '+esc(title(x))+'">×</button></div></li>'
+const pastRow=x=>'<li class="fx-row f05-past" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(ui.date(x.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+'</span>'+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span></div><div class="f05-acts">'+resultButtons(x)+K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}})+'</div><div class="f05-corner"><button type="button" class="fx-btn quiet small only f05-more" data-more="exam:'+esc(x.id)+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="fx-btn quiet small only f05-del" data-delete="'+esc(x.id)+'" aria-label="Delete '+esc(title(x))+'">'+K.icon('x')+'</button></div></li>'
 
 // ---------- Page ----------
 
@@ -24407,11 +24443,11 @@ function calendar(list){
  const names=['Mon','Tue','Wed','Thu','Fri','Sat'],week=sunday?['Sun',...names]:[...names,'Sun']
  const cells=Array.from({length:count},(_,i)=>{
   const key=view.month+'-'+String(i+1).padStart(2,'0'),has=on.get(key)||[]
-  return'<button type="button" data-day="'+key+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'
+  return'<button type="button" data-day="'+key+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(has.length&&key<today()?'past ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'
  }).join('')
  const chosen=view.when&&on.get(view.when)||[]
- return K.panel('<div class="f05-week" aria-hidden="true">'+week.map(d=>'<span>'+d[0]+'</span>').join('')+'</div><div class="f05-days" style="--first:'+(offset+1)+'">'+cells+'</div><p class="f05-key"><span class="exam">Exam</span><span class="work">Planned study</span></p>'+(chosen.length?'<ul class="fx-list">'+chosen.map(x=>'<li><button type="button" class="f05-link" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button></li>').join('')+'</ul>':'')+'<p class="fx-note">Choose a day to add an exam on it.</p>',
-  {title:first.toLocaleDateString(undefined,{month:'long',year:'numeric'}),cls:'f05-cal',actionsHtml:'<button type="button" class="f05-icon" data-month="-1" aria-label="Previous month">‹</button><button type="button" class="f05-icon" data-month="1" aria-label="Next month">›</button>'})
+ return K.panel('<div class="f05-week" aria-hidden="true">'+week.map(d=>'<span>'+d[0]+'</span>').join('')+'</div><div class="f05-days" style="--first:'+(offset+1)+'">'+cells+'</div><p class="f05-key"><span class="exam">Exam</span><span class="work">Planned study</span>'+(next&&next>today()?'<span class="run">Until next exam</span>':'')+'</p>'+(chosen.length?'<ul class="fx-list">'+chosen.map(x=>'<li><button type="button" class="f05-link st-link" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button></li>').join('')+'</ul>':'')+'<p class="fx-note">Choose a day to add an exam on it.</p>',
+  {title:first.toLocaleDateString(undefined,{month:'long',year:'numeric'}),cls:'f05-cal',actionsHtml:K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-month':-1,'aria-label':'Previous month'}}).replace('fx-btn','fx-btn f05-flip')+K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-month':1,'aria-label':'Next month'}})})
 }
 function groups(shown){
  if(examSort==='attention'){
@@ -24495,7 +24531,7 @@ function wire(root){
   if(t.id!=='st-edit'||t.name!=='date'||t.parentElement.querySelector('.f05-bump'))return
   const box=document.createElement('span');box.className='f05-bump'
   for(const[text,n]of[['+1 day',1],['+1 week',7]]){
-   const b=document.createElement('button');b.type='button';b.textContent=String(text);b.tabIndex=-1
+   const b=document.createElement('button');b.type='button';b.className='fx-chip';b.textContent=String(text);b.tabIndex=-1
    b.onpointerdown=ev=>ev.preventDefault()
    b.onclick=()=>{t.value=P.addDays(t.value||today(),+n);t.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}
    box.append(b)
@@ -24976,19 +25012,21 @@ function confirmRows(list){
 }
 const confirmDay=()=>confirmRows(ready(dayOf(shown())))
 const segs=(now,saved,label)=>'<div class="f06-set" role="group" aria-label="'+esc(label)+'">'+TYPES.map(([t,w])=>'<button type="button" data-set="'+t+'" aria-pressed="'+(now===t)+'" class="'+t+(now===t?saved?' saved':' draft':'')+'">'+w+'</button>').join('')+'</div>'
+// Menu button, drawn as the app's three dots.
+const more=a=>K.button('',{kind:'quiet',small:true,attrs:{...a,'aria-haspopup':'menu'}}).replace('></button>','>⋯</button>')
 const unitText=c=>'Counts as '+plural(c.units,'class','classes')
 function classRow(c){
  const own=course(c.courseId),code=own?codeOf(own):c.name,p=c.mark?{type:c.mark.type,why:''}:proposal(c)
  const title=c.title&&clean(c.title)!==clean(code)?c.title:own?titleOf(own):S.subjects.get(c.subjectId)?.name||''
  const tags=[c.mark?c.mark.dutyPending?K.badge('Duty leave pending','auto'):c.mark.corrections?.length?K.badge('Corrected'):'':p.why?'<span class="f06-why">'+esc(p.why)+'</span>':'',c.source==='makeup'?K.badge('Extra class'):''].join('')
- const units=(c.lab||c.sureUnits)&&!c.mark&&c.courseId!=null?'<button type="button" class="f06-link" data-units="'+esc(c.id)+'">'+unitText(c)+'</button>':''
+ const units=(c.lab||c.sureUnits)&&!c.mark&&c.courseId!=null?'<button type="button" class="st-link" data-units="'+esc(c.id)+'">'+unitText(c)+'</button>':''
  const side=c.suspended?K.button('Class is on',{small:true,attrs:{'data-ison':c.blockId}})
   :c.ask?'<div class="f06-ask"><span>Which course is this?</span>'+c.ask.map(x=>K.button(titleOf(x)?codeOf(x)+' '+titleOf(x):codeOf(x),{small:true,attrs:{'data-which':c.blockId,'data-course':x.id}})).join('')+'</div>'
   :c.courseId==null?'<div class="f06-ask"><span>Not tracked</span>'+K.button('Track',{small:true,attrs:{'data-trackone':c.blockId}})+K.button('Ignore',{small:true,kind:'quiet',attrs:{'data-ignore':c.blockId}})+'</div>'
   :segs(p.type,!!c.mark,code+(c.time?' at '+c.time:''))
  return'<li class="f06-class'+(c.mark?' marked':open(c)&&p.type?' proposed':'')+'" data-id="'+esc(c.id)+'" tabindex="0" aria-label="'+esc([code,c.time,c.mark?WORD[c.mark.type]:p.type?WORD[p.type]+', not saved':'Not marked'].filter(Boolean).join(', '))+'">'+
   '<time class="fx-num">'+esc(c.time||'No time')+'</time><div class="grow"><span class="title">'+esc(code)+(title?' <span class="f06-title">'+esc(title)+'</span>':'')+'</span><span class="fx-meta">'+[kindWord(c.kind),c.room].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+tags+units+'</span></div>'+
-  (c.courseId!=null&&!c.suspended?K.button('',{kind:'quiet',small:true,iconName:'chevron-down',attrs:{'data-classmore':c.id,'aria-label':'More for '+code+(c.time?' at '+c.time:'')}}):'<span></span>')+side+'</li>'
+  (c.courseId!=null&&!c.suspended?more({'data-classmore':c.id,'aria-label':'More for '+code+(c.time?' at '+c.time:'')}):'<span></span>')+side+'</li>'
 }
 function checkIn(){
  const date=shown(),info=P.on(date),rows=dayOf(date).filter(c=>!c.ignored),active=rows.filter(c=>!c.suspended),off=rows.filter(c=>c.suspended)
@@ -24997,7 +25035,7 @@ function checkIn(){
  const holiday=info.kind!=='normal'?(info.kind==='holiday'?'Holiday, ':info.kind==='exam'?'Exam days, ':'')+info.label:''
  const nav='<div class="f06-day">'+K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-day':P.addDays(date,-1),'aria-label':'Previous day'}}).replace('fx-btn','fx-btn f06-flip')+'<h3>'+(old?'':'Today, ')+esc(day(date))+'</h3>'+(old?K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-day':P.addDays(date,1),'aria-label':'Next day'}})+K.button('Today',{small:true,attrs:{'data-day':today()}}):'')+'</div>'
  const source=active.some(c=>c.source==='schedule')?'<span class="fx-note">From schedule</span>':active.some(c=>c.source==='old')?'<span class="fx-note">From the old attendance timetable</span>':''
- const strips=(past.length?'<div class="f06-strip"><span>Not marked yet</span>'+past.slice(0,4).map(d=>'<button type="button" class="f06-chip" data-day="'+d.date+'">'+esc(day(d.date))+' <b>'+d.list.length+' unmarked</b></button>').join('')+(past.length>4?'<span class="fx-note">and '+plural(past.length-4,'more day','more days')+'</span>':'')+'<button type="button" class="f06-link" data-do="clearpast">Stop asking about these</button></div>':'')+
+ const strips=(past.length?'<div class="f06-strip"><span>Not marked yet</span>'+past.slice(0,4).map(d=>K.chip('',{attrs:{'data-day':d.date},html:esc(day(d.date))+' <b>'+d.list.length+' unmarked</b>'}).replace('fx-chip ','fx-chip f06-chip')).join('')+(past.length>4?'<span class="fx-note">and '+plural(past.length-4,'more day','more days')+'</span>':'')+'<button type="button" class="st-link" data-do="clearpast">Stop asking about these</button></div>':'')+
   pendingLeave().map(x=>'<div class="f06-strip"><span>'+esc(codeOf(x.c))+(x.h.day?', '+esc(day(x.h.day)):'')+' <b>Duty leave pending</b></span>'+K.button('Approved',{small:true,attrs:{'data-approve':x.c.id+'|'+x.h.id}})+K.button('Not approved',{small:true,kind:'quiet',attrs:{'data-deny':x.c.id+'|'+x.h.id}})+'</div>').join('')+
   (handover().length?'<div class="f06-strip"><span>Your schedule also has classes for '+esc(handover().map(w=>DAYS[w].slice(0,3)).join(', '))+'.</span>'+K.button('Use schedule',{small:true,attrs:{'data-do':'useall'}})+'</div>':'')
  let body=''
@@ -25006,8 +25044,8 @@ function checkIn(){
  if(off.length)body+='<p class="f06-off">'+esc(holiday||'Off')+'</p><ul class="f06-classes off">'+off.map(classRow).join('')+'</ul>'
  const foot=list.length?'<div class="f06-confirm">'+K.button('Confirm '+tally(list.map(x=>x.type)),{kind:'primary',iconName:'check',attrs:{'data-do':'confirm'}})+(blank>0?'<span class="fx-note">'+blank+' left unmarked</span>':'')+'</div>'
   :todo.some(c=>c.courseId!=null)?'<p class="fx-note">Choose a result for each class, then confirm.</p>':''
- const saved=done.length?'<div class="f06-saved"><span><b>Saved</b> '+tally(done.map(c=>c.mark.type))+'</span><button type="button" class="f06-link" data-do="undoday">Undo day</button></div>':''
- return'<section class="fx-panel f06-checkin" aria-label="Daily check-in"><header>'+nav+source+'</header>'+strips+body+(sync?'<p class="fx-note">Your last portal sync may already count this day.</p>':'')+saved+foot+(active.length?'<button type="button" class="f06-link f06-extra" data-do="extra">Add an extra class</button>':'')+'</section>'
+ const saved=done.length?'<div class="f06-saved"><span><b>Saved</b> '+tally(done.map(c=>c.mark.type))+'</span><button type="button" class="st-link" data-do="undoday">Undo day</button></div>':''
+ return'<section class="fx-panel f06-checkin" aria-label="Daily check-in"><header>'+nav+source+'</header>'+strips+body+(sync?'<p class="fx-note">Your last portal sync may already count this day.</p>':'')+saved+foot+(active.length?'<button type="button" class="st-link f06-extra" data-do="extra">Add an extra class</button>':'')+'</section>'
 }
 const pendingLeave=()=>courses().flatMap(c=>(c.history||[]).filter(h=>h.dutyPending).map(h=>({c,h})))
 const handover=()=>[1,2,3,4,5,6,0].filter(w=>usesOld(w)&&scheduled(w).length)
@@ -25051,15 +25089,15 @@ function details(c,o){
  const table=marksState?.attendanceTable||[],mark=table.length&&S.marksRules?.suggestAttendance?S.marksRules.suggestAttendance(o.pct??0,table,Infinity):null
  const facts=[['Code',edit(c.id,'code',codeOf(c),'Code')],['Title',edit(c.id,'title',titleOf(c)||'Add a title','Title')],
   ['Before these marks',start.held>=0&&start.present>=0&&start.present<=start.held?edit(c.id,'startPresent',String(start.present),'Attended before these marks')+' of '+edit(c.id,'startHeld',String(start.held),'Held before these marks'):'<span>Adjusted by the portal sync</span>'],
-  ['Classes left',edit(c.id,'upcoming',o.source==='typed'?String(o.R):o.source==='schedule'?o.R+' from schedule':'Type a count','Classes left')+(o.source==='typed'?' '+K.badge('Entered')+' <button type="button" class="f06-link" data-clearleft="'+id+'">Clear</button>':'')],
+  ['Classes left',edit(c.id,'upcoming',o.source==='typed'?String(o.R):o.source==='schedule'?o.R+' from schedule':'Type a count','Classes left')+(o.source==='typed'?' '+K.badge('Entered')+' <button type="button" class="st-link" data-clearleft="'+id+'">Clear</button>':'')],
   ['Portal',s?'Synced '+esc(day(localDate(new Date(s.at))))+', '+s.now.present+' of '+s.now.held+(s.now.duty?' and '+s.now.duty+' duty':''):'Never synced']]
  return'<div class="f06-more">'+path(c,o)+(effect(o)?'<p class="fx-note">'+esc(effect(o))+'.'+(o.planned?' '+plural(o.planned,'planned absence','planned absences')+' would leave '+(o.R==null?'less room':Math.max(0,o.misses-o.planned))+'.':'')+'</p>':'')+
   '<div class="fx-actions">'+K.button('Sync',{small:true,attrs:{'data-sync':c.id}})+K.button('Show on schedule',{small:true,attrs:{'data-next':c.id}})+K.button('Add an extra class',{small:true,attrs:{'data-extrafor':c.id}})+K.button('Archive',{small:true,kind:'quiet',attrs:{'data-archive':c.id}})+K.button('Delete',{small:true,kind:'quiet danger',attrs:{'data-delete':c.id}})+'</div>'+
   '<div><h4>Goal</h4><div class="f06-ladder">'+[...new Set([75,80,85,90,o.goal])].sort((a,b)=>a-b).map(g=>{const x=outlook(c,g);return'<button type="button" data-goal="'+id+'|'+g+'" aria-pressed="'+(g===o.goal)+'"><b>'+g+'%</b><span>'+(x.R==null?x.need===Infinity?'Not reachable':x.need?'Attend '+x.need:'Can miss '+x.misses:x.misses<0?'Not reachable':'Can miss '+Math.min(x.misses,x.R))+'</span></button>'}).join('')+'</div></div>'+
-  '<dl class="f06-facts">'+facts.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'<div><dt>Marks</dt><dd>'+(mark?esc(mark.marks)+' from your table':pctText(o.pct)+(S.marks?.openAttendanceTable&&!table.length?' <button type="button" class="f06-link" data-do="table">Set your marks table</button>':table.length?', below your table':', no marks table yet'))+'</dd></div></dl>'+
+  '<dl class="f06-facts">'+facts.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'<div><dt>Marks</dt><dd>'+(mark?esc(mark.marks)+' from your table':pctText(o.pct)+(S.marks?.openAttendanceTable&&!table.length?' <button type="button" class="st-link" data-do="table">Set your marks table</button>':table.length?', below your table':', no marks table yet'))+'</dd></div></dl>'+
   (plan.length?'<div><h4>Planned absences</h4><ul class="fx-list">'+plan.map(planLine).join('')+'</ul></div>':'')+
   (made.length?'<div><h4>Extra classes</h4><ul class="fx-list">'+made.slice(0,6).map(e=>{const k='f06x:'+e.date+'~'+e.slot+':';return'<li class="fx-row"><div class="grow"><span class="title">'+esc(day(e.date))+' <button type="button" class="f06-edit" data-edit="'+k+'time" aria-label="Time">'+esc(e.time||'Add time')+'</button></span><span class="fx-meta"><button type="button" class="f06-edit" data-edit="'+k+'kind" aria-label="Type">'+(kindWord(e.kind)||'Other')+'</button><button type="button" class="f06-edit" data-edit="'+k+'room" aria-label="Room">'+esc(e.room||'Add room')+'</button></span></div>'+(e.marked?K.badge('Marked'):K.button('Remove',{small:true,kind:'quiet',attrs:{'data-unextra':e.date+'|'+e.slot}}))+'</li>'}).join('')+'</ul></div>':'')+
-  '<div><h4>History</h4>'+(rows.length?'<ul class="fx-list">'+(all?rows:rows.slice(0,6)).map(h=>historyRow(c,h)).join('')+'</ul>'+(rows.length>6?'<button type="button" class="f06-link" data-all="'+id+'">'+(all?'Show fewer':'Show all '+rows.length)+'</button>':''):'<p class="fx-note">Marks appear here after you confirm a class.</p>')+'</div>'+
+  '<div><h4>History</h4>'+(rows.length?'<ul class="fx-list">'+(all?rows:rows.slice(0,6)).map(h=>historyRow(c,h)).join('')+'</ul>'+(rows.length>6?'<button type="button" class="st-link" data-all="'+id+'">'+(all?'Show fewer':'Show all '+rows.length)+'</button>':''):'<p class="fx-note">Marks appear here after you confirm a class.</p>')+'</div>'+
   '<details data-key="calc-'+id+'"><summary>How this is calculated</summary><div class="f06-calc"><p>Attended '+o.present+' and duty leave '+o.duty+' make '+o.P+'. Held is '+o.H+(o.pct==null?'.':', so attendance is '+pctText(o.pct,o.goal)+'.')+'</p>'+
   (o.R==null?'<p>Classes left are unknown, so the line counts the classes in a row from now.</p>':'<p>Classes left are '+o.R+(o.source==='typed'?', which you entered.':', read from your schedule'+(o.by?o.by:'')+'.')+' The budget is the most you can miss while ('+o.P+' + '+o.R+' − missed) ÷ ('+o.H+' + '+o.R+') stays at '+o.goal+'% or more.</p>')+
   (off.length?'<p>Left out: '+esc(off.map(h=>h.name+' '+short(h.start)+(h.end!==h.start?' to '+short(h.end):'')).join(', '))+'.</p>':'')+'<p>Cancelled and unmarked classes do not count.</p></div></details></div>'
@@ -25068,10 +25106,10 @@ function courseRow(c){
  const o=outlook(c),isOpen=view.open.has(String(c.id)),risk=o.risk&&!quietRisk(c.id),id=esc(c.id),main=o.more?o.text.slice(0,-o.more.length):o.text,rest=o.more+(o.below&&o.R!=null&&o.misses>=0&&o.need?'. Attend the next '+o.need+' to reach '+o.goal+'%':'')
  return'<li class="f06-course'+(risk?' risk':'')+(isOpen?' open':'')+'" data-id="'+id+'" data-ref="course:'+id+'"><div class="f06-line">'+
   (courses().length>1?'<button type="button" class="f06-grip" data-handle aria-label="Move '+esc(codeOf(c))+'. Alt with an arrow key also moves it.">'+icon('equal')+'</button>':'')+
-  '<button type="button" class="f06-name" data-expand="'+id+'" aria-expanded="'+isOpen+'"><b>'+esc(codeOf(c))+'</b>'+(titleOf(c)?'<span>'+esc(titleOf(c))+'</span>':'')+'</button>'+
+  '<button type="button" class="f06-name" data-expand="'+id+'" aria-expanded="'+isOpen+'"'+(titleOf(c)?' title="'+esc(codeOf(c)+' '+titleOf(c))+'"':'')+'><b>'+esc(codeOf(c))+'</b>'+(titleOf(c)?'<span>'+esc(titleOf(c))+'</span>':'')+'</button>'+
   '<div class="f06-pct"><strong>'+pctText(o.pct,o.goal)+'</strong><span>goal '+edit(c.id,'goal',o.goal+'%','Goal')+'</span></div>'+
-  '<p class="f06-budget">'+esc(main)+(rest?'<span class="f06-long">'+esc(rest)+'</span>':'')+(o.source==='typed'?' '+K.badge('Entered'):'')+(risk?' <button type="button" class="f06-link" data-quiet="'+id+'">Not now</button>':'')+(o.R!=null&&effect(o)&&o.misses>=0&&o.H?'<span class="f06-effect">'+esc(effect(o))+'</span>':'')+'</p>'+
-  '<div class="f06-tools">'+K.button('Mark',{small:true,iconName:'plus',attrs:{'data-mark':c.id,'aria-label':'Mark '+codeOf(c)}})+K.button('',{small:true,kind:'quiet',iconName:'chevron-down',attrs:{'data-more':'course:'+c.id,'aria-label':'More for '+codeOf(c)}})+'</div></div>'+
+  '<p class="f06-budget">'+esc(main)+(rest?'<span class="f06-long">'+esc(rest)+'</span>':'')+(o.source==='typed'?' '+K.badge('Entered'):'')+(risk?' <button type="button" class="st-link" data-quiet="'+id+'">Not now</button>':'')+(o.R!=null&&effect(o)&&o.misses>=0&&o.H?'<span class="f06-effect">'+esc(effect(o))+'</span>':'')+'</p>'+
+  '<div class="f06-tools">'+K.button('Mark',{small:true,iconName:'plus',attrs:{'data-mark':c.id,'aria-label':'Mark '+codeOf(c)}})+more({'data-more':'course:'+c.id,'aria-label':'More for '+codeOf(c)})+'</div></div>'+
   K.meter({value:o.pct||0,target:o.goal,max:100,label:codeOf(c)+' '+pctText(o.pct,o.goal)+', goal '+o.goal+'%',color:risk?'var(--warm)':''})+(isOpen?details(c,o):'')+'</li>'
 }
 // Scheduled subjects that have no attendance course yet.
@@ -25470,9 +25508,12 @@ const add=P.addDays,dayOf=S.sessions.day,endOf=S.sessions.end
 const pad=n=>String(n).padStart(2,'0')
 const shortDay=key=>ui.date(key,{weekday:'short'})
 const dayName=key=>ui.date(key)
-const clock=n=>{const d=new Date(2000,0,1,0,n);return d.toLocaleTimeString(undefined,{hour:'numeric',...(n%60&&{minute:'2-digit'})})}
-const span=(a,b)=>clock(a%DAY_MIN)+' to '+clock(b%DAY_MIN)
+// Times read as 24-hour HH:MM, like the planner. Axis ticks show the hour alone.
+const clock=P.clock
+const span=(a,b)=>clock(a%DAY_MIN)+'–'+clock(b%DAY_MIN)
 const hourLabel=h=>clock(h*60)
+const hourTick=h=>pad(h%24)
+const timeOf=ms=>{const d=new Date(ms);return clock(d.getHours()*60+d.getMinutes())}
 const sum=list=>list.reduce((n,s)=>n+s.durationSec,0)
 const range=(from,n=7)=>Array.from({length:n},(_,i)=>add(from,i))
 const phone=()=>matchMedia('(max-width:760px)').matches
@@ -25572,7 +25613,7 @@ const startButton=(x,small=true)=>K.button('Start',{small,iconName:'play',attrs:
 // F10 publishes the log sheet, and it may load after this file.
 const logSheet=()=>S.logbook?.open||null
 const logButton=(x,small=true)=>logSheet()?K.button('Log time',{small,attrs:{'data-f09':'log',...(x&&{'data-code':x.code})}}):''
-const sessionRow=s=>'<li class="fx-row f09-session" data-ref="session:'+esc(s.id)+'"><button type="button" class="f09-link grow" data-open="session:'+esc(s.id)+'"><span class="title">'+esc(s.subject+' · '+hours(s.durationSec))+'</span><span class="fx-meta">'+esc(dayName(dayOf(s))+', '+new Date(s.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+' · '+(s.source==='backfill'?'imported':s.source)+(s.rating?' · rated '+s.rating+' of 5':'')+(s.note?' · '+s.note:''))+'</span></button></li>'
+const sessionRow=s=>'<li class="fx-row f09-session" data-ref="session:'+esc(s.id)+'"><button type="button" class="f09-link grow" data-open="session:'+esc(s.id)+'"><span class="title">'+esc(s.subject+' · '+hours(s.durationSec))+'</span><span class="fx-meta">'+esc(dayName(dayOf(s))+', '+timeOf(s.start)+' · '+(s.source==='backfill'?'imported':s.source)+(s.rating?' · rated '+s.rating+' of 5':'')+(s.note?' · '+s.note:''))+'</span></button></li>'
 const sessionList=(list,limit,more)=>'<ul class="fx-list">'+list.slice(0,limit).map(sessionRow).join('')+'</ul>'+(list.length>limit?K.button('Show all '+list.length,{kind:'quiet',small:true,attrs:{'data-f09':more}}):'')
 function subjectHtml({x,pace},c){
  const open=view.open.has(x.id),mine=c.list.filter(s=>s.subjectId===x.id),week=x.reserved?null:T.week(c.today,x.id)
@@ -25586,7 +25627,7 @@ function answerHtml(c,rows){
  const p=c.pace,any=S.sessions.list().length
  if(!any){
   const first=rows.find(r=>!r.x.reserved)?.x||S.subjects.byCode('Other')
-  return K.panel('<h3 class="f09-sentence">Start one session to see your week</h3><p class="fx-note">Pace, charts and best hours fill in from the sessions you finish.</p><div class="fx-actions">'+K.button(first.code==='Other'?'Start a session':'Start '+first.code,{kind:'primary',iconName:'play',attrs:{'data-f09':'start','data-code':first.code}})+logButton()+(p.targetSec?'':K.button('Set weekly targets',{attrs:{'data-f09':'targets'}}))+'</div>',{cls:'f09-answer'})
+  return K.panel('<h3 class="f09-sentence">Start one session to see your week</h3><p class="fx-note">Pace, charts and best hours fill in from the sessions you finish.</p><div class="fx-actions">'+K.button(first.code==='Other'?'Start a session':'Start '+first.code,{kind:'primary',iconName:'play',attrs:{'data-f09':'start','data-code':first.code}})+logButton(null,false)+(p.targetSec?'':K.button('Set weekly targets',{attrs:{'data-f09':'targets'}}))+'</div>',{cls:'f09-answer'})
  }
  const source=T.week(c.today).source
  const facts=p.targetSec?'<p class="f09-facts"><button type="button" class="f09-link" data-f09="week-all">'+esc(hours(p.doneSec)+' done')+'</button> of <button type="button" class="f09-link" data-f09="targets" title="'+esc(source==='override'?'Your weekly override':source==='this-week'?'Includes changes for this week':'Sum of subject targets')+'">'+esc(hours(p.targetSec))+(source==='override'?' (your override)':'')+'</button> · <button type="button" class="f09-link" data-f09="formula">'+esc(hours(p.expectedSec)+' expected by now')+'</button>'+(p.dueTonightSec?' · <span class="f09-nowrap">'+esc(hours(p.dueTonightSec)+' due tonight')+'</span>':'')+'</p>'+
@@ -25655,7 +25696,7 @@ function slices(list){
  return out
 }
 const BAND=3
-const bandName=b=>hourLabel(b*BAND)+' to '+hourLabel((b*BAND+BAND)%24)
+const bandName=b=>hourLabel(b*BAND)+'–'+hourLabel((b*BAND+BAND)%24)
 function bestSentence(list){
  if(list.length<3)return'Best hours appear after 3 sessions. '+ui.plural(list.length,'session')+' so far.'
  const rated={}
@@ -25671,9 +25712,9 @@ function habitsGroup(c){
  const from=add(c.today,-55),list=S.sessions.list({from,to:c.today}),cut=slices(list)
  const byHour=Array(24).fill(0);for(const x of cut)byHour[x.hour]+=x.sec
  const f=view.habit
- // The axis covers 6 AM to midnight and widens when earlier study exists.
+ // The axis covers 06:00 to midnight and widens when earlier study exists.
  const first=Math.min(6,byHour.findIndex(v=>v)<0?6:byHour.findIndex(v=>v))
- const hourBars=byHour.map((sec,h)=>({id:String(h),value:sec,tick:h%3?'':hourLabel(h).replace(' ',''),label:hourLabel(h)+' to '+hourLabel((h+1)%24)+': '+hours(sec)+' studied'})).slice(first)
+ const hourBars=byHour.map((sec,h)=>({id:String(h),value:sec,tick:h%3?'':hourTick(h),label:hourLabel(h)+'–'+hourLabel((h+1)%24)+': '+hours(sec)+' studied'})).slice(first)
  const best=figure('Best hours',bestSentence(list)+' Last 8 weeks.',list.length<3?'<p class="f09-blank">Not enough sessions to chart yet.</p>':bars('hours',hourBars,f?.type==='hour'?String(f.hour):null,'Study time by hour of day')+table('f09-hours-table',['Hour','Studied'],hourBars.filter(x=>x.value).map(x=>[hourLabel(+x.id),hours(x.value)])))
 
  // Calendar of the last 35 days. Days kept only as totals are marked and stay out of best hours.
@@ -25681,24 +25722,28 @@ function habitsGroup(c){
  const cells=days.map(date=>{const sec=recorded[date]||0,only=!sec&&old.get(date)>0;return{date,sec:only?old.get(date):sec,only}})
  const peak=Math.max(1,...cells.map(x=>x.sec)),level=sec=>sec?Math.min(4,Math.ceil(sec/peak*4)):0
  const active=cells.filter(x=>x.sec).length
+ // Empty cells before the first day keep the columns on the week start.
+ const offset=(S.parseDay(days[0]).getDay()-S.parseDay(c.week.from).getDay()+7)%7
  const calendar=figure('Last 35 days',active?'You studied on '+ui.plural(active,'day')+' of the last 35.':'No study time in the last 35 days.',
-  '<div class="f09-calendar" role="group" aria-label="Study time for each of the last 35 days">'+range(days[0]).map(d=>'<small aria-hidden="true">'+esc(ui.date(d,{weekday:'narrow'}))+'</small>').join('')+
-  cells.map(x=>{const text=dayName(x.date)+': '+(x.sec?hours(x.sec)+(x.only?', day total only':''):'no study');return'<button type="button" data-f09="day" data-id="'+x.date+'" class="l'+level(x.sec)+(x.only?' only':'')+'" tabindex="'+(x.date===c.today?0:-1)+'" aria-label="'+esc(text)+'" title="'+esc(text)+'">'+Number(x.date.slice(-2))+'</button>'}).join('')+'</div>'+
+  '<div class="f09-calendar" role="group" aria-label="Study time for each of the last 35 days">'+range(c.week.from).map(d=>'<small aria-hidden="true">'+esc(ui.date(d,{weekday:'narrow'}))+'</small>').join('')+
+  '<span aria-hidden="true"></span>'.repeat(offset)+
+  cells.map(x=>{const text=dayName(x.date)+': '+(x.sec?hours(x.sec)+(x.only?', day total only':''):'no study'),first=x.date.slice(-2)==='01';return'<button type="button" data-f09="day" data-id="'+x.date+'" class="l'+level(x.sec)+(x.only?' only':'')+(first?' first':'')+'" tabindex="'+(x.date===c.today?0:-1)+'"'+(x.date===c.today?' aria-current="date"':'')+' aria-label="'+esc(text)+'" title="'+esc(text)+'">'+(first?esc(ui.date(x.date,{day:'numeric',month:'short'})):Number(x.date.slice(-2)))+'</button>'}).join('')+'</div>'+
   table('f09-days-table',['Day','Studied'],cells.filter(x=>x.sec).reverse().map(x=>[dayName(x.date),hours(x.sec)+(x.only?' (day total only)':'')])))
 
  const grid=Array.from({length:7},()=>Array(8).fill(0));for(const x of cut)grid[x.weekday][Math.floor(x.hour/BAND)]+=x.sec
  const order=range(c.week.from).map(d=>S.parseDay(d).getDay()),most=Math.max(1,...grid.flat())
  const weekdayName=w=>new Date(2023,0,1+w).toLocaleDateString(undefined,{weekday:'short'})
  const picked=f?.type==='cell'?f.weekday+'-'+f.band:''
- const heat=figure('Heatmap',list.length?'Weekday against time of day, last 8 weeks. Darker means more time.':'The heatmap fills in as you finish sessions.',
-  '<div class="f09-heat" role="group" aria-label="Study time by weekday and time of day"><span></span>'+Array.from({length:8},(_,b)=>'<small aria-hidden="true">'+esc(hourLabel(b*BAND).replace(' ',''))+'</small>').join('')+
+ const heat=figure('Heatmap',list.length?'Weekday against time of day, last 8 weeks. Stronger colour means more time.':'The heatmap fills in as you finish sessions.',
+  '<div class="f09-heat" role="group" aria-label="Study time by weekday and time of day"><span></span>'+Array.from({length:8},(_,b)=>'<small aria-hidden="true">'+esc(hourTick(b*BAND))+'</small>').join('')+
   order.map((w,row)=>'<small aria-hidden="true">'+esc(weekdayName(w))+'</small>'+grid[w].map((sec,b)=>{const text=weekdayName(w)+' '+bandName(b)+': '+(sec?hours(sec):'no study');return'<button type="button" data-f09="cell" data-id="'+w+'-'+b+'" data-row="'+row+'" data-col="'+b+'" class="l'+(sec?Math.min(4,Math.ceil(sec/most*4)):0)+'" tabindex="'+((picked?picked===w+'-'+b:!row&&!b)?0:-1)+'" aria-pressed="'+(picked===w+'-'+b)+'" aria-label="'+esc(text)+'" title="'+esc(text)+'"></button>'}).join('')).join('')+'</div>'+
+  (list.length?'<p class="f09-scale" aria-hidden="true"><span>Less</span>'+[0,1,2,3,4].map(l=>'<i class="l'+l+'"></i>').join('')+'<span>More</span></p>':'')+
   table('f09-heat-table',['Weekday',...Array.from({length:8},(_,b)=>bandName(b))],order.map(w=>[weekdayName(w),...grid[w].map(v=>v?hours(v):'0')])))
 
  let shown=''
  if(f){
   const hit=[...new Set(cut.filter(x=>inFilter(x,f)).map(x=>x.s))]
-  const name=f.type==='hour'?hourLabel(f.hour)+' to '+hourLabel((f.hour+1)%24):f.type==='cell'?weekdayName(f.weekday)+', '+bandName(f.band):dayName(f.date)
+  const name=f.type==='hour'?hourLabel(f.hour)+'–'+hourLabel((f.hour+1)%24):f.type==='cell'?weekdayName(f.weekday)+', '+bandName(f.band):dayName(f.date)
   shown=figure('Sessions',ui.plural(hit.length,'session')+' · '+name+'.','<div class="fx-actions">'+K.button('Clear',{small:true,attrs:{'data-f09':'habit-clear'}})+'</div>'+(hit.length?sessionList(hit,view.all?500:5,'all'):'<p class="fx-note">No sessions here.</p>'))
  }
  return group('habits','Habits',best+heat+calendar+focusFigure(c)+shown)
@@ -25752,8 +25797,8 @@ function goalsFigure(c){
  const done={tasks:doneTasks(c.week.from,c.today).length,sessions:c.list.length,streak:streak.current}
  const parts=[...(week.hours?[[c.pace.doneSec/3600,week.hours]]:[]),...Object.keys(done).map(k=>[done[k],g[k]])]
  const progress=Math.round(parts.reduce((n,[a,b])=>n+Math.min(1,a/b),0)/parts.length*100)
- const row=(label,now,goalHtml,ratio,text)=>'<li class="f09-goal"><span>'+esc(label)+'</span><span class="fx-num">'+esc(now)+' of '+goalHtml+'</span>'+K.meter({value:ratio,max:1,label:text})+'</li>'
- const body='<ul class="f09-goals">'+row('Study hours',hours(c.pace.doneSec),week.hours?'<button type="button" class="f09-link" data-f09="targets" title="Follows your weekly target">'+esc(hours(week.hours*3600))+'</button>':'<button type="button" class="f09-link" data-f09="targets">no target</button>',week.hours?c.pace.doneSec/(week.hours*3600):0,'Study hours '+hours(c.pace.doneSec))+
+ const row=(label,now,goalHtml,ratio,text)=>'<li class="f09-goal"><span>'+esc(label)+'</span><span class="f09-of"><span class="fx-num">'+esc(now)+'</span> of '+goalHtml+'</span>'+K.meter({value:ratio,max:1,label:text})+'</li>'
+ const body='<ul class="f09-goals">'+row('Study hours',hours(c.pace.doneSec),week.hours?'<button type="button" class="f09-link fx-num" data-f09="targets" title="Follows your weekly target">'+esc(hours(week.hours*3600))+'</button>':'<button type="button" class="f09-link" data-f09="targets">no target</button>',week.hours?c.pace.doneSec/(week.hours*3600):0,'Study hours '+hours(c.pace.doneSec))+
   Object.entries(goalNames).map(([k,label])=>row(label,String(done[k]),'<button type="button" class="f09-link fx-num" data-edit="goal:week:'+k+'" aria-label="Edit '+esc(label.toLowerCase())+' goal">'+esc(g[k])+'</button>',done[k]/g[k],label+': '+done[k]+' of '+g[k])).join('')+'</ul>'
  const total=dailySum(),differs=week.hours&&total&&Math.abs(total-week.hours)>=.5
  const match=differs?'<div class="f09-short"><span>'+esc('Daily goals add up to '+hours(total*3600)+'. Your weekly target is '+hours(week.hours*3600)+'.')+'</span>'+K.button('Match daily targets',{small:true,attrs:{'data-f09':'match'}})+'</div>':''
@@ -25833,7 +25878,7 @@ function sections(r){
   ['Summary',['Measure','Value'],[['Studied',hours(r.total)],['Weekly target',r.target?hours(r.target):'Not set'],['Change',change(r)],['Tasks completed',r.tasks],['Sessions',r.list.length],['Current streak',ui.plural(r.streak.current,'day')+' ('+r.streak.rule+')']]],
   ['Subjects',['Subject','Studied','Target','Left to target'],r.subjects.map(x=>[x.code,hours(x.sec),x.target?hours(x.target):'None',x.target?hours(x.gap):''])],
   ['Each day, plan beside actual',['Day','Planned','Studied','Sessions','Blocks followed'],r.days.map(d=>[dayName(d.date),hours(d.plan),d.date>r.end?'Not yet':hours(d.sec),d.sessions,d.blocks?d.followed+' of '+d.blocks:''])],
-  ['Sessions',['Day','Start','Subject','Length','Note'],r.list.map(s=>[dayName(dayOf(s)),new Date(s.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),s.subject,hours(s.durationSec),s.note||''])],
+  ['Sessions',['Day','Start','Subject','Length','Note'],r.list.map(s=>[dayName(dayOf(s)),timeOf(s.start),s.subject,hours(s.durationSec),s.note||''])],
   ...(r.answers.length?[['Weekly review',['Prompt','Answer'],r.answers]]:[])]
 }
 const reportHtml=r=>sections(r).map(([name,head,rows])=>'<h3>'+esc(name)+'</h3>'+(rows.length?'<div class="f09-table"><table><thead><tr>'+head.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((v,i)=>i?'<td>'+esc(v)+'</td>':'<th scope="row">'+esc(v)+'</th>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="fx-note">None.</p>')).join('')
@@ -25921,7 +25966,7 @@ function formula(anchor,id){
 }
 function dayPopover(anchor,date){
  const list=S.sessions.list({from:date,to:date}),sec=sum(list),old=!sec&&(dailyHistory.find(d=>d.date===date)?.hours||0)*3600
- popList(anchor,dayName(date)+' · '+(sec?hours(sec):old?hours(old)+', day total only':'no study'),list.map(s=>plainRow(s.subject+' · '+hours(s.durationSec),new Date(s.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),'session:'+s.id)),old?'This total was recorded before sessions were kept.':'No sessions on this day.',
+ popList(anchor,dayName(date)+' · '+(sec?hours(sec):old?hours(old)+', day total only':'no study'),list.map(s=>plainRow(s.subject+' · '+hours(s.durationSec),timeOf(s.start),'session:'+s.id)),old?'This total was recorded before sessions were kept.':'No sessions on this day.',
   '<div class="fx-actions">'+(list.length?K.button('Show in list',{small:true,attrs:{'data-f09':'day-filter','data-id':date}}):'')+K.button('Open in Schedule',{kind:'quiet',small:true,attrs:{'data-f09':'day-schedule','data-id':date}})+'</div>')
 }
 
@@ -26019,8 +26064,8 @@ function act(el){
    popList(el,'Last 14 days',range(add(today,-13),14).reverse().map(d=>plainRow(dayName(d),T.isRest(d)?'Rest day':hours(done[d]||0)+' of '+hours((+settings.streakMinMinutes*60)||T.day(d)*3600))),'')
   },
   active:()=>{const w=c();popList(el,'Sessions, last 7 days',S.sessions.list({from:add(w.today,-6),to:w.today}).map(s=>plainRow(s.subject+' · '+hours(s.durationSec),dayName(dayOf(s)),'session:'+s.id)),'No sessions in the last 7 days.')},
-  cycles:()=>popList(el,'Cycles, last 7 days',S.read('lobdellSessions_v1',[]).filter(x=>x&&new Date(x.timestamp).getTime()>Date.now()-7*864e5).reverse().map(x=>plainRow(x.completed?'Completed':'Stopped early',new Date(x.timestamp).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})+(x.subject?' · '+x.subject:''))),'No Lobdell cycles recorded.'),
-  slips:()=>popList(el,'Distractions today',distractionsToday().map(x=>plainRow(new Date(x.time).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),x.reason||'')),'None logged today.'),
+  cycles:()=>popList(el,'Cycles, last 7 days',S.read('lobdellSessions_v1',[]).filter(x=>x&&new Date(x.timestamp).getTime()>Date.now()-7*864e5).reverse().map(x=>plainRow(x.completed?'Completed':'Stopped early',shortDay(localDate(new Date(x.timestamp)))+' '+timeOf(new Date(x.timestamp).getTime())+(x.subject?' · '+x.subject:''))),'No Lobdell cycles recorded.'),
+  slips:()=>popList(el,'Distractions today',distractionsToday().map(x=>plainRow(timeOf(new Date(x.time).getTime()),x.reason||'')),'None logged today.'),
   distract:()=>S.session?.distract?S.session.distract():S.undo.run('Distraction logged',()=>window.logDistraction()),
   match:matchDaily,
   goals:async()=>{
@@ -26141,7 +26186,7 @@ const narrow=()=>matchMedia('(max-width:819px)').matches
 const today=()=>localDate()
 const dayKey=ms=>localDate(new Date(ms))
 const hm=ms=>new Date(ms).toTimeString().slice(0,5)
-const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 const startOf=(date,clock)=>S.parseDay(date).getTime()+P.mins(clock)*6e4
 const dur=sec=>ui.hours(sec)
 const dayLabel=key=>key===today()?'Today, '+ui.date(key):key===P.addDays(today(),-1)?'Yesterday, '+ui.date(key):ui.date(key,{weekday:'short',day:'numeric',month:'short',...(key.slice(0,4)!==today().slice(0,4)&&{year:'numeric'})})
@@ -26657,7 +26702,7 @@ function hourView(rows){
  if(!rows.length)return''
  const counts={};for(const d of rows){const h=new Date(d.time).getHours();counts[h]=(counts[h]||0)+1}
  const hours=Object.keys(counts).map(Number),lo=Math.min(...hours),hi=Math.max(...hours),max=Math.max(...Object.values(counts)),peak=hours.find(h=>counts[h]===max)
- const label=h=>new Date(2000,0,1,h).toLocaleTimeString([],{hour:'numeric'})
+ const label=h=>String(h).padStart(2,'0')+':00'
  return'<figure class="f10-hours"><figcaption>Most distractions start around '+esc(label(peak))+', '+esc(String(max))+' of '+rows.length+'.</figcaption><div role="list">'+
   Array.from({length:hi-lo+1},(_,i)=>lo+i).map(h=>'<span role="listitem" aria-label="'+esc(label(h)+', '+ui.plural(counts[h]||0,'distraction'))+'"><b style="height:'+Math.round((counts[h]||0)/max*56)+'px"></b><small>'+esc(label(h))+'</small></span>').join('')+'</div></figure>'
 }
@@ -26712,7 +26757,7 @@ function sessionItem(s){
   '<div class="f10-line">'+dot(s.subject)+'<div class="grow"><div class="f10-title"><strong>'+esc(s.subject)+'</strong><span class="fx-num">'+esc(dur(s.durationSec))+'</span>'+(s.corrections?.length?kit.badge('Corrected'):'')+'</div>'+
   '<div class="fx-meta"><span>'+esc(range)+'</span><span>'+esc(source(s))+'</span>'+[task,exam,rating(s.rating),dist&&ui.plural(dist,'distraction')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
   (s.note?'<p class="f10-text">'+esc(s.note)+'</p>':'')+(chips?'<div class="f10-chips">'+chips+'</div>':'')+'</div>'+
-  '<div class="f10-acts">'+kit.button('Correct',{kind:'quiet',small:true,attrs:{'data-act':'correct','data-sid':s.id,'aria-label':'Correct '+s.subject+' session'}})+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-act':'remove','data-sid':s.id,'aria-label':'Remove '+s.subject+' session'}})+'</div></div>'+
+  '<div class="f10-acts">'+kit.button('Correct',{kind:'quiet',small:true,attrs:{'data-act':'correct','data-sid':s.id,'aria-label':'Correct '+s.subject+' session'}})+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'remove','data-sid':s.id,'aria-label':'Remove '+s.subject+' session'}})+'</div></div>'+
   (editing?correctForm(s,state.edit.values):open?'<div class="f10-more">'+history(s)+(s.segments?.length?'<p class="fx-note">'+esc(s.segments.map(g=>g.step+' '+dur(((typeof g.end==='number'?g.end:new Date(g.end).getTime())-new Date(g.start).getTime())/1000)).join(', '))+'</p>':'')+
    (s.markers?.length?'<p class="fx-note">'+esc(s.markers.map(m=>time(m.at)+' '+(m.label||'mark')).join(', '))+'</p>':'')+kit.button('Add note',{small:true,attrs:{'data-act':'note-for','data-sid':s.id}})+'</div>':'')+'</li>'
 }
@@ -26723,7 +26768,7 @@ function noteItem(n,sessions){
   '<div class="f10-chips">'+S.links.chips('note',n.id)+'</div>'+
   (hit?'<div class="f10-offer fx-proposed"><span>Written during or just after '+esc(short(hit))+'</span>'+kit.button('Link',{small:true,attrs:{'data-act':'offer','data-note':n.id,'data-sid':hit.id}})+kit.button('No',{kind:'quiet',small:true,attrs:{'data-act':'offer-no','data-note':n.id,'data-sid':hit.id,'aria-label':'Do not link'}})+'</div>':'')+'</div>'+
   '<div class="f10-acts">'+kit.button(n.pinned?'Unpin':'Pin',{kind:'quiet',small:true,attrs:{'data-act':'pin','data-note':n.id}})+kit.button('Link',{kind:'quiet',small:true,attrs:{'data-act':'link','data-note':n.id,'aria-label':'Link note'}})+
-  kit.button('Delete',{kind:'quiet',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Delete note'}})+'</div></div></li>'
+  kit.button('Delete',{kind:'quiet danger',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Delete note'}})+'</div></div></li>'
 }
 function item(x,sessions){
  if(x.type==='session')return sessionItem(x.s)
@@ -26732,7 +26777,7 @@ function item(x,sessions){
  if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
  const d=x.d
  return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
-  (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
+  (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
 }
 function dayBlock(day,sessions){
  let items=day.items
@@ -26753,10 +26798,10 @@ function timelineBody(){
  if(!days.length&&!pinned.length){
   const noun={all:'record',sessions:'session',notes:'note',reviews:'review',distractions:'distraction'}[state.kind]
   if(filtered)out+=kit.empty('No '+noun+' matches '+(state.query.trim()||state.subject||ui.date(state.date)),kit.button('Clear',{attrs:{'data-act':'clear'}}))
-  else if(state.kind==='all'||state.kind==='sessions')out+=kit.empty('Finished sessions appear here',kit.button('Start',{kind:'primary',attrs:{'data-act':'start'}})+kit.button('Log time',{attrs:{'data-act':'log'}}),'clock-3')
+  else if(state.kind==='all'||state.kind==='sessions')out+=kit.empty('Finished sessions appear here',kit.button('Start a session',{attrs:{'data-act':'start'}}),'clock-3')
   else out+=kit.empty({notes:'Notes you write appear here',reviews:'Saved reviews appear here',distractions:'Distractions you log appear here'}[state.kind])
  }
- else if(!sessions.length&&!filtered&&state.kind==='all')out=kit.empty('Finished sessions appear here',kit.button('Start',{kind:'primary',attrs:{'data-act':'start'}})+kit.button('Log time',{attrs:{'data-act':'log'}}))+out
+ else if(!sessions.length&&!filtered&&state.kind==='all')out=kit.empty('Finished sessions appear here',kit.button('Start a session',{attrs:{'data-act':'start'}}))+out
  return out
 }
 function timeline(){
@@ -27115,12 +27160,15 @@ const put=(name,html)=>{
 // The field, its preview and its examples keep their ids, which the Hub and typed links use.
 const capture=document.querySelector('.captureDesk')
 if(capture)part('capture').append(capture)
+capture?.querySelector('#v8CaptureGo')?.classList.add('fx-btn','small','primary')
 const tide=document.querySelector('#v8Today .vision-tide')
 if(tide)hero.prepend(tide)
 S.session?.strip?.(part('clock'),{origin:''})
 
 const act=(name,label,options={})=>K.button(label,{...options,attrs:{'data-do':name,...options.attrs}})
-const chip=r=>r.open?'<button type="button" class="f01-chip" data-open="'+esc(r.open)+'">'+esc(r.text)+'</button>':'<span class="f01-chip">'+esc(r.text)+'</span>'
+const chip=r=>K.chip(r.text,{tone:'auto f01-chip',attrs:r.open?{'data-open':r.open}:undefined})
+// The hero's one action and its partner use the large button.
+const big=(name,label,options={})=>act(name,label,{...options,kind:((options.kind||'')+' large').trim()})
 const taskOf=r=>r.kind==='task'?todos.find(t=>String(t.id)===String(r.id)):null
 const overdue=t=>!t.completed&&!t.archived&&!t.notDone&&!t.ritual&&!!t.dueDate&&t.dueDate<today()
 // Ritual and shopping names are stored with escaped characters.
@@ -27142,12 +27190,12 @@ function heroReasons(r){
 }
 function heroRow(m){
  const r=m.lead,t=taskOf(r),startable=!!r.start&&(!t||isStudy(t)),buttons=[]
- if(startable)buttons.push(act('start','Start',{kind:'primary',iconName:'play'}))
- if(t)buttons.push(act('done','Done',{kind:startable?'':'primary',iconName:'check'}))
- if(r.kind==='class')buttons.push(act('checkin','Check in',{kind:'primary',iconName:'calendar-check'}))
- if(r.kind==='cards')buttons.push(act('review','Review',{kind:'primary',iconName:'layers'}))
- if(startable&&!t&&r.minutes>25)buttons.push(act('quick','Quick 25',{iconName:'zap'}))
- if(r.soon&&!r.start)buttons.push(K.button('View '+(P.block(...r.id.split('~'))?.kind==='class'?'class':'block'),{attrs:{'data-open':r.key}}))
+ if(startable)buttons.push(big('start','Start',{kind:'primary',iconName:'play'}))
+ if(t)buttons.push(big('done','Done',{kind:startable?'':'primary',iconName:'check'}))
+ if(r.kind==='class')buttons.push(big('checkin','Check in',{kind:'primary',iconName:'calendar-check'}))
+ if(r.kind==='cards')buttons.push(big('review','Review',{kind:'primary',iconName:'layers'}))
+ if(startable&&!t&&r.minutes>25)buttons.push(big('quick','Quick 25',{iconName:'zap'}))
+ if(r.soon&&!r.start)buttons.push(K.button('View '+(P.block(...r.id.split('~'))?.kind==='class'?'class':'block'),{kind:'large',attrs:{'data-open':r.key}}))
  const b=P.current(),now=b&&P.studies(b)&&r.key!=='block:'+today()+'~'+b.id&&r.subjectId!==b.subjectId?b:null
  const links=[]
  if(subjects().length)links.push(act('change','Change subject',{kind:'quiet',small:true}))
@@ -27162,13 +27210,13 @@ function heroRow(m){
   (now?'<p class="f01-booked">'+esc(blockName(now))+' is scheduled until '+esc(P.clock(now.end))+act('use','Use',{small:true})+'</p>':'')+
   '<div class="fx-actions f01-go">'+buttons.join('')+'</div>'+(links.length?'<div class="fx-actions f01-links">'+links.join('')+'</div>':'')
 }
-const newStudent=()=>'<p class="f01-kicker">Start here</p><h3 id="f01-title">Study for 25 min</h3><p class="f01-about">No setup needed. The time is saved as free study.</p><div class="fx-actions f01-go">'+act('start','Start 25 min',{kind:'primary',iconName:'play'})+'</div>'
-const restDay=()=>'<p class="f01-kicker">Rest day</p><h3 id="f01-title">Nothing is due today</h3><p class="f01-about">A rest day keeps your streak.</p><div class="fx-actions f01-go">'+act('free','Free study',{iconName:'play'})+'</div><div class="fx-actions f01-links">'+act('change','Choose a subject',{kind:'quiet',small:true})+'</div>'
+const newStudent=()=>'<p class="f01-kicker">Start here</p><h3 id="f01-title">Study for 25 min</h3><p class="f01-about">No setup needed. The time is saved as free study.</p><div class="fx-actions f01-go">'+big('start','Start 25 min',{kind:'primary',iconName:'play'})+'</div>'
+const restDay=()=>'<p class="f01-kicker">Rest day</p><h3 id="f01-title">Nothing is due today</h3><p class="f01-about">A rest day keeps your streak.</p><div class="fx-actions f01-go">'+big('free','Free study',{iconName:'play'})+'</div><div class="fx-actions f01-links">'+act('change','Choose a subject',{kind:'quiet',small:true})+'</div>'
 function dayOver(){
  const goal=goalSec(),done=doneSec(),date=P.addDays(today(),1),first=P.on(date).blocks.find(b=>P.busy(b)&&b.start!=null)
  return'<p class="f01-kicker">Day is over</p><h3 id="f01-title">'+(done?esc(ui.hours(done))+' studied today':'That’s it for today')+'</h3><p class="f01-about">'+(goal&&done>=goal?'You reached your goal. ':goal&&done?esc(ui.hours(goal-done))+' under your goal. ':'')+
-  (first?'Tomorrow starts with '+esc(blockName(first))+' at '+esc(P.clock(first.start))+'.':'Nothing is scheduled tomorrow.')+'</p><div class="fx-actions f01-go">'+(S.logbook?.daily?act('daily','Review the day',{kind:'primary',iconName:'notebook-pen'}):'')+
-  K.button('See tomorrow',{iconName:'calendar-days',attrs:{'data-do':'tomorrow'}})+'</div><div class="fx-actions f01-links">'+act('change','Keep studying',{kind:'quiet',small:true})+'</div>'
+  (first?'Tomorrow starts with '+esc(blockName(first))+' at '+esc(P.clock(first.start))+'.':'Nothing is scheduled tomorrow.')+'</p><div class="fx-actions f01-go">'+(S.logbook?.daily?big('daily','Review the day',{kind:'primary',iconName:'notebook-pen'}):'')+
+  K.button('See tomorrow',{kind:'large',iconName:'calendar-days',attrs:{'data-do':'tomorrow'}})+'</div><div class="fx-actions f01-links">'+act('change','Keep studying',{kind:'quiet',small:true})+'</div>'
 }
 function liveLead(l){
  const t=todos.find(x=>String(x.id)===String(l.taskId)),title=t?taskTitle(t):codeOf(l.subjectId),word=l.mine===false?'Running on another device':l.state==='paused'?'Paused':l.state==='ended'?'Time is up':l.step==='break'?'On a break':'In session'
@@ -27188,8 +27236,10 @@ function drawHero(m){
 // ---------- Queue ----------
 
 const GONE={task:'Done',class:'Checked in',cards:'Reviewed'}
+const goneWord=r=>{const t=taskOf(r);return r.kind==='task'&&!t?.completed?'Removed':GONE[r.kind]||'Finished'}
 function verbOf(r,m){
- if(r.gone){const t=taskOf(r);return'<span class="f01-gone">'+(r.kind==='task'&&!t?.completed?'Removed':GONE[r.kind]||'Finished')+'</span>'+(t?.completed?act('undone','Undo',{small:true}):'')}
+ // Undo takes the place of Done, so the row keeps its width and height.
+ if(r.gone)return taskOf(r)?.completed?act('undone','Undo',{small:true,attrs:{'aria-label':'Undo done: '+r.title}}):'<span class="f01-slot" aria-hidden="true"></span>'
  const label=r.title
  if(r.kind==='task')return act('done','Done',{small:true,attrs:{'aria-label':'Done: '+label}})
  if(r.kind==='class')return act('checkin','Check in',{small:true})
@@ -27201,7 +27251,7 @@ function queueRow(r,m){
  const place=placeOf(r),reason=r.reasons[0],length=lengthOf(r),code=!['subject','class','cards'].includes(r.kind)&&r.subjectId&&r.subjectId!=='s-other'&&codeOf(r.subjectId)!==r.title?codeOf(r.subjectId):''
  return'<li class="fx-row f01-row'+(r.gone?' gone':'')+'" tabindex="-1" data-id="'+esc(r.key)+'"><button type="button" class="f01-grip" data-handle tabindex="-1" aria-hidden="true"></button><div class="grow">'+
   (place?'<button type="button" class="title" data-open="'+esc(place)+'">'+esc(r.title)+'</button>':'<span class="title">'+esc(r.title)+'</span>')+
-  '<span class="fx-meta">'+(code?'<span>'+esc(code)+'</span>':'')+(reason?'<span'+(/^Overdue|behind/.test(reason.text)?' class="fx-warn"':'')+'>'+esc(reason.text)+'</span>':'')+(length?'<span>'+esc(length)+'</span>':'')+'</span></div>'+
+  '<span class="fx-meta">'+(code?'<span>'+esc(code)+'</span>':'')+(r.gone?'<span class="f01-gone">'+esc(goneWord(r))+'</span>':reason?'<span'+(/^Overdue|behind/.test(reason.text)?' class="fx-warn"':'')+'>'+esc(reason.text)+'</span>':'')+(length?'<span>'+esc(length)+'</span>':'')+'</span></div>'+
   '<div class="f01-verb">'+verbOf(r,m)+'<button type="button" class="fx-btn quiet small only f01-more" data-do="more" aria-label="More for '+esc(r.title)+'"'+(r.gone?' disabled':'')+'>⋯</button></div></li>'
 }
 function restLinks(m){
@@ -27217,9 +27267,10 @@ function restLinks(m){
 const FAILED={Schedule:'schedule',Tasks:'todos',Exams:'exams',Flashcards:'srs',Targets:'analytics'}
 function drawQueue(m){
  const on=Object.values(tiers()).some(Boolean)
- put('queue-head','<header class="f01-bar"><h3>Up next</h3><div class="fx-actions">'+(m.changed?act('fresh','New suggestions',{small:true,iconName:'sparkle'}):m.state.pins.length?act('unorder','Suggested order',{kind:'quiet',small:true}):'')+act('why','Why this order',{kind:'quiet',small:true})+'</div></header>')
+ put('queue-head','<header class="f01-bar"><h3>Up next</h3><div class="fx-actions">'+(m.state.pins.length&&!m.changed?act('unorder','Suggested order',{kind:'quiet',small:true}):'')+act('why','Why this order',{kind:'quiet',small:true})+'</div></header>')
  K.draw(list,m.queue.map(r=>queueRow(r,m)).join(''))
- const links=restLinks(m)
+ // New suggestions sits with the footer links, so the header never gains a line.
+ const links=(m.changed?act('fresh','New suggestions',{kind:'quiet',small:true,iconName:'sparkle'}):'')+restLinks(m)
  put('queue-foot',(m.queue.length?'':'<p class="fx-note f01-clear">'+(!on?'Suggestions are off.':m.lead.kind==='new'?'Your tasks, classes and exams will show here.':'Nothing else needs you today.')+'</p>')+
   (links?'<div class="fx-actions f01-rest">'+links+'</div>':'')+(m.failed.length?'<p class="fx-note fx-warn">Some items could not load. '+m.failed.map(x=>'<button type="button" class="f01-link" data-open="feature:'+FAILED[x]+'">Open '+esc(S.featureName(FAILED[x]))+'</button>').join(' ')+'</p>':''))
 }
@@ -27265,7 +27316,7 @@ const word=b=>b.cancelled?'Cancelled':b.suspended?'No class':b.state==='skipped'
 function drawPlan(m){
  const date=today(),day=P.on(date),blocks=day.blocks.filter(b=>b.start!=null&&b.end!=null),active=blocks.filter(b=>P.busy(b)),now=minute(),rows=S.sessions.list({from:date,to:date})
  const head=(sub,actions)=>'<header class="f01-bar"><div><h3>Today’s plan</h3>'+(sub?'<p class="fx-note">'+sub+'</p>':'')+'</div><div class="fx-actions">'+actions+'</div></header>'
- if(!blocks.length&&!rows.length)return put('plan',head(day.label?esc(day.label):'Nothing scheduled today',P.hasTimetable()||!subjects().length?K.button('Open schedule',{small:true,attrs:{'data-open':'feature:schedule'}}):K.button('Add timetable',{small:true,attrs:{'data-do':'timetable'}})))
+ if(!blocks.length&&!rows.length)return put('plan',head('','')+K.empty(day.label||'Nothing scheduled today',P.hasTimetable()||!subjects().length?K.button('Open schedule',{small:true,attrs:{'data-open':'feature:schedule'}}):K.button('Add timetable',{small:true,attrs:{'data-do':'timetable'}}),'calendar-days'))
  const open=P.mins(P.settings().start)??480,close=P.mins(P.settings().end)??1320,at=s=>Math.max(0,(s.start-S.parseDay(date).getTime())/6e4)
  const from=Math.floor(Math.min(open,now,...active.map(b=>b.start),...rows.map(at))/60)*60,to=Math.ceil(Math.max(close,...active.map(b=>Math.min(1440,b.end)),now+1)/60)*60
  const x=n=>((Math.min(to,Math.max(from,n))-from)/(to-from)*100).toFixed(2)
@@ -27299,9 +27350,9 @@ function drawTrends(){
  const from=P.addDays(today(),-6),all=S.sessions.list({from,to:today()}),list=subjects()
  if(!all.length&&!list.length)return put('trends','')
  const days=Array.from({length:7},(_,i)=>P.addDays(from,i)),sums=S.sessions.totals({from,to:today(),by:'day'}),top=1.12*Math.max(3600,...days.map(d=>Math.max(sums[d]||0,S.targets.day(d)*3600)))
- const bars=days.map(d=>{const sec=sums[d]||0,goal=S.targets.day(d)*3600,n=groups(all.filter(r=>S.sessions.day(r)===d));return'<button type="button" class="f01-day'+(d===today()?' now':'')+'" data-do="sessions" data-date="'+d+'" aria-label="'+esc(ui.date(d)+', '+ui.hours(sec)+', '+plural(n,'session'))+'"><span class="bar"><i style="height:'+(sec/top*100).toFixed(1)+'%"></i>'+(goal?'<b style="bottom:'+(goal/top*100).toFixed(1)+'%"></b>':'')+'</span><small>'+esc(ui.date(d,{weekday:'short'}))+'</small><span class="fx-num">'+(sec?ui.hours(sec):'0')+'</span></button>'}).join('')
+ const bars=days.map(d=>{const sec=sums[d]||0,goal=S.targets.day(d)*3600,n=groups(all.filter(r=>S.sessions.day(r)===d));return'<button type="button" class="f01-day'+(d===today()?' now':'')+'" data-do="sessions" data-date="'+d+'" aria-label="'+esc(ui.date(d)+', '+ui.hours(sec)+', '+plural(n,'session'))+'"><span class="bar"><i style="height:'+(sec/top*100).toFixed(1)+'%"></i>'+(goal?'<b style="bottom:'+(goal/top*100).toFixed(1)+'%"></b>':'')+'</span><small>'+esc(ui.date(d,{weekday:'short'}))+'</small><span class="fx-num">'+(sec?ui.hours(sec).split(' ').map(x=>'<span>'+esc(x)+'</span>').join(' '):'0m')+'</span></button>'}).join('')
  const week=S.week(),rows=list.map(x=>({x,goal:S.targets.week(today(),x.id).hours*3600,done:S.sessions.total({from:week.from,to:week.to,subjectId:x.id})})).filter(r=>r.goal).sort((a,b)=>a.done/a.goal-b.done/b.goal)
- put('trends','<section class="fx-panel" aria-label="Last 7 days"><header class="f01-bar"><div><h3>Last 7 days</h3><p class="fx-note">The line marks each day’s goal</p></div></header><div class="f01-days">'+bars+'</div></section>'+
+ put('trends','<section class="fx-panel f01-week" aria-label="Last 7 days"><header class="f01-bar"><div><h3>Last 7 days</h3><p class="fx-note">The line marks each day’s goal</p></div></header><div class="f01-days">'+bars+'</div></section>'+
   '<section class="fx-panel" aria-label="Subjects this week"><header class="f01-bar"><h3>Subjects this week</h3>'+K.button('Analytics',{kind:'quiet',small:true,attrs:{'data-open':'feature:analytics'}})+'</header>'+
   (rows.length?rows.slice(0,6).map(r=>'<button type="button" class="f01-share" data-open="subject:'+esc(r.x.id)+'"><strong>'+esc(r.x.code)+'</strong>'+K.meter({value:r.done,target:r.goal,max:Math.max(r.goal,r.done),color:r.x.color||'',label:ui.hours(r.done)+' of '+ui.hours(r.goal)})+'<span class="fx-num">'+ui.hours(r.done)+' / '+ui.hours(r.goal)+'</span></button>').join('')+(rows.length>6?'<p class="fx-note">'+(rows.length-6)+' more in Analytics</p>':''):K.empty('Weekly targets show your balance here.',act('subjects','Set targets',{small:true})))+'</section>')
 }
@@ -27523,13 +27574,13 @@ const attempt=(fn,fallback)=>{try{return fn()}catch(error){console.warn('[Study]
 const SECTIONS=[
  {id:'today',key:'t',icon:'panels-top-left',about:'Your day in one place',names:['home']},
  {id:'schedule',key:'s',icon:'calendar-days',about:'Classes and study blocks',names:['timetable','week']},
- {id:'todos',key:'k',icon:'circle-check',about:'Assignments and to-dos',names:['tasks','todo','todos']},
+ {id:'todos',key:'k',icon:'list-checks',about:'Assignments and to-dos',names:['tasks','todo','todos']},
  {id:'timer',key:'i',icon:'timer',about:'Focus sessions and breaks',names:['focus timer']},
- {id:'exams',key:'e',icon:'target',about:'Dates, topics and results',names:['exam']},
+ {id:'exams',key:'e',icon:'graduation-cap',about:'Dates, topics and results',names:['exam']},
  {id:'attendance',key:'a',icon:'calendar-check',about:'Classes attended and missed',names:[]},
- {id:'marks',key:'m',icon:'graduation-cap',about:'Marks, TGPA and CGPA',names:['mark','gpa','cgpa','tgpa','grades']},
+ {id:'marks',key:'m',icon:'chart-column',about:'Marks, TGPA and CGPA',names:['mark','gpa','cgpa','tgpa','grades']},
  {id:'srs',key:'c',icon:'layers',about:'Cards and reviews',names:['srs','cards','flashcard']},
- {id:'analytics',key:'n',icon:'chart-no-axes-column',about:'Progress, pace and deadlines',names:['insights','stats','progress']},
+ {id:'analytics',key:'n',icon:'activity',about:'Progress, pace and deadlines',names:['insights','stats','progress']},
  {id:'logs',key:'l',icon:'notebook-pen',about:'Study sessions, notes and reviews',names:['history']},
  {id:'settings',key:'o',icon:'settings',about:'Subjects, goals, reminders and backup',names:['preferences','options']}
 ]
@@ -27558,7 +27609,7 @@ const forgetAll=()=>S.undo.run('Learned places cleared',()=>S.write(RECENT,[]))
 
 // ---------- Reading a line ----------
 
-const KINDS={task:['Task','Add task','circle-check'],block:['Class','Add class','calendar-days'],exam:['Exam','Add exam','target'],log:['Log','Log time','clock-3'],card:['Card','Add card','layers'],attendance:['Attendance','Mark','calendar-check'],note:['Note','Add note','notebook-pen'],start:['Session','Start','play']}
+const KINDS={task:['Task','Add task','circle-check'],block:['Class','Add class','calendar-days'],exam:['Exam','Add exam','graduation-cap'],log:['Log','Log time','clock-3'],card:['Card','Add card','layers'],attendance:['Attendance','Mark','calendar-check'],note:['Note','Add note','notebook-pen'],start:['Session','Start','play']}
 const kindList=()=>Object.keys(KINDS).filter(k=>k==='attendance'?S.attendance:k==='exam'?C.savers.exam:k!=='start')
 const PREFIX=/^(?:todo:?|task:|log(?:ged)?|studied|revised|card|note:?|(?:add\s+)?exam:?|class:|mark)\s+/i
 const MARKS={present:'present',attended:'present',absent:'absent',missed:'absent',bunked:'absent',duty:'duty','duty leave':'duty',od:'duty',cancelled:'cancelled',canceled:'cancelled'}
@@ -27698,7 +27749,7 @@ function commands(){
 }
 const isSetting=c=>c.id.startsWith('setting-')
 /** @type {any[]} */
-const ICONS=[[/^setting-/,'settings-2'],[/^focus-|^start/,'play'],[/card|review|srs/,'layers'],[/exam/,'target'],[/^f06/,'calendar-check'],[/^f03/,'circle-check'],[/log|daily|weekly/,'notebook-pen'],[/marks/,'graduation-cap'],[/plan|block|calendar/,'calendar-days']]
+const ICONS=[[/^setting-/,'settings-2'],[/^focus-|^start/,'play'],[/card|review|srs/,'layers'],[/exam/,'graduation-cap'],[/^f06/,'calendar-check'],[/^f03/,'list-checks'],[/log|daily|weekly/,'notebook-pen'],[/marks/,'chart-column'],[/plan|block|calendar/,'calendar-days']]
 const commandIcon=c=>c.icon&&/^[a-z0-9-]+$/.test(c.icon)?c.icon:(ICONS.find(([re])=>re.test(c.id))||[0,'command'])[1]
 // "goal 5h" is the goal command with "5h" as its argument.
 function argument(c,q,raw){
@@ -27724,7 +27775,7 @@ function captureRow(r,raw){
 }
 const recordRow=h=>{
  const def=S.records[h.kind]
- return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'target',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'graduation-cap',term:'graduation-cap',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label,detail:h.detail===def.label?'':h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
+ return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'graduation-cap',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'chart-column',term:'chart-column',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label,detail:h.detail===def.label?'':h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
 }
 const hitOf=(kind,x)=>{const d=S.records[kind];return{kind,id:x.id,title:String(d.title(x)??''),detail:d.detail(x),date:d.date?.(x)||''}}
 const sectionRow=x=>({id:'section:'+x.id,group:'Sections',kind:'section',icon:x.icon,title:nameOf(x.id),detail:isHidden(x.id)?'Hidden. Opens for this visit':x.about,verb:'Open',keys:'g '+x.key,more:recent().has('section:'+x.id),run:()=>{touch('section',x.id);goTo(x.id)}})
@@ -27852,7 +27903,11 @@ function draw(){
  kindBar.innerHTML='<span>Add as</span>'+kindList().map(k=>'<button type="button" data-kind="'+k+'" aria-pressed="'+(k===kind)+'">'+KINDS[k][0]+'</button>').join('')
  kindBar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
  say('')
+ fade()
 }
+// The list fades at its foot while more rows sit below.
+const fade=()=>results.classList.toggle('f12-fade',results.scrollHeight-results.scrollTop-results.clientHeight>2)
+results.addEventListener('scroll',fade,{passive:true})
 function mark(i){
  const n=state.rows.length;if(!n)return
  state.at=(i+n)%n

@@ -13,6 +13,7 @@ Pass 3 changes how each feature works. This file says what is done, what is left
 | 3c. Join all twelve | Done |
 | 4. Verification review and fixes | Done |
 | 5. Final documents | Done |
+| Pass 3.5 micro polish | Done on branch `polish/pass-3.5` (see `polish/AUDIT.md`, REPORT "Micro polish", DESIGN "Scale") |
 
 `outputs/Study-Schedule-Pro.html` holds all twelve reworked features (0 ESLint errors, 0 TypeScript errors, 0 contrast violations).
 
@@ -58,6 +59,8 @@ Run these from the project root.
 | Take a screenshot | `STUDY_FILE=/tmp/draft.html node docs/upgrade/tools/shot.cjs out.png 390 dark plan todos` |
 | One check on a draft | `cd docs/upgrade && STUDY_FILE=/tmp/draft.html node f03.cjs` |
 | Every check on the real app | `docs/upgrade/run-all.sh` |
+| Measure controls for polish | `cd docs/upgrade && node polish.cjs polish/runN` |
+| Before/after crops | `cd docs/upgrade && node polish/shots.cjs polish/<name>` |
 
 - Set `PYTHON` to a Python 3 path if `python3` is not found.
 - Three test browsers run at once. More overload the computer and cause false timeouts. `BROWSER_SLOTS` changes the number.

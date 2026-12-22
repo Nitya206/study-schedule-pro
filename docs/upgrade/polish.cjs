@@ -11,6 +11,8 @@ fs.mkdirSync(out, { recursive: true })
 
 // Runs in the page. Returns one record per visible control, plus alignment, target, clip and inventory findings.
 function measure(screen) {
+  // The fake clock freezes CSS animations, so finish them before reading what the user sees.
+  for (const an of document.getAnimations()) try { an.finish() } catch {}
   const kinds = [
     ['button.primary', '.fx-btn.primary,.st-btn.primary'],
     ['button.danger', '.fx-btn.danger,.st-btn.danger'],

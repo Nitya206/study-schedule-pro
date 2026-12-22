@@ -1,5 +1,107 @@
 # Study Schedule Pro · Upgrade report
 
+## Micro polish (pass 3.5)
+
+Pass 3.5 changes how existing things look, line up, respond and read. Features, flows, data, keys and shortcuts are unchanged. Work happened on the `polish/pass-3.5` branch of a clone, with made-up data only.
+
+### How it was done
+- `polish.cjs` measured every page, a form, a confirm and a menu at 390, 820 and 1440 px in both themes (about 10,900 visible controls per run). `polish/shots.cjs` cropped full screens and 2x component sheets from the real app.
+- Four agents audited in parallel: Exams and Attendance, Marks and Logs, the daily screens and shell, then Flashcards, Analytics, Settings and the shared overlays. They logged 163 findings (30 priority 1, 87 priority 2, 46 priority 3). The table and evidence are in `polish/AUDIT.md` and `polish/audit/`.
+- The lead fixed the shared layer alone (`kit.*`, `surfaces.*`, `vision.css`, `build.py`). Ten agents then fixed one feature each, never sharing a file. `polish/FIXERS.md` is their brief.
+- 153 findings are fixed and 10 are partly fixed or left, each with a reason in `AUDIT.md`.
+
+### Changes most people will notice
+1. Padding returns on Flashcards, Analytics, Settings and every kit row. The legacy `* {margin:0;padding:0}` reset now sits in the lowest cascade layer (`@layer reset`), so it stops zeroing spacing declared in `@layer vision`.
+2. One chip everywhere (`.fx-chip`): 32 px, radius 16, dashed for suggestions, warm for overdue. On touch screens chips keep the 32 px look and get a 44 px target.
+3. Pressing Done on Today no longer pushes the page down. Up next buttons share one width.
+4. Logs on phones: Save note and its counter are back on screen, and the five filters fit.
+5. Attendance on phones: the four results form a 2×2 grid. Editing a goal no longer crushes the course name.
+6. Every time reads in 24-hour form (Timer, Analytics, Logs, Settings), matching the planner.
+7. One 2 px focus ring, inset inside scrollers and segments, so rings are never cut off.
+8. Buttons, segments, chips, fact chips and summaries all react to hover and press. Primary buttons darken on hover.
+9. The light theme uses an off-white panel (`#fafbfa`) instead of pure white.
+10. Sheets, menus and popovers fade and rise in. Popovers stay beside their control while the page scrolls. Invalid fields turn warm.
+
+### Measurement runs
+`polish/run1` is before and `polish/run2` is after. Counts are distinct values over every screen, width and theme.
+
+| Kind | Count before → after | h variants | radius variants | pad variants | font variants | weight variants |
+|---|---|---|---|---|---|---|
+| button.primary | 170 → 170 | 9 → 7 | 3 → 3 | 6 → 4 | 3 → 3 | 1 → 1 |
+| button.default | 158 → 158 | 4 → 4 | 2 → 2 | 5 → 4 | 2 → 2 | 1 → 1 |
+| button.quiet | 1216 → 1146 | 3 → 3 | 2 → 2 | 3 → 3 | 2 → 2 | 1 → 1 |
+| button.small | 518 → 520 | 3 → 3 | 2 → 2 | 4 → 4 | 3 → 3 | 1 → 1 |
+| button.icon | 256 → 544 | 3 → 3 | 2 → 3 | 2 → 2 | 4 → 4 | 2 → 2 |
+| button.danger | 12 → 104 | 2 → 3 | 1 → 2 | 2 → 2 | 1 → 2 | 1 → 1 |
+| segment | 310 → 310 | 3 → 3 | 1 → 2 | 2 → 3 | 1 → 1 | 1 → 1 |
+| field | 972 → 972 | 10 → 10 | 3 → 3 | 7 → 9 | 4 → 4 | 5 → 5 |
+| checkbox | 216 → 216 | 6 → 6 | 2 → 2 | 1 → 1 | 1 → 1 | 1 → 1 |
+| chip | 198 → 198 | 3 → 2 | 1 → 1 | 1 → 2 | 1 → 1 | 1 → 1 |
+| badge | 138 → 132 | 5 → 4 | 3 → 1 | 2 → 1 | 1 → 1 | 1 → 1 |
+| row | 318 → 318 | 30 → 37 | 2 → 3 | 7 → 7 | 1 → 1 | 1 → 1 |
+| menuitem | 18 → 18 | 4 → 4 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 |
+| dialog | 12 → 12 | 4 → 4 | 2 → 2 | 1 → 1 | 1 → 1 | 1 → 1 |
+| popover | 6 → 6 | 2 → 2 | 1 → 1 | 1 → 1 | 1 → 1 | 1 → 1 |
+| nav | 714 → 714 | 5 → 5 | 3 → 3 | 6 → 6 | 4 → 4 | 4 → 4 |
+| other-button | 5386 → 5074 | 86 → 79 | 15 → 12 | 27 → 24 | 13 → 13 | 8 → 9 |
+
+| Rendered inventory (distinct values on visible elements) | Before | After |
+|---|---|---|
+| radius | 27 | 25 |
+| font | 79 | 78 |
+| shadow | 44 | 36 |
+| transition | 12 | 12 |
+
+| Findings from the measurement script | Before | After |
+|---|---|---|
+| Icon/label misalignments over 1 px (distinct) | 2 | 7 |
+| Touch targets under 44 px at 390 (distinct) | 77 | 76 |
+| Clipped, wrapped or overflowing (distinct) | 38 | 34 |
+| Page or element past the right edge (all screens) | 12 | 4 |
+
+The `chip` row counts `.st-fact` only; the new `.fx-chip` instances count under `other-button`.
+
+Remaining differences within one kind, and why:
+- **Primary 34/44/50/52:** 34 small, 44 default and 50 large are the scale. The 52 px Attendance confirm bar and Flashcards hero start are the two leftovers; they belong on `.large` next pass.
+- **Icon buttons 34/44:** 34 on fine pointers, 44 on touch and for the sheet close. The 0 radius rows are F02 row actions that sit in a square column so every row lines up.
+- **Danger 34/44:** small row actions and sheet actions.
+- **Segments 36 inside 44, phone 44:** the control is 44 px tall everywhere; phones drop the inner padding to keep a 44 px target.
+- **Fields 39/42/58:** 39 is the sibling Hub search (out of scope), 42 is the borderless capture input and the deck picker inside their bars, 58 is a textarea.
+- **Checkbox 20/22/28:** 20 is a checkbox, 28 is a switch, 22 is the Timer option switch.
+- **Badges 32/44:** Analytics gap badges are buttons, so they take control sizes.
+- **Menu item 44/49:** items with a detail line are two lines tall.
+- **Dialog radius 18/22:** phones show a bottom sheet with 22 px top corners.
+- **Rows:** row height follows content; padding comes from the kit.
+- **Icon and label offsets (7):** the Tasks timer split control (30×34 by design) and the Schedule options button, which is 56 px wide so row columns line up.
+
+### Checks
+- Full suite on the final build (`run-all.sh` plus `f01`–`f12` and `marksrules`, 37 checks): 36 pass. `check.cjs` reports 0 syntax failures, 0 new ESLint errors, 0 TypeScript diagnostics and published HTML matching source.
+- `planner` "a year of data stays fast" times `Study.recommend()` against 100 ms by wall clock. It fails on this cloud machine before and after the pass (172–202 ms on the untouched build, 112 ms on the final one).
+- `usability` failed twice inside the full parallel run, at two different timing-sensitive steps (a 90 ms wait after a colour-scheme change), and passed both times when rerun alone, as `run-all.sh` does.
+- Two checks pinned the old 12-hour wording and now expect 24-hour text: `f04.cjs` line 68 and `f09.cjs` lines 100, 162, 176 and 179. Their strength is unchanged.
+- `walk.cjs` `open()` takes an optional device scale factor for 2x crops.
+- Contrast (`contrast.cjs` at 390, 820, 1440, both themes): no new violations. The `.brand` button-name note at 820 exists on the baseline too.
+- 200% zoom (720 and 480 px layouts): no page scrolls sideways.
+- Keyboard focus: `focus.cjs`, `keyboard.cjs` and `focus-access` style rings use the shared token.
+- Blind review: an agent that had not seen the work compared 16 unlabelled pairs in random order. It preferred the new version 14 times, saw no difference once (fields), and preferred the old confirm because its delete button was a solid red. The delete button is solid again (`--danger`).
+
+### Crops
+Before on the left, after on the right, in `polish/report/`: every screen at 1440 dark and 390 light, the form, confirm and menu at 390 dark, and component sheets (`part-*.jpg`). Full screens for every width and theme are in `polish/before/screens` and `polish/after/screens`.
+
+### Left alone, and why
+- Exit animations for sheets and popovers: checks and focus return rely on the dialog leaving the DOM at once. Arrivals animate; exits are instant.
+- One shared row-menu icon across Today, Tasks and Schedule (N11): needs the three files together. The `ellipsis` icon is now in the build for the next pass.
+- The Exams date editor still wraps the time on narrow rows; it needs a layout decision.
+- Native date and time pickers follow the browser locale.
+
+### Not tested
+- Real touch devices, Safari and Firefox. Only Chromium headless was used.
+- Real motion timing: the fake clock freezes CSS animations, so motion was checked by reading the CSS and stepping frames, not by watching it run.
+- Your own data. Everything used made-up fixtures.
+
+### For the next pass
+Bugs and flow problems found during the audit are listed under "For the next pass" in `polish/AUDIT.md`. The most useful: the Hub app switcher keeps hidden links focusable (`outputs/hub-nav.js`), focus returns to the page body after a toast Undo, a merged end-term paste in Marks opens no preview, the `e` key on an exam row doesn't open the date editor, and two primaries show in the Exams plan sheet while a step is being edited.
+
 ## Feature rework (pass 3)
 
 Pass 3 replaced how each feature works (not only how it looks) while keeping every saved-data key and legacy read intact in [IDENTITY.md](IDENTITY.md). All twelve reworked features build together into `outputs/Study-Schedule-Pro.html` with `0` ESLint errors, `0` TypeScript errors, strict backup/recovery passing, and `0` contrast violations across all 11 views in light and dark.
