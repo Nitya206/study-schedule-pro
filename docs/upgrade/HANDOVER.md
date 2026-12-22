@@ -9,7 +9,7 @@ Pass 3 changes how each feature works. This file says what is done, what is left
 | 1. Audit, expectations, connections | Done |
 | 2. Rework plan | Done |
 | 3a. Shared layer | Done |
-| 3b. Twelve features | F02 to F11 done. F01 Today and F12 Navigation are written and in testing |
+| 3b. Twelve features | F02 to F11 done. F01 Today and F12 Navigation are written, but their builders were stopped before they reported. Treat both as unverified |
 | 3c. Join all twelve | Not finished |
 | 4. Verification review and fixes | Not started |
 | 5. Final documents | Not started |
@@ -68,10 +68,11 @@ Run these from the project root.
 ## Work left
 
 ### Join the features
-- [ ] Finish F01 and F12
+- [ ] Finish F01 and F12. Compare `src/today.*` and `src/finder.*` with `REWORK_PLAN.md`, run `f01.cjs` and `f12.cjs`, and fix what fails
+- [ ] Finish updating the older checks. `*.next.cjs` files are started and unverified. Starting copies are in `docs/upgrade/rework/drafts/`. `BUILD_LOG.md` and `BUILDER_REPORTS.md` list which checks need new selectors
 - [ ] Build all twelve, with 0 type errors and no key clashes
 - [ ] Clear each open point in `BUILD_LOG.md`
-- [ ] Swap in the updated older checks (`*.next.cjs`)
+- [ ] Swap each `*.next.cjs` in for its original once it passes
 - [ ] Pass `run-all.sh` and `f01` to `f12` on the full build
 - [ ] Build into `outputs/`
 

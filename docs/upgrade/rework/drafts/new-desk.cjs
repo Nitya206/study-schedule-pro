@@ -1,0 +1,22 @@
+const {open,chromium}=require('/Users/ntyamehta/Documents/Codex/2026-12-20/mission-you-are-the-lead-engineer/docs/upgrade/walk.cjs')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch()
+ try{for(const w of [390,1440]){
+ const p=await open(b,w,w===390?'light':'dark')
+ p.setDefaultTimeout(3000)
+ const field=p.locator('#v8CaptureInput')
+ await field.fill('todo: Borrow dictionary')
+ await field.press('Enter')
+ await p.waitForFunction(()=>document.querySelector('#v8TodosBody').textContent.includes('Borrow dictionary'))
+ await p.evaluate(()=>{setTodoKind('study');filterTodos('urgent');handleTodoSearch('other')})
+ await p.click('#v8CardTodos')
+ await p.locator('.f03-row .title',{hasText:'Borrow dictionary'}).waitFor()
+ await p.evaluate(()=>setTodoKind('study'))
+ await p.fill('#f03Search','dictionary')
+ await p.getByText('Search all lists',{exact:true}).click()
+ assert.equal(await p.inputValue('#f03Search'),'dictionary')
+ await p.locator('.f03-row .title',{hasText:'Borrow dictionary'}).waitFor()
+ console.log(w,'capture, summary, filtered list recovery passed')
+ }}finally{await b.close()}
+})()
