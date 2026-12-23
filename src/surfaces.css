@@ -94,6 +94,8 @@ body:is(.reduce-motion,.reduced-motion) :is(.st-dialog,.st-dialog::backdrop,.st-
 body.v8-active .st-dialog[open]:has(>footer:not([hidden])) #toastContainer{bottom:calc(92px + env(safe-area-inset-bottom))!important}
 /* A notice stands above menus. Beside an open menu it moves away, and in a small question it takes its own place below the buttons. */
 body.v8-active #toastContainer{z-index:2147483001!important}
+/* A heading takes focus only so that the keyboard goes on from there. */
+:is(h1,h2,h3,p)[tabindex="-1"]:focus{outline:none!important}
 body.v8-active .st-dialog.st-ask[open] #toastContainer{position:static!important;max-width:none!important;width:100%!important;margin:12px 0 0!important}
 @media(min-width:801px){body.v8-active:has(.st-menu) #toastContainer{left:18px!important;right:auto!important}}
 @media(max-width:800px){body.v8-active:has(.st-menu) #toastContainer{top:calc(12px + env(safe-area-inset-top))!important;bottom:auto!important}}

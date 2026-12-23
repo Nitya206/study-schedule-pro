@@ -118,12 +118,15 @@ DATA = r"""
         if (!Array.isArray(list)) return none;
         /** @type {any[]} */
         const aside = [];
+        /** @param {any} rows @param {string} one @param {string} many @param {number} n */
         const put = (rows,one,many,n) => { if (n) aside.push({key,raw:JSON.stringify(rows),one,many,n}); };
         const [one,many,good] = rule, bad = list.filter(row => !good(row));
         let rows = list.filter(good);
         put(bad,one,many,bad.length);
         if (inner[key]) {
-            const [field,single,plural,fits] = inner[key], lost = [];
+            /** @type {any[]} */
+            const lost = [];
+            const [field,single,plural,fits] = inner[key];
             let n = 0;
             rows = rows.map(row => {
                 if (!Array.isArray(row[field]) || row[field].every(fits)) return row;

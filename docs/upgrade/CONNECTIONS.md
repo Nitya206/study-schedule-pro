@@ -905,3 +905,18 @@ study.open({ feature, subjectId, kind, id, date, action })
 | How many reappear attempts are allowed? | Keep the current default |
 | Are GPAs rounded or truncated, and how are boundary totals graded? | Keep current behaviour |
 | Can a student correct a logged session? | Yes, confirmed by the user on 2026-12-22. Append-only correction (C-2) |
+
+## Pass 4 changes to the connections
+
+| Connection | Change |
+|---|---|
+| C-1 | A rename also reaches schedule blocks, focus sessions, ratings and records that hold the code in another case. When storage runs out, nothing changes |
+| C-2 | One session is one run, whatever records it. Time across midnight is split between the days, also in a correction |
+| C-3 | Classes join an attendance course only after the student links it. Records from before keep their link |
+| C-5 | Plan tasks carry the exam's name and follow its edits. A task the student already had stays when the exam is deleted |
+| C-7 | Renaming a task renames its planned blocks |
+| C-8 | An archived subject no longer counts as behind |
+| C-13 | Starting a planned block from Today times its task |
+| C-14 | A start names an open earlier task and offers to start that one |
+| C-4, C-18 | Exams ask `Study.marks.standing` before offering a reappear |
+

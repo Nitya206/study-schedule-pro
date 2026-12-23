@@ -126,6 +126,8 @@ interface Document {
   getElementById(elementId: "moreCycles"): HTMLButtonElement | null;
   getElementById(elementId: "f02-from"): HTMLSelectElement | null;
   getElementById(elementId: "f02-s-"): HTMLInputElement | null;
+  getElementById(elementId: "f02-x-what"): HTMLSelectElement | null;
+  getElementById(elementId: "f02-x-end"): HTMLInputElement | null;
   getElementById(elementId: "f02-name"): HTMLInputElement | null;
   getElementById(elementId: "f02-start"): HTMLInputElement | null;
   getElementById(elementId: "f02-end"): HTMLInputElement | null;
@@ -135,6 +137,7 @@ interface Document {
   getElementById(elementId: "f11-term-"): HTMLInputElement | null;
   getElementById(elementId: "f03Line"): HTMLInputElement | null;
   getElementById(elementId: "f03Search"): HTMLInputElement | null;
+  getElementById(elementId: "f03Arch"): HTMLInputElement | null;
   getElementById(elementId: "f05-line"): HTMLInputElement | null;
   getElementById(elementId: "f05-paste"): HTMLTextAreaElement | null;
   getElementById(elementId: "f05-f-"): HTMLInputElement | null;

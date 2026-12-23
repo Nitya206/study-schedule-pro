@@ -24,6 +24,25 @@ One document. Select a main destination, then a section where applicable. Dialog
 - `kit.js` & `mount.js`: Tide Glass UI helpers (`Study.kit`), section mounting (`Study.sections`, `replaced`, `host`).
 - `shell.js`: theme mode, section chrome and navigation helpers.
 
+### Pass 4 changes to the map
+
+|ID|What is different|
+|---|---|
+|F01|Names everything running now, overnight blocks included, splits the queue footer by what each link opens, and explains the Plan badge|
+|F02|Copy day previews every block, buffers show their use, times can be extended, and the export dialog shows scope and time zone|
+|F03|Defaults show as chips before saving, the earlier-task picker searches and refuses loops, and the archive has search|
+|F04|The method and its steps always show, Take a break is on the page, and a start during a session switches with undo|
+|F05|Unrated past exams sit in a compact list below the coming ones, and plan tasks name their exam|
+|F06|A course joins Schedule only when the student links it, and archived courses are offered back|
+|F07|Each row prints the total and the 30% line, attempts show used and left, and imports can be restored|
+|F08|One rule for due cards, Undo of the last rating after a reload, and one edit form|
+|F09|Counts sessions by run, places distractions by day, and opens the exact target field|
+|F10|Removed sessions can be restored, reviews keep drafts, and empty lists name every filter|
+|F11|Backups are compared record by record before anything changes, and one dialog lists what a rename touches|
+|F12|Choices show as chips, unknown subjects get real options, the bell lists what is on, and "What you can type" is a guide|
+
+Shared additions: `Study.sessions.count`, `runs`, `name`, `restore`; `Study.planner.active`, `nearClashes`, `typeLabel`, `load`, `waitsFor`; `Study.subjects.impact`; `Study.ui.say`, `fold`; `Study.weekStartDay`; `Study.session.methods`, `pickMethod`, `cycles`, `running`; `Study.tasks.counts`; `Study.cards.due`, `count`, `isDue`; `Study.marks.standing`; `Study.schedule.reminderPlan`; `Study.setup.focusTarget`.
+
 ### F04 full-screen Focus
 
 Use F or Focus view from Timer. Choose the configured method or a preset, optionally choose an open task, and start. During a session, adjust sound, pause or resume, and attach or end a task independently of the interval. Exit with Escape or the close control. Return via F or the active session on Today. Check both full-screen completion and its Continue action.
