@@ -147,6 +147,8 @@ function bars(name,items,selected,label){
   (x.plan?'<i class="plan" style="height:'+(x.plan/top*100).toFixed(1)+'%"></i>':'')+'<i style="height:'+(x.value/top*100).toFixed(1)+'%"></i>'+(x.goal?'<b style="bottom:'+(x.goal/top*100).toFixed(1)+'%"></b>':'')+'</span><span class="f09-tick">'+esc(x.tick)+'</span></button>').join('')+'</div>'
 }
 const table=(key,head,rows)=>'<details data-key="'+key+'"><summary>Show as table</summary><div class="f09-table" data-scroll="'+key+'" tabindex="0" role="region" aria-label="Table"><table><thead><tr>'+head.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>i?'<td>'+esc(v)+'</td>':'<th scope="row">'+esc(v)+'</th>').join('')+'</tr>').join('')+'</tbody></table></div></details>'
+// An empty chart area says why it is empty and offers the one step that fills it.
+const blank=(text,action='')=>'<div class="f09-blank"><p>'+esc(text)+'</p>'+(action?'<div class="fx-actions">'+action+'</div>':'')+'</div>'
 const figure=(title,sentence,body,actions='')=>'<section class="f09-figure"><header><h4>'+esc(title)+'</h4>'+actions+'</header><p class="f09-says">'+esc(sentence)+'</p>'+body+'</section>'
 const group=(id,title,html)=>'<details class="f09-group fx-panel" data-key="f09-'+id+'" data-group="'+id+'"'+(view.groups[id]?' open':'')+'><summary><h3>'+esc(title)+'</h3></summary><div class="f09-pair">'+html+'</div></details>'
 
@@ -167,7 +169,7 @@ function weekGroup(c){
   hours(total)+' this week, '+(Math.abs(total-was)<60?'the same as':hours(Math.abs(total-was))+(total>was?' more than':' less than'))+' '+elapsed+' last week.'
  const empty=data.every(d=>!d.value&&!d.plan)
  const seg=K.seg('measure',[{id:'hours',label:'Hours'},{id:'sessions',label:'Sessions'},{id:'tasks',label:'Tasks'}],measure,'Measure')
- const chart=empty?'<p class="f09-blank">Nothing to chart for this week yet.</p>':bars('week',data,view.week,'Each day this week')+
+ const chart=empty?blank('Nothing to chart for this week yet.',logSheet()?K.button('Log time',{kind:'quiet',small:true,attrs:{'data-f09':'log'}}):K.button('Open timer',{kind:'quiet',small:true,attrs:{'data-f09':'timer'}})):bars('week',data,view.week,'Each day this week')+
   '<p class="f09-key"><span class="solid">Measured</span>'+(measure==='hours'?'<span class="hatch">Planned</span><span class="notch">Daily goal</span>':'')+'</p>'+
   table('f09-week-table',['Day','Studied','Planned','Sessions','Tasks done'],data.map(d=>[dayName(d.date),hours(d.sec),hours(d.plan),d.list.length,d.tasks]))
  const stat=(label,value,act)=>'<button type="button" class="f09-stat" data-f09="'+act+'">'+K.stat(label,value)+'</button>'
@@ -216,7 +218,7 @@ function habitsGroup(c){
  // The axis covers 06:00 to midnight and widens when earlier study exists.
  const first=Math.min(6,byHour.findIndex(v=>v)<0?6:byHour.findIndex(v=>v))
  const hourBars=byHour.map((sec,h)=>({id:String(h),value:sec,tick:h%3?'':hourTick(h),label:hourLabel(h)+'–'+hourLabel((h+1)%24)+': '+hours(sec)+' studied'})).slice(first)
- const best=figure('Best hours',bestSentence(list)+' Last 8 weeks.',list.length<3?'<p class="f09-blank">Not enough sessions to chart yet.</p>':bars('hours',hourBars,f?.type==='hour'?String(f.hour):null,'Study time by hour of day')+table('f09-hours-table',['Hour','Studied'],hourBars.filter(x=>x.value).map(x=>[hourLabel(+x.id),hours(x.value)])))
+ const best=figure('Best hours',bestSentence(list)+' Last 8 weeks.',list.length<3?blank('Not enough sessions to chart yet.',K.button('Open timer',{kind:'quiet',small:true,attrs:{'data-f09':'timer'}})):bars('hours',hourBars,f?.type==='hour'?String(f.hour):null,'Study time by hour of day')+table('f09-hours-table',['Hour','Studied'],hourBars.filter(x=>x.value).map(x=>[hourLabel(+x.id),hours(x.value)])))
 
  // Calendar of the last 35 days. Days kept only as totals are marked and stay out of best hours.
  const days=range(add(c.today,-34),35),recorded=S.sessions.totals({from:days[0],to:c.today,by:'day'}),old=new Map(dailyHistory.map(d=>[d.date,(+d.hours||0)*3600]))
@@ -534,6 +536,7 @@ function act(el){
   log:()=>logSheet()?.(code?{subject:code,subjectId:S.subjects.byCode(code)?.id}:{}),
   targets:()=>window.openSubjects?window.openSubjects():S.open({feature:'settings'}),
   schedule:()=>S.open({feature:'schedule'}),
+  timer:()=>S.open({feature:'timer'}),
   'day-schedule':()=>{S.open({feature:'schedule'});window.selectScheduleDay?.((S.parseDay(id).getDay()+6)%7)},
   expand:()=>{view.open.has(id)?view.open.delete(id):view.open.add(id);draw()},
   formula:()=>formula(el,id),
@@ -619,8 +622,10 @@ function redraw(){
  waiting=true
  queueMicrotask(()=>{waiting=false;try{drawnDay=localDate();draw()}catch(error){console.warn('[Study] analytics failed to draw',error)}})
 }
-S.on(null,redraw)
-S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],redraw)
+// Hidden Analytics is drawn when it is shown (the observer below), not on every write.
+const shownRedraw=()=>{if(visible())redraw()}
+S.on(null,shownRedraw)
+S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],shownRedraw)
 new MutationObserver(()=>{if(visible())redraw()}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
 S.tick(()=>{if(visible()||drawnDay!==localDate())redraw()})
 matchMedia('(max-width:760px)').addEventListener('change',redraw)

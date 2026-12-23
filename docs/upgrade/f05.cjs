@@ -110,7 +110,7 @@ async function suite(browser, width, theme) {
         await seed(e);
         const expected = await run(() => exams.map(x => {
             const open = x.topics.filter(t => !t.done).reduce((n, t) => n + ({ low: 60, high: 20 }[t.confidence] || 45), 0), work = open + 135, free = Study.planner.capacity('2027-01-13', Study.planner.addDays(x.date, -1)).minutes;
-            return [String(x.id), !x.topics.length ? 'No topics' : work > free ? 'Short' : free >= work * 1.5 ? 'On track' : 'Tight', !x.topics.length ? 'Add topics to check readiness' : work > free ? 'Short by ' + Study.ui.hours((work - free) * 60) : Study.ui.hours(work * 60) + ' left · ' + Study.ui.hours(free * 60) + ' free'];
+            return [String(x.id), !x.topics.length ? 'No topics' : work > free ? 'Short' : free >= work * 1.5 ? 'On track' : 'Tight', !x.topics.length ? 'Add topics to check readiness' : work > free ? Study.ui.hours((work - free) * 60) + ' more work than free time' : Study.ui.hours(work * 60) + ' left · ' + Study.ui.hours(free * 60) + ' free'];
         }));
         assert.deepEqual(expected.map(x => x[1]), ['On track', 'Short', 'No topics']);
         for (const sort of ['date', 'attention', 'subject', 'category']) {
