@@ -125,11 +125,15 @@ document.addEventListener('change',async e=>{
  select.dispatchEvent(new Event('change',{bubbles:true}))
 },true)
 ui.addSubject=async(code='')=>{
+ // "BIO150: Biology" holds a code and a name.
+ const parts=x=>Study.setup?.readSubject?.(x)||{code:x},own=parts(code)
  const v=await ui.form({title:'Add subject',action:'Add subject',fields:[
-  {name:'code',label:'Course code',value:code,required:true,placeholder:'CSE205',validate:x=>Study.subjects.problem(x)},
-  {name:'name',label:'Course name',placeholder:'Optional'},
+  {name:'code',label:'Course code',value:own.code,required:true,placeholder:'CSE205',validate:x=>Study.subjects.problem(parts(x).code)},
+  {name:'name',label:'Course name',value:own.name||'',placeholder:'Optional'},
   {name:'weeklyHours',label:'Weekly study target in hours',type:'number',min:0,max:60,step:.5,value:4}]})
- return v?Study.subjects.add({...v,weeklyHours:+v.weeklyHours||0}).subject:null
+ if(!v)return null
+ const typed=parts(v.code)
+ return Study.subjects.add({...v,code:typed.code,name:v.name||typed.name||'',...(typed.credits!=null&&{credits:typed.credits}),weeklyHours:+v.weeklyHours||0}).subject
 }
 const control=(f,id)=>{
  const attrs=['min','max','step','placeholder','maxlength','inputmode'].filter(k=>f[k]!=null).map(k=>k+'="'+esc(f[k])+'"').join(' ')
@@ -242,7 +246,7 @@ const split=key=>{const[kind,...rest]=key.split(':'),field=rest.pop();return{kin
 ui.edit=(target,draft)=>{
  const key=target.dataset.edit,{kind,id,field}=split(key),spec=editors[kind]?.[field]
  if(!spec||editing?.key===key&&editing.input.isConnected)return
- editing?.commit()
+ if(editing?.commit()===null)return
  const value=spec.get(id)
  const wrap=make('span','st-inline',control({...spec,name:field,value:draft??value},'st-edit'))
  const input=/** @type {HTMLInputElement} */(wrap.firstElementChild)
@@ -264,7 +268,9 @@ ui.edit=(target,draft)=>{
   if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id);if(refocus)input.focus();return false}
   const rec=Study.records?.[kind],row=rec?.title&&rec.list?.().find(x=>String(x.id)===id),named=row?rec.title(row):''
   finish(false)
-  Study.undo.run(spec.label+' changed'+(named?' for '+named:''),()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
+  const saved=Study.undo.run(spec.label+' changed'+(named?' for '+named:''),()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
+  // A refused save opens the field again with the text.
+  if(saved.problem){const again=document.querySelector('[data-edit="'+CSS.escape(key)+'"]');if(again)ui.edit(again,next);return null}
   if(refocus)setTimeout(()=>{const el=document.querySelector('[data-edit="'+CSS.escape(key)+'"]');if(el instanceof HTMLElement)el.focus({preventScroll:true})})
   return true
  }

@@ -8,7 +8,7 @@ const ledger=S.sessions
 const DRAFTS='study_log_drafts_v1',DAILY='dailyReviews_v1',WEEKS='study_week_reviews_v1',CHECKS='study_log_checks_v1',DIST='distractions_v1'
 const ASK=[['workedWell','What worked well this week?'],['improve','What can be improved?'],['focus','Next week’s focus']]
 const DAILY_ASK=[['wentWell','reviewWentWell','What went well today?'],['toImprove','reviewToImprove','What to improve tomorrow?']]
-const state={kind:'all',query:'',subject:'',date:'',days:14,open:null,edit:null,logIt:null,note:'',noteSubject:null,noteFor:null,week:null,drafts:{},daily:{},editWeek:null,flash:null,flashing:0}
+const state={kind:'all',query:'',subject:'',date:'',days:14,open:null,edit:null,logIt:null,note:'',noteSubject:null,noteFor:null,week:null,editWeek:null,flash:null,flashing:0}
 const list=key=>{const v=S.read(key,[]);return Array.isArray(v)?v:[]}
 // Every word has to be there, in any order. Case and accents do not matter.
 const finds=(text,query)=>{const low=ui.fold(text);return ui.fold(query).split(/\s+/).every(w=>low.includes(w))}
@@ -156,15 +156,21 @@ function saveLogIt(form){
  const problem=!clock?'Enter a start time':!(min>0&&min<=1440)?'Use 1 to 1440 minutes':start+min*6e4>Date.now()+6e4?'A session cannot be in the future':''
  if(problem){state.logIt={...state.logIt,start:clock,minutes:form.elements.minutes.value,error:problem};return draw()}
  const code=S.subjects.get(c.block.subjectId)?.code||'Other'
- state.logIt=null
- S.undo.run(dur(min*60)+' logged for '+code,()=>{
-  const row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',fromPlan:true,blockId:c.block.id}))
-  state.flash='session:'+row.id
+ let row
+ const done=S.undo.run(dur(min*60)+' logged for '+code,()=>{
+  row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',fromPlan:true,blockId:c.block.id}))
   mark(c.key,'logged')
  })
+ if(refused(done)){state.logIt={...state.logIt,start:clock,minutes:form.elements.minutes.value,error:NO_ROOM};return draw()}
+ state.logIt=null
+ state.flash='session:'+row.id
 }
 
 // ---------- Notices and focus ----------
+
+// A full browser refuses the whole action and its notice says so. The form then keeps its text.
+const NO_ROOM='Not saved, because this browser has no storage left.'
+const refused=done=>!done.ok&&!!done.problem
 
 // A second button on the newest notice leads to the record it names.
 function offerOn(label,run){
@@ -227,10 +233,11 @@ function openLog(prefill={}){
   const problem=!(min>0&&min<=1440)?'Enter a length from 1 to 1440 minutes':!d?'Choose a day':!Number.isFinite(start)?'Enter a start time':start+min*6e4>Date.now()+6e4?'A session cannot be in the future':''
   if(problem){f.querySelector('[data-error]').textContent=problem;return f.elements[problem.startsWith('Enter a length')?'minutes':problem.includes('day')?'date':'start'].focus()}
   const code=f.elements.subject.value,task=todos.find(t=>String(t.id)===f.elements.task.value),note=f.elements.note.value.trim()
-  sheet.close()
   let row
   const label=dur(min*60)+' logged for '+code
-  S.undo.run(label,()=>{row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',taskId:task?.id,note,examId:prefill.examId,topicId:prefill.topicId,blockId:prefill.blockId,fromPlan:prefill.fromPlan}))})
+  const done=S.undo.run(label,()=>{row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',taskId:task?.id,note,examId:prefill.examId,topicId:prefill.topicId,blockId:prefill.blockId,fromPlan:prefill.fromPlan}))})
+  if(refused(done)){f.querySelector('[data-error]').textContent=NO_ROOM;return}
+  sheet.close()
   state.flash='session:'+row.id
   Object.assign(state,{kind:'all',query:'',subject:'',date:''})
   state.days=Math.max(state.days,ui.daysTo(d)*-1+2)
@@ -308,9 +315,9 @@ function startCorrect(id){
 }
 function removeSession(id){
  const near=nextTo('session:'+id)
- S.sessions.remove(id)
- state.open=null;state.edit=null
- draw();land(near)
+ const done=S.sessions.remove(id)
+ if(!refused(done)){state.open=null;state.edit=null}
+ draw();land(refused(done)?['session:'+id]:near)
 }
 function restoreSession(id){
  if(!ledger.restore(id).ok)return showToast('This session already counts','info')
@@ -354,15 +361,16 @@ function saveNote(){
  const session=state.noteFor&&S.sessions.get(state.noteFor),subject=session?session.subject:noteSubject()
  const id=Math.max(Date.now(),...quickNotes.map(n=>+n.id+1||0))
  const note={id,text:text.slice(0,2000),subject,createdAt:new Date().toISOString(),...(subjectIdOf(subject)&&{subjectId:subjectIdOf(subject)})}
+ const by=hiding(note)
+ const done=S.undo.run('Note saved',()=>{
+  quickNotes.unshift(note);saveNotes()
+  if(session)S.links.add('note-link',{kind:'note',id},{kind:'session',id:session.id})
+ },{message:'Note saved'+hidText(by)})
+ if(refused(done))return
  state.note='';state.noteFor=null;state.flash='note:'+id
  const box=/** @type {HTMLTextAreaElement} */(host.querySelector('[name="f10note"]'))
  if(box)box.value=''
  if(legacy)legacy.value=''
- const by=hiding(note)
- S.undo.run('Note saved',()=>{
-  quickNotes.unshift(note);saveNotes()
-  if(session)S.links.add('note-link',{kind:'note',id},{kind:'session',id:session.id})
- },{message:'Note saved'+hidText(by)})
  if(by.length)offerOn('Show',()=>showNote(id))
  draw()
 }
@@ -383,8 +391,8 @@ function editNote(id,fields,message){
 function removeNote(id){
  const i=quickNotes.findIndex(n=>String(n.id)===String(id));if(i<0)return
  const near=nextTo('note:'+id)
- S.undo.run('Note '+quote(quickNotes[i].text)+' removed',()=>{quickNotes.splice(i,1);saveNotes()})
- if(visible()){draw();land(near)}
+ const done=S.undo.run('Note '+quote(quickNotes[i].text)+' removed',()=>{quickNotes.splice(i,1);saveNotes()})
+ if(visible()){draw();land(refused(done)?['note:'+id]:near)}
 }
 const startEdit=(id,part)=>{const el=host.querySelector('[data-edit="'+CSS.escape('note:'+id+':'+part)+'"]');if(el)ui.edit(el)}
 S.ui.editable('note',{
@@ -404,7 +412,7 @@ function composer(){
  const s=state.noteFor&&S.sessions.get(state.noteFor)
  return kit.panel('<form class="f10-compose" data-form="note"><textarea class="fx-input" name="f10note" data-draft="note" rows="2" maxlength="2000" aria-label="New note" placeholder="Write a note">'+esc(state.note)+'</textarea>'+
   '<div class="f10-composeBar">'+(s?'<span class="st-chip"><button type="button" data-open="session:'+esc(s.id)+'"><small>Linked to</small> '+esc(short(s))+'</button><button type="button" data-act="unfor" aria-label="Remove link">×</button></span>':select('noteSubject',noteSubjects(noteSubject()),'aria-label="Note subject"'))+
-  '<small class="fx-note" data-count>'+state.note.length+' / 2000</small><button type="submit" class="fx-btn">Save note</button></div></form>',{cls:'f10-composer'})
+  '<small class="fx-note" data-count>'+state.note.length+' / 2000</small><button type="submit" class="fx-btn" data-save="note">Save note</button></div></form>',{cls:'f10-composer'})
 }
 function linkSheet(noteId){
  const has=new Set(S.links.for('note',noteId).map(l=>l.other.kind+':'+l.other.id))
@@ -430,23 +438,50 @@ function linkSheet(noteId){
 
 // ---------- Review drafts ----------
 
-// Typed answers that are not saved yet, by date and by week. They stay on this device.
+// Typed answers that are not saved yet, by week and by date. They stay on this device.
+// Storage holds them for every open tab, and each change is merged into it field by field.
+// `held` has the fields that this tab could not store.
+const held={week:{},daily:{}}
+const ASKED={week:ASK,daily:DAILY_ASK}
+const savedAnswers=(kind,key)=>{const row=kind==='week'?weekRow(key)?.answers:dailyFor(key);return Object.fromEntries(ASKED[kind].map(([k])=>[k,row?.[k]||'']))}
 const differs=(a,b,keys)=>keys.some(([k])=>String(a?.[k]||'').trim()!==String(b?.[k]||'').trim())
-const unsaved=from=>!!state.drafts[from]&&differs(state.drafts[from],weekRow(from)?.answers,ASK)
-function storeDrafts(){
- const week=Object.fromEntries(Object.entries(state.drafts).filter(([from])=>unsaved(from)))
- try{
-  if(!Object.keys(week).length&&!Object.keys(state.daily).length)return localStorage.removeItem(DRAFTS)
-  // Clearing all data removes the reviews, which marks these drafts as gone too.
-  if(localStorage.getItem(DAILY)===null)S.write(DAILY,[])
-  localStorage.setItem(DRAFTS,JSON.stringify({week,daily:state.daily}))
- }catch{}
+let lastRead={raw:/** @type {string|null} */(null),week:{},daily:{}}
+function kept(){
+ // Clearing all data removes the reviews, which marks these drafts as gone too.
+ const raw=localStorage.getItem(DAILY)===null?null:localStorage.getItem(DRAFTS)
+ if(raw!==lastRead.raw){const v=raw===null?null:S.read(DRAFTS,null);lastRead={raw,week:v?.week||{},daily:v?.daily||{}}}
+ return lastRead
 }
-function loadDrafts(){
- if(localStorage.getItem(DAILY)===null)return localStorage.removeItem(DRAFTS)
- const v=S.read(DRAFTS,null)
- if(v?.week)state.drafts={...v.week}
- if(v?.daily)state.daily={...v.daily}
+const draftKeys=kind=>Object.keys({...kept()[kind],...held[kind]})
+const draftFor=(kind,key)=>{const own=held[kind][key],was=kept()[kind][key];return own?{...(was||savedAnswers(kind,key)),...own}:was}
+const unsaved=from=>{const draft=draftFor('week',from);return!!draft&&differs(draft,savedAnswers('week',from),ASK)}
+// A draft that equals the saved answers goes away. False means that the browser had no room.
+function storeDrafts(kind='',key=''){
+ const next={week:{...kept().week},daily:{...kept().daily}}
+ const put=()=>{
+  if(!Object.keys(next.week).length&&!Object.keys(next.daily).length)return localStorage.removeItem(DRAFTS)
+  if(localStorage.getItem(DAILY)===null)S.write(DAILY,[])
+  localStorage.setItem(DRAFTS,JSON.stringify(next))
+ }
+ try{
+  if(kind){delete next[kind][key];put()}
+  for(const k of ['week','daily']){
+   for(const x of Object.keys(held[k]))next[k][x]={...(next[k][x]||savedAnswers(k,x)),...held[k][x]}
+   for(const x of Object.keys(next[k]))if(!differs(next[k][x],savedAnswers(k,x),ASKED[k]))delete next[k][x]
+  }
+  put()
+  held.week={};held.daily={}
+  return true
+ }catch{return false}
+}
+function putDraft(kind,key,fields){held[kind][key]={...held[kind][key],...fields};return storeDrafts()}
+function dropDraft(kind,key){delete held[kind][key];return storeDrafts(kind,key)}
+const HELD_NOTE='Not saved, and this browser has no storage left. Your answers stay only while this page is open.'
+// Another tab may have written these answers. The field being typed in keeps its text.
+const typingIn=el=>el===document.activeElement&&document.hasFocus()
+function fillWeek(from,all=true){
+ const now=draftOf(from)
+ for(const el of /** @type {NodeListOf<HTMLTextAreaElement>} */(host.querySelectorAll('[data-draft=week][data-week="'+from+'"]')))if((all||!typingIn(el))&&el.value!==(now[el.name]||''))el.value=now[el.name]||''
 }
 
 // ---------- Daily reviews ----------
@@ -464,59 +499,78 @@ let keptNotice
 function openDaily(date=today()){
  if(daily)return
  keptNotice?.remove()
- const origin=document.activeElement,review=dailyFor(date),draft=state.daily[date],from=draft||review
+ const origin=document.activeElement,review=dailyFor(date),draft=draftFor('daily',date),from=draft||review
  const sheet=ui.sheet({title:'Daily review',onClose:()=>{
-   const kept=daily.typed&&!daily.saved&&state.daily[date]
+   const kept=daily.typed&&!daily.saved&&draftFor('daily',date),lost=!!held.daily[date]
    daily=null
    if(origin instanceof HTMLElement&&origin.isConnected&&origin!==document.body)origin.focus()
    else{
     const back=visible()?host.querySelector('.fx-head [data-act=daily]'):document.querySelector('.v8-show h2')
     if(back instanceof HTMLElement){if(!back.matches('button'))back.tabIndex=-1;back.focus({preventScroll:true})}
    }
-   if(kept){showToast(dailyName(date)+' is kept as a draft','info',{label:'Continue',fn:()=>openDaily(date)});keptNotice=[...document.querySelectorAll('#toastContainer .toast')].at(-1)}
+   if(kept){showToast(dailyName(date)+(lost?' has no room to be stored. It stays only while this page is open':' is kept as a draft'),lost?'warning':'info',{label:'Continue',fn:()=>openDaily(date)});keptNotice=[...document.querySelectorAll('#toastContainer .toast')].at(-1)}
    schedule()
   },
-  content:'<p class="f10-facts">'+esc(dayLabel(date)+' · '+dayFacts(date))+'</p><p class="fx-note f10-draft" data-draft-note'+(draft?'':' hidden')+'><span>'+esc(draftText(draft?.at))+'</span> <button type="button" class="f10-link" data-discard>Discard draft</button></p>'+
+  content:'<p class="f10-facts">'+esc(dayLabel(date)+' · '+dayFacts(date))+'</p><p class="fx-note f10-draft" data-draft-note'+(draft?'':' hidden')+'><span>'+esc(held.daily[date]?HELD_NOTE:draftText(draft?.at))+'</span> <button type="button" class="f10-link" data-discard>Discard draft</button></p>'+
    '<form class="f10-form">'+DAILY_ASK.map(([key,id,label])=>field(label,'<textarea class="fx-input" id="'+id+'" rows="3" maxlength="2000">'+esc(from?.[key]||'')+'</textarea>','f10-wide')).join('')+'</form>',
   actions:[review?{label:'Cancel'}:{label:date===today()?'Skip':'Cancel',run:()=>date===today()?window.skipDailyReview():daily.sheet.close()},{label:'Save review',primary:true,run:()=>window.saveDailyReview()}]})
- daily={sheet,date,id:review?.id,typed:false,saved:false}
  const first=sheet.body.querySelector('textarea'),note=/** @type {HTMLElement} */(sheet.body.querySelector('[data-draft-note]'))
- const fill=v=>{for(const[key,id]of DAILY_ASK)sheet.body.querySelector('#'+id).value=v?.[key]||''}
- sheet.body.addEventListener('input',()=>{
-  const now=Object.fromEntries(DAILY_ASK.map(([key,id])=>[key,sheet.body.querySelector('#'+id).value]))
+ const box=id=>/** @type {HTMLTextAreaElement} */(sheet.body.querySelector('#'+id))
+ const signs=()=>{
+  const now=draftFor('daily',date),full=!!held.daily[date]
+  if(!now)note.hidden=true
+  else if(full)note.hidden=false
+  note.classList.toggle('fx-warn',full)
+  note.querySelector('span').textContent=full?HELD_NOTE:draftText(now?.at)
+ }
+ const sync=all=>{
+  const now=draftFor('daily',date)||dailyFor(date)
+  for(const[key,id]of DAILY_ASK)if((all||!typingIn(box(id)))&&box(id).value!==(now?.[key]||''))box(id).value=now?.[key]||''
+  signs()
+ }
+ daily={sheet,date,typed:false,saved:false,sync}
+ sheet.body.addEventListener('input',e=>{
+  const field=DAILY_ASK.find(([,id])=>id===/** @type {HTMLElement} */(e.target).id);if(!field)return
   daily.typed=true
-  if(differs(now,review,DAILY_ASK))state.daily[date]={...now,at:Date.now()}
-  else{delete state.daily[date];note.hidden=true}
-  storeDrafts()
+  putDraft('daily',date,{[field[0]]:box(field[1]).value,at:Date.now()})
+  signs()
  })
  note.querySelector('button').onclick=()=>{
-  const was=state.daily[date]
-  delete state.daily[date];storeDrafts()
-  fill(review);note.hidden=true;first.focus()
+  const was=draftFor('daily',date)
+  dropDraft('daily',date)
+  sync(true);first.focus()
   showToast('Draft for '+ui.date(date)+' discarded','info',{label:'Undo',fn:()=>{
-   state.daily[date]=was;storeDrafts()
-   if(sheet.el.isConnected){fill(was);note.hidden=false;first.focus()}else schedule()
+   putDraft('daily',date,was)
+   if(sheet.el.isConnected){sync(true);note.hidden=false;first.focus()}else schedule()
   }})
  }
+ signs()
  sheet.body.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();window.saveDailyReview()}})
  first.focus()
 }
 function saveDaily(){
- const value=id=>/** @type {any} */(document.getElementById(id))?.value.trim()||''
- const date=daily?.date||today(),id=daily?.id,fields={wentWell:value('reviewWentWell'),toImprove:value('reviewToImprove')}
- if(daily){daily.saved=true;daily.sheet.close()}
- if(date===today())localStorage.setItem('lastDailyReview',date)
- delete state.daily[date];storeDrafts()
- S.undo.run(dailyName(date)+' saved',()=>{
-  const rows=list(DAILY),old=id&&rows.find(r=>r.id===id)
-  if(old){S.write(DAILY,rows.map(r=>r===old?{...r,...fields,editedAt:Date.now()}:r));return}
+ if(!daily)return openDaily()
+ const{date,sheet}=daily,fields=Object.fromEntries(DAILY_ASK.map(([key,id])=>[key,sheet.body.querySelector('#'+id).value.trim()]))
+ let flash=null
+ const done=S.undo.run(dailyName(date)+' saved',()=>{
+  // One review per day, also when another tab saved it first.
+  const rows=list(DAILY),old=dailyFor(date)?.id
+  if(old){S.write(DAILY,rows.map(r=>r.id===old?{...r,...fields,editedAt:Date.now()}:r));return}
   const row={id:S.uid('dr-'),date,...fields,timestamp:date+'T'+new Date().toTimeString().slice(0,8)}
-  state.flash='daily:'+row.id
+  flash='daily:'+row.id
   S.write(DAILY,[...rows,row])
   // Undo gives the text back as a draft.
- },{also:()=>{if(fields.wentWell||fields.toImprove){state.daily[date]={...fields,at:Date.now()};storeDrafts()}}})
+ },{also:()=>{if((fields.wentWell||fields.toImprove)&&!draftFor('daily',date))putDraft('daily',date,{...fields,at:Date.now()});daily?.sync()}})
+ if(refused(done)){daily.typed=true;putDraft('daily',date,{...fields,at:Date.now()});daily.sync();return}
+ daily.saved=true
+ dropDraft('daily',date)
+ sheet.close()
+ if(date===today())asked(date)
+ if(flash)state.flash=flash
  draw()
 }
+// The evening reminder leaves a day alone once it was saved or skipped.
+function asked(date){prompted=date;try{localStorage.setItem('lastDailyReview',date)}catch{}}
 let prompted=''
 function promptDaily(){
  const box=/** @type {HTMLInputElement} */(document.getElementById('autoDailyReview'))
@@ -584,8 +638,9 @@ function proposals(from){
  }).join('')+'</div>'
 }
 const answerFields=(from,values)=>ASK.map(([k,label])=>field(label,'<textarea class="fx-input" name="'+k+'" data-draft="week" data-week="'+from+'" rows="2" maxlength="4000">'+esc(values?.[k]||'')+'</textarea>','f10-wide')).join('')
-const draftOf=from=>state.drafts[from]||weekRow(from)?.answers||{}
-const draftNote=(from,saved)=>'<p class="fx-note f10-wide f10-draft" data-draft-note'+((saved?unsaved(from):hasText(draftOf(from)))?'':' hidden')+'><span>Not saved yet. Your answers are kept as a draft.</span>'+(saved?' <button type="button" class="f10-link" data-act="week-discard" data-week="'+from+'">Discard draft</button>':'')+'</p>'
+const draftOf=from=>draftFor('week',from)||weekRow(from)?.answers||{}
+const draftLine=from=>held.week[from]?HELD_NOTE:'Not saved yet. Your answers are kept as a draft.'
+const draftNote=(from,saved)=>'<p class="fx-note f10-wide f10-draft'+(held.week[from]?' fx-warn':'')+'" data-draft-note'+((saved?unsaved(from):hasText(draftOf(from)))?'':' hidden')+'><span>'+esc(draftLine(from))+'</span>'+(saved?' <button type="button" class="f10-link" data-act="week-discard" data-week="'+from+'">Discard draft</button>':'')+'</p>'
 const lastWeek=()=>P.addDays(S.week().from,-7)
 function reviewWeek(){
  if(state.week)return state.week
@@ -600,11 +655,12 @@ function reviewPanel(){
  let html=kit.seg('week',weeks,from,'Week to review')+'<p class="fx-note">'+esc(weekName(from))+(saved?' · saved'+(row.savedAt?' '+esc(ui.date(dayKey(row.savedAt))):''):'')+'</p>'+factsHtml(f)+(saved?sinceLine(row)+lackLine(row):'')+
   '<p class="f10-more-links">'+(from===now?'<button type="button" class="f10-link" data-act="analytics">Charts in Analytics</button>':'')+(S.commands.get('f09-report')&&from>=P.addDays(now,-56)?'<button type="button" class="f10-link" data-act="report" data-week="'+from+'">Weekly report</button>':'')+'</p>'+proposals(from)
  if(S.backup?.due())html+='<p class="fx-note fx-warn">No recent backup. <button type="button" class="f10-link" data-open="feature:settings">Open settings</button></p>'
- html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+draftNote(from,saved)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">'+(saved?'Save changes':'Save review')+'</button>'+
+ html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+draftNote(from,saved)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary" data-save="week">'+(saved?'Save changes':'Save review')+'</button>'+
   (saved&&S.replaced.has('F02')?kit.button('Plan next week',{attrs:{'data-act':'plan','data-week':P.addDays(from,7)}}):'')+kit.button('Clear answers',{kind:'quiet',attrs:{'data-act':'week-clear','data-week':from,hidden:!hasText(draftOf(from))}})+'</div></form>'
  return kit.panel(html,{title:'Weekly review',cls:'f10-review',attrs:{'data-review':from}})
 }
-const answersIn=form=>Object.fromEntries(ASK.map(([k])=>[k,form.elements[k].value.trim()]))
+// What was typed on screen, on top of the draft, which can hold answers from another tab.
+const answersIn=(form,from)=>({...draftOf(from),...Object.fromEntries(ASK.map(([k])=>form.elements[k]).filter(el=>el.value!==el.defaultValue).map(el=>[el.name,el.value]))})
 // The older weekly review field stays written for the current week.
 function mirror(from,answers){
  if(from!==S.week().from)return
@@ -612,52 +668,61 @@ function mirror(from,answers){
  saveAnalyticsState()
 }
 const putWeek=row=>S.write(WEEKS,[...list(WEEKS).filter(r=>r.id!==row.id),row].sort((a,b)=>a.id<b.id?-1:1))
+let savedJust=0
 function saveWeek(from=reviewWeek(),answers=draftOf(from)){
  const row=weekRow(from),at=Date.now()
  answers=Object.fromEntries(ASK.map(([k])=>[k,String(answers[k]||'').trim()]))
- if(row?.facts&&!differs(answers,row.answers,ASK)){delete state.drafts[from];storeDrafts();return showToast('No answer has changed','info')}
- delete state.drafts[from]
- S.undo.run(!hasText(answers)&&hasText(row?.answers)?'Answers cleared for '+weekName(from):'Weekly review for '+weekName(from)+' saved',()=>{
+ if(row?.facts&&!differs(answers,row.answers,ASK)){dropDraft('week',from);return showToast('No answer has changed','info')}
+ const done=S.undo.run(!hasText(answers)&&hasText(row?.answers)?'Answers cleared for '+weekName(from):'Weekly review for '+weekName(from)+' saved',()=>{
   putWeek({id:from,from,to:P.addDays(from,6),facts:row?.facts?savedFacts(row):facts(from),answers,savedAt:row?.facts&&row.savedAt||at,versions:[...(row?.versions||[]),{at,answers}]})
   mirror(from,answers)
-  // Undo gives the text back as a draft.
- },{also:()=>{if(hasText(answers)){state.drafts[from]=answers;storeDrafts()}}})
- storeDrafts()
+  // Undo gives the text back as a draft, unless a newer one is there.
+ },{also:()=>{if(hasText(answers)&&!draftFor('week',from))putDraft('week',from,answers);fillWeek(from)}})
+ if(refused(done)){putDraft('week',from,answers);keepDraft();return draw()}
+ dropDraft('week',from);savedJust=Date.now()
  state.week=from;state.editWeek=null
  draw()
 }
 // Earlier versions of a saved review keep their text.
 function clearWeek(from){
- const row=weekRow(from),typed=state.drafts[from]&&{...state.drafts[from]},label='Answers cleared for '+weekName(from),at=Date.now()
- const back=()=>{if(typed){state.drafts[from]=typed;storeDrafts()}}
+ // Clear answers stands where Save review was, so the second click of a double click must not reach it.
+ if(Date.now()-savedJust<800)return
+ const row=weekRow(from),was={...draftOf(from)},typed=!!draftFor('week',from),label='Answers cleared for '+weekName(from),at=Date.now()
+ // Answers typed since then stay beside the ones that come back.
+ const back=()=>{
+  const now=draftFor('week',from)
+  if(typed||now)putDraft('week',from,Object.fromEntries(ASK.map(([k])=>[k,now?.[k]?.trim()?now[k]:was[k]||''])))
+  fillWeek(from)
+ }
  clearTimeout(draftTimer)
- delete state.drafts[from]
  const done=S.undo.run(label,()=>{
   if(row?.facts){if(hasText(row.answers))putWeek({...row,answers:{...NONE},versions:[...(row.versions||[]),{at,answers:{...NONE}}]})}
   else if(row)S.write(WEEKS,list(WEEKS).filter(r=>r.id!==from))
   if(row)mirror(from,NONE)
  },{also:back})
- storeDrafts();draw()
+ if(refused(done)){keepDraft();return}
+ dropDraft('week',from);draw()
  if(!done.ok)showToast(label,'success',{label:'Undo',fn:()=>{back();draw()}})
  host.querySelector('[data-review] textarea')?.focus({preventScroll:true})
 }
 function discardWeek(from){
- const was=state.drafts[from],changed=unsaved(from)
- delete state.drafts[from];storeDrafts();draw()
- if(changed)showToast('Changes to the review for '+weekName(from)+' discarded','info',{label:'Undo',fn:()=>{state.drafts[from]=was;storeDrafts();draw()}})
+ const was=draftFor('week',from),changed=unsaved(from)
+ dropDraft('week',from);draw()
+ if(changed)showToast('Changes to the review for '+weekName(from)+' discarded','info',{label:'Undo',fn:()=>{putDraft('week',from,was);fillWeek(from);draw()}})
 }
 // Typing is kept as a draft row for its week until Save stores the facts.
 let draftTimer
 function keepDraft(){
- storeDrafts()
  clearTimeout(draftTimer)
  draftTimer=setTimeout(()=>{
-  for(const[from,answers]of Object.entries(state.drafts)){
-   const row=weekRow(from)
-   if(row?.facts||!row&&!hasText(answers))continue
-   putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:row?.versions||[]})
-   mirror(from,answers)
-  }
+  try{
+   for(const from of draftKeys('week')){
+    const row=weekRow(from),answers=draftOf(from)
+    if(row?.facts||!row&&!hasText(answers))continue
+    putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:row?.versions||[]})
+    mirror(from,answers)
+   }
+  }catch{}
   storeDrafts()
  },800)
 }
@@ -678,19 +743,19 @@ function openReport(from){
 }
 function pastPanel(){
  const rows=weekRows().filter(r=>r.facts||r.id<S.week().from&&hasText(r.answers)).sort((a,b)=>a.id<b.id?1:-1)
- const saved=list(DAILY),waiting=Object.keys(state.daily).filter(date=>!saved.some(r=>r.date===date))
- const days=[...saved,...waiting.map(date=>({date,...state.daily[date]}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+ const saved=list(DAILY),waiting=draftKeys('daily').filter(date=>!saved.some(r=>r.date===date))
+ const days=[...saved,...waiting.map(date=>({date,...draftFor('daily',date)}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)))
  if(!rows.length&&!days.length)return''
  const answer=(label,text)=>text?'<dt>'+esc(label)+'</dt><dd>'+esc(text)+'</dd>':''
  const weeks=rows.map(r=>{
   const editing=state.editWeek===r.id,earlier=(Array.isArray(r.versions)?r.versions:[]).slice(0,-1).reverse(),f=r.facts&&savedFacts(r)
   return'<details class="f10-past" data-key="w-'+r.id+'"'+(editing?' open':'')+'><summary><span>'+esc(weekName(r.id))+'</span><small class="fx-num">'+esc(f?exact(f.totalSec):'no saved totals')+'</small></summary>'+
    (f?factsHtml(f)+sinceLine(r)+lackLine(r):'')+
-   (editing?'<form class="f10-form" data-form="week" data-week="'+r.id+'">'+answerFields(r.id,draftOf(r.id))+draftNote(r.id,true)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">Save changes</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'week-cancel','data-week':r.id}})+'</div></form>'
+   (editing?'<form class="f10-form" data-form="week" data-week="'+r.id+'">'+answerFields(r.id,draftOf(r.id))+draftNote(r.id,true)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary" data-save="past">Save changes</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'week-cancel','data-week':r.id}})+'</div></form>'
     :'<dl>'+(ASK.map(([k,label])=>answer(label,r.answers?.[k])).join('')||'<dt>No answers written</dt>')+'</dl>'+(unsaved(r.id)?'<p class="fx-note">Unsaved changes are kept as a draft.</p>':'')+kit.button('Edit answers',{small:true,attrs:{'data-act':'week-edit','data-week':r.id,'aria-label':'Edit answers for '+weekName(r.id)}}))+
    (earlier.length?'<details data-key="v-'+r.id+'"><summary>'+esc(ui.plural(earlier.length,'earlier version'))+'</summary>'+earlier.map(v=>'<dl><dt class="fx-num">'+esc(ui.date(dayKey(v.at))+' at '+time(v.at))+'</dt></dl><dl>'+ASK.map(([k,label])=>answer(label,v.answers?.[k])).join('')+'</dl>').join('')+'</details>':'')+'</details>'
  }).join('')
- const dailies=days.map(r=>'<li class="fx-row"><button type="button" class="f10-option" data-act="daily" data-date="'+esc(r.date)+'"><small>'+esc(ui.date(r.date)+(state.daily[r.date]?' · draft, not saved':''))+'</small><span>'+esc([r.wentWell,r.toImprove].filter(Boolean).join(' · ')||'No answers written')+'</span></button></li>').join('')
+ const dailies=days.map(r=>'<li class="fx-row"><button type="button" class="f10-option" data-act="daily" data-date="'+esc(r.date)+'"><small>'+esc(ui.date(r.date)+(draftFor('daily',r.date)?' · draft, not saved':''))+'</small><span>'+esc([r.wentWell,r.toImprove].filter(Boolean).join(' · ')||'No answers written')+'</span></button></li>').join('')
  return kit.panel(weeks+(days.length?'<details class="f10-past" data-key="dailies"><summary><span>Daily reviews</span><small class="fx-num">'+days.length+'</small></summary><ul class="fx-list">'+dailies+'</ul></details>':''),{title:'Past reviews'})
 }
 
@@ -803,7 +868,7 @@ function noteItem(n,sessions){
 function item(x,sessions){
  if(x.type==='session')return sessionItem(x.s)
  if(x.type==='note')return noteItem(x.n,sessions)
- if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review'+(state.daily[x.r.date]?kit.badge('Unsaved draft'):'')+'</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
+ if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review'+(draftFor('daily',x.r.date)?kit.badge('Unsaved draft'):'')+'</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
  if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+(x.r.facts?'':kit.badge('Draft'))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
  const d=x.d
  return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
@@ -1060,6 +1125,7 @@ for(const key of['Delete','Backspace'])S.keys.register({key,scope:'logs',label:'
 // Typing shows at once that the answers are a draft, without a redraw.
 function draftSigns(form,from){
  const note=form.querySelector('[data-draft-note]'),clear=form.querySelector('[data-act=week-clear]')
+ if(note){note.querySelector('span').textContent=draftLine(from);note.classList.toggle('fx-warn',!!held.week[from])}
  if(note)note.hidden=!(weekRow(from)?.facts?unsaved(from):hasText(draftOf(from)))
  if(clear)clear.hidden=!hasText(draftOf(from))
 }
@@ -1067,7 +1133,7 @@ host.addEventListener('input',e=>{
  const t=/** @type {HTMLInputElement} */(e.target),form=t.closest('form')
  if(t.name==='query'){state.query=t.value;state.days=14;redrawTimeline();return sayFound()}
  if(t.dataset.draft==='note'){state.note=t.value;form.querySelector('[data-count]').textContent=t.value.length+' / 2000'}
- else if(t.dataset.draft==='week'){const from=t.dataset.week;state.drafts[from]={...draftOf(from),[t.name]:t.value};keepDraft();draftSigns(form,from)}
+ else if(t.dataset.draft==='week'){const from=t.dataset.week;putDraft('week',from,{[t.name]:t.value});keepDraft();draftSigns(form,from)}
  else if(form?.dataset.form==='correct'&&state.edit)state.edit.values[t.name]=t.value
  else if(form?.dataset.form==='logit'&&state.logIt)state.logIt[t.name]=t.value
 })
@@ -1083,7 +1149,7 @@ host.addEventListener('submit',e=>{
  const form=/** @type {HTMLFormElement} */(e.target),type=form.dataset.form
  if(type==='note')saveNote()
  else if(type==='logit')saveLogIt(form)
- else if(type==='week'){clearTimeout(draftTimer);saveWeek(form.dataset.week,answersIn(form))}
+ else if(type==='week'){clearTimeout(draftTimer);saveWeek(form.dataset.week,answersIn(form,form.dataset.week))}
  else if(type==='correct'){
   const id=form.dataset.sid,open=state.edit
   state.edit=null
@@ -1126,7 +1192,7 @@ Object.assign(window,{
  checkDailyReview:promptDaily,
  showDailyReviewPrompt:()=>openDaily(),
  saveDailyReview:saveDaily,
- skipDailyReview(){localStorage.setItem('lastDailyReview',today());daily?.sheet.close()},
+ skipDailyReview(){asked(today());daily?.sheet.close()},
  saveQuickNote:saveNote,
  deleteNote:removeNote,
  filterNotesBySubject(subject){state.subject=subject==='all'?'':subject;state.kind='notes';draw()},
@@ -1157,8 +1223,16 @@ if(localStorage.getItem(WEEKS)===null){
   S.write(WEEKS,[{id:from,from,to:P.addDays(from,6),facts:null,answers:{workedWell:old.workedWell||'',improve:old.improve||'',focus:old.focus||''},savedAt:0,versions:[]}])
  }
 }
-loadDrafts()
+if(localStorage.getItem(DAILY)===null)localStorage.removeItem(DRAFTS)
 S.on(null,schedule)
+S.on([DAILY],()=>{if(localStorage.getItem(DAILY)===null){held.week={};held.daily={}}})
+// The reviews of another tab show here at once, so no answer is written over unseen.
+addEventListener('storage',e=>{
+ if(e.key!==null&&![DRAFTS,DAILY,WEEKS].includes(e.key))return
+ for(const from of new Set([...host.querySelectorAll('form[data-form=week]')].map(f=>f.dataset.week)))fillWeek(from,false)
+ daily?.sync()
+ schedule()
+})
 
 // The settings loader merges, so an undone switch would otherwise stay in memory.
 S.onRefresh(['settings_v4'],()=>{if(!S.read('settings_v4',{}).logChecks)delete settings.logChecks})
@@ -1170,6 +1244,8 @@ S.tick(now=>{
  const key=localDate(now)+now.getHours()+':'+Math.floor(now.getMinutes()/5)
  if(key!==minute){minute=key;schedule()}
  promptDaily()
+ // Answers that had no room are stored as soon as there is some.
+ if((Object.keys(held.week).length||Object.keys(held.daily).length)&&storeDrafts()){daily?.sync();schedule()}
 })
 draw()
 })()

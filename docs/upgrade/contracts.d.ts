@@ -218,6 +218,7 @@ interface StudyAPI {
     undo: {
         run(label: string, fn: () => any, options?: StudyUndoOptions): StudyUndoResult;
         last(): boolean;
+        add(label: string, fn: () => void, message?: string): StudyUndoResult;
         list(): {label: string; at: number; undo: () => boolean}[];
     };
     subjects: Record<string, any>;

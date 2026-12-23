@@ -59,7 +59,7 @@
 [data-feature="F03"] .f03-title,.f03-sheet .f03-title,.f03-value,.f03-hint,.f03-steptext,.f03-time,.f03-pick{appearance:none;width:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:inherit!important;font:inherit;text-align:left!important;letter-spacing:inherit;white-space:normal!important;cursor:pointer;overflow-wrap:anywhere}
 [data-feature="F03"] .f03-title{color:var(--ink)!important;font-weight:560}
 .f03-value{min-height:26px!important}
-.f03-value.faint{opacity:.8}
+.f03-value.faint{color:var(--muted)!important}
 .f03-value[data-act]:hover,.f03-time:hover span{text-decoration:underline dotted;text-underline-offset:4px}
 .f03-row .fx-meta{align-items:center;margin-top:2px!important}
 .f03-pick{padding:0 10px!important;min-height:28px!important;border:1px dashed var(--warm)!important;border-radius:14px!important;color:var(--warm)!important;font-size:13px!important}

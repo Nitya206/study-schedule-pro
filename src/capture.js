@@ -3,14 +3,27 @@
 const S=Study,P=S.planner,ui=S.ui
 const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
 const dayRe='(?:sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|rs|r|s)?'
+// Days in a list or a span: "mon, wed & fri", "tue/thu", "monday to friday".
+const daySpan=dayRe+'(?:\\s*(?:-|–|to|through)\\s*'+dayRe+')?',dayList=daySpan+'(?:(?:\\s*,\\s*(?:(?:and|&)\\s+)?|\\s*[&/+]\\s*|\\s+and\\s+|\\s+)'+daySpan+')*'
+const daysIn=text=>{
+ const out=new Set()
+ for(const m of text.toLowerCase().matchAll(new RegExp('('+dayRe+')(?:\\s*(?:-|–|to|through)\\s*('+dayRe+'))?','g'))){
+  const from=dayOf(m[1]),to=m[2]?dayOf(m[2]):from
+  for(let d=from;;d=(d+1)%7){out.add(d);if(d===to)break}
+ }
+ return[...out].sort()
+}
 const dayOf=w=>DAYS.findIndex(d=>d.startsWith(w.toLowerCase().slice(0,3)))
 const dateLabel=k=>ui.date(k,{weekday:'short',day:'numeric',month:'short',...(k.slice(0,4)!==localDate().slice(0,4)&&{year:'numeric'})})
 const length=m=>m%60||m<60?(m>=60?Math.floor(m/60)+' h ':'')+m%60+' min':m/60+' h'
 
-function makeDate(d,m,y){
+// A line that logs time means the last such date, and any other line the next one.
+function makeDate(d,m,y,past){
  const now=new Date();let year=y?+y+(y<100?2000:0):now.getFullYear(),date=new Date(year,m-1,d)
  if(date.getMonth()!==m-1||date.getDate()!==+d)return{bad:'That date does not exist'}
- if(!y&&localDate(date)<localDate()){date=new Date(++year,m-1,d)}
+ if(!y&&!past&&localDate(date)<localDate()){date=new Date(++year,m-1,d)}
+ // A date a few weeks ahead is a slip and stays in the future, so it is refused by name.
+ if(!y&&past&&localDate(date)>localDate()){const last=new Date(year-1,m-1,d);if(Date.now()-last.getTime()<200*864e5)date=last}
  const key=localDate(date)
  return y&&key<localDate()?{key,past:true}:{key}
 }
@@ -27,18 +40,21 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
   rest=rest.slice(0,m.index)+' '.repeat(m[0].length)+rest.slice(m.index+m[0].length)
  }
  const take=(re,fn)=>{const m=re.exec(rest);if(m)return fn(m)}
- const today=localDate(),block=context==='block'
+ const today=localDate(),block=context==='block',log=context==='log'
 
  take(/(?:^|\s)!(low|medium|high|urgent)\b/i,m=>chip('priority',m[1].toLowerCase(),m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),m))
  if(block)take(/(?:^|\s)(\d{1,2}-\d{3}[a-z]?)(?=\s|$)/i,m=>chip('room',m[1],'Room '+m[1],m))
 
  // Repeats come before single days.
- take(new RegExp('(?:^|\\s)every\\s+(day|weekday|'+dayRe+'(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+)'+dayRe+')*)(?=\\s|$)','i'),m=>{
-  const w=m[1].toLowerCase(),days=w==='day'?[0,1,2,3,4,5,6]:w==='weekday'?[1,2,3,4,5]:[...new Set((w.match(new RegExp(dayRe,'g'))||[]).map(dayOf))].sort()
+ take(new RegExp('(?:^|\\s)every\\s+(day|weekday|'+dayList+')(?=\\s|$)','i'),m=>{
+  const w=m[1].toLowerCase(),days=w==='day'?[0,1,2,3,4,5,6]:w==='weekday'?[1,2,3,4,5]:daysIn(w)
   chip('repeat',{days},'Every '+(w==='day'?'day':w==='weekday'?'weekday':days.map(d=>DAYS[d].slice(0,3).replace(/^./,c=>c.toUpperCase())).join(', ')),m)
  })
- if(block)take(new RegExp('(?:^|\\s)('+dayRe+'(?:(?:\\s*,\\s*|\\s+)'+dayRe+')+)(?=\\s|$)','i'),m=>{
-  const days=[...new Set(m[1].toLowerCase().match(new RegExp(dayRe,'g')).map(dayOf))].sort()
+ if(block&&!chips.some(c=>c.type==='repeat'))take(/(?:^|\s)(daily|weekdays|weekends)(?=\s|$)/i,m=>{const w=m[1].toLowerCase();chip('repeat',{days:w==='daily'?[0,1,2,3,4,5,6]:w==='weekdays'?[1,2,3,4,5]:[0,6]},w==='daily'?'Every day':w==='weekdays'?'Every weekday':'Sat, Sun',m)})
+ if(block&&!chips.some(c=>c.type==='repeat'))take(new RegExp('(?:^|\\s)('+dayList+')(?=\\s|$)','i'),m=>{
+  const days=daysIn(m[1])
+  // One day is a date.
+  if(days.length<2)return
   chip('repeat',{days},days.map(d=>DAYS[d].slice(0,3).replace(/^./,c=>c.toUpperCase())).join(', '),m)
  })
 
@@ -48,15 +64,17 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
  }
  const due='(?:^|\\s)(?:(?:due|on|by)\\s+)?'
  const has=type=>chips.some(c=>c.type===type)
- take(new RegExp(due+'(today|tonight|tomorrow|tmrw|yesterday)(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,{tomorrow:1,tmrw:1,yesterday:-1}[m[1].toLowerCase()]||0),past:m[1].toLowerCase()==='yesterday'}))
+ take(new RegExp(due+'(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmrw)(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,2)}))
+ if(!has('date'))take(new RegExp(due+'(today|tonight|tomorrow|tmrw|yesterday)(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,{tomorrow:1,tmrw:1,yesterday:-1}[m[1].toLowerCase()]||0),past:m[1].toLowerCase()==='yesterday'}))
  if(!has('date'))take(new RegExp(due+'in\\s+(\\d{1,3})\\s+(day|week)s?(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,m[1]*(m[2].toLowerCase()==='week'?7:1))}))
  if(!has('date'))take(new RegExp(due+'(\\d{4})-(\\d{1,2})-(\\d{1,2})(?=\\s|$)','i'),m=>setDate(m,makeDate(m[3],m[2],m[1])))
- if(!has('date'))take(new RegExp(due+'(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{4}|\\d{2}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],m[2],m[3])))
- if(!has('date'))take(new RegExp(due+'(\\d{1,2})(?:st|nd|rd|th)?\\s+('+MONTHS.join('|')+')[a-z]*(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],MONTHS.indexOf(m[2].toLowerCase())+1,m[3])))
- if(!has('date'))take(new RegExp(due+'('+MONTHS.join('|')+')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[2],MONTHS.indexOf(m[1].toLowerCase())+1,m[3])))
- if(!has('date'))take(new RegExp(due+'(next\\s+)?('+dayRe+')(?=\\s|$)','i'),m=>{
+ if(!has('date'))take(new RegExp(due+'(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{4}|\\d{2}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],m[2],m[3],log)))
+ if(!has('date'))take(new RegExp(due+'(\\d{1,2})(?:st|nd|rd|th)?\\s+('+MONTHS.join('|')+')[a-z]*(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],MONTHS.indexOf(m[2].toLowerCase())+1,m[3],log)))
+ if(!has('date'))take(new RegExp(due+'('+MONTHS.join('|')+')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[2],MONTHS.indexOf(m[1].toLowerCase())+1,m[3],log)))
+ if(!has('date'))take(new RegExp(due+(log?'(?:last\\s+)?':'')+'(next\\s+)?('+dayRe+')(?=\\s|$)','i'),m=>{
   const target=dayOf(m[2]),now=S.parseDay(today).getDay()
   if(m[1]){const monday=S.week(S.parseDay(today)).from;setDate(m,{key:P.addDays(monday,7+(target+6)%7)})}
+  else if(log)setDate(m,{key:P.addDays(today,-((now-target+7)%7||(/\blast\b/i.test(m[0])?7:0)))})
   else setDate(m,{key:P.addDays(today,(target-now+7)%7)})
  })
  // "no date" is a choice of its own.
@@ -67,15 +85,17 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
  const range=/(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*([ap]m)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?=\s|$)/i
  take(range,m=>{
   // An am or pm on the end says which half the start is in, so 11-1am starts at 23:00.
-  const h=+m[1],half=m[3]||(!m[6]||h>12?'':h===12?/a/i.test(m[6])?'am':'':h<=+m[4]?m[6]:/a/i.test(m[6])?'pm':'')
+  const h=+m[1],half=m[3]||(!m[6]||h>12?'':h===12?/a/i.test(m[6])?'am':'':h<=+m[4]%12?m[6]:/a/i.test(m[6])?'pm':'')
   let a=toMin(m[1],m[2],half),b=toMin(m[4],m[5],m[6]),state='sure'
   if(a==null||b==null||!(block||m[2]||m[3]||m[5]||m[6]))return
   if(!m[3]&&!m[6]){
    // Bare hours before 07:00 mean the afternoon. A leading zero keeps the night hour.
    const bare=m[1][0]!=='0'
-   if(bare&&b<=720&&(a>=60&&a<420||a<480&&(previousEnd??0)>a&&previousEnd<=a+720)){a+=720;b+=720;state='assumed'}
+   if(bare&&b<=720&&(a>=60&&a<420||a<480&&(previousEnd??0)>a&&previousEnd<=a+720)){a+=720;if(b+720>a)b+=720;state='assumed'}
    else if(bare&&a<780&&b<a&&b>=60&&m[4][0]!=='0'){b+=720;state='assumed'}
   }
+  // "2pm-4" and "14:00-4" end at the first 4 o'clock after the start.
+  if(!m[6]&&m[4][0]!=='0'&&+m[4]<=12&&(m[3]||h>12)){const len=e=>(e-a+1440)%1440||1440;if(len(b+720)<len(b))b=(b+720)%1440}
   chip('time',{start:P.clock(a),end:P.clock(b)},P.clock(a)+' to '+P.clock(b),m,state,state==='assumed'?{why:'Read as afternoon. Type 02:00 for a night hour.'}:{})
  })
  if(!has('time'))take(/(?:^|\s)(?:at\s+)?(?:(\d{1,2})(?::(\d{2}))?\s*([ap]m)|(\d{1,2}):(\d{2}))(?=\s|$)/i,m=>{
@@ -99,6 +119,11 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
   if(i<0||!edge(lower[i-1])||!edge(lower[i+n.length]))continue
   chip('subject',x.id,x.code,Object.assign([rest.slice(i,i+n.length)],{index:i}));break
  }
+ // "study 205" and "revise 205" name the subject by its number.
+ if(!has('subject'))take(/^\s*(?:start|focus|study|revise|practi[cs]e|finish)\s+(\d{3})(?=[\s:,|]|$)/i,m=>{
+  const hits=S.subjects.list().filter(x=>x.code.replace(/\s/g,'').endsWith(m[1]))
+  if(hits.length===1)chip('subject',hits[0].id,hits[0].code,Object.assign([m[1]],{index:m[0].length-m[1].length}))
+ })
  if(!has('subject'))for(const m of rest.matchAll(/(?:^|\s)([a-z]{0,6}\s?\d{3}|[a-z]{2,6})(?=[\s:,|]|$)/gi)){
   const word=m[1].trim(),t=word.toLowerCase().replace(/\s/g,''),all=S.subjects.list()
   const hits=all.filter(x=>{const c=x.code.toLowerCase().replace(/\s/g,'');return/^\d+$/.test(t)?c.endsWith(t):c===t||/^[a-z]+$/.test(t)&&t.length>=3&&c.replace(/\d.*$/,'')===t})
@@ -117,6 +142,8 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
 // The timer runs up to 180 minutes. Time that already passed can be logged up to a day.
 const LONG='A timer runs 1 to 180 minutes. To record past time, type log and the length'
 const value=(r,type)=>r.chips.find(c=>c.type===type&&c.state!=='unclear')?.value
+// A subject code has its digits right behind the letters, or stands in capitals. "read 30" and "unit 12" are words.
+const CODE='(?:[a-zA-Z]{2,6}\\d{2,4}[a-zA-Z]?|[A-Z]{2,6}\\s\\d{3,4}[A-Z]?)'
 const unclear=r=>r.chips.find(c=>c.state==='unclear')
 const finish=(kind,r,extra={})=>{
  const bad=unclear(r),out={kind,...r,first:false,...extra}
@@ -149,7 +176,7 @@ const C=S.capture={
    if(m||context==='log'){
     const r=read(m?raw.slice(m[0].length):raw,{...options,context:'log'}),mins=value(r,'length'),d=value(r,'date'),t=value(r,'time')
     const start=t&&S.parseDay(d||localDate()).getTime()+P.mins(t.start)*6e4,span=t?.end?((P.mins(t.end)-P.mins(t.start)+1440)%1440):mins
-    const lead=!value(r,'subject')&&!unclear(r)&&/^([a-z]{2,6}\s?\d{2,4}[a-z]?)(?=\s|$)/i.exec(r.title),long=/\b(\d+(?:\.\d+)?)\s*(h|m)/i.exec(raw)
+    const lead=!value(r,'subject')&&!unclear(r)&&new RegExp('^('+CODE+')(?=\\s|$)').exec(r.title),long=/\b(\d+(?:\.\d+)?)\s*(h|m)/i.exec(raw)
     put(finish('log',r,{minutes:span,...(lead&&{missing:'unknown-subject',unknown:lead[1]}),problem:lead?'No subject called '+lead[1]:!span?long&&+long[1]*(long[2].toLowerCase()==='h'?60:1)>1440?'A session can be up to 24 hours':'Add a length, such as 40m':(d||'')>localDate()||start&&start+span*6e4>Date.now()+6e4?'A session cannot be in the future':''}))
    }
   }
@@ -164,15 +191,22 @@ const C=S.capture={
   const add=finish('task',r,{problem:!r.title?'Add a task name':/^(?:todo:|task:)?\s*note:$/i.test(raw)?'Add the text of the note':''})
   if(context==='task'||task){add.first=true;return[add]}
   // A start or focus word asks for a session, also when the subject is not known.
-  const go=/^(?:start|focus|study)\s+(\S.*?)(?:\s+(?:for\s+)?(\d{1,4})\s*(?:m|min|mins|minutes)?)?$/i.exec(raw)
+  const go=/^(start|focus|study)\s+(\S.*)$/i.exec(raw)
   const bare=/^(?:start|focus)\s+(\d{1,4})\s*(?:m|min|mins|minutes)?$/i.exec(raw)
-  if(bare)put(finish('start',{...read(''),title:''},{minutes:+bare[1],problem:+bare[1]>0&&+bare[1]<=180?'':LONG}))
-  if(go&&!bare){
-   const s=read(go[1]),known=value(s,'subject'),code=/^[a-z]{2,6}\s?\d{2,4}[a-z]?$/i.test(go[1])
-   if(known&&!s.title||!known&&code){
-    const n=go[2]?+go[2]:null
-    put(finish('start',{...s,title:''},{minutes:n,...(!known&&{missing:'unknown-subject',unknown:go[1]}),problem:!known?'No subject called '+go[1]:n!=null&&!(n>0&&n<=180)?LONG:''}))
-   }
+  // "start 205" names the subject when no session is that long.
+  const coded=bare&&+bare[1]>180&&value(read(bare[1]),'subject')
+  if(bare&&!coded)put(finish('start',{...read(''),title:''},{minutes:+bare[1],problem:+bare[1]>0&&+bare[1]<=180?'':LONG}))
+  if(go&&(!bare||coded)){
+   // The length is said with a unit, or as a bare number at the end. A day or a time makes the line a task.
+   const s=read(go[2]),said=/^(.*?)\s*(?:\bfor)?\s*(?:\b(\d{1,4}))?$/i.exec(s.title),rest=said?said[1]:s.title,known=value(s,'subject'),planned=['date','repeat','priority','time'].some(k=>s.chips.some(c=>c.type===k))
+   const length=s.chips.some(c=>c.type==='length')?/** @type {any} */(s.chips.find(c=>c.type==='length')).value:null
+   // "CSE 205" has its number as part of the code.
+   const whole=new RegExp('^'+CODE+'$').test(s.title),unknown=whole?s.title:new RegExp('^'+CODE+'$').test(rest)||go[1].toLowerCase()!=='study'&&/^[A-Z]{3,6}$/.test(rest)&&(length!=null||said?.[2])?rest:''
+   const n=length??(said?.[2]&&!(whole&&!known)?+said[2]:null)
+   const vague=!known&&s.chips.some(c=>c.type==='subject')
+   if(!planned&&vague&&!rest)put(finish('start',{...s,title:''},{minutes:n}))
+   if(!planned&&(known&&!rest||!known&&!vague&&unknown))
+    put(finish('start',{...s,title:''},{minutes:n,...(!known&&{missing:'unknown-subject',unknown}),problem:!known?'No subject called '+unknown:n!=null&&!(n>0&&n<=180)?LONG:''}))
   }
   const number=/^(.+?)\s+(\d{1,4})$/.exec(raw),quick=number&&value(read(number[1]),'subject')&&!read(number[1]).title
   if(subject&&!rich&&!r.title&&(mins||kinds.size===1)||quick){

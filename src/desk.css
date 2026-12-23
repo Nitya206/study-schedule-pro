@@ -313,8 +313,7 @@
 #srsModal #srsModalBody:has(.srs-progress):not(:has(.srs-rating)):after{display:block;content:"Reveal the answer to rate your recall";font-size:14px;color:var(--muted);text-align:center;line-height:1.6;margin-top:20px}
 #toastContainer .toast.keptUndo{min-height:0!important;padding:4px 4px 4px 12px!important}
 #toastContainer .keptUndo .toast-icon{display:none!important}
-#toastContainer .keptUndo .toast-message{overflow:hidden!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0!important}
-@media(min-width:761px){#toastContainer .keptUndo .toast-message{-webkit-line-clamp:1}}
+#toastContainer .keptUndo .toast-message{overflow:hidden!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;min-width:0!important}
 #toastContainer .keptUndo button.toast-action{flex:none!important;margin:0!important}
 }
 @layer vision{

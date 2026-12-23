@@ -62,6 +62,8 @@
 .f10-body:is(:hover,:focus-visible) .f10-pen{color:var(--blue)}
 [data-feature=F10] [hidden]{display:none!important}
 .f10-draft{color:var(--warm)!important}
+.st-dialog .st-body p:is(.f10-draft,.f10-form .st-error){color:var(--warm)!important}
+.st-body .f10-draft+.f10-form{margin-top:12px!important}
 .f10-next{display:block;margin-top:1px;font-size:13px;font-weight:450;overflow-wrap:anywhere}
 .f10-link{display:inline!important;width:auto!important;min-height:0!important;padding:2px 0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--blue)!important;font:500 13px InterPro,system-ui,sans-serif!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer}
 .f10-link[data-edit]{text-decoration:underline dotted 1px!important;text-underline-offset:3px}

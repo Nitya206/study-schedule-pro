@@ -160,19 +160,52 @@ function undoWith(undo){
  if(then!==now)put(then)
  const done=undo()
  if(then!==now&&localStorage.getItem(LIVE)===then){put(now);sync();render()}
- if(!done||!end||!mine(end)||quick(end)||live()?.id===end.id||S.read(LEDGER,[]).some(r=>r.groupId===end.id))return done
- // Undoing the start drops the time, so the notice names it and can bring it back.
- const at=Date.now();advance(end,at)
- const sec=counted(end,at)
- if(sec>=60)showToast(long(sec)+' of '+studied(end,rowsFrom(end,at))+' not saved','warning',live()?undefined:{label:'Put it back',fn:()=>{
-  if(live())return showToast('Finish the running session first.','warning')
-  S.undo.run('Session put back',()=>{save(was);aged.delete(localStorage.getItem(LIVE))})
- }})
+ if(!done||!end||!mine(end)||quick(end)||S.read(LEDGER,[]).some(r=>r.groupId===end.id))return done
+ // Undoing a start, or a step such as a resume, can drop counted time. The notice names it and can bring it back.
+ const at=Date.now(),next=live(),left=next?.id===end.id?structuredClone(next):null
+ advance(end,at)
+ if(left)advance(left,at)
+ if(counted(end,at)-(left?counted(left,at):0)>=60)offerBack(was,end,left,at)
  return done
+}
+// The study segments of the undone session that the present one no longer holds.
+const lostOf=(end,left,at)=>({...end,segments:end.segments.filter(s=>!left?.segments.some(x=>x.id===s.id&&x.step===s.step&&(x.end??at)>=(s.end??at)))})
+function offerBack(was,end,left,at){
+ const lost=counted(end,at)-(left?counted(left,at):0),part=lostOf(end,left,at)
+ showToast(long(lost)+' of '+studied(part,rowsFrom(part,at))+(left?' no longer counted':' not saved'),'warning',{label:'Put it back',fn:()=>{if(putBack(was)===null)offerBack(was,end,left,at)}})
+}
+// Returns null when the browser refused the save, so the offer stays.
+function putBack(was){
+ const l=live(),now=Date.now(),same=l?.id===was.id
+ if(!same&&S.read(LEDGER,[]).some(r=>r.groupId===was.id)){showToast('That session is already saved. Correct its time in Logs.','warning');return false}
+ if(l&&!same){
+  advance(l,now)
+  if(!mine(l)||l.state!=='ended'&&!resting(l)){showToast('Finish the running session first.','warning');return false}
+ }
+ const back=structuredClone(was)
+ // What was added after the undo stays.
+ if(same)for(const k of ['distractions','markers'])back[k]=[...(back[k]||[]),...(l[k]||[]).filter(x=>!(back[k]||[]).some(y=>y.id===x.id))]
+ const r=S.undo.run('Session put back',()=>{
+  // Study before a closing break is saved, as it was at the start that comes back.
+  if(l&&!same&&!quick(l)){const stop=l.state==='ended'?tail(l).end:now;if(counted(l,stop)>=60)settle(l,stop)}
+  save(back);aged.delete(localStorage.getItem(LIVE))
+ })
+ if(!r.ok)return null
+ asked='';tick();render()
+ return true
 }
 const undoLast=S.undo.last,undoList=S.undo.list
 S.undo.last=()=>undoWith(undoLast)
 S.undo.list=()=>undoList().map(e=>({...e,undo:()=>undoWith(e.undo)}))
+// Undo on a notice about the session goes the same way.
+document.addEventListener('click',e=>{
+ const b=e.target instanceof Element&&e.target.closest('#toastContainer .toast-action'),t=/** @type {any} */(b&&b.closest('.toast')),entry=t?.studyEntry
+ if(b?.textContent!=='Undo'||!entry?.keys.includes(LIVE))return
+ const own=S.undo.list().find(x=>x.at===entry.at&&x.label===entry.label)
+ if(!own)return
+ e.preventDefault();e.stopImmediatePropagation()
+ t.remove();own.undo()
+},true)
 
 // ---------- Starting ----------
 
@@ -1058,7 +1091,34 @@ function render(){
  }
  for(const m of mounts){if(!m.isConnected){mounts.delete(m);continue}if(away(m)){stale=true;continue}m.classList.add('f04');drawIn(m,l?compact(l):doneHtml()+strip('strip'))}
  if(focusMode)drawFocus()
+ clearWay()
 }
+// Notices keep off the main buttons of the session. When their usual place covers one, they move to the freest place below the header.
+const NOTICES=byId('toastContainer'),HOLD='.f04-main button,.f04-ask button,.f04-stars button,.f04-strip [data-f04-do="begin"]'
+const touch=(r,x)=>Math.max(0,Math.min(r.right,x.right)-Math.max(r.left,x.left))*Math.max(0,Math.min(r.bottom,x.bottom)-Math.max(r.top,x.top))
+/** @param {boolean} [fresh] */
+function clearWay(fresh=false){
+ const box=NOTICES
+ if(!box)return
+ const root=focusMode?scene:host
+ if(!box.childElementCount||!root||!onScreen()||box.parentElement!==document.body||document.querySelector('.st-menu')){box.removeAttribute('data-f04-up');return}
+ const rects=(el,sel)=>[...el.querySelectorAll(sel)].map(x=>x.getBoundingClientRect()).filter(r=>r.width&&r.bottom>0&&r.top<innerHeight),hold=rects(root,HOLD)
+ const covers=()=>{const at=box.getBoundingClientRect();return hold.some(r=>touch(at,r))}
+ if(box.hasAttribute('data-f04-up')){if(!fresh&&!covers())return;box.removeAttribute('data-f04-up')}
+ if(!covers())return
+ const at=box.getBoundingClientRect(),others=rects(focusMode?root:document.body,'button,select,input,summary,a[href]')
+ const low=Math.max(0,(focusMode?root.querySelector('.f04-top'):byId('mast'))?.getBoundingClientRect().bottom||0)+8
+ let best=low,least=Infinity
+ for(let y=low;y<=innerHeight-at.height-8;y+=6){
+  const place={left:at.left,right:at.right,top:y,bottom:y+at.height},cost=others.reduce((n,r)=>n+touch(place,r),0)+hold.reduce((n,r)=>n+touch(place,r)*50,0)
+  if(cost<least){least=cost;best=y}
+ }
+ box.style.setProperty('--f04-up',Math.round(best)+'px')
+ box.setAttribute('data-f04-up','')
+}
+if(NOTICES)new MutationObserver(list=>clearWay(list.some(x=>[...x.addedNodes].some(n=>n instanceof HTMLElement)))).observe(NOTICES,{childList:true})
+let settling=0
+for(const type of ['scroll','resize'])addEventListener(type,()=>{if(NOTICES?.childElementCount&&!settling)settling=requestAnimationFrame(()=>{settling=0;clearWay()})},{capture:true,passive:true})
 let painted=''
 function paint(){
  const l=live()
@@ -1151,7 +1211,7 @@ function openFocus(open){
    document.body.append(scene)
   }
   scene.hidden=false
-  drawFocus()
+  drawFocus();clearWay(true)
   ;(/** @type {HTMLElement} */(scene.querySelector('[data-f04-do="toggle"],[data-f04-do="begin"],[data-f04-do="endat"]'))||scene).focus({preventScroll:true})
  }else if(scene){
   scene.hidden=true
@@ -1538,7 +1598,7 @@ else document.addEventListener('DOMContentLoaded',()=>{if(!booted)boot()})
 S.on([LIVE],()=>{sync();render();for(const fn of [...watchers])try{fn(current())}catch(error){console.warn('[Study] session watcher failed',error)}})
 S.on([PREFS,LEDGER,'todosState_v4','settings_v4','study_subjects_v1','scheduleState_v4','study_schedule_dates_v1','study_today_v1','exams_v1','distractions_v1','study_custom_timer'],()=>render())
 S.onRefresh([LIVE,PREFS,OLD,'settings_v4','distractions_v1','timerSound'],()=>{timerSound=localStorage.getItem('timerSound')||'beep';fault=null;sync();render()})
-document.addEventListener('studyview',()=>{showSound();if(document.body.dataset.activeSub!=='timer')cameFrom=false;if(stale)render();if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
+document.addEventListener('studyview',()=>{showSound();clearWay();if(document.body.dataset.activeSub!=='timer')cameFrom=false;if(stale)render();if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();wake()})
 addEventListener('pageshow',()=>tick())
 S.tick(()=>{tick();if(!live()||live().state!=='running')render()})

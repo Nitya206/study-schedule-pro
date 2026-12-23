@@ -24,7 +24,8 @@ button.f09-gap{min-height:32px!important;cursor:pointer;font-variant-numeric:tab
 .f09-catch-head{display:flex;align-items:center;gap:10px}
 .f09-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .f09-strip>div{display:flex;flex-direction:column;gap:4px;align-items:stretch;min-height:56px;padding:4px!important;border-radius:8px;background:var(--well)}
-.f09-strip>.past{opacity:.45}
+/* A past day has an outline in place of the fill, so its name stays readable. */
+.f09-strip>.past{background:none;box-shadow:inset 0 0 0 1px var(--line)}
 .f09-strip small{font-size:12px!important;color:var(--muted);text-align:center}
 /* A suggested block is dashed, unlike hatched planned time. */
 .f09-strip i{border:1px dashed var(--blue);border-radius:5px;background:color-mix(in srgb,var(--blue) 18%,transparent)}

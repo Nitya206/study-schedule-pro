@@ -301,18 +301,28 @@ function colourMenu(anchor,id){
   }
  },{label:'Colour for '+x.code})
 }
+// "BIO150: Biology" holds a code and a name, as a line of a pasted list does.
+/** @returns {any} */
+function readSubject(text){
+ const line=String(text??'').trim(),row=CODE.test(line)&&!line.includes('\n')?parseList(line).rows[0]:null
+ if(row&&(row.name||row.credits!=null||row.hours!=null))return{code:row.code,...(row.name&&{name:row.name}),...(row.credits!=null&&{credits:row.credits}),...(row.hours!=null&&{hours:row.hours})}
+ if(row?.number!=null)return{code:row.code,hours:row.number}
+ const cut=/^([^:]{1,24}?)\s*:\s*(.*)$/.exec(line)
+ return cut?{code:cut[1],...(cut[2]&&{name:cut[2]})}:{code:line}
+}
 function addSubjectRow(){
- const code=state.add.code.trim()
- const hours=state.add.hours===''?4:+state.add.hours
+ const{code,name,credits,hours:said}=readSubject(state.add.code),typed=state.add.hours!==''
+ const suggested=!typed&&said==null&&credits>0,hours=typed?+state.add.hours:said??(suggested?Math.round(credits*(+settings.studyHoursPerCredit||1.5)*2)/2:4)
  let problem=!code?'Enter a subject code':S.subjects.problem(code)
  state.add.bad=''
  if(!problem&&!(hours>=0&&hours<=60)){problem='Use 0 to 60 hours';state.add.bad='hours'}
  if(problem){state.errors.add=problem;state.focus='add:'+(state.add.bad||'code');return draw()}
  delete state.errors.add
+ if(S.subjects.add({code,...(name&&{name}),...(credits!=null&&{credits}),weeklyHours:hours,targetSource:suggested?'credits':'student'}).problem)return draw()
  state.add={code:'',hours:''}
- S.subjects.add({code,weeklyHours:hours,targetSource:'student'})
  draw()
- host.querySelector('[data-k="add:code"]')?.focus()
+ // A redraw keeps the text of the field in focus, so both fields are emptied here for the next code.
+ for(const f of['hours','code']){const el=host.querySelector('[data-k="add:'+f+'"]');if(el){el.value='';el.focus()}}
 }
 
 // ---------- Subject page ----------
@@ -498,7 +508,7 @@ function setUp(){
  const draft=buildDraft(),rows=accepted(draft)
  if(!rows.length)return
  state.hadSubjects=live().length>0
- run(state.hadSubjects?'Added '+list(rows.map(r=>String(r.code).trim())):'Term set up with '+ui.plural(rows.length,'subject'),()=>{
+ const done=run(state.hadSubjects?'Added '+list(rows.map(r=>String(r.code).trim())):'Term set up with '+ui.plural(rows.length,'subject'),()=>{
   for(const r of rows)S.subjects.add({code:String(r.code).trim(),weeklyHours:Math.max(0,Math.min(60,+r.hours||0)),name:r.name||undefined,credits:r.credits??undefined,color:r.color,
    targetSource:r.hoursFrom==='Suggested'?'credits':'student',...(r.alias&&{aliases:[r.alias]})})
   settings.setup={...settings.setup,started:true}
@@ -506,6 +516,8 @@ function setUp(){
   syncTarget()
   if(state.hold.split)split()
  })
+ // A refused save keeps the pasted list.
+ if(done?.problem)return draw()
  state.paste='';state.hold={};state.pasteOpen=false
  state.review?.close()
  navigator.storage?.persist?.().then(ok=>{state.persisted=ok;schedule()}).catch(()=>{})
@@ -594,8 +606,7 @@ function termField(field,value){
   state.typed['term:'+field]=value
   delete state.errors['term:start'];delete state.errors['term:end']
   if(problem){if(next.start&&next.end&&next.end<=next.start)state.errors['term:'+field]=problem;return schedule()}
-  for(const f of ['name','start','end'])delete state.typed['term:'+f]
-  P.term.save(next)
+  if(!P.term.save(next).problem)for(const f of ['name','start','end'])delete state.typed['term:'+f]
   return schedule()
  }
  if(value===t[field])return clear('term:'+field)
@@ -615,7 +626,8 @@ function addHoliday(){
  const v=f=>state.typed['newhol:'+f]||''
  const fields={name:v('name').trim()||(v('kind')==='exam'?'Exam week':'Holiday'),start:v('start'),end:v('end')||v('start'),kind:v('kind')||'holiday'}
  const result=fields.start&&fields.end>=fields.start&&P.term.setHoliday(null,fields)
- if(!result){state.errors.newhol='Choose dates in order';return draw()}
+ if(!result||result.problem==='Choose dates in order'){state.errors.newhol='Choose dates in order';return draw()}
+ if(result.problem)return draw()
  delete state.errors.newhol
  for(const f of ['name','start','end','kind'])delete state.typed['newhol:'+f]
  draw()
@@ -623,8 +635,9 @@ function addHoliday(){
 function addFollows(){
  const date=state.typed['newfol:date'],follows=+(state.typed['newfol:day']??1)
  if(!date){state.errors.newfol='Choose a date';return draw()}
- delete state.errors.newfol;delete state.typed['newfol:date']
- run(short(date)+' follows '+WEEKDAYS[follows],()=>P.term.setOverride(date,{follows}));draw()
+ delete state.errors.newfol
+ if(!run(short(date)+' follows '+WEEKDAYS[follows],()=>P.term.setOverride(date,{follows}))?.problem)delete state.typed['newfol:date']
+ draw()
 }
 async function newTerm(){
  const subjects=live()
@@ -666,7 +679,8 @@ const codeFor=id=>S.subjects.get(id)?.code||String(id)
 /** @type {Record<string,(x:any,at?:any)=>any>} */
 const ROW={
  subject:x=>R(x.id??low(x.code),x.code,x,{alt:low(x.code)}),
- task:x=>R(x.id??low(x.task),x.task,x),
+ // A task that got a new number here is found again by its name and the day it was made or is due.
+ task:x=>R(x.id??low(x.task),x.task,x,{alt:[low(x.task),x.createdAt??x.dueDate??''].join('|')}),
  exam:x=>R(x.id??canon(x),[x.subject,x.name||x.kind].filter(Boolean).join(' '),x,{alt:low([x.subject,x.name,x.date].join('|'))}),
  note:x=>R(x.id??canon(x),x.text,x,{alt:low(x.text)+'|'+x.createdAt}),
  // Two courses can share a code, such as a lecture and its lab, so only the full name finds one without its id.
@@ -679,6 +693,8 @@ const ROW={
  deadline:x=>R(x.id??canon(x),x.label,x,{alt:low([x.label,x.date].join('|'))}),
  daily:x=>R(x.id??x.date,'Daily review of '+onDay(x.date),x,{alt:x.date}),
  holiday:x=>R(x.id??x.start,(x.name||'Holiday')+', '+onDay(x.start),x,{alt:low(x.name)+'|'+x.start}),
+ // Older rows have no id. A time to the millisecond names one row, and a rounded time needs the reason too.
+ distraction:x=>{const at=new Date(x.time).getTime();return R(x.id??canon(x),'Distraction, '+when(x.time),x,{alt:at%1000?String(at):[at||x.time,low(x.reason??x.text??'')].join('|')})},
  override:x=>R(x.id??x.date,onDay(x.date)+(x.follows!=null?' follows '+WEEKDAYS[x.follows]:' runs a class'),x,{alt:x.date+'|'+(x.blockId||'')})
 }
 const runsIn=(v,gone)=>{
@@ -724,7 +740,7 @@ const KINDS=[
  ['study_task_prefs_v1','saved task view','saved task views',v=>rowsIn(v?.views).map(x=>plain(x))],
  ['dailyReviews_v1','daily review','daily reviews',v=>rowsIn(v).map(x=>ROW.daily(x))],
  ['study_week_reviews_v1','weekly review','weekly reviews',v=>rowsIn(v).map(x=>R(x.id,'Week of '+onDay(x.id),x))],
- ['distractions_v1','distraction','distractions',v=>rowsIn(v?.log).map(x=>R(x.id??x.time,'Distraction, '+when(x.time),x))],
+ ['distractions_v1','distraction','distractions',v=>rowsIn(v?.log).map(x=>ROW.distraction(x))],
  ['study_log_checks_v1','answered log check','answered log checks',v=>rowsIn(v).map(x=>R(x.id,String(x.key||x.kind||'Log check'),x))],
  ['study_recent_v1','learned place','learned places',v=>rowsIn(v).map(x=>plain(x))],
  ['timerHistory_v1','timer history entry','timer history entries',v=>rowsIn(v).map(x=>R(x.id??canon(x),x.task||x.subject,x))],
@@ -877,7 +893,7 @@ const NESTED={
  study_schedule_dates_v1:(a,b)=>({...a,days:unionMap(a.days,b.days,(x,y)=>({...x,...Object.fromEntries(['skips','shifts','buffers','outcomes'].filter(f=>y[f]).map(f=>[f,unionMap(x[f],y[f])])),...(y.blocks&&{blocks:union(x.blocks,y.blocks)})}))}),
  study_reviews_v1:(a,b)=>({...a,rows:union(a.rows,b.rows),runs:union(a.runs,b.runs)}),
  study_week_targets_v1:(a,b)=>unionMap(a,b,(x,y)=>unionMap(x,y)),
- distractions_v1:(a,b)=>({...a,log:union(a.log,b.log)}),
+ distractions_v1:(a,b)=>({...a,log:union(a.log,b.log,ROW.distraction)}),
  study_task_prefs_v1:(a,b)=>({...a,...(b.views&&{views:union(a.views,b.views)})}),
  subjectColors_v1:unionMap,subjectGrades_v1:unionMap,
  analyticsState_v4:(a,b)=>{
@@ -1029,7 +1045,7 @@ const asks=(title,html,action,{danger=false}={})=>new Promise(resolve=>{
  sheet.el.querySelector('footer button').focus()
 })
 // Writes the values, then reloads so every part of the app reads the same snapshot.
-function commit(values,message,point,aside=[]){
+function commit(values,message,point,aside=[],undone=false){
  try{studyBackup.apply(values)}
  catch(error){
   // The write is undone key by key and compared, so this says what was checked and not what was hoped.
@@ -1040,14 +1056,14 @@ function commit(values,message,point,aside=[]){
   return false
  }
  files.keep(aside)
- sessionStorage.setItem('f11-restored',JSON.stringify({message,point}))
+ sessionStorage.setItem('f11-restored',JSON.stringify({message,point,undone}))
  location.reload()
  return true
 }
-async function replaceAll(values,message,label,aside=[]){
+async function replaceAll(values,message,label,aside=[],undone=false){
  const kept=await protect(label,'study-before-restore-')
  if(!kept&&!(await fileIsSafe()))return showToast('Nothing was changed','info')
- commit(values,message,kept?state.points[0].id:null,aside)
+ commit(values,message,kept?state.points[0].id:null,aside,undone)
 }
 
 // The session on the clock, in words. null when nothing runs.
@@ -1275,7 +1291,7 @@ function subjectsHtml(){
  const load=total?'<div class="f11-load" role="img" aria-label="'+esc('Weekly hours by subject: '+rows.map(x=>x.code+' '+hrs(+x.weeklyHours||0)).join(', '))+'">'+rows.filter(x=>+x.weeklyHours>0).map(x=>'<i style="flex-grow:'+(+x.weeklyHours)+';--tone:'+esc(x.color)+'" title="'+esc(x.code+' · '+hrs(+x.weeklyHours))+'"></i>').join('')+'</div>':''
  const body='<div data-row="subjects" data-find="subjects courses curriculum colour color code name credits hours target rename merge archive remove order '+esc(S.subjects.list({archived:true}).map(x=>x.code+' '+(x.name||'')).join(' ').toLowerCase())+'">'+
   (rows.length?load+'<div class="f11-colHead" aria-hidden="true"><span></span><span></span><span>Code</span><span>Name</span><span>Credits</span><span>Hours</span></div><ul class="f11-subjects">'+rows.map(subjectRow).join('')+'</ul>':'<p class="fx-note">No subjects yet. Add the ones you study this term.</p>')+
-  '<div class="f11-addRow"><input class="fx-input" data-k="add:code" data-add="code" aria-label="New subject code" placeholder="New code, such as CSE205" maxlength="24" value="'+esc(state.add.code)+'"'+bad('add',!state.add.bad)+'><input class="fx-input" type="number" min="0" max="60" step="0.5" data-k="add:hours" data-add="hours" aria-label="New subject hours a week" placeholder="4 h" value="'+esc(state.add.hours)+'"'+bad('add',!!state.add.bad)+'>'+button('Add subject','add',{kind:'primary'})+'</div>'+error('add')+
+  '<div class="f11-addRow"><input class="fx-input" data-k="add:code" data-add="code" aria-label="New subject code" placeholder="New code, such as CSE205" maxlength="120" value="'+esc(state.add.code)+'"'+bad('add',!state.add.bad)+'><input class="fx-input" type="number" min="0" max="60" step="0.5" data-k="add:hours" data-add="hours" aria-label="New subject hours a week" placeholder="4 h" value="'+esc(state.add.hours)+'"'+bad('add',!!state.add.bad)+'>'+button('Add subject','add',{kind:'primary'})+'</div>'+error('add')+
   (state.pasteOpen&&rows.length?'<div class="f11-pasteBox">'+pasteHtml()+'</div>':'')+
   (archived.length?'<details data-key="archived"><summary>Archived ('+archived.length+')</summary><ul class="fx-list">'+archived.map(x=>'<li class="fx-row" data-ref="subject:'+esc(x.id)+'"><span class="f11-dot" style="--tone:'+esc(x.color)+'"></span><span class="grow title">'+esc(x.code+(x.name?' · '+x.name:''))+'</span>'+
    kit.button('Restore',{small:true,attrs:{'data-restore':x.id,'data-k':'restore:'+x.id}})+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-remove':x.id,'data-k':'remove:'+x.id}})+'</li>').join('')+'</ul></details>':'')+'</div>'
@@ -1840,6 +1856,7 @@ window.editDeskGoal=()=>goalPopover(document.activeElement)
 
 // The first-run card for other pages.
 S.setup={
+ readSubject,
  needed:()=>!live().length&&!settings.setup?.skipped,
  open:()=>focusSetting(live().length?'next':'setup'),
  focusTarget:id=>{if(!visible())jump('settings');setTimeout(()=>focusTarget(id))},
@@ -1889,10 +1906,21 @@ S.tick(()=>{if(state.deviceReady&&hasData())savePoint('Start of the day',true)})
 const after=jsonOf(sessionStorage.getItem('f11-restored'))
 if(after){
  sessionStorage.removeItem('f11-restored')
- addEventListener('load',()=>setTimeout(()=>showToast(after.message,'success',after.point?{label:'Undo',fn:async()=>{
-  const point=(await S.device.get('points')||[]).find(p=>p.id===after.point)
-  if(point)replaceAll(studyBackup.prepare(point.data),'Undone · '+after.message,'Before undoing: '+after.message,setAside(point.data))
- }}:undefined),600))
+ let then=null
+ // The way back is the restore point from before. Records added or changed since would go with it, so then the preview asks first.
+ const back=async()=>{
+  const point=(state.points=await S.device.get('points')||[]).find(p=>p.id===after.point)
+  if(!point)return showToast('The restore point for this is no longer on this device','warning')
+  if(survey(then,false).kinds.some(x=>!['learned places','daily study totals'].includes(x.kind[2])&&x.gone.length+x.changed.length+x.fresh.length))return reviewPoint(point.id)
+  replaceAll(studyBackup.prepare(point.data),'Undone · '+after.message,'Before undoing: '+after.message,setAside(point.data),true)
+ }
+ addEventListener('load',()=>setTimeout(()=>{
+  then={...Object.fromEntries(studyKeys.map(k=>[k,null])),...studyBackup.payload().storage}
+  // Ctrl+Z takes this step back too. A second press after that does not repeat it.
+  const undo=/** @type {any} */(S.undo)
+  if(after.point&&!after.undone&&undo.add)undo.add(after.message,back,after.message)
+  else showToast(after.message,'success',after.point?{label:'Undo',fn:back}:undefined)
+ },600))
 }
 draw()
 })()

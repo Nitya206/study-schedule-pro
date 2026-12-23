@@ -480,7 +480,11 @@ function streak(el){
    const n=input.value.trim()===''?undefined:Math.round(+input.value)
    if(input.validity.badInput||n!=null&&!(n>=1&&n<=600)){box.querySelector('.st-error').textContent='Use 1 to 600 min, or leave it empty.';return false}
    box.querySelector('.st-error').textContent=''
-   if((n||0)!==(+settings.streakMinMinutes||0)){S.settings.set('streakMinMinutes',n,n?'Streak counts days from '+n+' min':'Streak uses your daily goal again');window.updateStreak?.();refresh()}
+   if((n||0)!==(+settings.streakMinMinutes||0)){
+    const out=S.settings.set('streakMinMinutes',n,n?'Streak counts days from '+n+' min':'Streak uses your daily goal again')
+    if(out.problem){box.querySelector('.st-error').textContent='Not saved. This browser has no storage left.';return false}
+    window.updateStreak?.();refresh()
+   }
    return true
   }
   input.addEventListener('change',save)

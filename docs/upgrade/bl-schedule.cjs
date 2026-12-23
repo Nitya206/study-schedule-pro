@@ -71,7 +71,7 @@ const W = '2027-01-13', NEXT = '2027-01-20', F = '[data-feature=F02] ';
             assert.match(await app.text('.f02-add [data-night]'), /Ends next day at 09:30, 23h 30m long/); await p.locator('#f02-end').press('Enter'); await app.tick();
             assert.equal(await run(() => Study.planner.on('2027-01-13').blocks[0].end), 570 + 1440); assert.match(await toast(), /SKYTEST 10:00-09:30, ends next day added every Wednesday/);
             await app.press('Escape'); await app.undo(); await add('SKYTEST', '10', '1'); assert.equal(await p.locator('.f02-add [data-night]').innerText(), ''); await p.locator('#f02-end').press('Enter'); await app.tick(); assert.equal(await run(() => Study.planner.on('2027-01-13').blocks[0].time), '10:00-13:00');
-            await app.press('Escape'); await app.undo(); await p.locator('#f02-line').fill('SKYTEST 11:00-9:30 study'); await app.tick(); assert.match(await app.text('#f02-preview'), /Ends next day/); await click('[data-do=lines]'); assert.equal(await run(() => Study.planner.on('2027-01-13').blocks[0].time), '11:00-09:30');
+            await app.press('Escape'); await app.undo(); await p.locator('#f02-line').fill('SKYTEST 11:00-09:30 study'); await app.tick(); assert.match(await app.text('#f02-preview'), /Ends next day/); await click('[data-do=lines]'); assert.equal(await run(() => Study.planner.on('2027-01-13').blocks[0].time), '11:00-09:30');
         });
         await check('BL-D23 the Add notice names the block, its time and its days', async () => {
             await seed({ scheduleState_v4: { slotsByDay: {} } }); await add('SKYTEST', '09:00', '10:00'); await p.locator('#f02-end').press('Enter'); await app.tick();

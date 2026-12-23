@@ -182,6 +182,9 @@ const sums=new Set(['studied','hours'])
 const counters=new Set(['tasksDone','count','weeklyGoal'])
 // These follow from other records or hold the last choice, and later values stay.
 const follows=new Set(['studyStreak','lastStudyDate']),lastChoice=new Set(['lobdellState_v4','study_focus_prefs_v1'])
+const plain=v=>['string','number'].includes(typeof v)
+// A map that one action made and later ones filled holds only values and names, never records.
+const simple=x=>isObject(x)?x.id==null&&Object.values(x).every(simple):!Array.isArray(x)||x.every(plain)
 const holds=x=>isObject(x)&&Object.entries(x).some(([k,v])=>sums.has(k)||counters.has(k)||holds(v))
 const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)||counters.has(k)?0:isObject(v)?zeroed(v):v]))
 // Extra classes carry the id of their course, so a repeated id is told apart by date and time.
@@ -203,20 +206,27 @@ function revert(before,after,now,derived=false,field=''){
  if(derived==='hours'&&before===undefined&&Number.isFinite(after)&&Number.isFinite(now))return now-after||undefined
  if(before===undefined&&[after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null))))before=[]
  if(before===undefined&&isObject(after)&&isObject(now)&&(derived?holds(after):Object.keys(after).some(k=>counters.has(k))))before=zeroed(after)
+ const made=before===undefined&&!!field&&isObject(after)&&isObject(now)&&simple(after)&&simple(now)
+ if(made)before={}
+ if(before===undefined&&!!field&&[after,now].every(v=>Array.isArray(v)&&v.every(plain)))before=[]
+ // Today's counts start over on a new day, so an undo then takes back only its own share.
+ if(field==='todayStats'&&isObject(before)&&isObject(after)&&isObject(now)&&before.date!==after.date)before=after.date===now.date?zeroed(after):before
  if(isObject(after)&&isObject(now)&&isObject(before)){
-  const out={...now}
+  const out={...now},own=[before,after,now].some(x=>x.weeklyTargetMode!=='sum')
   for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
+   // The weekly target is a sum only while it follows the subjects. An own target is a choice.
+   if(key==='weeklyGoal'&&own&&!same(before[key],after[key])&&!same(after[key],now[key]))return CLASH
    const v=revert(before[key],after[key],now[key],derived,key)
    if(v===CLASH)return CLASH
    if(v===undefined)delete out[key]
    else out[key]=v
   }
-  return out
+  return made&&!Object.keys(out).length?undefined:out
  }
  // A list of names, such as the hidden sections: the names this action added go, and the ones it removed return.
- if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>typeof x==='string')&&new Set(v).size===v.length)){
+ if([before,after,now].every(v=>Array.isArray(v)&&v.every(plain)&&new Set(v).size===v.length)){
   const added=after.filter(x=>!before.includes(x)),removed=before.filter(x=>!after.includes(x))
-  if(added.length||removed.length)return[...now.filter(x=>!added.includes(x)),...removed.filter(x=>!now.includes(x))]
+  if(added.length||removed.length||!before.length)return[...now.filter(x=>!added.includes(x)),...removed.filter(x=>!now.includes(x))]
  }
  if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null)))){
   const shared=!derived&&[before,after,now].some(repeated),b=rowKeys(before,derived,shared),a=rowKeys(after,derived,shared),n=rowKeys(now,derived,shared),merged=new Map()
@@ -225,10 +235,12 @@ function revert(before,after,now,derived=false,field=''){
    if(v===CLASH)return CLASH
    if(v!==undefined)merged.set(id,v)
   }
-  const order=[...b.keys()].filter(id=>merged.has(id))
+  // An order chosen after this action stays. Else the rows return to the order before it.
+  const inBoth=(x,y)=>[...x.keys()].filter(id=>y.has(id)).join('\n'),moved=inBoth(b,a)!==inBoth(a,b),later=inBoth(a,n)!==inBoth(n,a)
+  const[base,rest]=later&&!moved?[n,b]:[b,n],order=[...base.keys()].filter(id=>merged.has(id))
   // A row that came back or was made since stays beside the row it follows now.
   let at=0
-  for(const id of n.keys()){
+  for(const id of rest.keys()){
    if(!merged.has(id))continue
    const i=order.indexOf(id)
    if(i>=0)at=i+1
@@ -249,15 +261,21 @@ window.showToast=function(message,type,action){
  return plainToast.apply(this,arguments)
 }
 function undoEntry(entry){
+ if(entry.fn){
+  history.splice(history.indexOf(entry),1)
+  for(const t of notices())if(t.studyEntry===entry)t.remove()
+  entry.fn()
+  return true
+ }
  const next={}
  for(const key of entry.keys){
   const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
   if(n===a){next[key]=b;continue}
-  // A list made by this action keeps the rows added since.
-  const value=n===null||a===null||b===null&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?[]:parse(b,b),parse(a,a),parse(n,n),key==='hourlyStudyData_v1'?'hours':entry.keys.includes(LEDGER)&&key!==LEDGER)
+  // A list or a map made by this action keeps what was added since.
+  const value=n===null||a===null||b===null&&!isObject(parse(a,a))&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?(isObject(parse(a,a))?undefined:[]):parse(b,b),parse(a,a),parse(n,n),key==='hourlyStudyData_v1'?'hours':entry.keys.includes(LEDGER)&&key!==LEDGER,b===null?key:'')
   if(value===CLASH&&lastChoice.has(key))continue
   if(value===CLASH){entry.clashed=true;plainToast(entry.label+' was not undone, because '+(key==='study_live_session_v1'?'the session has moved on.':'it was edited again.'),'warning');return false}
-  next[key]=typeof value==='string'?value:JSON.stringify(value)
+  next[key]=value===undefined?null:typeof value==='string'?value:JSON.stringify(value)
  }
  const run0=entry.keys.includes(LEDGER)?bestRun():0
  try{S.quietly(()=>studyBackup.apply(next))}
@@ -317,6 +335,18 @@ S.undo={
   const bad=stopped()
   if(bad.size){takeBack(before,bad);return notSaved()}
   return{...finish(label,before,options),result}
+ },
+ // A step that a function takes back, such as a restore point after a reload. message shows the notice with Undo.
+ add(label,fn,message=''){
+  const entry={label,keys:[],before:{},after:{},at:Date.now(),notice:message,fn},undo=()=>history.includes(entry)&&undoEntry(entry)
+  history.push(entry)
+  if(history.length>30)history.shift()
+  if(message){
+   const had=new Set(notices())
+   plainToast(message,'success',{label:'Undo',fn:undo})
+   for(const t of notices())if(!had.has(t))t.studyEntry=entry
+  }
+  return{ok:true,undo}
  },
  // An action that can't be reversed any more steps aside, so older ones stay within reach.
  last(){
@@ -443,6 +473,26 @@ function rewrite(from,to,fromId,toId){
  }
  return touched
 }
+// Gives the rows of one subject, told apart by its id, another code.
+function recode(from,to,id){
+ const map=v=>typeof v==='string'&&norm(v)===norm(from)?to:v,touched=[]
+ const walk=v=>{
+  if(Array.isArray(v))return v.map(walk)
+  if(!isObject(v))return v
+  const out=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,walk(x)]))
+  if(v.subjectId!==id)return out
+  if('subject'in v)out.subject=map(v.subject)
+  if('name'in v&&!('subject'in v))return swapName(out,map)
+  return'activity'in v?swapActivity(out,map):out
+ }
+ for(const key of studyKeys){
+  const raw=localStorage.getItem(key),value=raw===null||key===SUBJECTS?null:parse(raw,null)
+  if(value===null||typeof value!=='object')continue
+  const next=JSON.stringify(walk(value))
+  if(next!==JSON.stringify(value)){localStorage.setItem(key,next);touched.push(key)}
+ }
+ return touched
+}
 const codeProblem=(code,list,id)=>{
  const text=String(code??'').trim()
  if(!text)return'Enter a subject code'
@@ -485,14 +535,16 @@ const subjects=S.subjects={
   const list=withIds(rows()),subject=list.find(x=>x.id===id),to=String(code).trim()
   const problem=!subject?'Subject not found':codeProblem(to,list,id)
   if(problem)return{ok:false,problem}
-  const from=subject.code
+  // Records that hold the new code already belong to a subject that was removed, or to none. They stay as they are.
+  const from=subject.code,taken=studyKeys.some(k=>k!==SUBJECTS&&(localStorage.getItem(k)||'').toLowerCase().includes(to.toLowerCase()))
   return S.undo.run(from+' is now '+to,()=>{
    const touched=S.quietly(()=>{
     write(SUBJECTS,list.map(x=>x.id===id?{...x,code:to,aliases:[...new Set([...(x.aliases||[]),from])]}:x))
     return rewrite(from,to,id,id)
    })
    S.refresh([SUBJECTS,...touched])
-  },options)
+   // Records made since the rename go back to the old code with the rest.
+  },{...options,also:()=>{if(subjects.byCode(from)?.id===id&&!subjects.byCode(to))S.refresh(S.quietly(()=>taken?recode(to,from,id):rewrite(to,from,id,id)),'undo')}})
  },
  archive:(id,on=true)=>S.undo.run((subjects.get(id)?.code||'Subject')+(on?' archived':' restored'),()=>{
   commitSubjects(withIds(rows()).map(x=>x.id===id?{...x,archived:on}:x))

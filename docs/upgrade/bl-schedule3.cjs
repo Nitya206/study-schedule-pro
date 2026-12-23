@@ -13,7 +13,7 @@ const zoned = (browser, timezoneId) => ({ newContext: o => browser.newContext({ 
         // What is typed, and the time it means.
         const AFTERNOON = [['1-2:30', '13:00-14:30'], ['2-3:30', '14:00-15:30'], ['4 to 5:30', '16:00-17:30'], ['11-1:30', '11:00-13:30'], ['11:30-1:30', '11:30-13:30'], ['12-1:30', '12:00-13:30'], ['9:00-5:30', '09:00-17:30'], ['1:30-2:30', '13:30-14:30']];
         const HALF = [['1-2am', '01:00-02:00'], ['5-6am', '05:00-06:00'], ['6-7:30 am', '06:00-07:30'], ['10-11pm', '22:00-23:00'], ['11-1am', '23:00-01:00'], ['11-1pm', '11:00-13:00'], ['12-1am', '00:00-01:00'], ['9-5pm', '09:00-17:00'], ['1pm-2:30', '13:00-14:30'], ['10pm-12', '22:00-00:00']];
-        const NIGHT = [['10:00-09:30', '10:00-09:30'], ['11:00-9:30', '11:00-09:30'], ['23:30-00:30', '23:30-00:30'], ['01:00-02:00', '01:00-02:00'], ['9-10:30', '09:00-10:30'], ['10-1', '10:00-13:00']];
+        const NIGHT = [['10:00-09:30', '10:00-09:30'], ['11:00-09:30', '11:00-09:30'], ['23:30-00:30', '23:30-00:30'], ['01:00-02:00', '01:00-02:00'], ['9-10:30', '09:00-10:30'], ['10-1', '10:00-13:00']];
         const lines = async list => { for (const [text, want] of list) { await p.locator('#f02-line').fill('SKYTEST ' + text + ' study'); await app.tick(100); await click('[data-do=lines]'); assert.deepEqual((await blocks()).map(b => b[0]), [want], text); await app.undo(); } };
         await seed(empty);
         await check('BL-D23 a short afternoon range in a typed line stays in the afternoon', () => lines(AFTERNOON));

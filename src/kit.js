@@ -1,6 +1,10 @@
 // Page parts every feature shares. Each helper returns markup, and text is escaped unless a name ends in Html.
 ;(()=>{
 const S=Study,esc=S.ui.esc
+// Fields with text that was typed and not yet taken as a change. Only that text is carried over a redraw.
+const typing=new WeakSet()
+addEventListener('input',e=>{typing.add(e.target)},true)
+addEventListener('change',e=>{typing.delete(e.target)},true)
 const attrs=o=>Object.entries(o||{}).map(([k,v])=>v===false||v==null?'':' '+k+(v===true?'':'="'+esc(v)+'"')).join('')
 /** @type {any} */
 const K=S.kit={
@@ -32,7 +36,7 @@ const K=S.kit={
   if(!host)return false
   if(host.querySelector('.st-inline')||host.querySelector('.st-dragging')){host.dataset.stale='1';return false}
   /** @type {any} */
-  const el=document.activeElement,keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
+  const el=document.activeElement,unsaved=typing.has(el),keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
   const near=keep?around(host,el):null
   const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
   // Removing a field makes the browser report a change, which would save half-typed text.
@@ -44,7 +48,7 @@ const K=S.kit={
   for(const[k,x,y]of scrolls){const n=host.querySelector('[data-scroll="'+CSS.escape(k)+'"]');if(n){n.scrollLeft=x;n.scrollTop=y}}
   if(path){
    const next=host.querySelector(path)
-   if(next){if(text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type)&&next.value!==text){next.value=text;carry(next)}next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
+   if(next){if(unsaved&&text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type)&&next.value!==text){next.value=text;typing.add(next);carry(next)}next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
   }
   if(near&&(!document.activeElement||document.activeElement===document.body))settle(host,near)
   return true
@@ -90,15 +94,20 @@ K.on=(host,type,selector,fn)=>host.addEventListener(type,e=>{const el=e.target i
 const seen=x=>x instanceof HTMLElement&&x.isConnected&&x.getClientRects().length>0&&!x.matches(':disabled')&&!x.closest('[inert]')
 /** @type {any} */
 let mark=null
+// keys: the last thing used was the keyboard. loose: a sheet was opened by a key while nothing had focus.
+let keys=false,loose=false
+addEventListener('pointerdown',()=>{keys=false},true)
 addEventListener('focusin',e=>{
  const el=e.target
  if(!(el instanceof HTMLElement)||el===document.body||el.closest('#toastContainer'))return
+ if(!el.closest('dialog'))loose=false
  mark={el,path:keyOf(el),near:around(el.closest('dialog,[data-feature],.card-section')||document.body,el)}
 },true)
 const back=left=>{
  const at=document.activeElement
  if(at&&at!==document.body&&at!==document.documentElement)return
  const box=/** @type {ParentNode} */([...document.querySelectorAll('dialog[open]')].pop()||document),pick=sel=>{try{return[...box.querySelectorAll(sel)].find(seen)}catch{return null}}
+ if(loose&&box===document)return
  // Escape leaves a field on purpose, so focus goes to what holds the field.
  const same=mark&&!left&&(seen(mark.el)&&box.contains(mark.el)?mark.el:mark.path&&pick(mark.path))
  const to=same||(mark?.near||[]).map(pick).find(Boolean)||pick(box===document?'#main-content :is(h2,h3,.section-title),#v8Today h2':'h2')
@@ -108,11 +117,15 @@ const back=left=>{
 }
 addEventListener('keydown',e=>{
  const at=e.target
- if(!(at instanceof HTMLElement)||at===document.body||['Shift','Control','Alt','Meta'].includes(e.key))return
+ if(['Shift','Control','Alt','Meta'].includes(e.key))return
+ keys=true
+ if(!(at instanceof HTMLElement))return
+ if(at===document.body){loose=true;return}
  const left=e.key==='Escape'&&at.matches('input,textarea,select')?at:null
- for(const wait of [0,90,320])setTimeout(()=>back(left&&seen(left)),wait)
+ // Tab may leave the page from its last control. It is held only when a redraw took the control away.
+ for(const wait of [0,90,320])setTimeout(()=>{if(e.key!=='Tab'||!at.isConnected)back(left&&seen(left))},wait)
 },true)
-// A notice that ends while it has focus hands it back.
+// A notice that ends while it has keyboard focus hands it back. After a click the page stays where it is.
 const notices=document.getElementById('toastContainer')
-if(notices){let held=false;notices.addEventListener('focusin',()=>{held=true});notices.addEventListener('focusout',e=>{if(e.relatedTarget)held=false});new MutationObserver(()=>{if(held&&!notices.contains(document.activeElement)){held=false;back(null)}}).observe(notices,{childList:true})}
+if(notices){let held=false;notices.addEventListener('focusin',()=>{held=true});notices.addEventListener('focusout',e=>{if(e.relatedTarget)held=false});new MutationObserver(()=>{if(held&&!notices.contains(document.activeElement)){held=false;if(keys)back(null)}}).observe(notices,{childList:true})}
 })()

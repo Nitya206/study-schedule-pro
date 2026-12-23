@@ -48,7 +48,8 @@ const recent=()=>{if(recentsAt!==S.version()){recentsAt=S.version();const list=S
 function touch(kind,ref){
  if(!learning())return
  const id=kind+':'+ref,old=recent().get(id),list=[{id,kind,ref:String(ref),count:(old?.count||0)+1,lastUsed:Date.now()},...[...recent().values()].filter(x=>x.id!==id)]
- S.quietly(()=>S.write(RECENT,list.sort((a,b)=>b.lastUsed-a.lastUsed).slice(0,60)))
+ // With no storage left, the place is simply not learned.
+ try{S.quietly(()=>S.write(RECENT,list.sort((a,b)=>b.lastUsed-a.lastUsed).slice(0,60)))}catch{}
 }
 const weight=id=>{const x=learning()&&recent().get(id);return x?x.count/(1+(Date.now()-x.lastUsed)/864e5/14):0}
 const forget=(id,name)=>S.undo.run((name?short(name):'One place')+' left the recent places',()=>S.write(RECENT,S.read(RECENT,[]).filter(x=>x.id!==id)))
@@ -88,11 +89,13 @@ function examReading(raw){
  return r&&{...r,named:text!==raw}
 }
 // Command words such as "add task" are not part of the title.
-const TASK_WORDS=/^(?:(?:add|new|create)\s+(?:a\s+)?(?:task|todo)|todo:?|task:)\s+(?=\S)/i
-// Without a name, a task keeps the whole line as its title.
-function taskReading(raw){
- const text=raw.replace(TASK_WORDS,''),r=C.read(text,{context:'task'})[0]
- return r&&(!r.title||/^\d+$/.test(r.title))?{...r,title:text,problem:r.chips.find(c=>c.state==='unclear')?.why||''}:r
+const TASK_WORDS=/^(?:(?:add|new|create)\s+(?:a\s+)?(?:task|todo)|todo:?|task:)\s+(?=\S)/i,TASK_MARK=/^(?:todo|task):\s*/i
+// Without a name, a plain line keeps its whole text as the title. After "todo:", or with a marker such as !high or due fri, the name is still missing.
+function taskReading(raw,/** @type {boolean} */told=TASK_MARK.test(raw)||TASK_WORDS.test(raw)){
+ const text=raw.replace(TASK_MARK.test(raw)?TASK_MARK:TASK_WORDS,''),r=C.read(text,{context:'task'})[0]
+ if(!r)return told?{kind:'task',text:raw,title:'',chips:[],problem:'Add a task name'}:r
+ if(!r.title&&(told||r.chips.some(c=>/^(?:!|due\b)/i.test(text.slice(c.from,c.to)))))return{...r,problem:r.problem||'Add a task name'}
+ return!r.title||/^\d+$/.test(r.title)?{...r,title:text,problem:r.chips.find(c=>c.state==='unclear')?.why||''}:r
 }
 // A line without "|" is the question, so the answer is the part still to ask for.
 function cardReading(raw,bare){
@@ -108,7 +111,7 @@ function readAs(raw,kind){
  const bare=raw.replace(PREFIX,'')
  if(kind==='exam')return examReading(bare)
  if(kind==='card')return cardReading(raw,bare)
- if(kind==='task')return taskReading(bare)
+ if(kind==='task')return taskReading(bare,TASK_MARK.test(raw)||TASK_WORDS.test(raw))
  return C.read(bare,{context:kind})[0]
 }
 // In "cse205 ete add task notes" the last words name the exam, because a command starts its line.
@@ -117,18 +120,20 @@ const NAMED_TASK=/\b(?:add|new|create)\s+(?:a\s+)?(?:task|todo)\b/i
 function readings(raw){
  const out=[],put=(r,sure)=>{if(r&&!out.some(x=>x.kind===r.kind))out.push({...r,sure:!!sure})}
  const list=C.read(raw.replace(/^(?:studied|revised)\s+(?=.*\d)/i,'log ')),lead=list[0]
- if(['log','card'].includes(lead?.kind)||/^todo(?::|\s)/i.test(raw)){put(lead?.kind==='task'?taskReading(raw):lead,true);return out}
+ if(['log','card'].includes(lead?.kind)||/^todo\s/i.test(raw)||TASK_MARK.test(raw)){put(lead?.kind==='task'?taskReading(raw):lead,true);return out}
  if(/^note:?\s+\S/i.test(raw)){put(noteReading(raw),true);return out}
  if(S.attendance)put(attendanceReading(raw),true)
- const start=list.find(r=>r.kind==='start')
- if(start)put(start,start.minutes!=null||start.problem)
+ // A line that opens with a start word means that session, and so does a length. A date or time after the word makes it a task.
+ const start=list.find(r=>r.kind==='start'),go=/^(?:start|focus|study)\s/i.test(raw)
+ if(start)put(start,start.minutes!=null||start.problem||go&&start===lead)
  if(C.savers.exam){
   const r=examReading(raw)
   if(r&&(r.named||has(r,'type')||/\b(exam|test|quiz|viva)\b/i.test(r.title))&&(has(r,'subject')||has(r,'date')))put(r,C.value(r,'subject')&&has(r,'type')&&(NAMED_TASK.test(r.title)&&!TASK_WORDS.test(raw)||!r.problem&&!r.title&&!has(r,'priority')&&!has(r,'repeat')))
  }
  const block=C.read(raw,{context:'block'})[0]
  if(block&&C.value(block,'time')?.end&&(has(block,'subject')||has(block,'type')))put(block,!block.problem&&C.value(block,'subject')&&(!block.title||has(block,'type'))&&!has(block,'priority'))
- put(taskReading(raw))
+ const later=!start&&go&&lead?.kind==='task'&&has(lead,'subject')&&(has(lead,'date')||has(lead,'time'))
+ put(later&&lead.title?lead:taskReading(raw),later)
  return out
 }
 
@@ -393,7 +398,7 @@ const caps=key=>key.split(/[+ ]/).filter(Boolean).map(k=>'<kbd>'+esc(k==='Mod'?m
 const capsOf=key=>key===' '?'<kbd>Space</kbd>':caps(key)
 function rowHtml(r,i){
  const on=i===state.at,own=r.kind==='capture'&&(r.chips.length||r.missing||r.ask||r.reading.offer||r.defs.some(c=>c.need)),chips=own||r.defs?.length
- return'<div class="command-item f12-row'+(on?' selected':'')+(r.blocked?' blocked':'')+(r.last?' last':'')+(r.danger?' danger':'')+'" role="row" id="studyCommand'+i+'" data-index="'+i+'" data-row="'+esc(r.id)+'" aria-selected="'+on+'"'+((r.blocked||r.disabled)&&!own?' aria-disabled="true"':'')+'>'+
+ return'<div class="command-item f12-row'+(on?' selected':'')+(r.blocked?' blocked':'')+(r.last?' last':'')+(r.danger?' danger':'')+'" role="row" id="studyCommand'+i+'" data-index="'+i+'" data-row="'+esc(r.id)+'" aria-selected="'+on+'"'+((r.blocked||r.disabled)&&!chips?' aria-disabled="true"':'')+'>'+
   '<span class="f12-icon" role="gridcell">'+(r.letter?'<kbd>'+esc(r.letter)+'</kbd>':icon(r.icon||'arrow-right'))+'</span>'+
   '<span class="f12-text" role="gridcell"><span class="command-item-title">'+esc(r.title)+'</span>'+(r.problem?'<span class="f12-why">'+esc(r.problem)+'</span>':r.detail||r.tag?'<span class="command-item-desc">'+esc([r.tag,r.detail].filter(Boolean).join(' · '))+'</span>':'')+(r.sum?'<span class="command-item-desc f12-sum">'+esc(r.sum)+'</span>':'')+'</span>'+
   (chips?'<span class="f12-chips'+(own?'':' f12-onlyDefs')+'" role="gridcell" data-chips="'+i+'"></span>':'')+

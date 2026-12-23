@@ -166,3 +166,10 @@ html{scroll-padding-top:76px;scroll-padding-bottom:calc(92px + env(safe-area-ins
 @media(prefers-reduced-motion:reduce){html body.v8-active *:not(#motionSkip),html body.v8-active *::before,html body.v8-active *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 html body.v8-active:is(.reduce-motion,.reduced-motion) *:not(#motionSkip),body.reduce-motion *::before,body.reduce-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+@layer vision{
+/* The count on a tab is small, so white on it needs a deeper red. */
+#mast .v8-nav-badge{background:#b3352e!important;color:#fff!important}
+/* With Large text the full name would touch the tabs on a small laptop. */
+@media(min-width:801px) and (max-width:1120px){html[style*="--fs: 1.15"] #mast .brand b{display:none!important}}
+}

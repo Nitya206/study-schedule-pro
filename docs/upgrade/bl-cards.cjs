@@ -59,7 +59,7 @@ const { assert, chromium, start, suite, card, at } = require('./bl-fixture.cjs')
                 await seed({ ...one(), ...mode('classic') }); const was = (await cards('SKYTEST')).a; await press('r', 'Space');
                 await run(full => { const real = Storage.prototype.setItem; window.unfill = () => { Storage.prototype.setItem = real; }; Storage.prototype.setItem = function (k, v) { if (k === full) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; }, full);
                 await press('3'); await run(() => unfill());
-                assert.deepEqual((await cards('SKYTEST')).a, was); assert.equal((await app.store(LOG))?.rows?.length || 0, 0); assert.match(await toast(), /could not be saved/);
+                assert.deepEqual((await cards('SKYTEST')).a, was); assert.equal((await app.store(LOG))?.rows?.length || 0, 0); assert.match(await toast(), /Not saved, because this browser has no storage left/);
                 assert.match(await app.text('.f08-face'), /nimbus/); await press('3'); assert.equal((await app.store(LOG)).rows.length, 1); assert.equal((await cards('SKYTEST')).a.reps, 3); await press('Escape');
             }
         });

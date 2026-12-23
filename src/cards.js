@@ -25,16 +25,16 @@ function keepTiming(){
  settings.cards={...settings.cards,timing:timing()}
  S.write('settings_v4',settings)
 }
-function saveCards(){
- try{S.write(SRS,srs());return true}
- catch{window.v7Reload();showToast('Cards could not be saved. Check available storage.','error');return false}
-}
-// Every change to cards runs through here, so it saves once and can be undone.
+// Runs inside an undo step. A refused write leaves here as an error, and the step takes everything back and says so.
+const saveCards=()=>S.write(SRS,srs())
+// Every change to cards runs through here, so it saves once and can be undone. ok is false when nothing was stored.
 function change(label,fn,options){
  let result
- const u=S.undo.run(label,()=>{keepTiming();result=fn();if(result!==false&&!saveCards())result=false},options)
+ const u=S.undo.run(label,()=>{keepTiming();result=fn();if(result!==false)saveCards()},options)
+ // The cards in memory follow the stored ones again.
+ if(u.problem)window.v7Reload()
  queueDraw()
- return{...u,ok:result!==false,result}
+ return{...u,ok:!u.problem&&result!==false,result}
 }
 
 // How a notice names cards: the question of one card, or the count and its deck.
@@ -244,7 +244,7 @@ function addCards(code,rows,topic){
 function removeCards(ids){
  const hits=ids.map(id=>find(id)).filter(Boolean)
  if(!hits.length)return
- change(naming(hits)+' deleted',()=>{for(const e of hits)delete srs()[e.code][e.id]})
+ return change(naming(hits)+' deleted',()=>{for(const e of hits)delete srs()[e.code][e.id]}).ok
 }
 function moveCards(ids,to){
  const hits=ids.map(id=>find(id)).filter(e=>e&&e.code!==to)
@@ -268,10 +268,10 @@ function reset(card){
  if(card.suspended)card.heldDue=Date.now()
  else card.due=Date.now()
 }
-// label gets the name of the cards and returns the notice.
+// label gets the name of the cards and returns the notice. Returns false when nothing was stored.
 const each=(ids,label,fn)=>{
  const hits=ids.map(id=>find(id)).filter(Boolean)
- if(hits.length)change(label(naming(hits)),()=>{for(const e of hits)fn(e.card,e);fitAll(srs())})
+ return!hits.length||change(label(naming(hits)),()=>{for(const e of hits)fn(e.card,e);fitAll(srs())}).ok
 }
 const setDue=(card,due)=>{suspend(card,false);unfit(card);card.due=due;if(card.startDue>due)card.startDue=due}
 function setTopic(ids,topic){
@@ -461,19 +461,20 @@ function rate(g){
  const next=practice?before:rated(e,g,now)
  row.to=next.interval||0
  const state={id:e.id,code:e.code,was:scheduling(before),row,practice,queue:[...run.queue],waiting:run.waiting.map(w=>({...w})),done:run.done}
+ const logWas=localStorage.getItem(LOG)
  let saved
  try{
   keepRun(now-row.ms,practice?null:{row:row.id,card:e.id,was:state.was,date:ownDate(next)})
   saved=change(RATINGS[g-1]+' on '+nameOf(e.card),()=>{
-   if(!practice){srs()[e.code][e.id]=next;if(!saveCards())return false}
+   if(!practice){srs()[e.code][e.id]=next;saveCards()}
    const data=log()
    data.rows.push(row)
-   try{S.write(LOG,data)}
-   catch(error){if(!practice){srs()[e.code][e.id]=before;saveCards()}throw error}
+   S.write(LOG,data)
    S.track(LOG,row.id)
   },{toast:false,also:()=>markUndone(row)})
- }catch{showToast('The rating could not be saved. Check available storage.','error');return}
- if(!saved.ok)return
+ }catch{showToast('Not saved, because this browser has no storage left. Nothing was changed.','error');return}
+ // The card stays on screen, and the stored run goes back too, so the rating before this one can still be undone.
+ if(!saved.ok){logWas===null?localStorage.removeItem(LOG):localStorage.setItem(LOG,logWas);return}
  run.history.push({...state,undo:saved.undo})
  if(g===1)run.waiting.push({id:e.id,at:now+AGAIN_WAIT})
  else run.done++
@@ -484,13 +485,15 @@ function undoRating(){
  if(!run||run.editing||!run.history.length)return
  if(run.time){run.time.undo?.();run.time=null;setRun(run.id,{end:undefined,sessionIds:[]})}
  const h=run.history.pop(),had=new Set(document.querySelectorAll('#toastContainer .toast'))
+ const undone=h.undo()
  // The run shows the undone rating above the card, where a notice would cover the ratings on a phone.
- if(h.undo()){for(const t of document.querySelectorAll('#toastContainer .toast'))if(!had.has(t))t.remove()}
- else change(RATINGS[h.row.rating-1]+' undone',()=>{
+ for(const t of document.querySelectorAll('#toastContainer .toast'))if(!had.has(t))t.remove()
+ const done=undone||change(RATINGS[h.row.rating-1]+' undone',()=>{
   const card=srs()[h.code]?.[h.id]
   if(!h.practice&&card)restore(card,h.was)
   markUndone(h.row)
- },{toast:false})
+ },{toast:false}).ok
+ if(!done){run.history.push(h);return run.current?drawRun():finishRun()}
  Object.assign(run,{queue:h.queue,waiting:h.waiting,done:h.done,current:h.id,shown:true,at:Date.now(),undone:RATINGS[h.row.rating-1]+' undone'})
  drawRun()
 }
@@ -523,7 +526,8 @@ function saveEdit(){
  const form=run.sheet.body.querySelector('form'),front=form.elements.namedItem('front').value.trim(),back=form.elements.namedItem('back').value.trim()
  if(!front||!back){showToast('Enter both sides of the card','warning');return}
  const e=find(run.current)
- if(front!==e.card.front||back!==e.card.back)change(nameOf({front})+' edited',()=>Object.assign(e.card,{front,back}))
+ // Without room the form stays open with its text.
+ if((front!==e.card.front||back!==e.card.back)&&!change(nameOf({front})+' edited',()=>Object.assign(e.card,{front,back})).ok)return
  run.editing=false
  drawRun()
 }
@@ -556,13 +560,20 @@ function endRun(id,{toast=false}={}){
  if(!stored||stored.end)return null
  const t=runTime(id),adds=opt('addTime')?t.subjects.filter(x=>x.sec>0):[]
  const sessionIds=adds.map(x=>'cards-'+id+'-'+deckKey(x.subject))
- setRun(id,{end:t.rows.at(-1)?.at||Date.now(),sessionIds})
+ // Without room the run stays open, and it is ended when the app next opens.
+ const later=()=>({text:'',undo:undefined,covered:t.covered,sec:0,later:true})
+ try{setRun(id,{end:t.rows.at(-1)?.at||Date.now(),sessionIds})}
+ catch{if(toast&&adds.length)showToast('Review time is not saved, because this browser has no storage left.','error');return later()}
  const sec=adds.reduce((n,x)=>n+x.sec,0)
  const text=sec?plural(new Set(t.rows.map(r=>r.cardId)).size,'card')+', '+timeText(sec)+' added to '+adds.map(x=>x.subject).join(', '):''
  let undo
- if(adds.length)undo=S.undo.run(timeText(sec)+' of review time in '+adds.map(x=>x.subject).join(', '),()=>{
-  adds.forEach((x,i)=>S.sessions.add(/** @type {any} */({id:sessionIds[i],subject:x.subject,durationSec:x.sec,start:x.end-x.sec*1000,source:'cards',groupId:id})))
- },{toast:false}).undo
+ if(adds.length){
+  const saved=S.undo.run(timeText(sec)+' of review time in '+adds.map(x=>x.subject).join(', '),()=>{
+   adds.forEach((x,i)=>S.sessions.add(/** @type {any} */({id:sessionIds[i],subject:x.subject,durationSec:x.sec,start:x.end-x.sec*1000,source:'cards',groupId:id})))
+  },{toast:false})
+  if(saved.problem){setRun(id,{end:undefined,sessionIds:[]});return later()}
+  undo=saved.undo
+ }
  if(toast&&text)showToast(text,'success',{label:'Undo',fn:undo})
  return{text,undo,covered:t.covered,sec}
 }
@@ -571,7 +582,7 @@ function finishRun(){
  const t=endRun(run.id),data=log(),rows=data.rows.filter(r=>r.runId===run.id&&!r.undoneAt)
  if(t)run.time=t
  const tomorrow=P.addDays(today(),1),count=entries().filter(e=>!e.card.suspended&&dayKey(e.card.due||0)===tomorrow).length
- const added=!opt('addTime')?'Review time is not added to study time.':run.time?.text||(run.time?.covered?'No time added.':'')
+ const added=!opt('addTime')?'Review time is not added to study time.':run.time?.text||(run.time?.later?'Review time is not saved yet. The app tries again when you close this review.':run.time?.covered?'No time added.':'')
  run.sheet.el.querySelector('h2').textContent=rows.length?'Review complete':run.title
  run.sheet.body.innerHTML='<div class="f08-summary"><p class="f08-total"><strong>'+new Set(rows.map(r=>r.cardId)).size+'</strong><span>'+(new Set(rows.map(r=>r.cardId)).size===1?'card':'cards')+' reviewed</span></p>'+
   '<dl class="f08-counts">'+RATINGS.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+rows.filter(r=>r.rating===i+1).length+'</dd></div>').join('')+'</dl>'+
@@ -580,7 +591,7 @@ function finishRun(){
   (run.time?.covered?'<p class="fx-note">Time inside another study session is counted there, so it is not added again.</p>':'')+
   '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length}})+K.button('Back to Today',{attrs:{'data-today':true}})+K.button('Done',{kind:'primary',attrs:{'data-close':true}})+'</div></div>'
  run.sheet.body.querySelector('[data-close]').focus()
- run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{run.time.undo();run.time.undo=null;run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
+ run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{if(!run.time.undo())return;run.time.undo=null;run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
 }
 function closeRun(){
  const r=run;if(!r)return
@@ -628,7 +639,7 @@ const reviewExam=exam=>startRun(ordered(readiness(exam).weak),{title:examName(ex
 
 function catchUp(days){
  const list=dueList(),n=Math.ceil(list.length/days),idx=linkIndex()
- change('Reviews spread over '+plural(days,'day'),()=>{
+ return change('Reviews spread over '+plural(days,'day'),()=>{
   list.forEach((e,i)=>{
    if(i<n)return
    let day=P.addDays(today(),Math.floor(i/n))
@@ -636,7 +647,7 @@ function catchUp(days){
    if(exam&&day>=exam.date)day=P.addDays(exam.date,-1)
    if(day>today())e.card.due=dayStart(day)
   })
- })
+ }).ok
 }
 const loadKey=()=>'cards-load:'+S.week().from
 
@@ -821,20 +832,29 @@ const deckMenu=(anchor,ids,done)=>ui.menu(anchor,deckCodes().filter(c=>ids.some(
 // Both sides and the deck in one form. The dates and the review log stay.
 async function editCard(id){
  const e=find(id);if(!e)return
- const v=await ui.form({title:'Edit card',body:'Review dates and history stay as they are.',action:'Save card',fields:[
+ const from=marked(document.activeElement)
+ let focus
+ await ui.form({title:'Edit card',body:'Review dates and history stay as they are.',action:'Save card',fields:[
   {name:'front',label:'Question',type:'textarea',rows:3,required:true,value:e.card.front},
   {name:'back',label:'Answer',type:'textarea',rows:4,required:true,value:e.card.back},
   {name:'deck',label:'Deck',type:'select',options:deckCodes(),value:e.code}],
-  validate:x=>x.deck!==e.code&&Object.hasOwn(srs()[x.deck]||{},e.id)?x.deck+' already has a card with the same id. Pick another deck.':''})
- const now=v&&find(id);if(!now)return
- const text=v.front!==now.card.front||v.back!==now.card.back,moves=v.deck!==now.code
- if(!text&&!moves)return
- const save=()=>change(nameOf(v)+(text?' edited':'')+(text&&moves?' and':'')+(moves?' moved to '+v.deck:''),()=>{
-  Object.assign(now.card,{front:v.front,back:v.back})
-  if(moves)return moveCards([now.id],v.deck)
- }).ok
- if(moves)takeAway([now.id],save)
- else save()
+  // The form saves before it closes, so a refused save keeps it open with its text.
+  validate:v=>{
+   if(v.deck!==e.code&&Object.hasOwn(srs()[v.deck]||{},e.id))return v.deck+' already has a card with the same id. Pick another deck.'
+   const now=find(id);if(!now)return''
+   const text=v.front!==now.card.front||v.back!==now.card.back,moves=v.deck!==now.code,next=moves&&afterLeaving([now.id])
+   if(!text&&!moves)return''
+   const saved=change(nameOf(v)+(text?' edited':'')+(text&&moves?' and':'')+(moves?' moved to '+v.deck:''),()=>{
+    Object.assign(now.card,{front:v.front,back:v.back})
+    if(moves)return moveCards([now.id],v.deck)
+   }).ok
+   if(!saved)return'Not saved yet. What you entered is still here.'
+   focus=next
+   return''
+  }})
+ if(focus){render();focus()}
+ // A refused save redraws the page behind the form, so its opener is found again.
+ else returnTo(from)
 }
 
 // ---------- Page events ----------
@@ -852,7 +872,8 @@ function saveComposer(from=''){
 }
 function pasteSheet(){
  let code=composerDeck(),rows=[]
- const sheet=ui.sheet({title:'Paste a list',kind:'sheet',content:body=>{
+ const from=marked(document.activeElement)
+ const sheet=ui.sheet({title:'Paste a list',kind:'sheet',onClose:()=>queueMicrotask(()=>returnTo(from)),content:body=>{
   body.innerHTML='<label class="st-field"><span>Deck</span><select name="deck">'+deckOptions(code).replace('<option value="__new">Add subject…</option>','')+'</select></label><label class="st-field"><span>One card per line. Separate front and back with a tab, ::, |, a spaced dash or a comma.</span><textarea name="list" rows="6" autofocus></textarea></label><div class="f08-preview" aria-live="polite"></div>'
   const preview=()=>{
    rows=parseList(body.querySelector('textarea').value,code)
@@ -869,8 +890,10 @@ function pasteSheet(){
   sheet.setActions([{label:'Cancel'},{label:n?'Add '+plural(n,'card'):'Add cards',primary:true,run:()=>{
    const list=picked()
    if(!list.length)return sheet.body.querySelector('textarea').focus()
+   // The list stays open until its cards are stored.
+   if(!addCards(code,list).ok)return
    view.deck=code
-   sheet.close();addCards(code,list)
+   sheet.close()
   }}])
  }
  actions()
@@ -899,7 +922,7 @@ function settingsSheet(){
    const input=e.target
    if(input.type==='number'&&(value===''||+value<+input.min||+value>+input.max)){showToast('Use a number from '+input.min+' to '+input.max,'warning');input.value=name==='target'?Math.round(opt(name)*100):opt(name);return}
    const next=name==='target'?+value/100:input.type==='number'?+value:value==='true'?true:value==='false'?false:value
-   setOption(name,next)
+   if(!setOption(name,next)){input.value=name==='target'?Math.round(opt(name)*100):name==='timing'?timing():opt(name);return}
    body.querySelector('.f08-explain').innerHTML=timingNote()
   })
  }})
@@ -916,13 +939,16 @@ const settingText=(name,v)=>({
 function setOption(name,value,label=settingText(name,value)){
  /** @type {any} */
  const options={}
- S.undo.run(label,()=>{
+ const u=S.undo.run(label,()=>{
   S.settings.set('cards.'+name,value)
   if(name==='timing')S.settings.set('cards.offered',true)
   const n=fitAll(srs()).changed
-  if(n&&saveCards())options.message=label+'. '+plural(n,'review date')+' changed.'
+  if(n)saveCards()
+  if(n)options.message=label+'. '+plural(n,'review date')+' changed.'
  },options)
+ if(u.problem)window.v7Reload()
  queueDraw()
+ return!u.problem
 }
 function linkMenu(button,code){
  const idx=linkIndex(),now=(idx.decks[deckKey(code)]||[])[0]?.exam
@@ -944,10 +970,13 @@ async function bulk(kind,button){
  if(kind==='delete'){
   const first=hits.slice(0,3).map(e=>nameOf(e.card)),more=hits.length-first.length
   if(!await ui.confirm({title:'Delete '+(hits.length===1?'1 card in '+hits[0].code:naming(hits))+'?',body:first.join(', ')+(more?' and '+more+' more':'')+'. '+(hits.length===1?'Its':'Their')+' review progress goes too. You can undo this.',action:'Delete',danger:true}))return
-  deleteCards(ids);view.selected.clear();return queueDraw()
+  if(deleteCards(ids)){view.selected.clear();queueDraw()}
+  return
  }
- if(kind==='suspend'){const on=hits.some(e=>!e.card.suspended);each(ids,who=>who+(on?' suspended':' resumed'),c=>suspend(c,on))}
- if(kind==='reset')each(ids,who=>'Progress reset for '+who,reset)
+ let saved=true
+ if(kind==='suspend'){const on=hits.some(e=>!e.card.suspended);saved=each(ids,who=>who+(on?' suspended':' resumed'),c=>suspend(c,on))}
+ if(kind==='reset')saved=each(ids,who=>'Progress reset for '+who,reset)
+ if(!saved)return
  done()
  // The action that ran is off without a selection, so focus stays in its toolbar.
  host().querySelector('[data-bulk=all]')?.focus()
@@ -991,7 +1020,7 @@ function wire(el){
   else if('spread'in d)catchUp(+d.spread)
   else if('respread'in d)ui.popover(t,(box,close)=>{
    box.innerHTML='<form class="f08-daysform"><label class="st-field"><span>Spread over how many days?</span><input type="number" min="2" max="60" value="'+d.respread+'" autofocus></label>'+K.button('Spread',{kind:'primary',attrs:{'data-go':true}})+'</form>'
-   const go=()=>{const n=Math.round(+box.querySelector('input').value);if(n>=2&&n<=60){close();catchUp(n)}}
+   const go=()=>{const n=Math.round(+box.querySelector('input').value);if(n>=2&&n<=60&&catchUp(n))close()}
    box.querySelector('form').addEventListener('submit',x=>{x.preventDefault();go()})
    box.querySelector('[data-go]').addEventListener('click',go)
   },{label:'Change the spread'})
@@ -1017,8 +1046,8 @@ function wire(el){
 // The notice of an edit in place names the card.
 const told=(id,what)=>showToast(nameOf(find(id).card)+what,'success')
 ui.editable('card',{
- front:{label:'Question',type:'textarea',rows:3,required:true,get:id=>find(id)?.card.front,set:(id,v)=>{keepTiming();find(id).card.front=v;if(saveCards())told(id,': question changed');queueDraw()}},
- back:{label:'Answer',type:'textarea',rows:4,required:true,get:id=>find(id)?.card.back,set:(id,v)=>{keepTiming();find(id).card.back=v;if(saveCards())told(id,': answer changed');queueDraw()}},
+ front:{label:'Question',type:'textarea',rows:3,required:true,get:id=>find(id)?.card.front,set:(id,v)=>{keepTiming();find(id).card.front=v;saveCards();told(id,': question changed');queueDraw()}},
+ back:{label:'Answer',type:'textarea',rows:4,required:true,get:id=>find(id)?.card.back,set:(id,v)=>{keepTiming();find(id).card.back=v;saveCards();told(id,': answer changed');queueDraw()}},
  deck:{label:'Deck',type:'select',get options(){return deckCodes()},get:id=>find(id)?.code,set:(id,v)=>{if(moveCards([String(id)],v))told(id,' moved to '+v)}}
 })
 S.actions.register('card',(_,id)=>{

@@ -617,6 +617,9 @@ const moveCourse=(id,to)=>commit(codeOf(course(id))+' moved',s=>{
 
 // Points the fields at fault to their message, and clears the others. Returns the first one at fault.
 let messages=0
+const NOT_SAVED='Not saved. This browser has no storage left.',reason=out=>out?.problem==='No storage left'?NOT_SAVED:out?.problem||''
+// The form saves before it closes, so a refused save keeps it open with what was typed.
+const saveForm=async(options,write)=>{let out=/** @type {any} */(null);const v=await ui.form({...options,validate:v=>{out=write(v);return reason(out)}});return v?out:null}
 const tie=(fields,note,bad)=>{
  note.id||='f06-note-'+(++messages)
  for(const f of fields)if(bad.includes(f)){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',note.id)}else{f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby')}
@@ -628,19 +631,21 @@ const timeOk=v=>!v||/^([01]?\d|2[0-3]):[0-5]\d$/.test(v)?'':'Use a time like 14:
 const whole=v=>/^\d+$/.test(String(v).trim())
 async function addCourse(){
  const taken=new Set(courses(true).map(c=>clean(codeOf(c)))),first=S.subjects.list().find(x=>!taken.has(clean(x.code)))
- const v=await ui.form({title:'Add course',action:'Add course',fields:[{name:'code',label:'Course',type:'subject',value:first?.code||'',other:false,any:'Choose a course',required:true},{name:'title',label:'Title',placeholder:'Optional, such as Lab',validate:(x,v)=>{const same=v.code&&sameName(nameOf(v.code,x||S.subjects.byCode(v.code)?.name));return!same?'':same.archived?'Archived already. Restore it, or change this title':'Tracked already. Give this one another title'}},
-  {name:'present',label:'Attended so far',type:'number',min:0,step:1,value:0,validate:(x,v)=>!whole(x)?'Use a whole number':whole(v.held)&&+x>+v.held?'Attended is more than held':''},{name:'held',label:'Held so far',type:'number',min:0,step:1,value:0,validate:x=>whole(x)?'':'Use a whole number'},{name:'goal',label:'Goal in %',type:'number',min:1,max:100,step:'any',value:defaultGoal(),required:true}]})
- if(v)addCourses([{...v,title:v.title||S.subjects.byCode(v.code)?.name||'',goal:+v.goal,subjectId:S.subjects.byCode(v.code)?.id}])
+ await saveForm({title:'Add course',action:'Add course',fields:[{name:'code',label:'Course',type:'subject',value:first?.code||'',other:false,any:'Choose a course',required:true},{name:'title',label:'Title',placeholder:'Optional, such as Lab',validate:(x,v)=>{const same=v.code&&sameName(nameOf(v.code,x||S.subjects.byCode(v.code)?.name));return!same?'':same.archived?'Archived already. Restore it, or change this title':'Tracked already. Give this one another title'}},
+  {name:'present',label:'Attended so far',type:'number',min:0,step:1,value:0,validate:(x,v)=>!whole(x)?'Use a whole number':whole(v.held)&&+x>+v.held?'Attended is more than held':''},{name:'held',label:'Held so far',type:'number',min:0,step:1,value:0,validate:x=>whole(x)?'':'Use a whole number'},{name:'goal',label:'Goal in %',type:'number',min:1,max:100,step:'any',value:defaultGoal(),required:true}]},
+ v=>addCourses([{...v,title:v.title||S.subjects.byCode(v.code)?.name||'',goal:+v.goal,subjectId:S.subjects.byCode(v.code)?.id}]))
 }
 const sameName=(name,but)=>courses(true).find(c=>String(c.id)!==String(but)&&c.name.toLowerCase()===name.toLowerCase())
 async function extraClass(id,{date=shown(),type=''}={}){
  if(!courses().length)return showToast('Add a course first','info')
- const v=await ui.form({title:id&&type?'Add an extra class for '+codeOf(course(id))+'?':'Add an extra class',body:'One class on one day. It does not repeat.',action:'Add class',fields:[
+ let added=''
+ const out=await saveForm({title:id&&type?'Add an extra class for '+codeOf(course(id))+'?':'Add an extra class',body:'One class on one day. It does not repeat.',action:'Add class',fields:[
   {name:'course',label:'Course',type:'select',value:id||courses()[0].id,options:courses().map(c=>[c.id,c.name])},{name:'date',label:'Date',type:'date',value:date,required:true},{name:'time',label:'Start time',type:'time'},kindField(),{name:'room',label:'Room'},
-  {name:'type',label:'Result',type:'select',value:type,options:[['','Mark later'],...TYPES],validate:(x,v)=>x&&v.date>today()?'A future class can only be marked later':''}]})
- if(!v)return
- commit(extraName(v.course,v.date)+' added',s=>{const x=addExtra(s,{...v,courseId:v.course});if(v.type)putMark(s,course(v.course,s),v.type,{...x,day:v.date})})
- if(v.date<=today())goDay(v.date)
+  {name:'type',label:'Result',type:'select',value:type,options:[['','Mark later'],...TYPES],validate:(x,v)=>x&&v.date>today()?'A future class can only be marked later':''}]},v=>{
+  added=v.date
+  return commit(extraName(v.course,v.date)+' added',s=>{const x=addExtra(s,{...v,courseId:v.course});if(v.type)putMark(s,course(v.course,s),v.type,{...x,day:v.date})})
+ })
+ if(out?.ok&&added<=today())goDay(added)
 }
 function markCourse(id,anchor,type){
  const next=dayOf(today()).filter(c=>open(c)&&String(c.courseId)===String(id)),c=next[0]
@@ -723,7 +728,8 @@ function planAbsence(preset=/** @type {any} */({})){
    return
   }
   const except=all.filter(c=>!picked(c)).map(key)
-  sheet.close();savePlan({...(d.id&&{id:d.id}),from:d.from,to:d.to,reason:d.reason,note:d.note.trim(),blockIds:[],except})
+  const problem=reason(savePlan({...(d.id&&{id:d.id}),from:d.from,to:d.to,reason:d.reason,note:d.note.trim(),blockIds:[],except}))
+  if(problem)warn.textContent=problem;else sheet.close()
  }
  sheet.body.addEventListener('input',e=>{
   const t=/** @type {any} */(e.target)
@@ -740,7 +746,7 @@ function openSync(ids){
  const list=ids.map(id=>course(id)).filter(Boolean);if(!list.length)return
  const now=new Map(list.map(c=>[String(c.id),numbers(c)])),keep=new Set(),one=list.length===1
  const field=(c,name,label,v)=>'<label class="f06-mini">'+label+'<input class="fx-input" inputmode="numeric" data-sy="'+esc(c.id)+'" name="'+name+'" value="'+v+'"></label>'
- const sheet=ui.sheet({title:one?'Sync '+codeOf(list[0]):'Sync with portal',kind:'panel',content:'<p class="fx-note">Type the numbers from your portal. Leave duty leave out of Attended.</p>'+list.map(c=>{const n=now.get(String(c.id));return'<fieldset class="f06-sync" data-course="'+esc(c.id)+'"><legend>'+esc(c.name)+'</legend><div class="f06-three">'+field(c,'present','Attended',n.present)+field(c,'held','Held',n.H)+field(c,'duty','Duty leave',n.duty)+'</div><div data-out aria-live="polite"></div></fieldset>'}).join(''),
+ const sheet=ui.sheet({title:one?'Sync '+codeOf(list[0]):'Sync with portal',kind:'panel',content:'<p class="fx-note">Type the numbers from your portal. Leave duty leave out of Attended.</p>'+list.map(c=>{const n=now.get(String(c.id));return'<fieldset class="f06-sync" data-course="'+esc(c.id)+'"><legend>'+esc(c.name)+'</legend><div class="f06-three">'+field(c,'present','Attended',n.present)+field(c,'held','Held',n.H)+field(c,'duty','Duty leave',n.duty)+'</div><div data-out aria-live="polite"></div></fieldset>'}).join('')+'<p class="fx-warn" data-refused role="alert"></p>',
   actions:[{label:'Cancel'},{label:'Save sync',primary:true,run:save}]})
  const read=c=>{
   const box=sheet.body.querySelector('[data-course="'+CSS.escape(String(c.id))+'"]'),v=Object.fromEntries(['present','held','duty'].map(k=>[k,/** @type {any} */(box.querySelector('[name='+k+']')).value.trim()])),n=now.get(String(c.id))
@@ -771,8 +777,9 @@ function openSync(ids){
    }
    rows.push({id:c.id,...r.x,absent:r.short?r.chosen.map(h=>h.id):[]})
   }
-  sheet.close()
-  if(rows.length)applySync(rows)
+  const problem=rows.length?reason(applySync(rows)):'',note=sheet.body.querySelector('[data-refused]')
+  note.textContent=problem
+  if(problem)note.scrollIntoView({block:'nearest'});else sheet.close()
  }
  sheet.body.addEventListener('input',e=>{
   const t=/** @type {any} */(e.target)
@@ -865,8 +872,8 @@ const move=(days,on)=>commit(days.map(w=>DAYS[w]).join(', ')+(days.length===1?' 
  if(on)for(const c of s.subjects)if(ids.has(c.id))c.scheduleLink='on'
 })
 const addOld=async wd=>{
- const v=await ui.form({title:'Add a '+DAYS[wd]+' class',action:'Add class',fields:[{name:'course',label:'Course',type:'select',options:courses().map(c=>[c.id,c.name])},{name:'time',label:'Start time',type:'time'},kindField(),{name:'room',label:'Room'}]})
- if(v)editOld(wd,oldName(wd,{course:course(v.course),time:v.time})+' added',(rows,slot)=>[...rows,{id:course(v.course).id,slot,time:v.time,kind:v.kind,room:v.room}])
+ await saveForm({title:'Add a '+DAYS[wd]+' class',action:'Add class',fields:[{name:'course',label:'Course',type:'select',options:courses().map(c=>[c.id,c.name])},{name:'time',label:'Start time',type:'time'},kindField(),{name:'room',label:'Room'}]},
+ v=>editOld(wd,oldName(wd,{course:course(v.course),time:v.time})+' added',(rows,slot)=>[...rows,{id:course(v.course).id,slot,time:v.time,kind:v.kind,room:v.room}]))
 }
 const removeOld=(wd,i)=>editOld(wd,oldName(wd,oldRows(wd).find(x=>x.index===+i))+' removed',rows=>rows.filter((_,n)=>n!==+i))
 function showNext(id){
@@ -878,10 +885,10 @@ function showNext(id){
 const track=(list,form)=>{
  const rows=list.map((x,i)=>({...x,i,on:form.elements['on'+i].checked,present:form.elements['p'+i].value.trim()||'0',held:form.elements['h'+i].value.trim()||'0'})).filter(x=>x.on)
  const odd=rows.find(x=>!whole(x.present)||!whole(x.held)),over=!odd&&rows.find(x=>+x.present>+x.held)
- const bad=!rows.length?'Choose at least one subject':odd?'Use whole numbers for '+odd.code:over?over.code+' has more attended than held':''
+ let bad=!rows.length?'Choose at least one subject':odd?'Use whole numbers for '+odd.code:over?over.code+' has more attended than held':''
  form.querySelector('[role=alert]').textContent=bad
  tie([...form.querySelectorAll('input')],form.querySelector('[role=alert]'),!rows.length?[form.elements.on0]:odd?[!whole(odd.present)&&form.elements['p'+odd.i],!whole(odd.held)&&form.elements['h'+odd.i]]:over?[form.elements['p'+over.i],form.elements['h'+over.i]]:[])?.focus()
- if(!bad)addCourses(rows.map(x=>({code:x.code,title:x.title,subjectId:x.subjectId,present:+x.present,held:+x.held,link:'on'})))
+ if(!bad)form.querySelector('[role=alert]').textContent=bad=reason(addCourses(rows.map(x=>({code:x.code,title:x.title,subjectId:x.subjectId,present:+x.present,held:+x.held,link:'on'}))))
  return!bad
 }
 const DO={
@@ -922,7 +929,7 @@ K.on(host,'change','[data-prefill]',el=>commit(el.checked?'Classes start as Pres
 host.addEventListener('submit',e=>{
  const form=/** @type {any} */(e.target);e.preventDefault()
  if(form.matches('[data-track]'))track(untracked(),form)
- if(form.matches('[data-term]')){const end=form.elements.end.value,start=[P.addDays(today(),-LOOK_BACK),...courses().map(madeOn).filter(Boolean)].sort()[0];const out=P.term.save({name:'Current term',start,end});if(out.problem)showToast(out.problem,'warning');queue()}
+ if(form.matches('[data-term]')){const end=form.elements.end.value,start=[P.addDays(today(),-LOOK_BACK),...courses().map(madeOn).filter(Boolean)].sort()[0];const out=P.term.save({name:'Current term',start,end});if(out.problem){if(reason(out)!==NOT_SAVED)showToast(out.problem,'warning')}else queue()}
 })
 const rowOf=e=>e.target.closest?.('.f06-class'),here=e=>rowOf(e)||host.querySelector('.f06-class:not(.marked)')||host.querySelector('.f06-class')
 for(const[key,type]of[['p','present'],['a','absent'],['d','duty'],['c','cancelled']])S.keys.register({key,scope:'attendance',label:'Mark '+WORD[type],when:e=>!!here(e),run:e=>{const id=here(e).dataset.id;choose(id,type);host.querySelector('.f06-class[data-id="'+CSS.escape(id)+'"]')?.focus()}})
@@ -1020,7 +1027,7 @@ function linkSubjects(){
  link(attendanceState.subjects);linkWeek(attendanceState)
  // The stored copy is read directly, because the page may load its own copy later.
  const stored=S.read(KEY,null)
- if(link(stored?.subjects)+linkWeek(stored))S.quietly(()=>S.write(KEY,stored))
+ if(link(stored?.subjects)+linkWeek(stored))try{S.quietly(()=>S.write(KEY,stored))}catch(error){console.warn('[Study] course links not saved',error)}
 }
 // Runs once on records saved before the link existed. Courses that Schedule classes already matched stay matched.
 function linkWeek(state){

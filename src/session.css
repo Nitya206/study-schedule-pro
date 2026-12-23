@@ -112,6 +112,9 @@
 .f04-pop li[aria-current]{color:var(--ink);font-weight:560}
 .f04-pop li b{display:block;color:var(--blue);font-weight:560}
 
+/* Session.js sets the place of notices that would cover the main buttons. */
+body.v8-active>#toastContainer[data-f04-up]{top:var(--f04-up)!important;bottom:auto!important}
+
 /* The sound that plays, shown in the masthead away from the Timer. */
 #mast #utilities #f04Sound{order:0;display:flex!important;align-items:center!important;gap:7px!important;width:auto!important;min-height:37px!important;margin-right:6px!important;padding:0 12px!important;border-radius:25px!important;background:var(--wash)!important;box-shadow:inset 0 0 0 1px var(--rim)!important;color:var(--blue)!important;font-size:13px!important;white-space:nowrap}
 #mast #utilities #f04Sound[hidden]{display:none!important}
@@ -135,6 +138,23 @@ html[data-mode=light] #f04Focus{
  --sky:#c0e2ee;--horizon:#fff1cc;--sunlight:#fff8da;--ridge0:#aac4c6;--ridge1:#83abb4;--ridge2:#58939c;--ridge3:#32737e;--ridge4:#154958;--water:#a5d5d1;--depth:#204f61;
  --ink:#112d39!important;--muted:#365763!important;--panel:#f8ffff!important;--well:#e8f3f3!important;--line:#94b3b7!important;--rim:#337a80!important;--blue:#106356!important;--action:#106356!important;--wash:#cfeae2!important;--warm:#8a3c0c!important;--glass:#f8fffff0
 }
+/* High contrast replaces both palettes above and puts a plain page behind them. */
+html body.high-contrast #f04Focus{
+ --ink:#fff!important;--muted:#fff!important;--panel:#000!important;--well:#141414!important;--line:#fff!important;--rim:#fff!important;--blue:#a9ffe6!important;--action:#a9ffe6!important;--wash:#12322e!important;--warm:#ffd9b0!important;--glass:#000;--depth:#000
+}
+html[data-mode=light] body.high-contrast #f04Focus{
+ --ink:#000!important;--muted:#000!important;--panel:#fff!important;--well:#eee!important;--line:#000!important;--rim:#000!important;--blue:#003f35!important;--action:#004238!important;--wash:#d8f1e9!important;--warm:#6b2a00!important;--glass:#fff;--depth:#fff
+}
+body.high-contrast .f04-lake{display:none}
+body.high-contrast #f04Focus .f04-foot{color:var(--ink)}
+body.high-contrast #f04Focus :is(.fx-btn:not(.primary,.quiet),.fx-input,.fx-seg,.f04-methods button,.f04-side,.f04-done){border:2px solid var(--line)!important}
+body.high-contrast #f04Focus .fx-btn.primary{color:#000!important}
+html[data-mode=light] body.high-contrast #f04Focus .fx-btn.primary{color:#fff!important}
+body.high-contrast .f04-dial .track{stroke:color-mix(in srgb,var(--ink) 38%,var(--panel))}
+body.high-contrast .f04-dial line{stroke:var(--ink);opacity:1}
+body.high-contrast .f04-dock .f04-dial{box-shadow:0 0 0 2px var(--line)}
+/* An empty star is an outline, so it differs from a chosen one without colour. */
+body.high-contrast :is(.f04,#f04Focus) .f04-stars button:not(.on,:hover){color:transparent!important;-webkit-text-stroke:1.5px var(--ink)}
 #f04Focus[hidden]{display:none!important}
 #f04Focus:focus{outline:none}
 #f04Focus *{box-sizing:border-box}

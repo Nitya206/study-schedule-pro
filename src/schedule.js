@@ -169,12 +169,13 @@ function duplicate(date,b){
 }
 function moveDate(date,b,to){
  if(!to||to===date)return
- S.undo.run(name(b)+' moved to '+short(to),()=>{
+ const r=S.undo.run(name(b)+' moved to '+short(to),()=>{
   const raw=dated().days[date].blocks.find(x=>x.id===b.id),old=id(date,b),next=to+'~'+b.id
   P.removeBlock({date,id:b.id});P.saveBlock({date:to},raw)
   const swap=e=>e?.kind==='block'&&e.id===old?{...e,id:next}:e
   S.write(LINKS,S.links.all().map(l=>({...l,...(l.from&&{from:swap(l.from)}),...(l.to&&{to:swap(l.to)})})))
  })
+ if(!r.ok)return queue()
  st.date=to;st.pulse='block:'+to+'~'+b.id;draw()
 }
 const seriesDays=(date,b)=>{const own=place(date,b.id);return[0,1,2,3,4,5,6].filter(w=>w===own?.weekday||b.seriesId&&P.weekly(w).some(x=>x.seriesId===b.seriesId))}
@@ -208,7 +209,7 @@ const clockOf=text=>{
  const h=+m[1],n=+(m[2]||0),half=m[3]?.toLowerCase();if(n>59||h>23||half&&(h<1||h>12))return null
  return{h,n,half,bare:!m[2]&&!half,fixed:!!half||m[1][0]==='0'||h>12,at:(half?h%12+(half==='p'?12:0):h)*60+n}
 }
-/** Reads a start and an end together, because each says what the other means. Times as the app writes them always read as themselves. */
+/** Reads a start and an end together, because each says what the other means. */
 const readSpan=(from,to)=>{
  const a=clockOf(from),noon=a&&!a.fixed&&a.h<7;if(!a)return null
  // 02:00 is the way to write a night hour.
@@ -220,9 +221,10 @@ const readSpan=(from,to)=>{
  // The am or pm of the end counts for a plain start too, so 11-1am starts at 23:00.
  if(!a.fixed&&z.fixed&&(z.half||noon)){const other=len(flip(start),end);if(other&&other<len(start,end))start=flip(start)}
  else if(noon&&!z.fixed)start=flip(start)
- // A plain end that comes before the start means the afternoon, unless both have minutes and the block would pass 10 hours. Then it ends the next day.
- const loose=a.half||a.bare||z.bare
- if(!z.fixed&&end<=start&&(loose||z.h<10&&len(start,flip(end))<=600)&&len(start,flip(end))<len(start,end))end=flip(end)
+ // With no am, pm or 24-hour form, the end is the first such time after the start, so 6:00-10:00 is 18:00 to 22:00 and never lasts more than 12 hours.
+ if(!z.fixed&&(!a.fixed||a.half)){if(len(start,end)>720)end=flip(end)}
+ // After a 24-hour start, 10:00 to 12:00 are read as written. A smaller hour means whichever comes first.
+ else if(!z.fixed&&end<=start&&(z.bare||z.h<10)&&len(start,flip(end))&&len(start,flip(end))<len(start,end))end=flip(end)
  return{start,end,same:start===end,shifted:!a.half&&start!==a.at,half:z.half}
 }
 const split=text=>String(text).trim().split(/\s*(?:-|–|to)\s*/i)
@@ -331,9 +333,10 @@ function addedText(items){
 function addBlocks(items){
  const made=[],message=addedText(items)
  const r=S.undo.run(message,()=>{for(const x of items){const res=P.saveBlock(x.target,JSON.parse(JSON.stringify(x.block)));if(res.ok)made.push({...x.target,block:res.block})}})
+ if(!r.ok)return r
  const here=made.filter(x=>x.weekday===weekday(st.date)||x.date===st.date).at(-1)
  if(here){const t=storedTime(here.block.time);if(t.end!=null)st.last={date:st.date,start:t.start,end:t.end<=t.start?t.end+1440:t.end,kind:here.block.kind,classType:here.block.classType};st.pulse='block:'+st.date+'~'+here.block.id}
- if(r.ok&&made.length===1){const m=made[0];offer([m.date?{label:every(m.date),run:()=>makeWeekly(m.date,P.block(m.date,m.block.id))}:m.weekday===weekday(st.date)&&{label:'Only '+short(st.date),run:()=>onlyOnce(st.date,made)}])}
+ if(made.length===1){const m=made[0];offer([m.date?{label:every(m.date),run:()=>makeWeekly(m.date,P.block(m.date,m.block.id))}:m.weekday===weekday(st.date)&&{label:'Only '+short(st.date),run:()=>onlyOnce(st.date,made)}])}
  return r
 }
 function commitAdd(){
@@ -348,6 +351,8 @@ function commitAdd(){
  draw();/** @type {any} */(host.querySelector('#f02-name'))?.focus({preventScroll:true})
 }
 
+// A subject code in a typed line: CSE205, cse205 or CSE 205, but not Unit 12.
+const CODE=/\b(?:[A-Za-z]{2,6}\d{2,4}|[A-Z]{2,5}[ -]\d{3})[A-Za-z]?\b/
 // A typed line becomes one block for each day it names.
 const DAYWORD=/^\s*(?:(?:on|by)\s+)?(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\s*$/i
 /** The time a line names, with its chip. The end can come from a length. */
@@ -393,8 +398,9 @@ function preview(){
  for(const el of /** @type {any} */(out.querySelectorAll('[data-line]')))ui.chips(el,rows[el.dataset.line].reading,{onChange:text=>replace(+el.dataset.line,text)})
  for(const el of /** @type {any} */(out.querySelectorAll('[data-keep]')))el.onclick=()=>{st.keep.add(rows[el.dataset.keep].line);preview();focusLine()}
  for(const el of /** @type {any} */(out.querySelectorAll('[data-pick]')))el.onclick=()=>{
-  const row=rows[el.dataset.pick],put=x=>replace(+el.dataset.pick,x.code+' '+row.line)
-  ui.menu(el,[...S.subjects.list().map(x=>({label:x.code+(x.name?' · '+x.name:''),run:()=>put(x)})),{label:'Add subject…',run:async()=>{const x=await ui.addSubject();if(x)put(x)}}],'Subject')
+  // An unknown code in the line gives way to the subject picked for it.
+  const row=rows[el.dataset.pick],code=CODE.exec(row.reading.title||'')?.[0]||'',put=x=>replace(+el.dataset.pick,code?row.line.replace(code,()=>x.code):x.code+' '+row.line)
+  ui.menu(el,[...S.subjects.list().map(x=>({label:x.code+(x.name?' · '+x.name:''),run:()=>put(x)})),{label:'Add subject…',run:async()=>{const x=await ui.addSubject(code.toUpperCase().replace(/[ -]/g,''));if(x)put(x)}}],'Subject')
  }
 }
 const focusLine=()=>/** @type {any} */(host.querySelector('#f02-line'))?.focus()
@@ -447,6 +453,8 @@ const sorted=list=>list.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start-b.s
 const itemName=i=>(i.title||S.subjects.get(i.subjectId)?.code||'Study')+(i.part&&typeof i.part==='number'?' · part '+i.part:'')
 function acceptPlan(list){
  const r=P.accept(list);if(!st.plan)return r
+ // A plan that was not saved stays as it was. The notice already says so.
+ if(!r.ok&&(r.taken||[]).length<list.length){queue();return r}
  const taken=new Set((r.taken||[]).map(p=>p.id))
  st.plan.placed=st.plan.placed.filter(p=>!list.some(x=>x.id===p.id)||taken.has(p.id)).map(p=>taken.has(p.id)?{...p,problem:'This time is taken now'}:p)
  if(!st.plan.placed.length&&!st.plan.unplaced.length)st.plan=null
@@ -454,7 +462,7 @@ function acceptPlan(list){
  draw();return r
 }
 function dropPlan(p){
- S.undo.run(itemName(p.item)+' left out '+inWeekText(),()=>S.links.dismiss(p.item.key,{until:st.plan.to}))
+ if(S.undo.run(itemName(p.item)+' left out '+inWeekText(),()=>S.links.dismiss(p.item.key,{until:st.plan.to})).problem)return
  st.plan.placed=st.plan.placed.filter(x=>x!==p);draw()
 }
 function movePlan(p,date,text){
@@ -519,8 +527,9 @@ function reviewMatches(){
  const list=matches()
  ui.sheet({title:'Match blocks to subjects',content:'<p>Tick the blocks that belong to the subject shown.</p>'+list.map((m,i)=>'<label class="f02-match"><input type="checkbox" value="'+i+'"><span><strong>'+esc(m.slot.activity)+'</strong><small>'+DAY[m.w]+' '+esc(m.slot.time)+'</small></span><span>'+esc(m.subject.code)+'</span></label>').join(''),
   actions:[{label:'Cancel'},{label:'Match ticked',primary:true,run:s=>{
-   const on=[...s.body.querySelectorAll('input:checked')].map(x=>list[x.value]);s.close()
-   if(on.length)S.undo.run(ui.plural(on.length,'block')+' matched',()=>{for(const m of on)P.saveBlock({weekday:m.w},{...m.slot,subjectId:m.subject.id})})
+   const on=[...s.body.querySelectorAll('input:checked')].map(x=>list[x.value])
+   if(on.length&&S.undo.run(ui.plural(on.length,'block')+' matched',()=>{for(const m of on)P.saveBlock({weekday:m.w},{...m.slot,subjectId:m.subject.id})}).problem)return
+   s.close()
   }}]})
 }
 
@@ -627,7 +636,7 @@ function pickCopy(from,ticked){
    body.querySelector('[data-copy]').innerHTML=copyHtml(plan)
   }
   body.onchange=sync;body.querySelector('[data-preset]').onclick=()=>{for(const x of body.querySelectorAll('[name=day]'))x.checked=['2','3','4','5'].includes(x.value);sync()};sync()
- },actions:[{label:'Cancel'},{label:'Copy',primary:true,run:s=>{const v=read(s.body);if(!v.days.length){s.body.querySelector('[name=day]:enabled')?.focus();return}s.close();copyDay(v.from,v.days,v.mode)}}]})
+ },actions:[{label:'Cancel'},{label:'Copy',primary:true,run:s=>{const v=read(s.body);if(!v.days.length){s.body.querySelector('[name=day]:enabled')?.focus();return}if(!copyDay(v.from,v.days,v.mode).problem)s.close()}}]})
 }
 function clearChanges(extra){
  return S.undo.run('Changes cleared for the week of '+short(weekDays(st.date)[0]),()=>editMeta(all=>{
@@ -865,7 +874,7 @@ function agenda(){
 
 // ---------- Hours view ----------
 
-const PX=1.15
+const PX=1.15,textScale=()=>(parseFloat(getComputedStyle(document.documentElement).fontSize)||16)/16
 function lanes(list){
  const out=new Map();let group=[],end=-1
  const close=()=>{const ends=[];for(const b of group){let i=ends.findIndex(e=>e<=b.start);if(i<0)i=ends.length;ends[i]=b.end;out.set(b,{i,n:0})}for(const b of group)out.get(b).n=ends.length;group=[]}
@@ -888,9 +897,10 @@ function grid(){
   carry.map(b=>'<div class="f02-block carry" style="'+box({start:0,end:b.end-1440},'--tone:'+(color(b)||'var(--muted)'))+'"><strong>'+esc(name(b))+'</strong><span>until '+P.clock(b.end)+'</span></div>').join('')+
   timed.map(b=>{
    const l=lane.get(b)||{i:0,n:1},own=mine(b),on=live(date,b),len=(b.end??b.start+20)-b.start,clash=loud(date,b),kept=quiet(date,b)
-   // A short block has one line, so what matters most comes first there.
-   const use=b.kind==='buffer'&&!unnamed(b)&&USE[b.buffer]||'',room=esc(b.room||''),state=b.suspended?'Suspended':b.state==='skipped'?'Skipped':on?dur(b.end-now())+' left'+(clash.length?' · Clash':''):clash.length?'Clash':kept.length?'Overlaps '+esc(others(date,kept)):''
-   return'<div class="f02-block '+(P.studies(b)?'study ':'')+b.kind+(on?' now':'')+(past(date,b)?' past':'')+(P.busy(b)?'':' off')+(len<38?' slim':'')+dim(b)+'" tabindex="0" role="group" data-ref="block:'+esc(id(date,b))+'"'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?' data-drag="'+esc(id(date,b))+'"':'')+(own?'':' data-open="'+(b.origin==='exam'?'exam:'+esc(b.examId):'feature:attendance')+'"')+' style="'+box(b,'left:'+(l.i/l.n*100).toFixed(2)+'%;width:calc('+(100/l.n).toFixed(2)+'% - 4px);--tone:'+esc(color(b)||'var(--muted)'))+'" aria-label="'+esc([called(b),span(b),typeName(b),on&&'now',b.suspended?'suspended':b.state==='skipped'&&'skipped',clash.length&&'clashes with '+others(date,clash),kept.length&&'overlaps '+others(date,kept)].filter(Boolean).join(', '))+'"><strong>'+esc(called(b))+'</strong><span class="f02-when">'+(len<38?[state,span(b),use,room]:[span(b),use,room,state]).filter(Boolean).join(' · ')+'</span>'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?'<i data-edge></i>':'')+'</div>'
+   // A short block has one line, and a narrow one few, so what matters most comes first there. `lines` is what fits under the name.
+   const tight=len>=38&&len<90&&l.n>1,lines=tight&&Math.max(1,Math.floor(((len*PX-3-(on?12:10)-1)/textScale()-17.5)/15+.1))
+   const use=b.kind==='buffer'&&!unnamed(b)&&USE[b.buffer]||'',room=esc(b.room||''),state=b.suspended?'Suspended':b.state==='skipped'?'Skipped':on?tight&&clash.length?'Clash · '+dur(b.end-now())+' left':dur(b.end-now())+' left'+(clash.length?' · Clash':''):clash.length?'Clash':kept.length?'Overlaps '+esc(others(date,kept)):''
+   return'<div class="f02-block '+(P.studies(b)?'study ':'')+b.kind+(on?' now':'')+(past(date,b)?' past':'')+(P.busy(b)?'':' off')+(len<38?' slim':tight?' tight':'')+dim(b)+'" tabindex="0" role="group" data-ref="block:'+esc(id(date,b))+'"'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?' data-drag="'+esc(id(date,b))+'"':'')+(own?'':' data-open="'+(b.origin==='exam'?'exam:'+esc(b.examId):'feature:attendance')+'"')+' style="'+box(b,'left:'+(l.i/l.n*100).toFixed(2)+'%;width:calc('+(100/l.n).toFixed(2)+'% - 4px);--tone:'+esc(color(b)||'var(--muted)'))+'" aria-label="'+esc([called(b),span(b),typeName(b),on&&'now',b.suspended?'suspended':b.state==='skipped'&&'skipped',clash.length&&'clashes with '+others(date,clash),kept.length&&'overlaps '+others(date,kept)].filter(Boolean).join(', '))+'"><strong>'+esc(called(b))+'</strong><span class="f02-when"'+(tight?' style="-webkit-line-clamp:'+lines+'"':'')+'>'+(len<38||tight?[state,span(b),use,room]:[span(b),use,room,state]).filter(Boolean).join(' · ')+'</span>'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?'<i data-edge></i>':'')+'</div>'
   }).join('')+(st.plan?.placed||[]).filter(p=>p.date===date).map(p=>'<div class="f02-block fx-proposed" style="'+box(p,'--tone:var(--blue)')+'"><strong>'+esc(itemName(p.item))+'</strong><span class="f02-when">Suggested · '+P.clock(p.start)+'–'+P.clock(p.end)+'</span></div>').join('')+'</div>'+
   (date===today()&&now()>=from&&now()<to?'<div class="f02-line" style="top:'+((now()-from)*PX).toFixed(1)+'px"><span>'+P.clock(now())+'</span></div>':'')+'</div><p class="fx-note f02-tip">Tap a free time to add a block.<span> Drag a block to move it, or its lower edge to change its length.</span></p>'
 }
@@ -1090,7 +1100,7 @@ function fit(taskId,date,from){
  const r=planTasks().find(x=>String(x.task.id)===String(taskId));if(!r)return
  const item=taskItem(r,0);acceptOne({id:item.key,item,date,start:from,end:from+item.minutes,reason:'Fits this gap'})
 }
-function acceptOne(p){const r=P.accept([p],{label:itemName(p.item)+' planned at '+P.clock(p.start)});if(r.ok)st.pulse='block:'+p.date+'~'+r.blocks[0].id;else showToast(r.problem,'info');queue()}
+function acceptOne(p){const r=P.accept([p],{label:itemName(p.item)+' planned at '+P.clock(p.start)});if(r.ok)st.pulse='block:'+p.date+'~'+r.blocks[0].id;else if(r.taken?.length)showToast(r.problem,'info');queue()}
 function tools(el){
  const term=P.term.current()
  ui.menu(el,[{label:'Export calendar',run:exportCalendar},{label:'Print this week',run:()=>printSchedule()},{label:hideCompleted?'Show finished blocks':'Hide finished blocks',run:()=>toggleCompletedBlocks()},{label:settings.planning?.hideExams?'Show exams':'Hide exams',run:()=>S.settings.set('planning.hideExams',!settings.planning?.hideExams,'Exams '+(settings.planning?.hideExams?'shown':'hidden'))},

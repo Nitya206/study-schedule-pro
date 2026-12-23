@@ -44,6 +44,8 @@ const joined=t=>!!t.examPlanJoined||t.examPlanDue===''
 const andList=list=>list.length<2?list.join(''):list.slice(0,-1).join(', ')+' and '+list.at(-1)
 const counted=(tasks,blocks,word='task',other='block')=>andList([tasks&&plural(tasks,word),blocks&&plural(blocks,other)].filter(Boolean))
 const quoted=list=>andList([...list.slice(0,3).map(t=>'"'+clip(t.task,60)+'"'),...(list.length>3?[plural(list.length-3,'more task')]:[])])
+// Saves while the form is still open, so a refused save keeps what was typed. Null after Cancel.
+const saveForm=(options,save)=>ui.form({...options,validate:v=>save(v)?.problem?'Not saved. What you typed is still here.':''})
 const tell=(...parts)=>showToast(parts.filter(Boolean).join('. '),'success')
 // Text that fn returns is added to the notice.
 const change=(text,fn,options)=>{
@@ -251,8 +253,9 @@ function repairRows(x,fix){
  return rows.filter(r=>r.slot||r.why||r.due!==r.task.dueDate)
 }
 function dropBlock(s){P.removeBlock({date:s.date,id:s.id});for(const l of S.links.for('block',s.key))S.links.remove(l.id)}
+const TAKEN='This time is taken now'
 function applyRepair(x,rows){
- if(rows.some(r=>r.slot&&!isFree(r.slot.date,r.slot.start,r.slot.end)))return{ok:false,problem:'This time is taken now'}
+ if(rows.some(r=>r.slot&&!isFree(r.slot.date,r.slot.start,r.slot.end)))return{ok:false,problem:TAKEN}
  const text=plural(rows.length,'plan step')+' moved for '+title(x)
  return change(text,()=>{
   for(const r of rows){
@@ -705,7 +708,9 @@ function planSheet(x){
    saveTodosState();renderTodos()
    x.planPrefs={...x.planPrefs,classic:mode==='classic',datesOnly:mode==='due',for:x.date}
   })
-  if(u.ok){sheet.close();render();focusRow(x.id)}
+  if(u.ok){sheet.close();render();focusRow(x.id);return}
+  // The records were read again, so another try works on those.
+  x=find(x.id)||x;for(const j of join)j.task=todos.find(t=>t.id===j.task.id)||j.task
  }
  K.on(box,'click','[data-mode]',el=>{mode=el.dataset.mode;message='';fresh();draw()})
  K.on(box,'change','[data-tick]',el=>{at(el.dataset.tick).on=el.checked;arrange();draw()})
@@ -733,12 +738,12 @@ function repairSheet(x){
  }
  const done=()=>{sheet.close();render();focusRow(x.id)}
  function keep(){
-  change(title(x)+' plan kept as it is',()=>{x.planPrefs={...x.planPrefs,for:x.date};S.links.dismiss(repairKey(x),{until:today()})})
-  done()
+  const u=change(title(x)+' plan kept as it is',()=>{x.planPrefs={...x.planPrefs,for:x.date};S.links.dismiss(repairKey(x),{until:today()})})
+  if(u.problem)x=find(x.id)||x;else done()
  }
  function apply(){
   const u=applyRepair(x,rows.filter(r=>r.on))
-  if(u.problem){memo.clear();fix=broken(x);if(!fix)return done();rows=repairRows(x,fix);message=u.problem+'. New times are below.';draw();return}
+  if(u.problem){x=find(x.id)||x;memo.clear();fix=broken(x);if(!fix)return done();rows=repairRows(x,fix);message=u.problem===TAKEN?u.problem+'. New times are below.':'Not saved. Nothing was moved.';draw();return}
   done()
  }
  K.on(box,'change','[data-tick]',el=>{rows.find(r=>r.id===el.dataset.tick).on=el.checked;draw()})
@@ -811,29 +816,22 @@ function removeTopic(x,t){
  change(t.name+' removed from '+title(x),()=>{dropLinks(new Set(['topic:'+t.id]));x.topics=x.topics.filter(o=>o!==t);return tasks||blocks?'Its '+counted(tasks,blocks)+(tasks+blocks===1?' stays':' stay'):''})
 }
 const setTopic=(id,fields,text)=>{const hit=topicAt(id);if(hit)change(text,()=>{for(const[k,v]of Object.entries(fields))if(v==null)delete hit.t[k];else hit.t[k]=v})}
-async function topicTask(x,t){
- const v=await ui.form({title:'Add task for '+t.name+' in '+title(x),action:'Add task',fields:[{name:'title',label:'Task',value:'Practise '+t.name,required:true,maxlength:200},{name:'minutes',label:'Minutes',type:'number',min:5,max:600,step:5,value:P.topicMinutes(t)},{name:'due',label:'Due date',type:'date',value:''}]})
- if(v)S.undo.run(v.title+' added',()=>{const k=makeTask(x,{title:v.title,minutes:+v.minutes||null,due:v.due||null,topic:t,priority:'medium'});if(v.title==='Practise '+t.name)k.examPlanTitle=v.title;saveTodosState();renderTodos()},{message:v.title+' added to Tasks'})
-}
-async function topicCard(x,t){
- const v=await ui.form({title:'Add card for '+t.name+' in '+title(x),action:'Add card',fields:[{name:'front',label:'Question',type:'textarea',rows:3,value:t.name,required:true},{name:'back',label:'Answer',type:'textarea',rows:3,required:true}]})
- if(!v)return
+const topicTask=(x,t)=>saveForm({title:'Add task for '+t.name+' in '+title(x),action:'Add task',fields:[{name:'title',label:'Task',value:'Practise '+t.name,required:true,maxlength:200},{name:'minutes',label:'Minutes',type:'number',min:5,max:600,step:5,value:P.topicMinutes(t)},{name:'due',label:'Due date',type:'date',value:''}]},
+ v=>S.undo.run(v.title+' added',()=>{const k=makeTask(x,{title:v.title,minutes:+v.minutes||null,due:v.due||null,topic:t,priority:'medium'});if(v.title==='Practise '+t.name)k.examPlanTitle=v.title;saveTodosState();renderTodos()},{message:v.title+' added to Tasks'}))
+const topicCard=(x,t)=>saveForm({title:'Add card for '+t.name+' in '+title(x),action:'Add card',fields:[{name:'front',label:'Question',type:'textarea',rows:3,value:t.name,required:true},{name:'back',label:'Answer',type:'textarea',rows:3,required:true}]},v=>{
  const deck=codeOf(x),had=new Set(Object.keys(v7.srs[deck]||{}))
- S.undo.run('Card for '+t.name+' added to '+deck,()=>{window.createSRSCard(deck,v.front,v.back);for(const id of Object.keys(v7.srs[deck]||{}))if(!had.has(id))S.links.add('card-topic',{kind:'card',id},{kind:'topic',id:t.id},{toast:false})})
-}
-async function weakTopics(x){
- const list=x.topics||[]
- const v=await ui.form({title:'Weak topics in '+title(x),body:'Ticked topics are set to Low confidence. Coming '+x.subject+' exams get them too.',action:'Save',fields:list.map((t,i)=>({name:'t'+i,label:t.name,type:'checkbox',value:t.confidence==='low'}))})
- if(!v)return
- const weak=list.filter((_,i)=>v['t'+i]),later=exams.filter(o=>o!==x&&ahead(o)&&o.subject===x.subject)
- change(plural(weak.length,'weak topic')+' saved for '+x.subject,()=>{
+ return S.undo.run('Card for '+t.name+' added to '+deck,()=>{window.createSRSCard(deck,v.front,v.back);for(const id of Object.keys(v7.srs[deck]||{}))if(!had.has(id))S.links.add('card-topic',{kind:'card',id},{kind:'topic',id:t.id},{toast:false})})
+})
+const weakTopics=x=>saveForm({title:'Weak topics in '+title(x),body:'Ticked topics are set to Low confidence. Coming '+x.subject+' exams get them too.',action:'Save',fields:(x.topics||[]).map((t,i)=>({name:'t'+i,label:t.name,type:'checkbox',value:t.confidence==='low'}))},v=>{
+ const list=find(x.id)?.topics||[],weak=list.filter((_,i)=>v['t'+i]),later=exams.filter(o=>o.id!==x.id&&ahead(o)&&o.subject===x.subject)
+ return change(plural(weak.length,'weak topic')+' saved for '+x.subject,()=>{
   list.forEach((t,i)=>{if(v['t'+i])t.confidence='low';else if(t.confidence==='low')delete t.confidence})
   for(const o of later)for(const t of weak){
    const same=(o.topics||[]).find(p=>p.name.toLowerCase()===t.name.toLowerCase())
    if(same)Object.assign(same,{confidence:'low',done:false});else addTopics(o,[t.name],()=>({confidence:'low'}))
   }
  })
-}
+})
 
 // ---------- Rating, result and delete ----------
 
@@ -883,7 +881,7 @@ window.deleteExam=async id=>{
  if(!how)return
  const near=neighbours(id),cut=how==='remove',kept=[...own,...side]
  if(cut&&open.some(t=>t.id===activeTimerId))stopTimer()
- change(name+' deleted'+(total?' with '+plural(total,'topic'):''),()=>{
+ const u=change(name+' deleted'+(total?' with '+plural(total,'topic'):''),()=>{
   const ends=new Set(['exam:'+x.id,...(x.topics||[]).map(t=>'topic:'+t.id)])
   if(cut){
    for(const s of blocks)dropBlock(s)
@@ -896,6 +894,7 @@ window.deleteExam=async id=>{
   exams=exams.filter(e=>e!==x)
   return[(n||m)&&counted(n,m)+(cut?' removed':n+m===1?' stays':' stay'),kept.length&&quoted(kept)+(kept.length===1?' stays':' stay')+' in Tasks'].filter(Boolean).join('. ')
  })
+ if(u.problem){render();land(rowAt(id));return}
  view.open.delete(String(id))
  render();land(...near.map(rowAt),'[data-allcats]','#f05-line')
 }
@@ -967,32 +966,40 @@ function needHtml(x){
  if(!S.marks?.needFor)return''
  const n=need(x)
  if(n?.text)return'<button type="button" class="f05-need"'+(n.courseId!=null?' data-open="mark:'+esc(n.courseId)+'"':'')+'>'+esc(n.text)+'</button>'
+ if(misplaced(x))return linkChoices(x).length?'<button type="button" class="f05-need link st-link" data-link="'+esc(x.id)+'">Linked to the first sitting. Choose the attempt</button>':''
  const at=linked(x)
  if(at){
-  const{part,course}=at,done=part&&part.scored!=null&&part.scored!==''
-  return'<button type="button" class="f05-need" data-open="mark:'+esc(course.id)+'">'+esc(!part?'Linked to Marks':done?part.scored+'/'+part.total+' entered in Marks':[part.weight&&'Counts for '+part.weight+' of 100',['mid','ca1','ca2','ca3','test','quiz'].includes(x.kind)&&'No separate pass rule'].filter(Boolean).join('. ')||'Linked to Marks')+'</button>'
+  const{part,course,name}=at,done=part&&part.scored!=null&&part.scored!==''
+  return'<button type="button" class="f05-need" data-open="mark:'+esc(course.id)+'">'+esc(done?(name?name+' ':'')+part.scored+'/'+part.total+' entered in Marks':name?'Linked to '+name:!part?'Linked to Marks':[part.weight&&'Counts for '+part.weight+' of 100',['mid','ca1','ca2','ca3','test','quiz'].includes(x.kind)&&'No separate pass rule'].filter(Boolean).join('. ')||'Linked to Marks')+'</button>'
  }
  return x.cat==='competitive'||!linkChoices(x).length?'':'<button type="button" class="f05-need link st-link" data-link="'+esc(x.id)+'">Link to Marks</button>'
 }
+// A retake exam that points at the first sitting, from before attempts could be chosen, counts as not linked.
+const isRetake=x=>['reappear','improvement'].includes(x.cat)
+const misplaced=x=>isRetake(x)&&!S.marks?.linkFor?.(x.id)&&markLinks(x).some(l=>l.other.kind==='component')
 const linked=x=>{
- const l=S.marks?.linkFor?.(x.id)||markLinks(x)[0]?.other,all=(marksState.semesters||[]).flatMap(t=>t.subjects||[])
+ const l=S.marks?.linkFor?.(x.id)||markLinks(x).find(l=>!isRetake(x)||l.other.kind==='attempt')?.other,all=(marksState.semesters||[]).flatMap(t=>t.subjects||[])
  if(!l)return null
- for(const c of all){const part=l.kind==='component'&&(c.components||[]).find(p=>String(p.id)===String(l.id));if(part||l.kind==='attempt'&&(c.attempts||[]).some(a=>String(a.id)===String(l.id)))return{course:c,part}}
+ for(const c of all){
+  const part=l.kind==='component'&&(c.components||[]).find(p=>String(p.id)===String(l.id)),a=l.kind==='attempt'&&(c.attempts||[]).find(a=>String(a.id)===String(l.id))
+  if(part||a)return{course:c,part:part||a.papers?.[l.role],name:l.name}
+ }
  return null
 }
-const linkChoices=x=>(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).filter(c=>(c.subjectId||S.subjects.resolve(String(c.name).split(':')[0]).id)===subjectId(x)&&subjectId(x)).flatMap(c=>(c.components||[]).map(p=>({course:c,part:p,term:t.name}))))
+// A retake can stand for an attempt only. Marks lists those, and adds a new one when it is chosen.
+const linkChoices=x=>[...(isRetake(x)?[]:(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).filter(c=>(c.subjectId||S.subjects.resolve(String(c.name).split(':')[0]).id)===subjectId(x)&&subjectId(x)).flatMap(c=>(c.components||[]).map(p=>({course:c,part:p,label:p.label||'Component',detail:[c.name,t.name].filter(Boolean).join(' · ')}))))),...(S.marks?.triesFor?.(x.id)||[])]
 const markLinks=x=>S.links.for('exam',x.id).filter(l=>['component','attempt'].includes(l.other.kind))
-const linkTo=(x,o)=>S.undo.run(title(x)+' linked to '+(o.part.label||'Marks'),()=>{for(const l of markLinks(x))S.links.remove(l.id);S.links.add('exam-component',{kind:'exam',id:x.id},{kind:'component',id:o.part.id},{toast:false})})
+const linkTo=(x,o)=>o.link?o.link():S.undo.run(title(x)+' linked to '+(o.part.label||'Marks'),()=>{for(const l of markLinks(x))S.links.remove(l.id);S.links.add('exam-component',{kind:'exam',id:x.id},{kind:'component',id:o.part.id},{toast:false})})
 function linkMenu(x,anchor){
- menuFor(anchor,title(x),linkChoices(x).map(o=>({label:o.part.label||'Component',detail:[o.course.name,o.term].filter(Boolean).join(' · '),run:()=>{if(linkTo(x,o).ok)stay(x.id,'.f05-need')}})),'Marks component')
+ menuFor(anchor,title(x),linkChoices(x).map(o=>({label:o.label,detail:o.detail,run:()=>{if(linkTo(x,o).ok)stay(x.id,'.f05-need')}})),'Marks component')
 }
 // Marks finds the part of a standard paper by itself. Any other exam needs a link first.
 const PAPER={mid:/mid|\bmte\b/i,end:/end|\bete\b/i,ca1:/\bca/i,ca2:/\bca/i,ca3:/\bca/i}
 async function enterMarks(x){
- const list=linkChoices(x)
- if(linked(x)||need(x)||!list.length||list.some(o=>PAPER[x.kind]?.test(o.part.label||'')))return S.marks.openEntry(x.id)
+ const list=isRetake(x)?[]:linkChoices(x)
+ if(linked(x)||need(x)||!list.length||list.some(o=>PAPER[x.kind]?.test(o.part?.label||'')))return S.marks.openEntry(x.id)
  const v=await ui.form({title:title(x)+' is not linked to Marks',body:'Choose the part of the course that this result counts for.',action:'Link to Marks',extra:{label:'Open Marks only',run:()=>S.open({feature:'marks'})},
-  fields:[{name:'part',label:'Marks part',type:'select',options:list.map((o,i)=>[i,(o.part.label||'Component')+' · '+[o.course.name,o.term].filter(Boolean).join(' · ')])}]})
+  fields:[{name:'part',label:'Marks part',type:'select',options:list.map((o,i)=>[i,o.label+' · '+o.detail])}]})
  if(v&&linkTo(x,list[+v.part]).ok)S.marks.openEntry(x.id)
 }
 function examRow(x,lead){
@@ -1022,7 +1029,7 @@ const rateHtml=x=>'<div class="f05-rate" role="group" aria-label="Rate '+esc(tit
 // One line for an exam that is over. An unrated one asks how it went.
 function pastRow(x){
  const ask=!!x.date&&!closed(x),topics=x.topics||[],open=view.open.has(String(x.id))&&!phone()
- return'<li class="fx-row f05-past'+(ask?' f05-asked':'')+'" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'" aria-label="'+esc(title(x))+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(x.date?ui.date(x.date,ask?undefined:{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'No date')+'</span>'+(ask?'<span>'+esc(ui.due(x.date))+'</span>':'')+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span>'+(ask&&(linked(x)||need(x))?needHtml(x):'')+'</div>'+
+ return'<li class="fx-row f05-past'+(ask?' f05-asked':'')+'" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'" aria-label="'+esc(title(x))+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(x.date?ui.date(x.date,ask?undefined:{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'No date')+'</span>'+(ask?'<span>'+esc(ui.due(x.date))+'</span>':'')+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span>'+(ask&&(linked(x)||need(x)||misplaced(x))?needHtml(x):'')+'</div>'+
   (ask?rateHtml(x):'')+'<div class="f05-acts">'+(open?K.button('Hide topics',{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':'true'}}):ask&&topics.length?K.button('Topics '+topics.filter(t=>t.done).length+' of '+topics.length,{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':'false'}}):'')+resultButtons(x)+
   (ask?'':K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}}))+'</div>'+cornerHtml(x)+(open?topicsHtml(x):'')+'</li>'
 }

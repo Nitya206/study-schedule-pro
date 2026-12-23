@@ -195,28 +195,65 @@ const failText=x=>{const e=x.attempt?x.res.attempts.find(a=>a.id===x.attempt.id)
 
 const now=()=>new Date()
 const isPast=exam=>new Date(exam.date+'T'+(exam.time||'23:59')).getTime()<=now().getTime()
-const linkedExam=(kind,id)=>{for(const l of S.links.for(kind,id,LINK))if(l.other.kind==='exam'){const e=S.record('exam',l.other.id);if(e)return e}return null}
+// A reappear or improvement exam stands for an attempt, never for a part of the first sitting.
+const isRetake=exam=>['improvement','reappear'].includes(exam?.cat)
+const linkedExams=(kind,id)=>S.links.for(kind,id,LINK).filter(l=>l.other.kind==='exam').map(l=>S.record('exam',l.other.id)).filter(e=>e&&!(kind==='component'&&isRetake(e)))
+const linkedExam=(kind,id)=>linkedExams(kind,id)[0]||null
 const partRole=exam=>exam.mode==='practical'?'practical':'ete'
+// The paper of one course that an exam fills. A course with one end paper has only that one.
+const paperOf=(exam,c)=>{const have=ROLE_ORDER.filter(r=>c.components.some(p=>R.roleIn(p)===r)),want=partRole(exam);return have.includes(want)?want:have.length===1?have[0]:null}
+const coursesOf=exam=>everyCourse().filter(({course})=>exam.subjectId&&course.subjectId===exam.subjectId||short(course).toLowerCase()===String(exam.subject||'').toLowerCase())
 function linkOf(exam){
  for(const l of S.links.for('exam',exam.id,LINK)){
-  if(l.other.kind==='component'){const hit=locatePart(l.other.id);if(hit)return{...hit,kind:'component',id:hit.part.id,linkId:l.id}}
+  if(l.other.kind==='component'&&!isRetake(exam)){const hit=locatePart(l.other.id);if(hit)return{...hit,kind:'component',id:hit.part.id,linkId:l.id}}
   if(l.other.kind==='attempt'){const hit=locateAttempt(l.other.id);if(hit)return{...hit,kind:'attempt',id:hit.attempt.id,linkId:l.id}}
  }
  return null
 }
 // One clear partner for an exam that is not linked yet.
 function matchOf(exam){
- const courses=everyCourse().filter(({course})=>exam.subjectId&&course.subjectId===exam.subjectId||short(course).toLowerCase()===String(exam.subject||'').toLowerCase())
- const hit=courses.at(-1)
+ const courses=coursesOf(exam),hit=courses.at(-1)
  if(!hit)return null
- if(['improvement','reappear'].includes(exam.cat)){
-  const attempt=R.openAttempt(hit.course)
-  return attempt&&attempt.papers[partRole(exam)]?{...hit,attempt,kind:'attempt',id:attempt.id}:null
+ if(isRetake(exam)){
+  const open=courses.flatMap(x=>{const attempt=R.openAttempt(x.course),role=paperOf(exam,x.course);return attempt&&role&&!R.entered(attempt.papers[role]||{})&&!takenBy(attempt.id,exam,x.course)?[{...x,attempt,kind:'attempt',id:attempt.id}]:[]})
+  return open.length===1?open[0]:null
  }
  const kind=String(exam.kind||''),role=kind.startsWith('ca')?'ca':kind==='mid'?'mte':kind==='end'?partRole(exam):null
  const parts=role?hit.course.components.filter(c=>R.roleIn(c)===role):[]
  const part=parts.length===1?parts[0]:role==='ca'?parts.find(c=>new RegExp('\\bca\\s*-?'+kind.slice(2)+'\\b','i').test(c.label))||parts[+kind.slice(2)-1]:null
  return part&&!linkedExam('component',part.id)?{...hit,part,kind:'component',id:part.id}:null
+}
+// Another exam that already stands for the same paper of an attempt.
+const takenBy=(id,exam,c)=>linkedExams('attempt',id).find(e=>!same(e.id,exam.id)&&paperOf(e,c)===paperOf(exam,c))
+// The attempts an exam can stand for, newest first, and a new one when the course can take it. Nothing is saved until link runs.
+function triesFor(examId){
+ const e=S.record('exam',examId),out=[]
+ if(!e||e.cat==='competitive'||!isRetake(e)&&e.kind!=='end')return out
+ const list=coursesOf(e).reverse(),where=x=>list.length>1?' · '+x.term.name:''
+ for(const x of list){
+  const c=x.course,role=paperOf(e,c);if(!role)continue
+  const res=resultOf(c),st=stageOf(c),names=tryNames(res),at=short(c),old=[]
+  for(const a of [...(c.attempts||[])].reverse()){
+   const p=a.papers[role]||{},done=R.entered(p),other=takenBy(a.id,e,c)
+   old.push({course:c,label:at+' '+names[a.id],detail:paperName(role)+(done?' '+fmt(num(p.scored))+'/'+fmt(num(p.total))+' entered':' waits for its mark')+(other?', linked to '+S.records.exam.title(other)+', '+ui.date(other.date):'')+where(x),free:!done&&!other,link:()=>linkExam(examId,{kind:'attempt',id:a.id})})
+  }
+  // One attempt at a time, as in the ledger. An exam that is no retake gets a new one only beside marks that are already in.
+  const kind=nextKind(c,isRetake(e)?e.cat:'reappear')
+  if(!R.openAttempt(c)&&(isRetake(e)||kind&&R.entered(c.components.find(p=>R.roleIn(p)===role))))
+   out.push(kind?{course:c,label:'Add '+at+' '+nextName(res,kind),detail:'A new attempt. The first sitting stays as it is'+where(x),brief:'new'+where(x),free:true,link:()=>linkNewTry(examId,c.id,kind)}
+    :{course:c,label:'Change the attempt limit of '+at,detail:'All '+plural(st.allowed,'reappear attempt')+' are used'+where(x),limit:true,link:()=>{S.open({feature:'marks'});limitForm(c.id);return{ok:false}}})
+  out.push(...old)
+ }
+ return out
+}
+const nextKind=(c,fallback)=>{const st=stageOf(c);return st.kind||(st.fail?null:fallback)}
+const nextName=(res,kind)=>(kind==='reappear'?'Reappear ':'Improvement ')+(res.attempts.filter(t=>t.kind===kind).length+1)
+const newTry=(c,kind)=>({id:S.uid('at-'),kind,papers:Object.fromEntries(ROLE_ORDER.filter(r=>c.components.some(p=>R.roleIn(p)===r)).map(r=>[r,{scored:null,total:null}])),source:'entered',createdAt:Date.now()})
+function linkNewTry(examId,courseId,kind){
+ const c=locate(courseId).course,a=newTry(c,kind)
+ const u=change(short(c)+' '+nextName(resultOf(c),kind)+' added and linked to '+examName(examId)+'. The first sitting stays as it is.',()=>{const own=locate(courseId).course;own.attempts=[...(own.attempts||[]),a];linkExam(examId,{kind:'attempt',id:a.id})})
+ draw()
+ return{...u,id:a.id}
 }
 const allExams=()=>exams.filter(e=>e.date&&!e.archived&&e.cat!=='competitive')
 function examFor(x){
@@ -254,7 +291,7 @@ function suggestions(m){
  for(const e of allExams()){
   const linked=linkOf(e),hit=linked||matchOf(e)
   if(!hit)continue
-  const done=hit.kind==='attempt'?R.entered(hit.attempt.papers[partRole(e)]||{}):R.entered(hit.part)
+  const done=hit.kind==='attempt'?R.entered(hit.attempt.papers[paperOf(e,hit.course)]||{}):R.entered(hit.part)
   const what=short(hit.course)+' '+(hit.kind==='attempt'?'retake':hit.part.label)
   if(isPast(e)){if(!done&&fresh('marks-enter:'+e.id))out.push({key:'marks-enter:'+e.id,kind:'enter',id:e.id,text:what+' marks',why:'Exam was '+ui.due(e.date),accept:'Enter marks'})}
   else if(!linked&&fresh('marks-link:'+e.id))out.push({key:'marks-link:'+e.id,kind:'link',id:e.id,text:what,why:(e.name||e.subject+' exam')+' on '+ui.date(e.date)+' looks like this paper',accept:'Link'})
@@ -273,8 +310,20 @@ const accept={
  link(id){const e=S.record('exam',id),hit=e&&matchOf(e);if(hit)linkExam(id,{kind:hit.kind,id:hit.id})}
 }
 const examName=id=>{const e=S.record('exam',id);return e?S.records.exam.title(e):'Exam'}
-const targetName=t=>{const hit=t.kind==='attempt'?locateAttempt(t.id):locatePart(t.id);return hit?short(hit.course)+' '+(t.kind==='attempt'?'retake':hit.part.label)+' marks':'Marks'}
-const linkExam=(examId,target)=>{const r=S.links.add(LINK,{kind:'exam',id:examId},target,{message:examName(examId)+' linked to '+targetName(target)});draw();return r}
+const targetName=t=>{const hit=t.kind==='attempt'?locateAttempt(t.id):locatePart(t.id);return hit?short(hit.course)+' '+(t.kind==='attempt'?tryNames(resultOf(hit.course))[t.id]:hit.part.label+' marks'):'Marks'}
+// An exam has one place in Marks, so a new link replaces the old one.
+function linkExam(examId,target){
+ const e=S.record('exam',examId),old=S.links.for('exam',examId,LINK),kept=old.find(l=>l.other.kind===target.kind&&same(l.other.id,target.id))
+ if(isRetake(e)&&target.kind==='component')return{ok:false,problem:'A retake exam belongs to an attempt'}
+ if(kept&&old.length===1)return{ok:true,link:kept,id:target.id}
+ const first=isRetake(e)&&old.map(l=>l.other.kind==='component'&&locatePart(l.other.id)).find(Boolean)
+ const u=S.undo.run(examName(examId)+' linked to '+targetName(target)+(first?', not to the first sitting. '+first.part.label+(R.entered(first.part)?' '+fmt(num(first.part.scored))+'/'+fmt(num(first.part.total)):'')+' stays as it is.':''),()=>{
+  for(const l of old)S.links.remove(l.id)
+  return S.links.add(LINK,{kind:'exam',id:examId},target,{toast:false}).link
+ })
+ draw()
+ return{...u,link:u.result,id:target.id}
+}
 const adjust={
  subject:id=>{const s=S.subjects.get(id),t=model().term;if(!s||!t)return;drafts[t.id]={name:s.code+(s.name?': '+s.name:''),credits:s.credits??'',type:typeOfSubject(s)};openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')},
  attendance:id=>focusScore('comp:'+suggestAttendance(id)?.componentId),
@@ -283,7 +332,7 @@ const adjust={
 }
 // Lists every paper an exam can stand for.
 function pickPart(anchor,examId){
- const items=model().all.filter(x=>x.open||x===model().all.at(-1)).flatMap(x=>[...x.course.components.filter(c=>R.roleIn(c)!=='attendance').map(c=>({label:short(x.course)+' '+c.label,run:()=>linkExam(examId,{kind:'component',id:c.id})})),
+ const e=S.record('exam',examId),items=isRetake(e)?triesFor(examId).map(o=>({label:o.label,detail:o.detail,run:()=>{o.link()}})):model().all.filter(x=>x.open||x===model().all.at(-1)).flatMap(x=>[...x.course.components.filter(c=>R.roleIn(c)!=='attendance').map(c=>({label:short(x.course)+' '+c.label,run:()=>linkExam(examId,{kind:'component',id:c.id})})),
   ...(x.attempt?[{label:short(x.course)+' retake',run:()=>linkExam(examId,{kind:'attempt',id:x.attempt.id})}]:[])])
  ui.menu(anchor,items.length?items:[{label:'Add a course first',disabled:true,run(){}}],'Link this exam to')
 }
@@ -460,7 +509,7 @@ function partHtml(x,c,fixing){
   (legacy?'<span>First sitting not stored</span>':'')+
   (shown.scored!=null&&shown.scored!==''&&!R.entered(shown)&&!errors['comp:'+c.id]?'<span class="fx-warn">Not counted, because it is not from 0 to '+fmt(max||0)+'</span>':'')+
   (a?(num(marksState.attendanceTable?.length)?'<span>'+fmt(a.percent)+'% attended</span>':'<button type="button" class="f07-mini" data-do="table" aria-label="'+fmt(a.percent)+'% attended. Set your attendance marks table">'+fmt(a.percent)+'% attended · Set table</button>'):'')+
-  (exam?'<span class="f07-exam"><button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button><button type="button" class="f07-mini" data-unlink="'+esc(S.links.for('component',c.id,LINK)[0]?.id)+'" aria-label="Unlink the '+esc(c.label)+' exam">Unlink</button></span>':'')+'</div></div>'
+  (exam?'<span class="f07-exam"><button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button><button type="button" class="f07-mini" data-unlink="'+esc(S.links.for('component',c.id,LINK).find(l=>same(l.other.id,exam.id))?.id)+'" aria-label="Unlink the '+esc(c.label)+' exam">Unlink</button></span>':'')+'</div></div>'
 }
 function chipsHtml(x){
  if(x.res.issues.some(i=>i.code!=='cutoffs-invalid'))return''
@@ -653,6 +702,7 @@ host.addEventListener('toggle',e=>{
 // ---------- Scores ----------
 
 const{readScore}=R
+const FULL='Not saved, no storage left'
 const reject=(key,text,why)=>{errors[key]={text,why};draw();return false}
 // The line says what a new score did to the need of the same course.
 function withNews(id,text,run){
@@ -691,7 +741,7 @@ function saveScore(key,text){
  delete errors[key]
  const assumed=v.total===null&&(known?!!paper.totalAssumed:true)
  if(!hidden&&num(paper.scored)===v.scored&&known===total&&!!paper.totalAssumed===assumed){draw();return true}
- withNews(hit.course.id,short(hit.course)+' '+name+' '+fmt(v.scored)+'/'+fmt(total),()=>edit(hit.course.id,name+' '+fmt(v.scored)+'/'+fmt(total),c=>{
+ const out=withNews(hit.course.id,short(hit.course)+' '+name+' '+fmt(v.scored)+'/'+fmt(total),()=>edit(hit.course.id,name+' '+fmt(v.scored)+'/'+fmt(total),c=>{
   if(hidden){
    // Typing a first-sitting mark stores that sitting again beside the retake.
    clearEnds(c);delete c.firstAttempt;c.reappearMode=false
@@ -701,14 +751,13 @@ function saveScore(key,text){
   Object.assign(at,{scored:v.scored,total});delete at.source
   if(assumed)at.totalAssumed=true;else delete at.totalAssumed
  },{also:()=>returnTo(key)}))
- return true
+ return out?.problem?reject(key,text,FULL):true
 }
 function saveWeight(id,text){
  const hit=locatePart(id),v=text.trim()===''?null:Number(text)
  if(!hit)return false
  if(v!==null&&!(v>=0&&v<=100)){showToast('Use a weight from 0 to 100','warning');return false}
- if(num(hit.part.weight)!==v)edit(hit.course.id,hit.part.label+' weight '+(v??'blank'),()=>{hit.part.weight=v},{toast:false})
- return true
+ return num(hit.part.weight)===v||!edit(hit.course.id,hit.part.label+' weight '+(v??'blank'),()=>{hit.part.weight=v},{toast:false})?.problem
 }
 function saveBand(g,value){
  const key='cut:'+g,v=String(value).trim()===''?NaN:Number(value),next={...cuts(),[g]:v}
@@ -720,8 +769,7 @@ function saveBand(g,value){
   return reject(key,String(value),'Keep it '+(above==null?'above '+fmt(below):'between '+fmt(below)+' and '+fmt(above)))
  }
  delete errors[key]
- change(g+' starts at '+fmt(v),s=>{s.cutoffs=next;s.cutoffsSource='custom'})
- return true
+ return change(g+' starts at '+fmt(v),s=>{s.cutoffs=next;s.cutoffsSource='custom'}).problem?reject(key,String(value),FULL):true
 }
 const useBands=(label,cutoffs,source)=>{for(const k of Object.keys(errors))if(k.startsWith('cut:'))delete errors[k];change(label,s=>{s.cutoffs={...cutoffs};s.cutoffsSource=source;delete s.cutoffsReview})}
 
@@ -758,7 +806,7 @@ function saveGoal(text){
  if(why)return reject('goal',text,why)
  delete errors.goal
  const kind=goalKind(),now=num(kind==='cgpa'?marksState.targetCGPA:model().term?.targetSGPA)
- if(now===v)draw();else setGoal(kind,v)
+ if(now===v)draw();else if(setGoal(kind,v)?.problem)return reject('goal',text,FULL)
  return true
 }
 K.on(host,'change','[data-goalvalue]',el=>saveGoal(el.value))
@@ -768,7 +816,7 @@ function setGoal(kind,v){
  if(goalProblem(v)){showToast(goalProblem(v),'warning');return}
  delete errors.goal
  moved=[];news=''
- change((kind==='cgpa'?'CGPA':'TGPA')+' goal '+(v===null?'cleared':fmt(v)),s=>{s.goalKind=kind;if(kind==='cgpa')s.targetCGPA=v;else m.term.targetSGPA=v})
+ return change((kind==='cgpa'?'CGPA':'TGPA')+' goal '+(v===null?'cleared':fmt(v)),s=>{s.goalKind=kind;if(kind==='cgpa')s.targetCGPA=v;else m.term.targetSGPA=v})
 }
 K.on(host,'click','[data-goal]',el=>{delete errors.goal;if(el.dataset.goal!==goalKind())change('Goal is now '+el.dataset.goal.toUpperCase(),s=>{s.goalKind=el.dataset.goal},{toast:false})})
 K.on(host,'change','[data-grade]',el=>setGrade(el.dataset.grade,el.value))
@@ -806,8 +854,13 @@ host.addEventListener('submit',e=>{
   }
   const term=newTerm(get('term')||'Term 1')
   term.subjects=picked.map(p=>newCourse({name:p.s.code+(p.s.name?': '+p.s.name:''),credits:p.credits,type:p.type,subjectId:p.s.id}))
+  const typed=[...form.elements].map((/** @type {any} */i)=>i.type==='checkbox'?i.checked:i.value)
+  if(change(term.name+' started',s=>{s.semesters.push(term)}).problem){
+   // The redraw after a refused save starts the form again, so the choices go back in.
+   draw();setTimeout(()=>{const f=/** @type {any} */(host.querySelector('[data-start]'));if(f)[...f.elements].forEach((i,n)=>{if(i.type==='checkbox')i.checked=typed[n];else i.value=typed[n]});f?.elements.namedItem('term').focus()})
+   return
+  }
   opened.add('ledger')
-  change(term.name+' started',s=>{s.semesters.push(term)})
   if(term.subjects.some(c=>c.components.some(p=>p.weight===null)))focusSoon('[data-weight]')
   return
  }
@@ -816,9 +869,11 @@ host.addEventListener('submit',e=>{
   const error=!name?'Type a course name':creditProblem(credits)||(t.subjects.some(c=>code(c.name).toLowerCase()===code(name).toLowerCase())?code(name)+' is already in '+t.name:'')
   if(error){const field=creditProblem(credits)&&name?'credits':'name';drafts[id]={name,credits,type,error,field};draw();focusSoon('[data-add="'+CSS.escape(id)+'"] [name='+field+']');return}
   const known=S.subjects.resolve(code(name)),own=known.subject&&!known.subject.reserved&&known.match!=='near'?known.subject:null
-  delete drafts[id]
   const course=newCourse({name:own&&!name.includes(':')&&own.name?own.code+': '+own.name:name,credits:credits===''?own?.credits:credits,type,subjectId:own?.id})
-  change(short(course)+' added',()=>{t.subjects.push(course)})
+  const done=change(short(course)+' added',()=>{t.subjects.push(course)})
+  drafts[id]={name,credits,type}
+  if(done.problem){focusSoon('[data-add="'+CSS.escape(id)+'"] [name=name]');return}
+  delete drafts[id]
   const twin=everyCourse().find(x=>x.term!==t&&short(x.course).toLowerCase()===short(course).toLowerCase())
   if(twin)showToast(short(course)+' is also in '+twin.term.name+'. A retake belongs there, as an attempt.','info')
   // The next row starts empty, whatever the last draw kept.
@@ -828,10 +883,17 @@ host.addEventListener('submit',e=>{
 })
 const creditProblem=v=>v===''||Number(v)>=0&&Number(v)<=40?'':'Use credits from 0 to 40'
 host.addEventListener('input',e=>{const f=e.target instanceof Element&&e.target.closest('[data-add]');if(f)drafts[f.dataset.add]={name:f.elements.name.value,credits:f.elements.credits.value,type:f.elements.type.value}})
+// Saves while the form is still open, so a refused save keeps what was typed. Gives the values and the result, or null after Cancel.
+async function saveForm(options,save){
+ let done
+ const v=await ui.form({...options,validate:v=>{done=save(v);return done?.problem?'Not saved. What you typed is still here.':''}})
+ return v?{...v,done}:null
+}
 async function addTerm(){
- const v=await ui.form({title:'Add a term',action:'Add term',fields:[{name:'name',label:'Term name',value:nextTermName(),required:true,maxlength:60}]})
+ let t
+ const v=await saveForm({title:'Add a term',action:'Add term',fields:[{name:'name',label:'Term name',value:nextTermName(),required:true,maxlength:60}]},v=>{t=newTerm(v.name);return change(t.name+' added',s=>{s.semesters.push(t)})})
  if(!v)return
- const t=newTerm(v.name);change(t.name+' added',s=>{s.semesters.push(t)});openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')
+ openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')
 }
 const plannerFields={name:{label:'Course name',required:true,maxlength:120,get:id=>locate(id)?.course.name,set:(id,v)=>{
  const c=locate(id).course,was=subjectOf(c)||c.unlinkedFrom&&S.subjects.get(c.unlinkedFrom),from=short(c)
@@ -852,11 +914,10 @@ const setCourseField=(id,field,v)=>S.undo.run(plannerFields[field].label+' chang
 function addAttempt(id){
  const x=model().all.find(y=>y.id===String(id))
  if(!x)return
- const kind=x.st.kind||(x.st.fail?null:'reappear'),name=short(x.course)
+ const kind=nextKind(x.course,'reappear'),name=short(x.course)
  if(!kind){showToast('All '+plural(x.st.allowed,'reappear attempt')+' of '+name+' are used, so no other one was added','warning',{label:'Change limit',fn:()=>limitForm(id)});return}
- const papers=Object.fromEntries(ROLE_ORDER.filter(r=>x.course.components.some(c=>R.roleIn(c)===r)).map(r=>[r,{scored:null,total:null}]))
- const attempt={id:S.uid('at-'),kind,papers,source:'entered',createdAt:Date.now()}
- edit(id,kind+' attempt added. The first sitting stays as it is.',c=>{c.attempts=[...(c.attempts||[]),attempt]})
+ const attempt=newTry(x.course,kind),u=edit(id,kind+' attempt added. The first sitting stays as it is.',c=>{c.attempts=[...(c.attempts||[]),attempt]})
+ if(!u?.ok)return u
  focusSoon('[data-score^="att:'+CSS.escape(attempt.id)+':"]')
  return attempt
 }
@@ -888,17 +949,15 @@ const examsStay=ids=>{const names=[...new Set(examsAt(ids).filter(x=>x.exam).map
 const limitForm=id=>{detailsForm(id);const field=document.querySelector('dialog[open] [name=limit]');if(field instanceof HTMLInputElement){field.focus();field.select()}}
 async function detailsForm(id){
  const c=locate(id)?.course;if(!c)return
- const v=await ui.form({title:short(c)+' planning details',fields:[
+ await saveForm({title:short(c)+' planning details',fields:[
   {name:'difficulty',label:'Difficulty',type:'select',options:DIFFICULTY,value:c.difficulty,hint:'The plan raises easier, heavier courses first'},
   {name:'before',label:'Reappear attempts before this app',type:'number',min:0,max:20,value:c.attemptsBefore||0},
   {name:'limit',label:'Reappear attempts allowed',type:'number',min:1,max:10,value:R.limitOf(c,marksState.rules),hint:'For this course only. '+(own('attemptsAllowed')?'Your rule for the others is '+rules().attemptsAllowed+'.':'5 is the confirmed limit.')},
-  {name:'locked',label:'Keep this grade and never suggest a retake',type:'checkbox',value:c.locked}]})
- if(!v)return
- edit(id,'details saved',x=>{
+  {name:'locked',label:'Keep this grade and never suggest a retake',type:'checkbox',value:c.locked}]},v=>edit(id,'details saved',x=>{
   x.difficulty=+v.difficulty;x.locked=v.locked;x.attemptsBefore=+v.before||0;delete x.attemptsReview
   const limit=+v.limit
   if(limit&&limit!==R.limitOf(x,marksState.rules)){x.chancesTotal=limit;x.limitSet=true}
- })
+ }))
 }
 function partsSheet(id){
  const name=short(locate(id).course)
@@ -916,7 +975,8 @@ function partsSheet(id){
   K.on(body,'change','[data-f]',el=>{
    const pid=el.closest('[data-id]').dataset.id,f=el.dataset.f,raw=el.value.trim(),p=locatePart(pid)?.part;if(!p)return
    if(f==='label'?!raw:f!=='role'&&raw!==''&&(!(Number(raw)>=0)||f==='weight'&&+raw>100||f==='total'&&(+raw<=0||num(p.scored)!==null&&+raw<num(p.scored)))){showToast(f==='label'?'Type a component name':f==='weight'?'Use a weight from 0 to 100':'The maximum has to be at least the mark','warning');el.value=p[f]??'';return}
-   edit(id,'component changed',()=>{if(f==='label'||f==='role'){if(raw)p[f]=raw}else p[f]=raw===''?null:+raw;if(f==='total')delete p.totalAssumed},{toast:false});paint()
+   if(edit(id,'component changed',()=>{if(f==='label'||f==='role'){if(raw)p[f]=raw}else p[f]=raw===''?null:+raw;if(f==='total')delete p.totalAssumed},{toast:false})?.problem)return
+   paint()
   })
   K.on(body,'click','button[data-f=delete]',el=>{const pid=el.closest('[data-id]').dataset.id;dropPart(id,pid);paint()})
   K.on(body,'click','button[data-f=add]',()=>{const p=newPart('New component','ca',null);edit(id,'component added',c=>{c.components.push(p)});paint();const i=body.querySelector('[data-id="'+p.id+'"] input');i?.focus();i?.select()})
@@ -1023,12 +1083,11 @@ const dropPlan=id=>{const p=(marksState.scenarios||[]).find(y=>same(y.id,id));if
 async function savePlan(){
  const m=model(),grades={...Object.fromEntries(m.plan.lines.map(x=>[x.id,m.plan.aims[x.id]||'D'])),...Object.fromEntries(m.all.filter(planned).map(x=>[x.id,planned(x)]))}
  if(!Object.keys(grades).length){showToast('No open course to save a plan for','info');return}
- const v=await ui.form({title:'Save this plan',body:'It keeps the aims and planned retakes. It never changes actual grades.',action:'Save plan',fields:[{name:'name',label:'Plan name',value:'Plan '+((marksState.scenarios||[]).length+1),required:true,maxlength:60}]})
- if(!v)return
- change('"'+v.name+'" saved',s=>{
+ const v=await saveForm({title:'Save this plan',body:'It keeps the aims and planned retakes. It never changes actual grades.',action:'Save plan',fields:[{name:'name',label:'Plan name',value:'Plan '+((marksState.scenarios||[]).length+1),required:true,maxlength:60}]},v=>change('"'+v.name+'" saved',s=>{
   const row={id:S.uid('sp-'),name:v.name,grades,names:Object.fromEntries(Object.keys(grades).map(id=>[id,short(locate(id).course)])),changed:Object.keys(grades).length}
   s.scenarios=[...(s.scenarios||[]),{...row,cgpa:savedValue(m,row).value}]
- })
+ }))
+ if(!v)return
  opened.add('saved');draw()
 }
 function usePlan(id){
@@ -1081,6 +1140,7 @@ function openPaste(text=''){
  // A course that is in the text twice counts only through the copy the student picks.
  const inUse=(r,i)=>r.copyOf===null&&(r.twins.length<2||st.copy[r.code]===String(i))
  const picksOf=(r,i)=>r.fields.filter(f=>f.diff&&ticked(st,i+':'+f.j,f.tick)),tryOf=(r,i)=>r.attempt&&!r.full&&ticked(st,i+':a',true)?r.attempt:null
+ let again=()=>{}
  ui.sheet({title:'Paste portal marks',kind:'wide',actions:[{label:'Cancel'},{label:'Apply',primary:true,run:s=>{if(apply())s.close()}}],content(body){
   body.innerHTML='<div data-feature="F07x" class="f07-sheet"><div class="f07-goalrow"><label class="f07-inline"><span>Add new courses to</span><select class="fx-input" data-i="term">'+[...marksState.semesters].reverse().map(t=>'<option value="'+esc(t.id)+'"'+(same(t.id,st.term)?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'<option value="new"'+(st.term==='new'?' selected':'')+'>New term, '+esc(nextTermName())+'</option></select></label></div><textarea class="fx-input" data-i="text" rows="5" autofocus aria-label="Portal marks" placeholder="On the portal open Marks, then Marks Distribution. Copy the whole block and paste it here.">'+esc(text)+'</textarea><div class="f07-preview" aria-live="polite"></div></div>'
   const view=body.querySelector('.f07-preview'),show=(s,t)=>s==null?'blank':fmt(num(s))+'/'+fmt(num(t)??0)
@@ -1115,7 +1175,7 @@ function openPaste(text=''){
    (st.unread.length?'<section class="f07-found f07-unread" aria-label="Lines that were not used"><header><b>'+plural(st.unread.length,'line')+' not used</b><span class="fx-note">Complete the text above, or type these marks in the ledger later</span></header><ul>'+st.unread.map(u=>'<li>'+esc((u.code?u.code+' ':'')+'"'+u.text+'"')+' <small>'+esc(u.why)+'</small></li>').join('')+'</ul></section>':'')+
    (st.rows.length?'<p class="fx-note">Unticked changes, and marks missing from the text, stay as they are in your ledger.</p>':''))
   }
-  paint()
+  paint();again=paint
   K.on(body,'input','[data-i]',el=>{st[el.dataset.i]=el.value;st.off.clear();st.on.clear();if(el.dataset.i==='text'){st.fixes={};st.copy={}}paint()})
   K.on(body,'change','[data-t]',el=>{const k=el.dataset.t;(el.checked?st.on:st.off).add(k);(el.checked?st.off:st.on).delete(k);paint()})
   K.on(body,'change','[data-copy]',el=>{st.copy[el.dataset.copy]=el.value;paint()})
@@ -1176,6 +1236,8 @@ function openPaste(text=''){
    s.importLog=[...(s.importLog||[]),{id:S.uid('im-'),at:Date.now(),courses:touched.size,fields,previous,added,names:[...touched].map(short)}]
    showToast('Portal marks added to '+at.map(([name,list])=>listed(list)+' in '+name).join(', and ')+(left?'. '+plural(left,'mark')+' left out, because '+(left===1?'it needs':'they need')+' a correction':''),'success')
   })
+  // The marks were read again, so the preview compares with those before another try.
+  if(done.problem){again();return false}
   if(!done.ok)showToast('Nothing was ticked, so nothing changed','info')
   else opened.add('ledger')
   draw()
@@ -1220,9 +1282,10 @@ function openRestore(id){
  ui.sheet({title:'Restore marks from before '+day,kind:'wide',content:html,actions:lines.length?[{label:'Cancel'},{label:'Restore',primary:true,run(s){
   const picked=lines.filter(l=>s.body.querySelector('[data-r="'+l.key+'"]').checked)
   if(!picked.length){showToast('Nothing was ticked, so nothing changed','info');return}
-  s.close()
   moved=[];news=''
-  change('Marks from before the '+day+' import are back in '+listed([...new Set(picked.map(l=>l.at))]),state=>{for(const l of picked)l.run();state.importLog.find(e=>same(e.id,id)).restoredAt=Date.now()})
+  const done=change('Marks from before the '+day+' import are back in '+listed([...new Set(picked.map(l=>l.at))]),state=>{for(const l of picked)l.run();state.importLog.find(e=>same(e.id,id)).restoredAt=Date.now()})
+  if(done.problem){lines.splice(0,lines.length,...restoreLines(marksState.importLog.find(e=>same(e.id,id))));return}
+  s.close()
   opened.add('rules');focusSoon('[data-rules] > summary')
  }}]:[{label:'Close'}]})
 }
@@ -1258,8 +1321,7 @@ function openAttendanceTable(){
   const full=rows.filter(r=>String(r.from).trim()!==''||String(r.marks).trim()!==''),clean=full.map(r=>({id:r.id,from:num(r.from),marks:num(r.marks)}))
   const problem=clean.some(r=>r.from===null||r.from<0||r.from>100||r.marks===null||r.marks<0)?'Use 0 to 100 for attendance, and a mark of 0 or more':new Set(clean.map(r=>r.from)).size<clean.length?'Two rows start at the same percentage':''
   if(problem){document.querySelector('dialog[open] .st-body [role=alert]').textContent=problem;return false}
-  change('Attendance table saved',s=>{s.attendanceTable=clean.sort((a,b)=>b.from-a.from)})
-  return true
+  return!change('Attendance table saved',s=>{s.attendanceTable=clean.sort((a,b)=>b.from-a.from)}).problem
  }
 }
 // A grade point average runs from 0 to 10, and a goal of 0 means nothing.
@@ -1355,7 +1417,9 @@ const DO={
    box.querySelector('form').addEventListener('submit',e=>{
     e.preventDefault();const v=num(box.querySelector('input').value)
     if(!(v>0)||v<num(part.scored)){box.querySelector('[role=alert]').textContent='Use at least '+fmt(num(part.scored));return}
-    close();withNews(course.id,short(course)+' '+part.label+' is out of '+fmt(v),()=>edit(course.id,part.label+' is out of '+fmt(v),()=>{part.total=v;delete part.totalAssumed}))
+    const u=withNews(course.id,short(course)+' '+part.label+' is out of '+fmt(v),()=>edit(course.id,part.label+' is out of '+fmt(v),()=>{const p=locatePart(id).part;p.total=v;delete p.totalAssumed}))
+    if(u?.problem)box.querySelector('[role=alert]').textContent=FULL
+    else close()
    })
   },{label:'Confirm the maximum'})
  },
@@ -1396,21 +1460,41 @@ S.onOpen('marks',target=>{
 })
 function openEntry(examId){
  const e=S.record('exam',examId),linked=e&&linkOf(e),hit=linked||e&&matchOf(e)
+ if(!hit&&isRetake(e))return openTry(e)
  S.open({feature:'marks'})
  if(!hit){showToast('Link this exam to a course in Marks first','info');return false}
- if(!linked)linkExam(examId,{kind:hit.kind,id:hit.id})
- return focusScore(hit.kind==='attempt'?'att:'+hit.id+':'+partRole(e):'comp:'+hit.id)
+ if(!linked&&!linkExam(examId,{kind:hit.kind,id:hit.id}).ok)return false
+ return hit.kind==='attempt'?showTry(e,hit.id):focusScore('comp:'+hit.id)
+}
+function showTry(e,id){
+ S.open({feature:'marks'})
+ const hit=locateAttempt(id)
+ return!!hit&&focusScore('att:'+id+':'+paperOf(e,hit.course))
+}
+// A retake exam without a place yet. One clear attempt is used or added. Otherwise the student chooses.
+function openTry(e){
+ const list=triesFor(e.id),only=list.length===1?list[0]:null,use=o=>{const u=o.link();return!!u.ok&&showTry(e,u.id)}
+ if(!only&&list.length){
+  ui.form({title:'Which attempt is '+examName(e.id)+'?',body:'Its marks go to the attempt you choose. The first sitting stays as it is.',action:'Enter marks',fields:[{name:'try',label:'Attempt',type:'select',options:list.map((o,i)=>[i,o.label+' · '+(o.brief??o.detail)]),value:Math.max(0,list.findIndex(o=>o.free))}]}).then(v=>{if(v)use(list[+v.try])})
+  return true
+ }
+ if(only?.free)return use(only)
+ S.open({feature:'marks'})
+ if(only?.limit)showToast(only.detail+' for '+short(only.course)+', so no other one was added','warning',{label:'Change limit',fn:()=>limitForm(only.course.id)})
+ else if(only)showToast(only.label+' has its marks: '+only.detail+'. Link '+examName(e.id)+' to it from the exam menu.','info')
+ else{const x=coursesOf(e).at(-1);showToast(x?short(x.course)+' has no '+(partRole(e)==='practical'?'practical ':'')+'end term in Marks yet. Add it under More, Edit components.':e.subject+' is not in Marks yet. Add the course first, then enter this result.','info')}
+ return false
 }
 // The need for the end paper an exam stands for. Any other exam gives null.
 function needFor(examId,target='D'){
  const e=S.record('exam',examId),hit=e&&linkOf(e);if(!hit)return null
- const paper=hit.kind==='attempt'?partRole(e):R.roleIn(hit.part);if(!ROLE_ORDER.includes(paper))return null
+ const paper=hit.kind==='attempt'?paperOf(e,hit.course):R.roleIn(hit.part);if(!ROLE_ORDER.includes(paper))return null
  const need=R.need(hit.course,hit.kind==='attempt'?hit.attempt:null,paper,target,cuts(),marksState.rules)
  if(['no-paper','entered'].includes(need.status))return null
  const n={paper,...need}
  return{need,text:paperName(paper)+' '+needMarks(n)+' '+(target==='D'?'to pass':'for '+target)+' · '+ruleText(n)+(need.assumes.length?' · assumes '+need.assumes.join(', '):''),courseId:hit.course.id,...(hit.kind==='attempt'?{attemptId:hit.id}:{componentId:hit.id})}
 }
-S.marks={needFor,openEntry,openAttendanceTable,suggestAttendance,link:linkExam,linkFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?{kind:h.kind,id:h.id,courseId:h.course.id,linkId:h.linkId}:null},
+S.marks={needFor,openEntry,triesFor,openAttendanceTable,suggestAttendance,link:linkExam,linkFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?{kind:h.kind,id:h.id,courseId:h.course.id,linkId:h.linkId,...(h.kind==='attempt'&&{role:paperOf(e,h.course),name:tryNames(resultOf(h.course))[h.id]})}:null},
  aimFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?model().plan.aims[h.course.id]||null:null},
  // With a course or subject id: its grade, stage and the attempt it can take. Without one: the current term.
  standing(id){
@@ -1438,9 +1522,10 @@ S.commands.register({id:'marks-attempt',title:'Add a reappear or improvement att
  S.open({feature:'marks'})
  const list=model().all.filter(x=>!x.attempt&&x.st.kind&&x.course.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))).sort((a,b)=>+b.st.fail-+a.st.fail||(R.POINTS[a.grade]||0)-(R.POINTS[b.grade]||0))
  if(!list.length){showToast('No course has a grade to retake yet','info');return}
- const v=await ui.form({title:'Add an attempt',action:'Add attempt',fields:[{name:'course',label:'Course',type:'select',options:list.map(x=>[x.id,short(x.course)+' '+fromGrade(x)+', '+(x.st.kind==='reappear'?'reappear, '+x.st.left+' left':'improvement')+', '+x.term.name]),value:list[0].id,hint:'The first sitting stays as it is'}]})
+ let added
+ const v=await saveForm({title:'Add an attempt',action:'Add attempt',fields:[{name:'course',label:'Course',type:'select',options:list.map(x=>[x.id,short(x.course)+' '+fromGrade(x)+', '+(x.st.kind==='reappear'?'reappear, '+x.st.left+' left':'improvement')+', '+x.term.name]),value:list[0].id,hint:'The first sitting stays as it is'}]},v=>added=addAttempt(v.course))
  const x=v&&locate(v.course)
- if(x){openTerm(x.term);addAttempt(x.course.id)}
+ if(x){openTerm(x.term);if(added?.papers)focusSoon('[data-score^="att:'+CSS.escape(added.id)+':"]')}
 }})
 S.commands.register({id:'marks-improve',title:'Plan a retake of an old grade',words:['improve','plan retake','improve a grade'],preview:()=>'See what each retake adds to the CGPA',run:()=>{
  S.open({feature:'marks'})

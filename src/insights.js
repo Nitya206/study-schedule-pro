@@ -307,6 +307,15 @@ const slipsToday=()=>slipLog().filter(x=>localDate(new Date(x.time))===localDate
 const goalDefaults={hours:30,tasks:20,sessions:25,streak:7}
 const goals=()=>({...goalDefaults,...S.read(GOALS,{})})
 const goalNames={tasks:'Tasks to complete',sessions:'Sessions',streak:'Streak in days'}
+// For a form that saves before it closes: a refused save keeps it open with its text.
+const unsaved=result=>result?.problem?'Not saved yet. What you entered is still here.':''
+// A refused save redraws the page behind the form, so the button that opened it is found again.
+async function ask(form){
+ const at=/** @type {HTMLElement|null} */(document.activeElement),{f09,id,key}=at?.dataset||{}
+ const v=await ui.form(form)
+ if(f09&&document.activeElement===document.body)land('[data-f09="'+f09+'"]'+(id?'[data-id="'+CSS.escape(id)+'"]':'')+(key?'[data-key="'+CSS.escape(key)+'"]':''))
+ return v
+}
 function saveGoals(values){
  const target=T.week(localDate()).hours
  return S.undo.run('Weekly goals saved',()=>{
@@ -366,7 +375,7 @@ const changeDeadline=(id,fields)=>saveDeadlines(quoted(fields.label||deadlines()
 function deleteDeadline(id){
  const d=deadlines().find(x=>x.id===id);if(!d)return
  const rows=[...host.querySelectorAll('.f09-deadline')].map(x=>x.dataset.ref),i=rows.indexOf('deadline:'+id)
- saveDeadlines(quoted(d.label)+' removed',list=>list.filter(x=>x.id!==id))
+ if(saveDeadlines(quoted(d.label)+' removed',list=>list.filter(x=>x.id!==id)).problem)return
  if(!visible()||i<0)return
  // Focus goes to the next row, then the one before, then the button that adds a deadline.
  draw()
@@ -385,15 +394,14 @@ function reveal(id){
 async function deadlineForm(id){
  const d=id&&deadlines().find(x=>x.id===id)
  let warned=d?.date||''
- const action=d?'Save':'Add deadline'
- const v=await ui.form({title:d?'Edit deadline':'Add deadline',action,fields:deadlineFields(d||{}),
+ const action=d?'Save':'Add deadline',key=d?d.id:S.uid('d-')
+ const v=await ask({title:d?'Edit deadline':'Add deadline',action,fields:deadlineFields(d||{}),
   // A past date is allowed after one warning, because a late deadline is still worth tracking.
-  validate:v=>{if(v.date>=localDate()||v.date===warned)return'';warned=v.date;return dayName(v.date)+' has passed. Choose '+action+' again to keep it as '+(v.date<recentFrom()?'past.':'overdue.')}})
- if(!v)return
- const key=d?d.id:S.uid('d-')
- if(d)changeDeadline(key,v)
- else saveDeadlines(quoted(v.label)+' added',list=>[...list,withSubject({id:key,...v})])
- reveal(key)
+  validate:v=>{
+   if(v.date<localDate()&&v.date!==warned){warned=v.date;return dayName(v.date)+' has passed. Choose '+action+' again to keep it as '+(v.date<recentFrom()?'past.':'overdue.')}
+   return unsaved(d?changeDeadline(key,v):saveDeadlines(quoted(v.label)+' added',list=>[...list,withSubject({id:key,...v})]))
+  }})
+ if(v)reveal(key)
 }
 const field=(key,label,type,extra)=>({label,type,required:true,get:id=>deadlines().find(d=>d.id===id)?.[key],set:(id,v)=>{changeDeadline(id,{[key]:v});if(key==='date'&&v<recentFrom())view.pastDeadlines=true},...extra})
 ui.editable('deadline',{label:field('label','Deadline name','text'),date:field('date','Deadline date','date'),subject:field('subject','Deadline subject','subject')})
@@ -597,7 +605,7 @@ async function editDraft(key){
  const c=current(),d=catchUp(c,subjectRows(c)),b=d.blocks.find(x=>x.item.key===key)
  if(!b)return
  const days=range(c.today,8).filter(x=>x<=c.week.to)
- const v=await ui.form({title:'Edit suggested block',action:'Save',fields:[
+ const v=await ask({title:'Edit suggested block',action:'Save',fields:[
   {name:'date',label:'Day',type:'select',value:b.date,options:days.map(x=>[x,dayName(x)])},
   {name:'start',label:'Start',type:'time',value:P.clock(b.start),required:true},
   {name:'minutes',label:'Minutes',type:'number',value:b.end-b.start,min:15,max:240,step:5,required:true}],
@@ -612,7 +620,8 @@ async function editDraft(key){
  draw()
  reviewSheet?.refresh()
 }
-function accept(){
+// A plan sheet closes once its blocks are stored, and before the redraw, so focus returns to the page.
+function accept(sheet){
  const c=current(),d=catchUp(c,subjectRows(c))
  if(!d.blocks.length)return
  const result=P.accept(d.blocks,{label:ui.plural(d.blocks.length,'catch-up block')+' for '+names([...new Set(d.blocks.map(b=>S.subjects.get(b.item.subjectId).code))])+' added'})
@@ -620,7 +629,9 @@ function accept(){
  for(const b of result.taken||[])delete draft.edits[b.item.key]
  draft.note=result.taken?.length?'This time is taken now. Here is a new suggestion.':''
  if(result.ok&&!result.taken.length)Object.assign(draft,{edits:{},dropped:new Set()})
+ if(!result.problem||result.taken.length===d.blocks.length)sheet?.close()
  draw()
+ if(sheet&&document.activeElement===document.body)land('[data-f09=review]','.f09-expand')
 }
 let reviewSheet
 function openReview(){
@@ -629,7 +640,7 @@ function openReview(){
   const c=current(),d=catchUp(c,subjectRows(c))
   if(!d.blocks.length){sheet.close();return}
   K.draw(sheet.body,'<div class="f09-review" data-feature="F09-review"><p>'+esc(draftSentence(d))+'</p>'+blocksHtml(d,c)+'</div>')
-  sheet.setActions([{label:'Cancel'},{label:'Accept '+ui.plural(d.blocks.length,'block'),primary:true,run:()=>{sheet.close();accept()}}])
+  sheet.setActions([{label:'Cancel'},{label:'Accept '+ui.plural(d.blocks.length,'block'),primary:true,run:()=>accept(sheet)}])
  }
  sheet.body.addEventListener('click',e=>{
   const b=e.target.closest('[data-f09]');if(!b)return
@@ -640,8 +651,8 @@ function openReview(){
 }
 async function lowerTarget(id,minutes){
  const x=S.subjects.get(id),today=localDate(),now=T.week(today,id).hours,next=Math.max(0,Math.floor((now-minutes/60)*2)/2)
- const v=await ui.form({title:'Lower '+x.code+' for this week',body:'The usual target of '+hours(x.weeklyHours*3600)+' stays for other weeks.',action:'Lower target',fields:[{name:'hours',label:'Hours this week',type:'number',value:next,min:0,max:now,step:.5,required:true}]})
- if(v)T.setWeek(S.week().from,id,+v.hours)
+ await ask({title:'Lower '+x.code+' for this week',body:'The usual target of '+hours(x.weeklyHours*3600)+' stays for other weeks.',action:'Lower target',fields:[{name:'hours',label:'Hours this week',type:'number',value:next,min:0,max:now,step:.5,required:true}],
+  validate:v=>unsaved(T.setWeek(S.week().from,id,+v.hours))})
 }
 
 // ---------- Events ----------
@@ -673,7 +684,7 @@ function act(el){
   'day-schedule':()=>{S.open({feature:'schedule'});window.selectScheduleDay?.((S.parseDay(id).getDay()+6)%7)},
   expand:()=>{view.open.has(id)?view.open.delete(id):view.open.add(id);draw()},
   formula:()=>formula(el,id),
-  accept,
+  accept:()=>accept(),
   review:openReview,
   'draft-edit':()=>editDraft(key),
   'draft-drop':()=>{draft.dropped.add(key);delete draft.edits[key];draw()},
@@ -708,16 +719,18 @@ function act(el){
   cycles:()=>popList(el,'Cycles, last 7 days',[...cycleRows()].reverse().map(x=>plainRow(x.completed?'Completed':'Stopped early',shortDay(localDate(new Date(x.timestamp)))+' '+timeOf(new Date(x.timestamp).getTime())+(x.subject?' · '+x.subject:''))),'No Lobdell cycles recorded.'),
   slips:slipsPopover,
   distract:()=>{
+   const last=slipLog().at(-1)?.id
    if(S.session?.distract)S.session.distract()
    else S.undo.run('Distraction logged',()=>window.logDistraction())
-   view.slip=slipLog().at(-1)?.id||''
+   const row=slipLog().at(-1)?.id
+   if(row!==last)view.slip=row||''
    draw()
   },
   match:matchDaily,
   goals:async()=>{
    const g=goals()
-   const v=await ui.form({title:'Weekly goals',body:'Study hours follow your weekly target.',fields:Object.entries(goalNames).map(([name,label])=>({name,label,type:'number',value:g[name],min:1,max:name==='streak'?365:200,required:true}))})
-   if(v)saveGoals(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,Math.round(+x)])))
+   await ask({title:'Weekly goals',body:'Study hours follow your weekly target.',fields:Object.entries(goalNames).map(([name,label])=>({name,label,type:'number',value:g[name],min:1,max:name==='streak'?365:200,required:true})),
+    validate:v=>unsaved(saveGoals(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,Math.round(+x)]))))})
   },
   'deadline-add':()=>deadlineForm(),
   'deadline-delete':()=>deleteDeadline(id),
@@ -812,7 +825,7 @@ window.saveWeeklyGoalsFromModal=()=>{
  /** @param {string} id @returns {number} */
  const value=id=>parseInt((/** @type {HTMLInputElement|null} */(document.getElementById(id)))?.value||'',10)
  const next=Object.fromEntries(Object.entries({tasks:'editTasksGoal',sessions:'editSessionsGoal',streak:'editStreakGoal'}).map(([k,id])=>[k,value(id)]).filter(x=>+x[1]>0))
- if(Object.keys(next).length)saveGoals(next)
+ if(Object.keys(next).length&&saveGoals(next).problem)return
  document.getElementById('weeklyGoalsModal')?.remove()
 }
 window.v7AddDeadline=()=>deadlineForm()

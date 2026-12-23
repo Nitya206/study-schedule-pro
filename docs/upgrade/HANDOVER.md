@@ -1,15 +1,62 @@
 # Handover: Study Schedule Pro
 
-## Pass 4, issue backlog (in progress)
+## Pass 4, issue backlog (stopped by the owner on 24 December, not finished)
 
-| Item | Now |
+Branch `backlog/pass-4`, started from `polish/pass-3.5` at `0f7c98e`. The brief is `BACKLOG_BRIEF.md`. `BACKLOG.md` lists all 59 items: 58 fixed in code, 1 (BL-INV5) already fixed before. None is marked verified yet.
+
+**The last commit is not tested in a browser.** It builds, `outputs/` matches `src/`, and the type check reports 0 errors. No browser check has finished on this exact code.
+
+### What is fixed
+
+- Rounds 1 and 2 (up to `10bcbd8`): all 58 items, plus a data loss where the task list was emptied on the first open of a new week.
+- A second review of `10bcbd8` passed 55 of 59 items and found gaps in BL-G8, D10, D26 and D28, plus about 40 smaller faults. Round 3 fixes them (list: `backlog/work/round3.md`). Review texts lost when storage is full or two tabs are open, a retake that overwrote the first End Term, 16-hour blocks from `6:00-10:00`, and Undo faults are among them.
+- A third review stopped early. Its notes gave these last fixes, which are the newest and least tested code:
+  - `src/connect.js`: undoing a rename no longer touches records of a removed subject (`recode`, `taken`). Lists of numbers can be undone out of order.
+  - `src/capture.js`: `2pm-4` ends at 16:00, `5-1` ends at 01:00, `start 205` and `study 205` find the subject, a log dated tomorrow is refused.
+  - `src/logbook.js`: a double click on Save review no longer clears the answers.
+  - `src/setup.js`: pasted subjects, a new subject, a holiday and term dates keep their text when storage is full.
+
+### Checks
+
+| Code | Result |
 |---|---|
-| Branch | `backlog/pass-4`, started from `polish/pass-3.5` at `0f7c98e` because that branch is not in `main` yet. The owner okayed this on 23 December |
-| Brief | `BACKLOG_BRIEF.md`, word for word |
-| Progress | `BACKLOG.md` lists every item. Stage reports are in `stages/` |
-| Stage | 3 to 6 run together. The shared files are fixed and checked by `bl-shared.cjs` and `bl-week.cjs`. One writer per feature works next |
-| Next step | The twelve work orders in `backlog/work/`, each with its own `bl-<feature>.cjs` check |
-| Tools on a fresh machine | `npm ci` in `docs/upgrade`, and Chrome for Testing in `docs/upgrade/browsers`. Ask the owner first |
+| Round 2 build | Full run: everything passed, `bl-marks3` on its second try. `check` failed on missing types, and passed after they were added |
+| Round 3 build, before the last fixes | 25 checks passed: academic, bl-attendance 1 to 3, bl-calendar, bl-cards 1 to 4, bl-data 1 to 3, bl-exams 1 to 4, bl-finder, bl-finder3, bl-insights 1 to 4, bl-logs, bl-logs2, bl-logs4. `bl-shared` passed too. `bl-shared2` had 18 of 19 parts passing, and the last part was then corrected in the check and not rerun |
+| Round 3 build, before the last fixes | **Failed:** `bl-finder4`, 1 of 6 parts: "a line that is only words, a code or a day still names a task", on the line `task:read`. Cause unknown |
+| Round 3 build, before the last fixes | Not reached in the full run: all other `bl-` checks, `f01` to `f12` and the older checks. The writers ran their own feature's checks on drafts, and those passed |
+| This commit | Build and types only. The five newest parts of `bl-shared2` (rename of a removed subject, double click, full storage in Settings, end times, numbers as subjects) have never been run |
+
+### Open
+
+- `bl-finder4`, as above.
+- `bl-logs*` may need a pause of 1 second between Save review and Clear answers, because of the new double-click guard.
+- Finish a task, reopen another that was done earlier, then undo both, oldest first: today's done count ends 1 too high. Seen once.
+- Change subject hours after setting an own weekly target, then undo the target: the stored sum can be old until the next load. Seen once.
+- A new code typed for a subject is lost from the field when storage is full. The subject itself stays as it was.
+- Never finished: the last review of keyboard use, of typed lines and of data safety.
+- Not testable here: a real phone, real notifications, sound, a real screen reader, live sync.
+
+### Next steps, in order
+
+1. `python3 build.py`, then `git status --short` shows nothing new.
+2. `node docs/upgrade/tools/types.cjs outputs/Study-Schedule-Pro.html` reports 0 errors.
+3. The newest code first: `docs/upgrade/run-all.sh bl-shared2 bl-finder4 bl-shared bl-logs bl-logs2 bl-logs3 bl-logs4 bl-settings6 bl-schedule4 bl-finder capture`
+4. Fix what fails, then run everything: `docs/upgrade/run-all.sh regression:390 regression:820 regression:1440 surfaces layer planner capture check connect signatures focus file-open tasks timework academic review data compat chaos usability reopen keyboard offline desk contrast marksrules focus-access focus-edges $(cd docs/upgrade && ls f0?.cjs f1?.cjs bl-*.cjs | grep -v fixture | sed 's/.cjs//')`
+5. Some checks rewrite tracked files (`typecheck-*`, images). Restore them with `git checkout -- <file>` before a commit.
+6. Update `BACKLOG.md` (Verified column), write `stages/STAGE_7.md`, `BACKLOG_REPORT.md` and a pass 4 section in `REPORT.md`, and refresh the copies in `outputs/verification/`.
+7. Commit and push to `backlog/pass-4`. The owner merges into `main`.
+
+The checks need `npm ci` in `docs/upgrade` and Chrome for Testing in `docs/upgrade/browsers`. Ask the owner before installing.
+
+### Questions only the owner can answer (present behaviour is kept until then)
+
+1. How does a retake work for a subject with a practical?
+2. Which attendance percentage gives which marks?
+3. Does F turn into G at once, or when he enters G?
+4. Should overlapping blocks count once in the planned hours of a day?
+5. Should a waiting task be blocked from starting, or only warn?
+6. If a daily goal is raised, do past days keep the goal they had for the streak?
+7. Should Classic card timing space the first ratings as the plan's table says?
 
 ## Pass 3
 
