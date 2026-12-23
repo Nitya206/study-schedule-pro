@@ -1,7 +1,7 @@
 const byId=id=>document.getElementById(id)
 const topbar=document.createElement('header')
 topbar.id='mast'
-topbar.innerHTML='<div class="mast-inner"><button class="brand" onclick="v8GoTo(\'today\')"><i>'+icon('book-open')+'</i><span>Study Schedule <b>Pro</b></span></button><div id="utilities"><button id="colorSwitch" onclick="chooseMode(currentTheme===\'dark\'?\'light\':\'dark\')"></button></div></div>'
+topbar.innerHTML='<div class="mast-inner"><button class="brand" aria-label="Study Schedule Pro, go to Today" onclick="v8GoTo(\'today\')"><i>'+icon('book-open')+'</i><span>Study Schedule <b>Pro</b></span></button><div id="utilities"><button id="colorSwitch" onclick="chooseMode(currentTheme===\'dark\'?\'light\':\'dark\')"></button></div></div>'
 document.body.prepend(topbar)
 const nav=byId('v8Nav'), utilities=byId('utilities')
 utilities.before(nav)

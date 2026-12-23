@@ -4,6 +4,12 @@ dialog#commandOverlay{position:fixed!important;inset:0!important;width:100vw!imp
 dialog#commandOverlay:not([open]){display:none!important}
 dialog#commandOverlay[open]{display:flex!important;align-items:flex-start!important;justify-content:center!important}
 dialog#commandOverlay::backdrop{background:#07101a99;backdrop-filter:blur(3px)}
+/* Exit: the palette fades and drops a little, faster than it rises in. dialog.close() stays immediate, so focus returns at once. */
+dialog#commandOverlay,dialog#commandOverlay::backdrop{transition:opacity 120ms cubic-bezier(.4,0,1,1),transform 120ms cubic-bezier(.4,0,1,1),overlay 120ms allow-discrete,display 120ms allow-discrete}
+dialog#commandOverlay:not([open]){opacity:0;transform:translateY(4px);pointer-events:none}
+dialog#commandOverlay:not([open])::backdrop{opacity:0}
+dialog#commandOverlay[open]::backdrop{transition:opacity var(--settle)}
+@starting-style{dialog#commandOverlay[open]{opacity:1;transform:none}dialog#commandOverlay[open]::backdrop{opacity:0}}
 #commandOverlay .command-palette{display:flex!important;flex-direction:column!important;width:min(680px,100%)!important;max-width:none!important;max-height:min(74dvh,680px)!important;overflow:hidden!important;border-radius:var(--r-float)!important;animation:st-rise var(--spring)!important;backdrop-filter:none!important}
 #commandOverlay .command-input-wrapper{display:flex!important;align-items:center!important;gap:10px!important;padding:12px 12px 10px 18px!important;flex:none}
 #commandOverlay .command-input-wrapper>svg{width:20px;height:20px;flex:none;color:var(--muted)}
@@ -125,6 +131,7 @@ body #mast #utilities #studyCommands:hover{border-color:var(--rim)!important;col
  #v8NavTools .f12-grip{width:32px}
 }
 @media(pointer:coarse){.f12-kinds button,.f12-more,.f12-open{min-height:44px!important}.f12-more{width:44px}#commandOverlay .f12-row{grid-template-columns:34px minmax(0,1fr) auto 44px}}
-@media(prefers-reduced-motion:reduce){#commandOverlay .command-palette{animation:none!important}.f12-row{transition:none!important}}
+@media(prefers-reduced-motion:reduce){#commandOverlay .command-palette{animation:none!important}.f12-row{transition:none!important}dialog#commandOverlay,dialog#commandOverlay::backdrop{transition:none!important}}
 body:is(.reduce-motion,.reduced-motion) #commandOverlay .command-palette{animation:none!important}
+body:is(.reduce-motion,.reduced-motion) :is(dialog#commandOverlay,dialog#commandOverlay::backdrop){transition:none!important}
 }

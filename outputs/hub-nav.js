@@ -398,6 +398,8 @@
   }
   #hn-sw-popup::-webkit-scrollbar { display: none; }
   #hn-sw-popup.hn-open{opacity:1;transform:translateY(0) scale(1);pointer-events:all;}
+  /* Closed: out of the Tab order once the fade ends (inert does this too where supported). */
+  #hn-sw-popup:not(.hn-open){visibility:hidden;transition:opacity .18s ease,transform .22s cubic-bezier(.34,1.56,.64,1),visibility 0s linear .22s;}
 
   /* ── PROC BOTTOM-NAV INJECTED ITEMS ── */
   .hn-bn-sep{
@@ -473,6 +475,7 @@
     transition:opacity .18s ease;
   }
   #hn-search-overlay.hn-open{opacity:1;pointer-events:all;}
+  #hn-search-overlay:not(.hn-open){visibility:hidden;transition:opacity .18s ease,visibility 0s linear .18s;}
 
   #hn-search-box{
     width:100%;max-width:640px;
@@ -652,6 +655,8 @@
 
   // Move popup to body so it works from any trigger position
   document.body.appendChild(swPopup);
+  // Closed popup links stay out of the Tab order and the accessibility tree.
+  swPopup.inert = true;
 
   let swOpen = false;
   function toggleSwitcher(e) {
@@ -698,10 +703,12 @@
       }
     }
     swPopup.classList.toggle('hn-open', swOpen);
+    swPopup.inert = !swOpen;
   }
   document.addEventListener('click', () => {
     swOpen = false;
     swPopup.classList.remove('hn-open');
+    swPopup.inert = true;
   });
   swPopup.addEventListener('click', (e) => e.stopPropagation());
 
@@ -741,6 +748,7 @@
     </div>
   `;
   document.body.appendChild(overlay);
+  overlay.inert = true;
 
   const sInput = overlay.querySelector('#hn-s-input');
   const sResults = overlay.querySelector('#hn-s-results');
@@ -923,6 +931,7 @@
     drillApp = null;
     sInput.value = '';
     overlay.classList.add('hn-open');
+    overlay.inert = false;
     setTimeout(() => { if (overlay.classList.contains('hn-open')) sInput.focus(); }, 40);
     renderResults('');
   }
@@ -931,6 +940,7 @@
     overlay.classList.remove('hn-open');
     if (searchOpener?.isConnected && searchOpener.getClientRects().length) searchOpener.focus({preventScroll:true});
     else if(overlay.contains(document.activeElement))sInput.blur();
+    overlay.inert = true;
     focusIdx = -1;
     drillApp = null;
   }

@@ -21,7 +21,7 @@ async function verify(browser, width, theme) {
     assert.equal(await page.locator('#hn-search-overlay.hn-open').count(), 0)
     assert.ok(await focused('#v8Nav .active'), 'Study selection should return focus to its active nav')
 
-    const hubSearch = page.getByRole('button', { name: 'Search', exact: true })
+    const hubSearch = page.getByRole('button', { name: 'Search all apps', exact: true })
     await hubSearch.click()
     await page.locator('#hn-search-overlay.hn-open').waitFor()
     await page.waitForFunction(() => document.activeElement.id === 'hn-s-input')

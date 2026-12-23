@@ -379,3 +379,16 @@ function capturedReading(kind){
  document.addEventListener('studyview',sync)
  sync()
 })()
+// "Refreshed" confirms a press of the refresh button. Repaints from sync or the startup tidy-up stay silent.
+;(()=>{
+ // The startup tidy-up (records given IDs) repaints before this runs, so its notice is taken back here.
+ for(const t of document.querySelectorAll('#toastContainer .toast'))if(t.querySelector('.toast-message')?.textContent.trim()==='Refreshed')t.remove()
+ const refresh=window.v7Refresh
+ if(typeof refresh!=='function')return
+ window.v7Refresh=function(){
+  if(window.event?.type==='click')return refresh.apply(this,arguments)
+  const toast=window.showToast
+  window.showToast=function(message){if(message!=='Refreshed')return toast.apply(this,arguments)}
+  try{return refresh.apply(this,arguments)}finally{window.showToast=toast}
+ }
+})()

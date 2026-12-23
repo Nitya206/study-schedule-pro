@@ -85,10 +85,12 @@ function examReading(raw){
  const text=raw.replace(/^(?:add\s+)?exam:?\s+/i,''),r=C.read(text,{context:'exam'})[0]
  return r&&{...r,named:text!==raw}
 }
+// Command words such as "add task" are not part of the title.
+const TASK_WORDS=/^(?:(?:add|new|create)\s+(?:a\s+)?(?:task|todo)|todo:?|task:)\s+(?=\S)/i
 // Without a name, a task keeps the whole line as its title.
 function taskReading(raw){
- const r=C.read(raw,{context:'task'})[0]
- return r&&(!r.title||/^\d+$/.test(r.title))?{...r,title:raw.replace(/^(?:todo:?|task:)\s+/i,''),problem:r.chips.find(c=>c.state==='unclear')?.why||''}:r
+ const text=raw.replace(TASK_WORDS,''),r=C.read(text,{context:'task'})[0]
+ return r&&(!r.title||/^\d+$/.test(r.title))?{...r,title:text,problem:r.chips.find(c=>c.state==='unclear')?.why||''}:r
 }
 /** @param {string} raw @param {string} kind @returns {any} */
 function readAs(raw,kind){
@@ -722,8 +724,11 @@ function labelTheme(){
  labelTheme()
 }
 const syncWords=text=>text.replace(/ · (\d+) pending/,(_,n)=>'. '+ui.plural(+n,'change')+' waiting to sync')
+// The Hub's magnifier searches every tracker, so its name says so beside "Search study".
+const HUB_SEARCH='Search all apps'
 function labelSync(){
  for(const el of document.querySelectorAll('.tsync-navdot'))for(const name of['title','aria-label']){const t=el.getAttribute(name),next=t&&syncWords(t);if(next&&next!==t)el.setAttribute(name,next)}
+ for(const el of document.querySelectorAll('#utilities .hn-injected[data-tab="hub-search"]'))for(const name of['title','aria-label'])if(el.getAttribute(name)!==HUB_SEARCH)el.setAttribute(name,HUB_SEARCH)
 }
 new MutationObserver(labelSync).observe($('utilities'),{subtree:true,childList:true,attributes:true,attributeFilter:['title','aria-label']})
 labelSync()
