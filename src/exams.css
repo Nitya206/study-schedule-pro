@@ -26,6 +26,8 @@
 .f05-what{display:grid;gap:2px;min-width:0}
 .f05-name,.f05-when{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-width:0}
 .f05-name .st-inline{flex:0 1 200px;min-width:0}
+.f05-name:has(.st-inline){flex-wrap:nowrap}
+.f05-name:has(.st-inline)>:not(.st-inline,i){flex:none}
 .f05-name i{width:9px;height:9px;border-radius:3px;flex:none}
 .f05-edit{appearance:none;min-height:28px!important;padding:2px 0!important;margin:0!important;border:0!important;background:transparent!important;color:var(--ink)!important;font:500 15px/1.35 InterPro,system-ui,sans-serif!important;text-align:left!important;letter-spacing:0!important;overflow-wrap:anywhere;min-width:0;width:auto!important;cursor:pointer;box-shadow:none!important}
 .f05-edit.strong{font-weight:650!important;font-size:17px!important}
@@ -33,8 +35,17 @@
 .f05-when .f05-edit{font-size:14px!important;font-weight:450!important;color:var(--muted)!important}
 .f05-edit:is([data-kind],[data-conf]):hover{text-decoration:underline dotted var(--blue);text-underline-offset:4px}
 .f05-edit.fx-num{font:500 14px var(--instrument)!important;color:var(--muted)!important;white-space:nowrap}
-.f05-bump{display:inline-flex;gap:6px;align-items:center}
-.f05-when .st-inline:has(.f05-bump){grid-auto-flow:column;align-items:center;gap:6px!important}
+/* Inline editors in a row keep the row's height: 32 px fields that sit in the 28 px line, and the date moves float below the field. */
+@media(pointer:fine) and (min-width:761px){
+ .f05-exam :is(.f05-name,.f05-when) .st-inline :is(input,select){min-height:32px!important;height:32px!important;margin:-2px 0!important;padding:0 10px!important;border-radius:10px!important;font-size:14px!important}
+ .f05-exam .f05-when .st-inline{min-width:0!important}
+ .f05-exam .f05-when .st-inline input{width:auto!important}
+}
+.f05-when .st-inline{position:relative}
+.f05-bump{position:absolute;top:calc(100% + 6px);left:0;z-index:3;display:flex;gap:4px;align-items:center;padding:4px!important;border:1px solid var(--rim);border-radius:20px;background:var(--panel);box-shadow:var(--float);white-space:nowrap;animation:st-rise var(--spring)}
+.f05-bump .fx-chip{flex:none}
+.f05-said{padding:0 8px 0 10px!important;font:560 13px InterPro,system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.f05-said:empty{display:none}
 .f05-ready{display:grid;gap:7px;min-width:0}
 .f05-verdict{display:grid!important;gap:1px;min-height:0!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;text-align:left!important;color:var(--ink)!important;font:400 14px/1.35 InterPro,system-ui,sans-serif!important;box-shadow:none!important;width:auto!important;justify-items:start}
 button.f05-verdict{cursor:pointer}
@@ -185,6 +196,9 @@ body.v8-active .st-dialog:has(.f05-plan,.f05-paste,.f05-form,.f05-topicsheet) #t
  .f05-topic>.f05-conf{grid-column:3;grid-row:2}
  .f05-topic>.fx-num{grid-column:4;grid-row:2;justify-self:end}
 }
+/* A redraw replaces the rows, so the browser's scroll anchoring would pick a node that is gone and jump the page. */
+[data-feature=F05]{overflow-anchor:none}
+@media(prefers-reduced-motion:reduce){.f05-bump{animation:none}}
 @media(prefers-reduced-motion:no-preference){:is(.f05-topics,.f05-notice).arrive{animation:st-rise var(--settle)}}
-body:is(.reduce-motion,.reduced-motion) :is(.f05-topics,.f05-notice){animation:none}
+body:is(.reduce-motion,.reduced-motion) :is(.f05-topics,.f05-notice,.f05-bump){animation:none}
 }

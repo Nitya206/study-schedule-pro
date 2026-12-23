@@ -251,7 +251,8 @@ function details(r){
  else if(take(/\b(?:reappear|backlog)\b/i))cat='reappear'
  if(take(/\b(?:practical|lab)\b/i))mode='practical'
  take(/\btheory\b/i)
- const at=take(/(?<=\s)\d{1,2}-\d{3}[a-z]?(?=\s)/i);if(at)room=at[0]
+ // "room 34-301" reads as the room, with or without the word.
+ const at=take(/(?<=\s)(?:(?:room|rm|hall)\.?\s*)?(\d{1,2}-\d{3}[a-z]?)(?=\s)/i);if(at)room=at[1]
  const type=C.value(r,'type'),x=S.subjects.get(C.value(r,'subject'))
  if(type==='mte')kind='mid'
  else if(type==='ete')kind='end'
@@ -284,7 +285,9 @@ function readLine(text,options={}){
  if(chip&&chip.state==='sure')chip.state='assumed'
  return next
 }
-const summary=f=>[f.subject,label(f),f.date&&ui.date(f.date),f.time&&(f.time+(f.durationMin?' to '+P.clock(P.mins(f.time)+f.durationMin):'')),f.room&&'Room '+f.room].filter(Boolean).join(' · ')
+// "CSE205 · Mid Term", or just "CSE205 Exam" when the name already starts with the subject.
+const named=(subject,name)=>!subject?name:!name||String(name).toLowerCase().startsWith(String(subject).toLowerCase()+' ')?name||subject:subject+' · '+name
+const summary=f=>[named(f.subject,label(f)),f.date&&ui.date(f.date),f.time&&(f.time+(f.durationMin?' to '+P.clock(P.mins(f.time)+f.durationMin):'')),f.room&&'Room '+f.room].filter(Boolean).join(' · ')
 const twin=f=>exams.find(x=>!closed(x)&&x.subject===f.subject&&(x.kind||'')===(f.kind||'')&&(x.cat||'regular')===f.cat&&(f.kind||x.name===f.name)&&(x.mode||'')===(f.mode||''))
 C.savers.exam=(r,extra={})=>{
  const f={...fieldsFrom(r),...extra}
@@ -453,7 +456,9 @@ window.renderExamForm=()=>{
 window.examPreview=()=>{
  const el=$('examPreviewName');if(!el||!examForm)return
  const s=examComposeSubject(examForm),name=examForm.nameText?.trim()||examComposeName(examForm)||(s?s+' Exam':'')
- el.textContent=s?'Shows as '+s+' · '+name:''
+ // The native fields write dates and times the browser's way, so the line repeats them the app's way.
+ const day=/^\d{4}-\d{2}-\d{2}$/.test(examForm.date||'')?ui.date(examForm.date):'',at=/^\d{2}:\d{2}$/.test(examForm.time||'')?examForm.time:''
+ el.textContent=s?'Shows as '+[named(s,name),day,at].filter(Boolean).join(' · '):''
 }
 window.addExam=()=>{
  const f=examForm;if(!f)return
@@ -479,7 +484,7 @@ window.addExam=()=>{
 function planSheet(x){
  if(!ahead(x)||daysTo(x)<1){showToast(ahead(x)?'The exam is today, so there is no day left to plan.':'This exam has passed','info');return}
  const prefs=x.planPrefs||{},last=P.addDays(x.date,-1),days=daysTo(x)
- let mode=prefs.classic?'classic':prefs.datesOnly?'due':'timed',rows=[],message=''
+ let mode=prefs.classic?'classic':prefs.datesOnly?'due':'timed',rows=[],message='',stepOpen=false
  const code=codeOf(x),key=t=>String(t.task).trim().toLowerCase()
  const own=()=>plan(x).tasks
  // Tasks the student already has can join, but only when ticked.
@@ -521,7 +526,8 @@ function planSheet(x){
    (miss.length?'<h3 class="f05-day fx-warn">Does not fit</h3><ul class="f05-steps">'+miss.map(line).join('')+'</ul><p class="fx-note">Shorten a step, leave it with a due date, or <button type="button" class="f05-link st-link" data-open="feature:schedule">change your free time</button>.</p>':'')+
    (off.length?'<h3 class="f05-day">Left out</h3><ul class="f05-steps">'+off.map(line).join('')+'</ul>':'')+
    (join.length?'<h3 class="f05-day">Already in Tasks</h3><p class="fx-note">Tick a task to add it to this plan. Its date stays yours.</p><ul class="f05-steps">'+join.map((j,i)=>'<li class="f05-step"><input type="checkbox" data-join="'+i+'" aria-label="Add '+esc(j.task.task)+' to the plan"'+(j.on?' checked':'')+'><div class="grow"><span class="title">'+esc(j.task.task)+'</span><span class="fx-meta">'+(j.task.dueDate?'Due '+esc(ui.date(j.task.dueDate)):'No due date')+'</span></div></li>').join('')+'</ul>':''))
-  sheet.setActions([{label:'Cancel'},...(n?[{label:'Apply '+plural(n,'step'),primary:true,run:apply}]:[])])
+  // While a step is being changed, its Save is the one primary action on screen.
+  sheet.setActions([{label:'Cancel'},...(n?[{label:'Apply '+plural(n,'step'),primary:!stepOpen,run:apply}]:[])])
  }
  const at=k=>rows.find(r=>r.key===k)
  async function edit(r){
@@ -532,12 +538,14 @@ function planSheet(x){
    if(s+25<=g.end)choices.push({date:d,start:s,end:g.end})
   }
   const now=r.when==='pin'?r.slot.date+'T'+r.slot.start:r.when
+  stepOpen=true;draw()
   const v=await ui.form({title:'Change step',action:'Save',fields:[{name:'title',label:'Name',value:r.title,required:true,maxlength:200},
    ...(r.minutes?[{name:'minutes',label:'Minutes',type:'number',min:10,max:600,step:5,value:r.minutes,required:true,hint:'Estimate'},
     {name:'when',label:'When',type:'select',value:now,options:[['auto','First free time that fits'],['due','Due date only'],...(r.when==='pin'&&!choices.some(c=>c.date+'T'+c.start===now)?[[now,slotText(r.slot)]]:[]),...choices.map(c=>[c.date+'T'+c.start,ui.date(c.date)+', from '+P.clock(c.start)+' (free until '+P.clock(c.end)+')'])],
      validate:(w,all)=>{const c=choices.find(c=>c.date+'T'+c.start===w);return c&&c.start+ +all.minutes>c.end?'That gap is shorter than '+all.minutes+' minutes':''}}]:[]),
    {name:'due',label:'Due date',type:'date',value:r.chosen||r.due||r.slot?.date||last,min:today(),max:last,hint:'Used when the step has no time',validate:d=>d&&(d<today()||d>last)?'Choose a day from today to '+ui.date(last):''}]})
-  if(!v)return
+  stepOpen=false
+  if(!v){draw();return}
   r.title=v.title
   if(r.minutes){
    r.minutes=+v.minutes;r.when=['auto','due'].includes(v.when)?v.when:'pin'
@@ -919,6 +927,10 @@ function wire(root){
   const t=/** @type {any} */(e.target)
   if(t.id!=='st-edit'||t.name!=='date'||t.parentElement.querySelector('.f05-bump'))return
   const box=document.createElement('span');box.className='f05-bump'
+  // The native field writes the date the browser's way, so the app's wording sits beside the moves.
+  const said=document.createElement('span');said.className='f05-said';said.setAttribute('aria-hidden','true')
+  const say=()=>{said.textContent=/^\d{4}-\d{2}-\d{2}$/.test(t.value)?ui.date(t.value):''}
+  say();t.addEventListener('input',say);box.append(said)
   for(const[text,n]of[['+1 day',1],['+1 week',7]]){
    const b=document.createElement('button');b.type='button';b.className='fx-chip';b.textContent=String(text);b.tabIndex=-1
    b.onpointerdown=ev=>ev.preventDefault()
