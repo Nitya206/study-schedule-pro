@@ -64,6 +64,9 @@
 .f10-acts{display:flex;gap:2px;flex:none;flex-wrap:wrap;justify-content:flex-end;margin:-5px 0!important}
 [data-feature=F10] .f10-acts .fx-btn.quiet.danger{color:var(--muted)!important}
 [data-feature=F10] .f10-acts .fx-btn.quiet.danger:is(:hover,:focus-visible):not(:disabled){background:color-mix(in srgb,var(--warm) 10%,transparent)!important;color:var(--warm)!important}
+@media(min-width:761px){.f10-note .f10-acts>[data-act=note-menu]{display:none!important}}
+.f10-range{white-space:nowrap}
+.f10-days.bare{margin-top:0!important}
 .f10-offer{justify-self:stretch;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px!important;font-size:13px}
 .f10-more{display:grid;gap:8px;justify-items:start;padding:10px 0 0 20px!important;cursor:auto}
 .f10-session>.f10-form{padding-left:20px!important;cursor:auto}
@@ -115,13 +118,16 @@
 .f10-switch{display:flex;align-items:center;gap:10px;min-height:44px;margin:0!important;font-size:14px;color:var(--ink)}
 .f10-switch input{width:20px;height:20px;flex:none;accent-color:var(--action)}
 @media(max-width:760px){
- .f10-line{flex-wrap:wrap}
- .f10-line>.grow{flex:1 1 calc(100% - 22px)}
- .f10-acts{flex:1 0 100%;justify-content:flex-start;margin:0 0 0 4px!important}
- .f10-session>.f10-line{flex-wrap:nowrap}
- .f10-session>.f10-line>.grow{flex:1 1 0}
- .f10-session .f10-acts{flex:none;margin:0!important}
+ .f10-line>.grow{flex:1 1 0}
+ .f10-acts{flex:none;margin:0!important}
  .f10-session:not(.open) .f10-acts [data-act=remove]{display:none!important}
+ .f10-note>.f10-line{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:4px 10px;align-items:start}
+ .f10-note>.f10-line>.grow{display:contents}
+ .f10-note>.f10-line>.f10-mark{grid-column:1;grid-row:1}
+ .f10-note>.f10-line>.grow>*{grid-column:2/-1}
+ .f10-note>.f10-line>.grow>.fx-meta{grid-column:2;grid-row:2;align-self:center}
+ .f10-note .f10-acts{grid-column:3;grid-row:2;align-self:center;flex-wrap:nowrap}
+ .f10-note .f10-acts>:is([data-act=pin],[data-act=link]){display:none!important}
  .f10-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
  .f10-search{grid-column:1/-1}
  .f10-composeBar select{flex:1 1 100%;min-width:0}

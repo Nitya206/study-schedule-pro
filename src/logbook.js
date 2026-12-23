@@ -293,7 +293,7 @@ const patchNote=(id,fields,label)=>S.undo.run(label,()=>{
 })
 function removeNote(id){
  const i=quickNotes.findIndex(n=>String(n.id)===String(id));if(i<0)return
- S.undo.run('Note deleted',()=>{quickNotes.splice(i,1);saveNotes()})
+ S.undo.run('Note removed',()=>{quickNotes.splice(i,1);saveNotes()})
 }
 S.ui.editable('note',{
  text:{label:'Note',type:'textarea',maxlength:2000,required:true,get:id=>quickNotes.find(n=>String(n.id)===id)?.text,set:(id,v)=>patchNote(id,{text:v},'Note changed')},
@@ -583,7 +583,7 @@ function sessionItem(s){
  const chips=S.links.chips('session',s.id)
  return'<li class="f10-item f10-session'+(open?' open':'')+'" data-ref="session:'+esc(s.id)+'" data-session="'+esc(s.id)+'" tabindex="0" aria-label="'+esc(s.subject+', '+dur(s.durationSec)+', '+range+'. Enter opens, C corrects, Delete removes')+'">'+
   '<div class="f10-line">'+dot(s.subject)+'<div class="grow"><div class="f10-title"><strong>'+esc(s.subject)+'</strong><span class="fx-num">'+esc(dur(s.durationSec))+'</span>'+(s.corrections?.length?kit.badge('Corrected'):'')+'</div>'+
-  '<div class="fx-meta"><span>'+esc(range)+'</span><span>'+esc(source(s))+'</span>'+[task,exam,rating(s.rating),dist&&ui.plural(dist,'distraction')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
+  '<div class="fx-meta"><span class="f10-range">'+esc(range)+'</span><span>'+esc(source(s))+'</span>'+[task,exam,rating(s.rating),dist&&ui.plural(dist,'distraction')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
   (s.note?'<p class="f10-text">'+esc(s.note)+'</p>':'')+(chips?'<div class="f10-chips">'+chips+'</div>':'')+'</div>'+
   '<div class="f10-acts">'+kit.button('Correct',{kind:'quiet',small:true,attrs:{'data-act':'correct','data-sid':s.id,'aria-label':'Correct '+s.subject+' session'}})+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'remove','data-sid':s.id,'aria-label':'Remove '+s.subject+' session'}})+'</div></div>'+
   (editing?correctForm(s,state.edit.values):open?'<div class="f10-more">'+history(s)+(s.segments?.length?'<p class="fx-note">'+esc(s.segments.map(g=>g.step+' '+dur(((typeof g.end==='number'?g.end:new Date(g.end).getTime())-new Date(g.start).getTime())/1000)).join(', '))+'</p>':'')+
@@ -595,8 +595,10 @@ function noteItem(n,sessions){
   '<div class="fx-meta"><button type="button" class="f10-link" data-edit="'+key+':subject" aria-label="Note subject '+esc(n.subject)+'">'+esc(n.subject)+'</button><span>Note, '+esc(n.pinned?ui.date(localDate(new Date(n.createdAt))):time(new Date(n.createdAt).getTime()))+'</span>'+(n.editedAt?'<span>Edited</span>':'')+'</div>'+
   '<div class="f10-chips">'+S.links.chips('note',n.id)+'</div>'+
   (hit?'<div class="f10-offer fx-proposed"><span>Written during or just after '+esc(short(hit))+'</span>'+kit.button('Link',{small:true,attrs:{'data-act':'offer','data-note':n.id,'data-sid':hit.id}})+kit.button('No',{kind:'quiet',small:true,attrs:{'data-act':'offer-no','data-note':n.id,'data-sid':hit.id,'aria-label':'Do not link'}})+'</div>':'')+'</div>'+
+  // Phones put Remove and a ⋯ menu (Pin, Link) on the meta line, so a note gains no row.
   '<div class="f10-acts">'+kit.button(n.pinned?'Unpin':'Pin',{kind:'quiet',small:true,attrs:{'data-act':'pin','data-note':n.id}})+kit.button('Link',{kind:'quiet',small:true,attrs:{'data-act':'link','data-note':n.id,'aria-label':'Link note'}})+
-  kit.button('Delete',{kind:'quiet danger',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Delete note'}})+'</div></div></li>'
+  kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Remove note'}})+
+  kit.button('',{kind:'quiet',small:true,iconName:'ellipsis',attrs:{'data-act':'note-menu','data-note':n.id,'aria-label':'More note actions','aria-haspopup':'menu'}})+'</div></div></li>'
 }
 function item(x,sessions){
  if(x.type==='session')return sessionItem(x.s)
@@ -632,13 +634,16 @@ function timelineBody(){
  else if(!sessions.length&&!filtered&&state.kind==='all')out=kit.empty('Finished sessions appear here',kit.button('Start a session',{attrs:{'data-act':'start'}}))+out
  return out
 }
+// The filters show once there is something to filter, or while one is set.
+const hasRecords=()=>S.sessions.list({removed:true}).length||quickNotes.length||list(DAILY).length||weekRows().some(r=>hasText(r.answers))||distLog().length||dailyHistory.some(d=>+d.hours>0)
 function timeline(){
+ const bar=hasRecords()||state.query||state.subject||state.date||state.kind!=='all'
  const codes=[...new Set([...S.subjects.list().map(x=>x.code),...S.sessions.list().map(s=>s.subject),...quickNotes.map(n=>n.subject)])]
- return kit.panel('<div class="f10-filters"><input class="fx-input f10-search" type="search" name="query" value="'+esc(state.query)+'" aria-label="Search sessions, notes and reviews" placeholder="Search sessions, notes and reviews">'+
+ return kit.panel((bar?'<div class="f10-filters"><input class="fx-input f10-search" type="search" name="query" value="'+esc(state.query)+'" aria-label="Search sessions, notes and reviews" placeholder="Search sessions, notes and reviews">'+
   select('fsubject',options([['','All subjects'],...codes.map(c=>[c,c])],state.subject),'aria-label="Subject"')+input('fdate','date',state.date,'aria-label="Show one date"')+'</div>'+
   kit.seg('kind',[{id:'all',label:'All'},{id:'sessions',label:'Sessions'},{id:'notes',label:'Notes'},{id:'reviews',label:'Reviews'},{id:'distractions',label:'Distractions'}],state.kind,'Show')+
-  (state.date||state.subject?kit.button('Clear filters',{kind:'quiet',small:true,attrs:{'data-act':'clear'}}):'')+
-  '<div class="f10-days">'+timelineBody()+'</div>',{cls:'f10-timeline',attrs:{'aria-label':'Timeline'}})
+  (state.date||state.subject?kit.button('Clear filters',{kind:'quiet',small:true,attrs:{'data-act':'clear'}}):''):'')+
+  '<div class="f10-days'+(bar?'':' bare')+'">'+timelineBody()+'</div>',{cls:'f10-timeline',attrs:{'aria-label':'Timeline'}})
 }
 
 // ---------- Records ----------
@@ -736,6 +741,10 @@ const acts={
  offer:el=>{S.links.add('note-link',{kind:'note',id:noteId(el)},{kind:'session',id:el.dataset.sid});draw()},
  'offer-no':el=>{S.undo.run('Suggestion hidden',()=>S.links.dismiss('note-link:'+el.dataset.note+':'+el.dataset.sid));draw()},
  'delete-note':el=>removeNote(el.dataset.note),
+ 'note-menu':el=>{
+  const n=quickNotes.find(x=>String(x.id)===el.dataset.note);if(!n)return draw()
+  ui.menu(el,[{label:n.pinned?'Unpin':'Pin',run:()=>acts.pin(el)},{label:'Link',run:()=>linkSheet(el.dataset.note)}],'Note actions')
+ },
  'dist-add':()=>addDistraction(),
  'dist-day':el=>{state.kind='distractions';state.date=el.dataset.date;draw()},
  'dist-remove':el=>{

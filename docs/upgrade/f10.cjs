@@ -215,7 +215,7 @@ const fixtures = () => ({
         await li.getByRole('button', { name: 'Link note' }).click();
         await page.locator('dialog[open] [data-pick^="session:"]').first().click(); await page.clock.runFor(100);
         assert.equal((await read('study_links_v1')).filter(l => l.type === 'note-link').length, 1);
-        await li.getByRole('button', { name: 'Delete note' }).click();
+        await li.getByRole('button', { name: 'Remove note' }).click();
         assert.equal((await read('quickNotes_v1')).length, 0);
         await undo();
         assert.equal((await read('quickNotes_v1'))[0].id, 101);
