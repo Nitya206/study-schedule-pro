@@ -16,6 +16,15 @@
   --hero:linear-gradient(108deg,#dbece5 6%,#b9dad0 65%,#b8cbdc);
   --brim:#397c73;--edge:#fff9;--glass:#ffffff56;--void:#d1e2dc;
 }
+/* The palette above is important inside this layer, so high contrast has to stand beside it. */
+:root body.high-contrast {
+  --paper:#000!important;--panel:#000!important;--well:#141414!important;--ink:#fff!important;--muted:#fff!important;--line:#fff!important;--rim:#fff!important;
+  --blue:#a9ffe6!important;--wash:#12322e!important;--material:#000!important;--hero:#000!important;--void:#000!important;--glass:#000!important;
+}
+:root[data-mode=light] body.high-contrast {
+  --paper:#fff!important;--panel:#fff!important;--well:#eee!important;--ink:#000!important;--muted:#000!important;--line:#000!important;--rim:#000!important;
+  --blue:#003f35!important;--wash:#d8f1e9!important;--action:#004238!important;--material:#fff!important;--hero:#fff!important;--void:#fff!important;--glass:#fff!important;
+}
 body.v8-active {
   background:radial-gradient(ellipse at 75% 12%,#6bc2c50b,transparent 50%),radial-gradient(ellipse at 10% 85%,#a6b7ee08,transparent 40%),var(--paper)!important;
   background-size:100% 1050px!important;background-repeat:no-repeat!important;

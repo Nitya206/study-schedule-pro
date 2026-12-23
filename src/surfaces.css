@@ -92,6 +92,14 @@ body:is(.reduce-motion,.reduced-motion) :is(.st-dialog,.st-dialog::backdrop,.st-
 @media(pointer:coarse){.st-read button,.st-offer{min-height:44px!important}}
 /* Undo notices sit above the buttons of an open sheet. */
 body.v8-active .st-dialog[open]:has(>footer:not([hidden])) #toastContainer{bottom:calc(92px + env(safe-area-inset-bottom))!important}
+/* A notice stands above menus. In a small question it goes to the top, clear of what the question says. */
+body.v8-active #toastContainer{z-index:2147483001!important}
+@media(max-width:800px){body.v8-active .st-dialog.st-ask[open] #toastContainer{top:calc(12px + env(safe-area-inset-top))!important;bottom:auto!important}}
+#toastContainer .toast:has(.toast-action~.toast-action){flex-wrap:wrap!important}
+#toastContainer .toast:has(.toast-action~.toast-action) .toast-message{flex:1 1 180px!important;min-width:0!important}
+#toastContainer .toast:has(.toast-action~.toast-action) .dismissNotice{order:1}
+#toastContainer .toast:has(.toast-action~.toast-action) .toast-action{order:2}
+:where(.st-dialog,.st-popover,[data-feature]) :where(input[type=checkbox]:not([role=switch]),input[type=radio]){width:20px;height:20px;flex:none;accent-color:var(--blue)}
 }
 
 /* Exit copies of closed sheets and menus (surfaces.js ghost) */

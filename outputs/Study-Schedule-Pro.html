@@ -293,6 +293,7 @@ if ('serviceWorker' in navigator) {
     /** @param {StudyStorageRecords} values */
     function apply(values) {
         const before = snapshot();
+        /** @type {string[]} */
         const changed = [];
         try {
             for (const [key,value] of Object.entries(values)) {
@@ -13043,8 +13044,6 @@ body .auth-modal-content,body .sched-modal,body .srs-modal-inner,body .shortcuts
 #main-content .card-section .section-header-actions{flex-wrap:wrap!important}
 #main-content .card-section .section-content :is(button,select){max-width:100%;white-space:normal}
 #main-content .card-section .section-content .btn-primary:disabled{opacity:.6!important}
-body.high-contrast{--ink:#fff;--muted:#fff;--paper:#000;--panel:#000;--well:#141414;--line:#fff}
-[data-mode=light] body.high-contrast{--ink:#000;--muted:#000;--paper:#fff;--panel:#fff;--well:#eee;--line:#000}
 @media(max-width:760px){
  #v8Today .salute{align-items:flex-start!important}
  #v8Today .vista h2{font-size:calc(32px*var(--fs,1))!important}
@@ -13166,6 +13165,15 @@ html body.v8-active.reduce-motion *:not(#no-motion-id){transition:none!important
   --shade:0 12px 28px #4f787023!important;--material:linear-gradient(145deg,#fcfdfc,#f7faf9);
   --hero:linear-gradient(108deg,#dbece5 6%,#b9dad0 65%,#b8cbdc);
   --brim:#397c73;--edge:#fff9;--glass:#ffffff56;--void:#d1e2dc;
+}
+/* The palette above is important inside this layer, so high contrast has to stand beside it. */
+:root body.high-contrast {
+  --paper:#000!important;--panel:#000!important;--well:#141414!important;--ink:#fff!important;--muted:#fff!important;--line:#fff!important;--rim:#fff!important;
+  --blue:#a9ffe6!important;--wash:#12322e!important;--material:#000!important;--hero:#000!important;--void:#000!important;--glass:#000!important;
+}
+:root[data-mode=light] body.high-contrast {
+  --paper:#fff!important;--panel:#fff!important;--well:#eee!important;--ink:#000!important;--muted:#000!important;--line:#000!important;--rim:#000!important;
+  --blue:#003f35!important;--wash:#d8f1e9!important;--action:#004238!important;--material:#fff!important;--hero:#fff!important;--void:#fff!important;--glass:#fff!important;
 }
 body.v8-active {
   background:radial-gradient(ellipse at 75% 12%,#6bc2c50b,transparent 50%),radial-gradient(ellipse at 10% 85%,#a6b7ee08,transparent 40%),var(--paper)!important;
@@ -13403,6 +13411,14 @@ body:is(.reduce-motion,.reduced-motion) :is(.st-dialog,.st-dialog::backdrop,.st-
 @media(pointer:coarse){.st-read button,.st-offer{min-height:44px!important}}
 /* Undo notices sit above the buttons of an open sheet. */
 body.v8-active .st-dialog[open]:has(>footer:not([hidden])) #toastContainer{bottom:calc(92px + env(safe-area-inset-bottom))!important}
+/* A notice stands above menus. In a small question it goes to the top, clear of what the question says. */
+body.v8-active #toastContainer{z-index:2147483001!important}
+@media(max-width:800px){body.v8-active .st-dialog.st-ask[open] #toastContainer{top:calc(12px + env(safe-area-inset-top))!important;bottom:auto!important}}
+#toastContainer .toast:has(.toast-action~.toast-action){flex-wrap:wrap!important}
+#toastContainer .toast:has(.toast-action~.toast-action) .toast-message{flex:1 1 180px!important;min-width:0!important}
+#toastContainer .toast:has(.toast-action~.toast-action) .dismissNotice{order:1}
+#toastContainer .toast:has(.toast-action~.toast-action) .toast-action{order:2}
+:where(.st-dialog,.st-popover,[data-feature]) :where(input[type=checkbox]:not([role=switch]),input[type=radio]){width:20px;height:20px;flex:none;accent-color:var(--blue)}
 }
 
 /* Exit copies of closed sheets and menus (surfaces.js ghost) */
@@ -13448,7 +13464,7 @@ body.v8-active .st-dialog[open]:has(>footer:not([hidden])) #toastContainer{botto
 .fx-input:hover:not(:focus):not(:disabled){border-color:color-mix(in srgb,var(--rim) 60%,var(--line))!important}
 .fx-input:disabled{opacity:.55;cursor:default}
 .fx-input::placeholder{color:var(--muted)!important;opacity:1}
-.fx-seg{display:inline-flex!important;gap:2px;padding:3px!important;scroll-padding-inline:3px;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--well)!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.fx-seg{display:inline-flex!important;min-height:42px;gap:2px;padding:3px!important;scroll-padding-inline:3px;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--well)!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .fx-seg button{min-height:36px!important;padding:0 14px!important;margin:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:var(--muted)!important;font:560 calc(14px*var(--fs,1)) InterPro,system-ui,sans-serif!important;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:color var(--settle),background var(--settle)!important}
 .fx-seg button[aria-pressed=false]:hover{color:var(--ink)!important;background:color-mix(in srgb,var(--panel) 55%,transparent)!important}
 .fx-seg button:focus-visible{outline-offset:-2px!important}
@@ -27794,7 +27810,7 @@ function renderTodos() {}
         function updateWeeklyComparison() {
             const today = new Date();
             const startOfWeek = new Date(today.getFullYear(),today.getMonth(),today.getDate());
-            const elapsedDays = (today.getDay()-(settings.weekStart==='sunday'?0:1)+7)%7;
+            const elapsedDays = (today.getDay()-Study.weekStartDay()+7)%7;
             startOfWeek.setDate(startOfWeek.getDate()-elapsedDays);
             const previousWeek = new Date(startOfWeek); previousWeek.setDate(previousWeek.getDate()-7);
             const startKey = localDate(startOfWeek), previousKey=localDate(previousWeek), todayKey=localDate(today);
@@ -27848,7 +27864,7 @@ function renderTodos() {}
             
             const goal = Number(settings.weeklyGoal) || 0;
             const remaining = Math.max(0,goal-thisWeek);
-            const elapsed = (new Date().getDay()-(settings.weekStart==='sunday'?0:1)+7)%7;
+            const elapsed = (new Date().getDay()-Study.weekStartDay()+7)%7;
             const daysLeft=7-elapsed;
             const required = remaining/daysLeft;
             const expected = goal*elapsed/7;
@@ -33691,13 +33707,16 @@ S.on=(keys,fn)=>{
  return()=>listeners.delete(l)
 }
 S.quietly=fn=>{quiet++;try{return fn()}finally{quiet--}}
+// Writes that the browser refuses inside an action, so that the whole action can be taken back.
+let refused=null
 const proto=Storage.prototype
 for(const name of ['setItem','removeItem']){
  const original=proto[name]
  proto[name]=function(key,...rest){
   if(this!==localStorage)return original.call(this,key,...rest)
   const before=this.getItem(key)
-  const result=original.call(this,key,...rest)
+  let result
+  try{result=original.call(this,key,...rest)}catch(error){if(refused&&studyKeys.includes(String(key)))refused.add(String(key));throw error}
   if(before!==this.getItem(key)){version++;note(String(key))}
   return result
  }
@@ -33832,7 +33851,12 @@ window.TRACKERS_SYNC_RERENDER=keys=>S.refresh(keys?.length?keys:[...studyKeys],'
 const CLASH=Symbol('clash')
 // Study totals are sums, so undoing a session takes back only its own share.
 const sums=new Set(['studied','hours'])
-const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)?0:v]))
+// Running counts change with every action, so an undo takes back its own share of them too.
+const counters=new Set(['tasksDone','count','weeklyGoal'])
+// These follow from other records or hold the last choice, and later values stay.
+const follows=new Set(['studyStreak','lastStudyDate']),lastChoice=new Set(['lobdellState_v4','study_focus_prefs_v1'])
+const holds=x=>isObject(x)&&Object.entries(x).some(([k,v])=>sums.has(k)||counters.has(k)||holds(v))
+const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)||counters.has(k)?0:isObject(v)?zeroed(v):v]))
 // Extra classes carry the id of their course, so a repeated id is told apart by date and time.
 const repeated=list=>new Set(list.map(x=>x.id)).size<list.length
 function rowKeys(list,derived,shared){
@@ -33843,11 +33867,15 @@ function rowKeys(list,derived,shared){
   return[seen[k]>1?k+'#'+seen[k]:k,x]
  }))
 }
+/** @param {boolean|'hours'} [derived] */
 function revert(before,after,now,derived=false,field=''){
  if(same(after,now))return before
  if(same(before,after))return now
- if(derived&&sums.has(field)&&[before,after,now].every(Number.isFinite))return Math.max(0,now-after+before)
- if(derived&&before===undefined&&isObject(after)&&isObject(now)&&Object.keys(after).some(k=>sums.has(k)))before=zeroed(after)
+ if((derived&&sums.has(field)||derived==='hours'||counters.has(field))&&[before,after,now].every(Number.isFinite))return Math.max(0,now-after+before)
+ if(follows.has(field))return now
+ if(derived==='hours'&&before===undefined&&Number.isFinite(after)&&Number.isFinite(now))return now-after||undefined
+ if(before===undefined&&[after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null))))before=[]
+ if(before===undefined&&isObject(after)&&isObject(now)&&(derived?holds(after):Object.keys(after).some(k=>counters.has(k))))before=zeroed(after)
  if(isObject(after)&&isObject(now)&&isObject(before)){
   const out={...now}
   for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
@@ -33899,16 +33927,24 @@ function undoEntry(entry){
   const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
   if(n===a){next[key]=b;continue}
   // A list made by this action keeps the rows added since.
-  const value=n===null||a===null||b===null&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?[]:parse(b,b),parse(a,a),parse(n,n),entry.keys.includes(LEDGER)&&key!==LEDGER)
-  if(value===CLASH){plainToast(entry.label+' was not undone, because it was edited again.','warning');return false}
+  const value=n===null||a===null||b===null&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?[]:parse(b,b),parse(a,a),parse(n,n),key==='hourlyStudyData_v1'?'hours':entry.keys.includes(LEDGER)&&key!==LEDGER)
+  if(value===CLASH&&lastChoice.has(key))continue
+  if(value===CLASH){entry.clashed=true;plainToast(entry.label+' was not undone, because '+(key==='study_live_session_v1'?'the session has moved on.':'it was edited again.'),'warning');return false}
   next[key]=typeof value==='string'?value:JSON.stringify(value)
  }
+ const run0=entry.keys.includes(LEDGER)?bestRun():0
  try{S.quietly(()=>studyBackup.apply(next))}
  catch{plainToast('Could not undo. Check available storage.','error');return false}
  if(entry.also)try{entry.also()}catch(error){console.warn('[Study] linked undo failed',error)}
  const i=history.indexOf(entry)
  if(i>=0)history.splice(i,1)
  S.refresh(entry.keys,'undo')
+ if(entry.keys.includes(LEDGER)){
+  const was=[studyStreak.current,studyStreak.longest]+''
+  if(studyStreak.longest&&studyStreak.longest<=run0)studyStreak.longest=bestRun()
+  updateStreak()
+  if([studyStreak.current,studyStreak.longest]+''!==was)S.quietly(()=>saveTodosState())
+ }
  for(const t of notices())if(t.studyEntry===entry)t.remove()
  plainToast('Undone · '+entry.label,'info')
  return true
@@ -33931,13 +33967,28 @@ function finish(label,before,options={}){
  }
  return{ok:true,undo}
 }
+// An action that stops half way leaves nothing behind, in storage or on screen.
+function takeBack(before,extra){
+ held=null
+ const changed=Object.keys(before).filter(k=>before[k]!==localStorage.getItem(k)),grows=k=>(before[k]||'').length-(localStorage.getItem(k)||'').length
+ S.quietly(()=>{for(const k of changed.sort((a,b)=>grows(a)-grows(b)))try{if(before[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,before[k])}catch(error){console.warn('[Study] could not restore '+k,error)}})
+ try{S.refresh([...new Set([...changed,...extra])],'undo')}catch(error){console.warn('[Study] refresh after a refused save failed',error)}
+}
+const notSaved=()=>{plainToast('Not saved, because this browser has no storage left. Nothing was changed.','error');return{ok:false,problem:'No storage left',undo:()=>false}}
 S.undo={
  run(label,fn,options){
   if(running)return{ok:true,result:fn(),undo:()=>false}
   const before=snapshot()
   let result
-  running++
-  try{result=fn()}finally{running--}
+  running++;refused=new Set()
+  const stopped=()=>{const bad=refused;refused=null;running--;return bad}
+  try{result=fn()}catch(error){
+   const bad=stopped();takeBack(before,bad)
+   if(!bad.size&&!/quota/i.test(error?.name||''))throw error
+   return notSaved()
+  }
+  const bad=stopped()
+  if(bad.size){takeBack(before,bad);return notSaved()}
   return{...finish(label,before,options),result}
  },
  // An action that can't be reversed any more steps aside, so older ones stay within reach.
@@ -33945,7 +33996,7 @@ S.undo={
   const entry=history.at(-1)
   if(!entry){plainToast('Nothing to undo','info');return false}
   const done=undoEntry(entry)
-  if(!done&&history.includes(entry))history.splice(history.indexOf(entry),1)
+  if(!done&&entry.clashed&&history.includes(entry))history.splice(history.indexOf(entry),1)
   return done
  },
  list:()=>[...history].reverse().map(e=>({label:e.label,at:e.at,undo:()=>undoEntry(e)}))
@@ -34023,7 +34074,7 @@ const swapName=(x,map)=>{const code=lead(x.name),to=map(code);return to===code?x
 // A block is named by its subject code, alone or in front of more words.
 const swapActivity=(b,map)=>{
  const text=String(b?.activity??''),hit=/^\s*([^\s:]+(?:\s\d+\w*)?)(?=\s|:|$)/.exec(text)
- for(const code of new Set([text.trim(),lead(text),hit?.[1],text.trim().split(/\s+/)[0]]))if(code&&map(code)!==code)return{...b,activity:text.replace(code,map(code))}
+ for(const code of new Set([text.trim(),lead(text),hit?.[1],text.trim().split(/\s+/)[0]]))if(code&&map(code)!==code)return{...b,activity:text.replace(code,()=>map(code))}
  return b
 }
 // A feature adds an entry for each key that stores subject codes.
@@ -34049,7 +34100,8 @@ const places=S.places={
  marksState_v1:(v,m)=>({...v,semesters:(v.semesters||[]).map(s=>({...s,subjects:(s.subjects||[]).map(x=>swapName(x,m))}))})
 }
 function rewrite(from,to,fromId,toId){
- const map=v=>v===from?to:v
+ // Older records may hold the code in another case.
+ const map=v=>v===from||typeof v==='string'&&norm(v)===norm(from)?to:v
  const touched=[]
  const swapId=v=>Array.isArray(v)?v.map(swapId):isObject(v)?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='subjectId'&&x===fromId?toId:swapId(x)])):v
  for(const key of studyKeys){
@@ -34200,9 +34252,10 @@ const dayOf=s=>localDate(new Date(endOf(s)))
 const stamp=ms=>{const d=new Date(ms);return localDate(d)+'T'+d.toTimeString().slice(0,8)}
 const timeOf=v=>typeof v==='number'?v:new Date(v).getTime()
 const parseDay=key=>{const[y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d)}
+S.weekStartDay=()=>({sunday:0,saturday:6}[settings.weekStart]??1)
 S.week=(date=new Date())=>{
  const start=new Date(date);start.setHours(0,0,0,0)
- start.setDate(start.getDate()-(start.getDay()-(settings.weekStart==='sunday'?0:1)+7)%7)
+ start.setDate(start.getDate()-(start.getDay()-S.weekStartDay()+7)%7)
  const end=new Date(start);end.setDate(end.getDate()+7)
  return{from:localDate(start),to:localDate(new Date(end.getTime()-DAY/2)),start,end}
 }
@@ -34212,6 +34265,8 @@ const allRows=()=>read(LEDGER,[])
 // The older stores are views of the ledger. Hub apps and charts still read them.
 function project(old,now){
  const today=localDate(),week=S.week()
+ // A page left open past midnight still holds the counts of the day before.
+ if(todayStats.date!==new Date().toDateString())todayStats={studied:0,tasksDone:0,date:new Date().toDateString()}
  const inWeek=s=>{const d=dayOf(s);return d>=week.from&&d<=week.to}
  for(const[s,sign]of[[old,-1],[now,1]]){
   if(!s||s.removed)continue
@@ -34254,10 +34309,10 @@ const sessions=S.sessions={
   if((fields.source||'log')==='log'&&!fields.id&&fields.start!=null&&durationSec<=86400){
    const cut=new Date(fields.start);cut.setHours(24,0,0,0)
    const first=Math.round((cut.getTime()-fields.start)/1000)
-   if(first>0&&first<durationSec){
+   if(first>1&&first<durationSec){
     const groupId=fields.groupId||uid('sg-')
-    sessions.add({...fields,groupId,start:cut.getTime()-1-first*1000,durationSec:first})
-    return sessions.add({...fields,groupId,start:cut.getTime(),durationSec:durationSec-first})
+    sessions.add({...fields,groupId,start:Math.round(fields.start),durationSec:first-1})
+    return sessions.add({...fields,groupId,start:cut.getTime(),durationSec:durationSec-first+1})
    }
   }
   const found=subjects.resolve(fields.subjectId?subjects.get(fields.subjectId)?.code:fields.subject||'Other')
@@ -34286,10 +34341,22 @@ const sessions=S.sessions={
   for(const k of ['rating','note'])if(fields[k]!==undefined)next[k]=fields[k]
   if(!(next.durationSec>0)||endOf(next)>Date.now()+60000)return{ok:false,problem:'A session has to end before now'}
   if(Object.keys(was).length)next.corrections=[...(row.corrections||[]),{at:Date.now(),was}]
-  return S.undo.run('Session corrected to '+sessions.name(next),()=>{
+  const name=sessions.name(next),cut=new Date(next.start);cut.setHours(24,0,0,0)
+  const first=Math.round((cut.getTime()-next.start)/1000)
+  /** @type {any} */
+  let rest=null
+  // A new time across midnight is split there, as a new entry is.
+  if((was.start!==undefined||was.durationSec!==undefined)&&first>1&&first<next.durationSec&&next.durationSec<=86400){
+   next.groupId??=uid('sg-')
+   const{segments,markers,distractions,corrections,rating,note,...own}=next
+   rest={...own,id:uid('ss-'),start:cut.getTime(),durationSec:next.durationSec-first+1,createdAt:Date.now()}
+   next.durationSec=first-1
+  }
+  return S.undo.run('Session corrected to '+name,()=>{
    lower(()=>{
-    write(LEDGER,allRows().map(s=>s.id===id?next:s))
+    write(LEDGER,[...allRows().map(s=>s.id===id?next:s),...rest?[rest]:[]])
     project(row,next)
+    if(rest){track(LEDGER,rest.id);project(null,rest)}
    })
    saveViews()
   },options)
@@ -34460,14 +34527,15 @@ S.streak=()=>{
  const met=d=>need(d)>0&&(hours.get(localDate(d))||0)>=need(d)-1e-6
  const day=new Date();day.setHours(12,0,0,0)
  const todayMet=met(day)
- let current=0,reached=true
- for(let i=0;localDate(day)>=first;i++,day.setDate(day.getDate()-1)){
-  if(met(day))current++
-  else if(i&&need(day)>0){reached=false;break}
- }
  // Older versions kept only 14 days, so days before the stored history are remembered as a number.
  const before=studyStreak.before
- if(reached&&current&&before?.first===first)current+=+before.days||0
+ let current=0,there=null
+ for(let i=0;localDate(day)>=first;i++,day.setDate(day.getDate()-1)){
+  if(met(day))current++
+  else if(i&&need(day)>0)break
+  if(localDate(day)===before?.first)there=current
+ }
+ if(there)current=Math.max(current,there+(+before.days||0))
  return{current,longest:Math.max(current,studyStreak.longest||0),todayMet,rule:min?min+' min a day':'Daily goal met'}
 }
 window.updateStreak=()=>{
@@ -34795,7 +34863,7 @@ ui.edit=(target,draft)=>{
  const wrap=make('span','st-inline',control({...spec,name:field,value:draft??value},'st-edit'))
  const input=/** @type {HTMLInputElement} */(wrap.firstElementChild)
  input.setAttribute('aria-label',spec.label)
- const error=make('small','st-error');error.setAttribute('role','alert');wrap.append(error)
+ const error=make('small','st-error');error.id='st-edit-error';error.setAttribute('role','alert');wrap.append(error)
  const state={key,input,done:false,commit,draft:()=>input.value}
  function finish(refocus){
   state.done=true
@@ -34809,7 +34877,7 @@ ui.edit=(target,draft)=>{
   const next=input.type==='checkbox'?input.checked:input.value.trim()
   if(String(next)===String(value??'')){finish(refocus);return true}
   const problem=spec.required&&!next?'Enter '+spec.label.toLowerCase():next!==''&&spec.type==='number'&&(!Number.isFinite(+next)||spec.min!=null&&+next<spec.min||spec.max!=null&&+next>spec.max)?'Use '+(spec.min??'any number')+(spec.max!=null?' to '+spec.max:' or more'):spec.validate?.(next,id)
-  if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');if(refocus)input.focus();return false}
+  if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id);if(refocus)input.focus();return false}
   const rec=Study.records?.[kind],row=rec?.title&&rec.list?.().find(x=>String(x.id)===id),named=row?rec.title(row):''
   finish(false)
   Study.undo.run(spec.label+' changed'+(named?' for '+named:''),()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
@@ -35129,20 +35197,23 @@ const around=(host,el)=>{
  const all=[...host.querySelectorAll(ROW)].filter(x=>x!==row&&!row.contains(x)&&!x.contains(row)),after=all.filter(x=>row.compareDocumentPosition(x)&4),before=all.filter(x=>!after.includes(x)).reverse()
  return[...after.slice(0,3),...before.slice(0,3)].map(nameOf)
 }
+// Focus that moves on has to stay in view.
+const reach=el=>{el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}
 const settle=(host,near)=>{
  for(const sel of near){
   const row=host.querySelector(sel);if(!(row instanceof HTMLElement)||!row.getClientRects().length)continue
   if(!row.matches('button,a,input,[tabindex]'))row.tabIndex=-1
-  return row.focus({preventScroll:true})
+  return reach(row)
  }
  const head=host.querySelector('h2,h3');if(!(head instanceof HTMLElement))return
- head.tabIndex=-1;head.focus({preventScroll:true})
+ head.tabIndex=-1;reach(head)
 }
 const keyOf=el=>{
  if(el.id)return'#'+CSS.escape(el.id)
- const own=Object.entries(el.dataset).map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join('')
+ const own=Object.entries(el.dataset).filter(([k])=>k!=='was').map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join('')
  const row=el.closest('[data-ref],[data-id]'),scope=row&&row!==el?(row.dataset.ref?'[data-ref="'+CSS.escape(row.dataset.ref)+'"] ':'[data-id="'+CSS.escape(row.dataset.id)+'"] '):''
- return own?scope+own:el.name?scope+'[name="'+CSS.escape(el.name)+'"]':null
+ const named=el.name?'[name="'+CSS.escape(el.name)+'"]':''
+ return own?scope+own+named:el.name?scope+'[name="'+CSS.escape(el.name)+'"]':null
 }
 // Text carried into a new field still counts as an edit when the student leaves it.
 const carry=field=>{
@@ -35152,6 +35223,38 @@ const carry=field=>{
 }
 // Rows keep their hover and keyboard actions in one listener per host.
 K.on=(host,type,selector,fn)=>host.addEventListener(type,e=>{const el=e.target instanceof Element&&e.target.closest(selector);if(el&&host.contains(el))fn(el,e)})
+
+// ---------- Focus after an action ----------
+
+// An action can take away the control that had focus. The keyboard then goes on from the same control, the next row, or the heading of the section.
+const seen=x=>x instanceof HTMLElement&&x.isConnected&&x.getClientRects().length>0&&!x.matches(':disabled')&&!x.closest('[inert]')
+/** @type {any} */
+let mark=null
+addEventListener('focusin',e=>{
+ const el=e.target
+ if(!(el instanceof HTMLElement)||el===document.body||el.closest('#toastContainer'))return
+ mark={el,path:keyOf(el),near:around(el.closest('dialog,[data-feature],.card-section')||document.body,el)}
+},true)
+const back=left=>{
+ const at=document.activeElement
+ if(at&&at!==document.body&&at!==document.documentElement)return
+ const box=/** @type {ParentNode} */([...document.querySelectorAll('dialog[open]')].pop()||document),pick=sel=>{try{return[...box.querySelectorAll(sel)].find(seen)}catch{return null}}
+ // Escape leaves a field on purpose, so focus goes to what holds the field.
+ const same=mark&&!left&&(seen(mark.el)&&box.contains(mark.el)?mark.el:mark.path&&pick(mark.path))
+ const to=same||(mark?.near||[]).map(pick).find(Boolean)||pick(box===document?'#main-content :is(h2,h3,.section-title),#v8Today h2':'h2')
+ if(!to)return
+ if(!to.matches('button,a[href],input,select,textarea,[tabindex]'))to.tabIndex=-1
+ reach(to)
+}
+addEventListener('keydown',e=>{
+ const at=e.target
+ if(!(at instanceof HTMLElement)||at===document.body||['Shift','Control','Alt','Meta'].includes(e.key))return
+ const left=e.key==='Escape'&&at.matches('input,textarea,select')?at:null
+ for(const wait of [0,90,320])setTimeout(()=>back(left&&seen(left)),wait)
+},true)
+// A notice that ends while it has focus hands it back.
+const notices=document.getElementById('toastContainer')
+if(notices){let held=false;notices.addEventListener('focusin',()=>{held=true});notices.addEventListener('focusout',e=>{if(e.relatedTarget)held=false});new MutationObserver(()=>{if(held&&!notices.contains(document.activeElement)){held=false;back(null)}}).observe(notices,{childList:true})}
 })()
 
 // What happens on each date, how much time is free, and what to do next. Reads are pure.
@@ -35569,6 +35672,8 @@ const T=S.targets={
   const share=test=>all?goals.filter(([k])=>test(k)).reduce((n,[,h])=>n+h,0)/all:0
   const expectedSec=Math.round(target*share(k=>k<date)),dueTonightSec=Math.round(target*share(k=>k===date))
   const gapSec=expectedSec-doneSec
+  // An archived subject keeps its hours and asks for no more.
+  if(subjectId&&S.subjects.get(subjectId)?.archived)return{doneSec,expectedSec,targetSec:target,gapSec:0,dueTonightSec:0,status:'none'}
   return{doneSec,expectedSec,targetSec:target,gapSec,dueTonightSec,status:!target?'none':doneSec>=target?'done':gapSec>=1800?'behind':gapSec<=-1800?'ahead':'on'}
  },
  setWeek:(start,subjectId,hours)=>S.undo.run(codeFor(subjectId)+' target changed for this week',()=>{const all=structuredClone(S.read(WEEK,{}));(all[start]??={})[subjectId]=Math.max(0,+hours);S.write(WEEK,all)}),
@@ -35639,13 +35744,13 @@ S.taskOrder=scoped((/** @type {any} */{filter}={})=>{
   const factors=[],put=(name,points,max,text,open)=>{if(points>0)factors.push({name,points:Math.round(points*10)/10,max,text,...(open&&{open})})}
   const subjectId=task.subjectId||byCode(task.subject)?.id,left=P.left(task)
   const days=task.dueDate?span(task.dueDate):null
-  if(days!=null&&days<=0)put('Due',weights.due,weights.due,days<0?'Overdue by '+S.ui.plural(-days,'day'):'Due today')
+  if(days!=null&&days<=0)put('Due',weights.due,weights.due,days<0?'Overdue by '+S.ui.plural(-days,'day'):task.dueTime&&P.mins(task.dueTime)<nowMin()?'Overdue since '+task.dueTime:'Due today')
   else if(days!=null&&days<=60){const room=free(task.dueDate);put('Due later',(room?Math.min(1,left/room):1)*weights.later,weights.later,left+' min left, '+S.ui.hours(room*60)+' free before '+dueText(task.dueDate))}
   const p=String(task.priority||'').toLowerCase()
   put('Priority',{urgent:1,high:1,medium:.5}[p]*weights.priority||0,weights.priority,p&&p[0].toUpperCase()+p.slice(1)+' priority')
   const exam=near.find(x=>task.examPlanId===x.id)||near.find(x=>examSubject(x)&&examSubject(x)===subjectId),until=exam?span(exam.date):null
   if(until!=null&&until<=14)put('Exam',(15-until)/15*weights.exam,weights.exam,S.records.exam.title(exam)+' '+dueText(exam.date),'exam:'+exam.id)
-  if(subjectId&&subjectId!=='s-other'){const g=paceOf(subjectId);if(g.targetSec&&g.gapSec>0)put('Behind target',Math.min(1,g.gapSec/g.targetSec)*weights.behind,weights.behind,S.ui.hours(g.gapSec)+' behind this week')}
+  if(subjectId&&subjectId!=='s-other'){const g=paceOf(subjectId);if(g.status==='behind')put('Behind target',Math.min(1,g.gapSec/g.targetSec)*weights.behind,weights.behind,S.ui.hours(g.gapSec)+' behind this week')}
   const made=new Date(task.createdAt||(+task.id>1e12&&+task.id<8e12?+task.id:NaN)).getTime(),age=Number.isFinite(made)?Math.floor((Date.now()-made)/DAY):0
   put('Open a while',Math.min(weights.age,Math.floor(Math.max(0,age-7)/7)),weights.age,'Open for '+S.ui.plural(age,'day'))
   const pinned=!!task.pinned,tier=pinned||days!=null&&days<=0?2:until!=null&&until<=7?3:5
@@ -35714,7 +35819,7 @@ S.recommend=scoped((/** @type {any} */{limit=5,for:where='today',origin,now=new 
  const subjectRow=(x,tier)=>({key:'subject:'+x.id,kind:'subject',id:x.id,tier,subjectId:x.id,title:x.code,...length(focusMin()),verb:'Start',reasons:context(x.id),start:{subjectId:x.id,minutes:length(focusMin()).minutes}})
  // An overnight block keeps the date it started on.
  const blockRow=b=>{const id=b.date+'~'+b.id,minutes=Math.max(5,b.end-nowMin(now)-(b.date<date?1440:0));return{key:'block:'+id,kind:'block',id,tier:1,subjectId:b.subjectId,title:b.title||b.activity,minutes,verb:'Start',
-  reasons:[{text:'Planned until '+clock(b.end),open:'block:'+id},...context(b.subjectId)],start:{subjectId:b.subjectId,blockId:b.id,minutes}}}
+  reasons:[{text:'Planned until '+clock(b.end),open:'block:'+id},...context(b.subjectId)],start:{subjectId:b.subjectId,taskId:S.links.for('block',id,'task-block')[0]?.other.id,blockId:b.id,minutes}}}
  const tier=(n,name,list)=>{const open=list.filter(r=>!hidden.has(r.key)&&!rows.some(x=>x.key===r.key));rows.push(...open.slice(0,2));if(open.length>2)more[n]=open.length-2}
  const find=key=>{
   const{kind,ref}=refOf(key);if(hidden.has(key))return null
@@ -36662,7 +36767,7 @@ S.onRefresh([DATES,TERM,WEEK,TODAY,'study_links_v1'],()=>{redraw();try{v8Render(
     if (rows.length !== 7) return;
     const start = new Date();
     start.setHours(0,0,0,0);
-    start.setDate(start.getDate() - (start.getDay() - (settings.weekStart === 'sunday' ? 0 : 1) + 7) % 7);
+    start.setDate(start.getDate() - (start.getDay() - Study.weekStartDay() + 7) % 7);
     const dates = rows.map((_,i) => { const day = new Date(start); day.setDate(day.getDate() + i); return day; });
     const keys = dates.map(day=>localDate(day));
     const units = weekViewType === 'hours' ? 'h' : '';
@@ -37381,7 +37486,7 @@ function capturedReading(kind){
  const refresh=window.v7Refresh
  if(typeof refresh!=='function')return
  window.v7Refresh=function(){
-  if(window.event?.type==='click')return refresh.apply(this,arguments)
+  if(window.event?.type==='click'&&window.event.target instanceof Element&&window.event.target.closest('[onclick*=v7Refresh]'))return refresh.apply(this,arguments)
   const toast=window.showToast
   window.showToast=function(message){if(message!=='Refreshed')return toast.apply(this,arguments)}
   try{return refresh.apply(this,arguments)}finally{window.showToast=toast}
@@ -38324,7 +38429,8 @@ const C=S.capture={
    if(m||context==='log'){
     const r=read(m?raw.slice(m[0].length):raw,{...options,context:'log'}),mins=value(r,'length'),d=value(r,'date'),t=value(r,'time')
     const start=t&&S.parseDay(d||localDate()).getTime()+P.mins(t.start)*6e4,span=t?.end?((P.mins(t.end)-P.mins(t.start)+1440)%1440):mins
-    put(finish('log',r,{minutes:span,problem:!span?'Add a length, such as 40m':(d||'')>localDate()||start&&start+span*6e4>Date.now()+6e4?'A session cannot be in the future':''}))
+    const lead=!value(r,'subject')&&!unclear(r)&&/^([a-z]{2,6}\s?\d{2,4}[a-z]?)(?=\s|$)/i.exec(r.title),long=/\b(\d+(?:\.\d+)?)\s*(h|m)/i.exec(raw)
+    put(finish('log',r,{minutes:span,...(lead&&{missing:'unknown-subject',unknown:lead[1]}),problem:lead?'No subject called '+lead[1]:!span?long&&+long[1]*(long[2].toLowerCase()==='h'?60:1)>1440?'A session can be up to 24 hours':'Add a length, such as 40m':(d||'')>localDate()||start&&start+span*6e4>Date.now()+6e4?'A session cannot be in the future':''}))
    }
   }
   if(out.length){out[0].first=true;return out}
@@ -38333,15 +38439,17 @@ const C=S.capture={
    const problem=context==='block'?!t?.end&&!value(r,'length')?'Add a time, such as 9-10':'':!value(r,'subject')&&!r.title?'Add a subject':!value(r,'date')?'Add a date':''
    return[finish(context,r,{problem,first:true})]
   }
-  const task=/^(todo:?\s+)/i.exec(raw),r=read(task?raw.slice(task[0].length):raw,options),subject=value(r,'subject'),mins=value(r,'length')
+  const task=/^((?:todo|task):\s*|todo\s+)/i.exec(raw),r=read(task?raw.slice(task[0].length):raw,options),subject=value(r,'subject'),mins=value(r,'length')
   const kinds=new Set(r.chips.map(c=>c.type)),rich=['date','repeat','priority','time'].some(k=>kinds.has(k))
-  const add=finish('task',r,{problem:!r.title?'Add a task name':''})
+  const add=finish('task',r,{problem:!r.title?'Add a task name':/^(?:todo:|task:)?\s*note:$/i.test(raw)?'Add the text of the note':''})
   if(context==='task'||task){add.first=true;return[add]}
   // A start or focus word asks for a session, also when the subject is not known.
   const go=/^(?:start|focus|study)\s+(\S.*?)(?:\s+(?:for\s+)?(\d{1,4})\s*(?:m|min|mins|minutes)?)?$/i.exec(raw)
-  if(go){
+  const bare=/^(?:start|focus)\s+(\d{1,4})\s*(?:m|min|mins|minutes)?$/i.exec(raw)
+  if(bare)put(finish('start',{...read(''),title:''},{minutes:+bare[1],problem:+bare[1]>0&&+bare[1]<=180?'':LONG}))
+  if(go&&!bare){
    const s=read(go[1]),known=value(s,'subject'),code=/^[a-z]{2,6}\s?\d{2,4}[a-z]?$/i.test(go[1])
-   if(known&&!s.title||!known&&(code||go[2])){
+   if(known&&!s.title||!known&&code){
     const n=go[2]?+go[2]:null
     put(finish('start',{...s,title:''},{minutes:n,...(!known&&{missing:'unknown-subject',unknown:go[1]}),problem:!known?'No subject called '+go[1]:n!=null&&!(n>0&&n<=180)?LONG:''}))
    }
@@ -48324,7 +48432,7 @@ window.deleteExam=async id=>{
 const menuFor=(anchor,name,items,label)=>{
  const m=ui.menu(anchor,items,label+' for '+name)
  // The heading changes the height, so the menu takes its place again.
- if(m?.el){m.el.insertAdjacentHTML('afterbegin','<p class="f05-menuhead" role="presentation">'+esc(name)+'</p>');dispatchEvent(new Event('scroll'))}
+ if(m?.el){m.el.insertAdjacentHTML('afterbegin','<p class="f05-menuhead" role="presentation">'+esc(name)+'</p>');window.dispatchEvent(new Event('scroll'))}
  return m
 }
 // A rating moves the exam to another list, so focus goes to the next one that asks.
@@ -48463,10 +48571,10 @@ function dial(list,note='Next exam'){
  return K.panel('<div class="f05-dial">'+K.dial({value:n/span,text:String(big),sub:small||'',marks:list.slice(1).map(daysTo).filter(d=>d!==n&&d<=span).map(d=>d/span),label:title(x)+' '+ui.due(x.date),size:124})+'<div><span class="fx-note">'+note+'</span><button type="button" class="f05-link strong" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button><span class="fx-note">'+esc(ui.date(x.date)+(x.time?', '+x.time:''))+'</span></div></div><p class="fx-note">The ring covers '+span+' days.'+(list.some(o=>daysTo(o)>n&&daysTo(o)<=span)?' Marks show later exams.':'')+'</p>',{cls:'f05-next'})
 }
 function calendar(list){
- const[y,m]=view.month.split('-').map(Number),first=new Date(y,m-1,1),count=new Date(y,m,0).getDate(),sunday=settings.weekStart==='sunday',offset=(first.getDay()+(sunday?0:6))%7,next=list[0]?.date
+ const[y,m]=view.month.split('-').map(Number),first=new Date(y,m-1,1),count=new Date(y,m,0).getDate(),first0=S.weekStartDay(),offset=(first.getDay()-first0+7)%7,next=list[0]?.date
  const on=new Map(),work=new Set(list.flatMap(x=>plan(x).steps.filter(s=>!stepDone(x,s)&&!gone(s)).map(s=>s.date)))
  for(const x of exams)if(!x.archived)on.set(x.date,[...(on.get(x.date)||[]),x])
- const names=['Mon','Tue','Wed','Thu','Fri','Sat'],week=sunday?['Sun',...names]:[...names,'Sun']
+ const names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],week=[...names.slice(first0),...names.slice(0,first0)]
  const cells=Array.from({length:count},(_,i)=>{
   const key=view.month+'-'+String(i+1).padStart(2,'0'),has=on.get(key)||[]
   return'<button type="button" data-day="'+key+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(has.length&&key<today()?'past ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'
@@ -50228,7 +50336,7 @@ function slipsPopover(){
  const finish=e=>{
   if(!box?.isConnected){end();return}
   const input=box.querySelector('.st-inline input')
-  if(input&&!box.contains(e.target))input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))
+  if(input&&!box.contains(e.target))input.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter'}))
  }
  addEventListener('pointerdown',finish,true)
  const stop=S.on('distractions_v1',()=>{

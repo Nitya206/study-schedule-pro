@@ -386,7 +386,7 @@ function capturedReading(kind){
  const refresh=window.v7Refresh
  if(typeof refresh!=='function')return
  window.v7Refresh=function(){
-  if(window.event?.type==='click')return refresh.apply(this,arguments)
+  if(window.event?.type==='click'&&window.event.target instanceof Element&&window.event.target.closest('[onclick*=v7Refresh]'))return refresh.apply(this,arguments)
   const toast=window.showToast
   window.showToast=function(message){if(message!=='Refreshed')return toast.apply(this,arguments)}
   try{return refresh.apply(this,arguments)}finally{window.showToast=toast}

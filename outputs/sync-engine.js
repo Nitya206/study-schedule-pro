@@ -752,7 +752,25 @@
         }
         root.querySelector('#tsync-go').addEventListener('click', go);
         input.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-        root.querySelector('#tsync-skip').addEventListener('click', function () { root.remove(); });
+        root.querySelector('#tsync-skip').addEventListener('click', leave);
+        // Tab stays inside while the page behind is covered, and Escape means not now.
+        var opener = document.activeElement;
+        function leave() { root.remove(); if (opener && opener.isConnected) opener.focus(); }
+        root.setAttribute('role', 'dialog');
+        root.setAttribute('aria-modal', 'true');
+        root.setAttribute('aria-label', 'Pair this device');
+        input.setAttribute('aria-label', 'Pairing code');
+        input.setAttribute('aria-describedby', 'tsync-err');
+        err.setAttribute('role', 'alert');
+        root.addEventListener('keydown', function (e) {
+          e.stopPropagation();
+          if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
+          if (e.key !== 'Tab') return;
+          var stops = [].slice.call(root.querySelectorAll('input,button'));
+          var at = stops.indexOf(document.activeElement);
+          e.preventDefault();
+          stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+        });
       }
     );
   }

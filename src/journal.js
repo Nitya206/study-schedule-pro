@@ -92,7 +92,7 @@
     if (rows.length !== 7) return;
     const start = new Date();
     start.setHours(0,0,0,0);
-    start.setDate(start.getDate() - (start.getDay() - (settings.weekStart === 'sunday' ? 0 : 1) + 7) % 7);
+    start.setDate(start.getDate() - (start.getDay() - Study.weekStartDay() + 7) % 7);
     const dates = rows.map((_,i) => { const day = new Date(start); day.setDate(day.getDate() + i); return day; });
     const keys = dates.map(day=>localDate(day));
     const units = weekViewType === 'hours' ? 'h' : '';

@@ -166,15 +166,15 @@
       { label: '🏠 Today',          navFunc: 'v8GoTo', navArg: 'today',  kind: 'section' },
       { label: '📋 Plan (Schedule, Tasks, Timer, Exams, Attendance, Marks)', navFunc: 'v8GoTo', navArg: 'plan',   kind: 'section' },
       { label: '🧠 Review (Flashcards, Analytics, Logs)',    navFunc: 'v8GoTo', navArg: 'review', kind: 'section' },
-      { label: '⋯ More (Settings)', navFunc: 'v8GoTo', navArg: 'more', kind: 'section' },
+      { label: '⋯ Settings tab', navFunc: 'v8GoTo', navArg: 'more', kind: 'section' },
       // Direct jump to sub-sections (skips the parent tab)
       { label: '📅 Schedule',    navFunc: 'v8GoToSub', navArg: 'plan~schedule',   kind: 'sub' },
-      { label: '✅ Todos',       navFunc: 'v8GoToSub', navArg: 'plan~todos',      kind: 'sub' },
+      { label: '✅ Tasks',       navFunc: 'v8GoToSub', navArg: 'plan~todos',      kind: 'sub' },
       { label: '⏱️ Timer',       navFunc: 'v8GoToSub', navArg: 'plan~timer',      kind: 'sub' },
       { label: '🎯 Exams',       navFunc: 'v8GoToSub', navArg: 'plan~exams',      kind: 'sub' },
       { label: '📋 Attendance',  navFunc: 'v8GoToSub', navArg: 'plan~attendance', kind: 'sub' },
       { label: '🎓 Marks',       navFunc: 'v8GoToSub', navArg: 'plan~marks',      kind: 'sub' },
-      { label: '🃏 SRS',         navFunc: 'v8GoToSub', navArg: 'review~srs',      kind: 'sub' },
+      { label: '🃏 Flashcards',  navFunc: 'v8GoToSub', navArg: 'review~srs',      kind: 'sub' },
       { label: '📊 Analytics',   navFunc: 'v8GoToSub', navArg: 'review~analytics',kind: 'sub' },
       { label: '📜 Logs',        navFunc: 'v8GoToSub', navArg: 'review~logs',     kind: 'sub' },
       { label: '⚙️ Settings',    navFunc: 'v8GoToSub', navArg: 'more~settings',   kind: 'sub' },
@@ -1053,7 +1053,9 @@
       items.forEach((el, i) => el.classList.toggle('hn-focused', i === focusIdx));
       items[focusIdx]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
-      const f = items[focusIdx];
+      // Closing gives focus back to the button behind, which must not take this press.
+      e.preventDefault();
+      const f = items[Math.max(focusIdx, 0)];
       if (f) {
         if (f.dataset.drillApp) { drillApp = f.dataset.drillApp; focusIdx = -1; renderResults(''); }
         else if (f.dataset.back !== undefined) { drillApp = null; focusIdx = -1; renderResults(''); }

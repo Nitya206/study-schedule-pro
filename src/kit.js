@@ -57,20 +57,23 @@ const around=(host,el)=>{
  const all=[...host.querySelectorAll(ROW)].filter(x=>x!==row&&!row.contains(x)&&!x.contains(row)),after=all.filter(x=>row.compareDocumentPosition(x)&4),before=all.filter(x=>!after.includes(x)).reverse()
  return[...after.slice(0,3),...before.slice(0,3)].map(nameOf)
 }
+// Focus that moves on has to stay in view.
+const reach=el=>{el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}
 const settle=(host,near)=>{
  for(const sel of near){
   const row=host.querySelector(sel);if(!(row instanceof HTMLElement)||!row.getClientRects().length)continue
   if(!row.matches('button,a,input,[tabindex]'))row.tabIndex=-1
-  return row.focus({preventScroll:true})
+  return reach(row)
  }
  const head=host.querySelector('h2,h3');if(!(head instanceof HTMLElement))return
- head.tabIndex=-1;head.focus({preventScroll:true})
+ head.tabIndex=-1;reach(head)
 }
 const keyOf=el=>{
  if(el.id)return'#'+CSS.escape(el.id)
- const own=Object.entries(el.dataset).map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join('')
+ const own=Object.entries(el.dataset).filter(([k])=>k!=='was').map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join('')
  const row=el.closest('[data-ref],[data-id]'),scope=row&&row!==el?(row.dataset.ref?'[data-ref="'+CSS.escape(row.dataset.ref)+'"] ':'[data-id="'+CSS.escape(row.dataset.id)+'"] '):''
- return own?scope+own:el.name?scope+'[name="'+CSS.escape(el.name)+'"]':null
+ const named=el.name?'[name="'+CSS.escape(el.name)+'"]':''
+ return own?scope+own+named:el.name?scope+'[name="'+CSS.escape(el.name)+'"]':null
 }
 // Text carried into a new field still counts as an edit when the student leaves it.
 const carry=field=>{
@@ -80,4 +83,36 @@ const carry=field=>{
 }
 // Rows keep their hover and keyboard actions in one listener per host.
 K.on=(host,type,selector,fn)=>host.addEventListener(type,e=>{const el=e.target instanceof Element&&e.target.closest(selector);if(el&&host.contains(el))fn(el,e)})
+
+// ---------- Focus after an action ----------
+
+// An action can take away the control that had focus. The keyboard then goes on from the same control, the next row, or the heading of the section.
+const seen=x=>x instanceof HTMLElement&&x.isConnected&&x.getClientRects().length>0&&!x.matches(':disabled')&&!x.closest('[inert]')
+/** @type {any} */
+let mark=null
+addEventListener('focusin',e=>{
+ const el=e.target
+ if(!(el instanceof HTMLElement)||el===document.body||el.closest('#toastContainer'))return
+ mark={el,path:keyOf(el),near:around(el.closest('dialog,[data-feature],.card-section')||document.body,el)}
+},true)
+const back=left=>{
+ const at=document.activeElement
+ if(at&&at!==document.body&&at!==document.documentElement)return
+ const box=/** @type {ParentNode} */([...document.querySelectorAll('dialog[open]')].pop()||document),pick=sel=>{try{return[...box.querySelectorAll(sel)].find(seen)}catch{return null}}
+ // Escape leaves a field on purpose, so focus goes to what holds the field.
+ const same=mark&&!left&&(seen(mark.el)&&box.contains(mark.el)?mark.el:mark.path&&pick(mark.path))
+ const to=same||(mark?.near||[]).map(pick).find(Boolean)||pick(box===document?'#main-content :is(h2,h3,.section-title),#v8Today h2':'h2')
+ if(!to)return
+ if(!to.matches('button,a[href],input,select,textarea,[tabindex]'))to.tabIndex=-1
+ reach(to)
+}
+addEventListener('keydown',e=>{
+ const at=e.target
+ if(!(at instanceof HTMLElement)||at===document.body||['Shift','Control','Alt','Meta'].includes(e.key))return
+ const left=e.key==='Escape'&&at.matches('input,textarea,select')?at:null
+ for(const wait of [0,90,320])setTimeout(()=>back(left&&seen(left)),wait)
+},true)
+// A notice that ends while it has focus hands it back.
+const notices=document.getElementById('toastContainer')
+if(notices){let held=false;notices.addEventListener('focusin',()=>{held=true});notices.addEventListener('focusout',e=>{if(e.relatedTarget)held=false});new MutationObserver(()=>{if(held&&!notices.contains(document.activeElement)){held=false;back(null)}}).observe(notices,{childList:true})}
 })()

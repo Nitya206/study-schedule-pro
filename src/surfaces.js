@@ -247,7 +247,7 @@ ui.edit=(target,draft)=>{
  const wrap=make('span','st-inline',control({...spec,name:field,value:draft??value},'st-edit'))
  const input=/** @type {HTMLInputElement} */(wrap.firstElementChild)
  input.setAttribute('aria-label',spec.label)
- const error=make('small','st-error');error.setAttribute('role','alert');wrap.append(error)
+ const error=make('small','st-error');error.id='st-edit-error';error.setAttribute('role','alert');wrap.append(error)
  const state={key,input,done:false,commit,draft:()=>input.value}
  function finish(refocus){
   state.done=true
@@ -261,7 +261,7 @@ ui.edit=(target,draft)=>{
   const next=input.type==='checkbox'?input.checked:input.value.trim()
   if(String(next)===String(value??'')){finish(refocus);return true}
   const problem=spec.required&&!next?'Enter '+spec.label.toLowerCase():next!==''&&spec.type==='number'&&(!Number.isFinite(+next)||spec.min!=null&&+next<spec.min||spec.max!=null&&+next>spec.max)?'Use '+(spec.min??'any number')+(spec.max!=null?' to '+spec.max:' or more'):spec.validate?.(next,id)
-  if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');if(refocus)input.focus();return false}
+  if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id);if(refocus)input.focus();return false}
   const rec=Study.records?.[kind],row=rec?.title&&rec.list?.().find(x=>String(x.id)===id),named=row?rec.title(row):''
   finish(false)
   Study.undo.run(spec.label+' changed'+(named?' for '+named:''),()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})

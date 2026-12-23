@@ -34,13 +34,16 @@ S.on=(keys,fn)=>{
  return()=>listeners.delete(l)
 }
 S.quietly=fn=>{quiet++;try{return fn()}finally{quiet--}}
+// Writes that the browser refuses inside an action, so that the whole action can be taken back.
+let refused=null
 const proto=Storage.prototype
 for(const name of ['setItem','removeItem']){
  const original=proto[name]
  proto[name]=function(key,...rest){
   if(this!==localStorage)return original.call(this,key,...rest)
   const before=this.getItem(key)
-  const result=original.call(this,key,...rest)
+  let result
+  try{result=original.call(this,key,...rest)}catch(error){if(refused&&studyKeys.includes(String(key)))refused.add(String(key));throw error}
   if(before!==this.getItem(key)){version++;note(String(key))}
   return result
  }
@@ -175,7 +178,12 @@ window.TRACKERS_SYNC_RERENDER=keys=>S.refresh(keys?.length?keys:[...studyKeys],'
 const CLASH=Symbol('clash')
 // Study totals are sums, so undoing a session takes back only its own share.
 const sums=new Set(['studied','hours'])
-const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)?0:v]))
+// Running counts change with every action, so an undo takes back its own share of them too.
+const counters=new Set(['tasksDone','count','weeklyGoal'])
+// These follow from other records or hold the last choice, and later values stay.
+const follows=new Set(['studyStreak','lastStudyDate']),lastChoice=new Set(['lobdellState_v4','study_focus_prefs_v1'])
+const holds=x=>isObject(x)&&Object.entries(x).some(([k,v])=>sums.has(k)||counters.has(k)||holds(v))
+const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)||counters.has(k)?0:isObject(v)?zeroed(v):v]))
 // Extra classes carry the id of their course, so a repeated id is told apart by date and time.
 const repeated=list=>new Set(list.map(x=>x.id)).size<list.length
 function rowKeys(list,derived,shared){
@@ -186,11 +194,15 @@ function rowKeys(list,derived,shared){
   return[seen[k]>1?k+'#'+seen[k]:k,x]
  }))
 }
+/** @param {boolean|'hours'} [derived] */
 function revert(before,after,now,derived=false,field=''){
  if(same(after,now))return before
  if(same(before,after))return now
- if(derived&&sums.has(field)&&[before,after,now].every(Number.isFinite))return Math.max(0,now-after+before)
- if(derived&&before===undefined&&isObject(after)&&isObject(now)&&Object.keys(after).some(k=>sums.has(k)))before=zeroed(after)
+ if((derived&&sums.has(field)||derived==='hours'||counters.has(field))&&[before,after,now].every(Number.isFinite))return Math.max(0,now-after+before)
+ if(follows.has(field))return now
+ if(derived==='hours'&&before===undefined&&Number.isFinite(after)&&Number.isFinite(now))return now-after||undefined
+ if(before===undefined&&[after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null))))before=[]
+ if(before===undefined&&isObject(after)&&isObject(now)&&(derived?holds(after):Object.keys(after).some(k=>counters.has(k))))before=zeroed(after)
  if(isObject(after)&&isObject(now)&&isObject(before)){
   const out={...now}
   for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
@@ -242,16 +254,24 @@ function undoEntry(entry){
   const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
   if(n===a){next[key]=b;continue}
   // A list made by this action keeps the rows added since.
-  const value=n===null||a===null||b===null&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?[]:parse(b,b),parse(a,a),parse(n,n),entry.keys.includes(LEDGER)&&key!==LEDGER)
-  if(value===CLASH){plainToast(entry.label+' was not undone, because it was edited again.','warning');return false}
+  const value=n===null||a===null||b===null&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?[]:parse(b,b),parse(a,a),parse(n,n),key==='hourlyStudyData_v1'?'hours':entry.keys.includes(LEDGER)&&key!==LEDGER)
+  if(value===CLASH&&lastChoice.has(key))continue
+  if(value===CLASH){entry.clashed=true;plainToast(entry.label+' was not undone, because '+(key==='study_live_session_v1'?'the session has moved on.':'it was edited again.'),'warning');return false}
   next[key]=typeof value==='string'?value:JSON.stringify(value)
  }
+ const run0=entry.keys.includes(LEDGER)?bestRun():0
  try{S.quietly(()=>studyBackup.apply(next))}
  catch{plainToast('Could not undo. Check available storage.','error');return false}
  if(entry.also)try{entry.also()}catch(error){console.warn('[Study] linked undo failed',error)}
  const i=history.indexOf(entry)
  if(i>=0)history.splice(i,1)
  S.refresh(entry.keys,'undo')
+ if(entry.keys.includes(LEDGER)){
+  const was=[studyStreak.current,studyStreak.longest]+''
+  if(studyStreak.longest&&studyStreak.longest<=run0)studyStreak.longest=bestRun()
+  updateStreak()
+  if([studyStreak.current,studyStreak.longest]+''!==was)S.quietly(()=>saveTodosState())
+ }
  for(const t of notices())if(t.studyEntry===entry)t.remove()
  plainToast('Undone · '+entry.label,'info')
  return true
@@ -274,13 +294,28 @@ function finish(label,before,options={}){
  }
  return{ok:true,undo}
 }
+// An action that stops half way leaves nothing behind, in storage or on screen.
+function takeBack(before,extra){
+ held=null
+ const changed=Object.keys(before).filter(k=>before[k]!==localStorage.getItem(k)),grows=k=>(before[k]||'').length-(localStorage.getItem(k)||'').length
+ S.quietly(()=>{for(const k of changed.sort((a,b)=>grows(a)-grows(b)))try{if(before[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,before[k])}catch(error){console.warn('[Study] could not restore '+k,error)}})
+ try{S.refresh([...new Set([...changed,...extra])],'undo')}catch(error){console.warn('[Study] refresh after a refused save failed',error)}
+}
+const notSaved=()=>{plainToast('Not saved, because this browser has no storage left. Nothing was changed.','error');return{ok:false,problem:'No storage left',undo:()=>false}}
 S.undo={
  run(label,fn,options){
   if(running)return{ok:true,result:fn(),undo:()=>false}
   const before=snapshot()
   let result
-  running++
-  try{result=fn()}finally{running--}
+  running++;refused=new Set()
+  const stopped=()=>{const bad=refused;refused=null;running--;return bad}
+  try{result=fn()}catch(error){
+   const bad=stopped();takeBack(before,bad)
+   if(!bad.size&&!/quota/i.test(error?.name||''))throw error
+   return notSaved()
+  }
+  const bad=stopped()
+  if(bad.size){takeBack(before,bad);return notSaved()}
   return{...finish(label,before,options),result}
  },
  // An action that can't be reversed any more steps aside, so older ones stay within reach.
@@ -288,7 +323,7 @@ S.undo={
   const entry=history.at(-1)
   if(!entry){plainToast('Nothing to undo','info');return false}
   const done=undoEntry(entry)
-  if(!done&&history.includes(entry))history.splice(history.indexOf(entry),1)
+  if(!done&&entry.clashed&&history.includes(entry))history.splice(history.indexOf(entry),1)
   return done
  },
  list:()=>[...history].reverse().map(e=>({label:e.label,at:e.at,undo:()=>undoEntry(e)}))
@@ -366,7 +401,7 @@ const swapName=(x,map)=>{const code=lead(x.name),to=map(code);return to===code?x
 // A block is named by its subject code, alone or in front of more words.
 const swapActivity=(b,map)=>{
  const text=String(b?.activity??''),hit=/^\s*([^\s:]+(?:\s\d+\w*)?)(?=\s|:|$)/.exec(text)
- for(const code of new Set([text.trim(),lead(text),hit?.[1],text.trim().split(/\s+/)[0]]))if(code&&map(code)!==code)return{...b,activity:text.replace(code,map(code))}
+ for(const code of new Set([text.trim(),lead(text),hit?.[1],text.trim().split(/\s+/)[0]]))if(code&&map(code)!==code)return{...b,activity:text.replace(code,()=>map(code))}
  return b
 }
 // A feature adds an entry for each key that stores subject codes.
@@ -392,7 +427,8 @@ const places=S.places={
  marksState_v1:(v,m)=>({...v,semesters:(v.semesters||[]).map(s=>({...s,subjects:(s.subjects||[]).map(x=>swapName(x,m))}))})
 }
 function rewrite(from,to,fromId,toId){
- const map=v=>v===from?to:v
+ // Older records may hold the code in another case.
+ const map=v=>v===from||typeof v==='string'&&norm(v)===norm(from)?to:v
  const touched=[]
  const swapId=v=>Array.isArray(v)?v.map(swapId):isObject(v)?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='subjectId'&&x===fromId?toId:swapId(x)])):v
  for(const key of studyKeys){
@@ -543,9 +579,10 @@ const dayOf=s=>localDate(new Date(endOf(s)))
 const stamp=ms=>{const d=new Date(ms);return localDate(d)+'T'+d.toTimeString().slice(0,8)}
 const timeOf=v=>typeof v==='number'?v:new Date(v).getTime()
 const parseDay=key=>{const[y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d)}
+S.weekStartDay=()=>({sunday:0,saturday:6}[settings.weekStart]??1)
 S.week=(date=new Date())=>{
  const start=new Date(date);start.setHours(0,0,0,0)
- start.setDate(start.getDate()-(start.getDay()-(settings.weekStart==='sunday'?0:1)+7)%7)
+ start.setDate(start.getDate()-(start.getDay()-S.weekStartDay()+7)%7)
  const end=new Date(start);end.setDate(end.getDate()+7)
  return{from:localDate(start),to:localDate(new Date(end.getTime()-DAY/2)),start,end}
 }
@@ -555,6 +592,8 @@ const allRows=()=>read(LEDGER,[])
 // The older stores are views of the ledger. Hub apps and charts still read them.
 function project(old,now){
  const today=localDate(),week=S.week()
+ // A page left open past midnight still holds the counts of the day before.
+ if(todayStats.date!==new Date().toDateString())todayStats={studied:0,tasksDone:0,date:new Date().toDateString()}
  const inWeek=s=>{const d=dayOf(s);return d>=week.from&&d<=week.to}
  for(const[s,sign]of[[old,-1],[now,1]]){
   if(!s||s.removed)continue
@@ -597,10 +636,10 @@ const sessions=S.sessions={
   if((fields.source||'log')==='log'&&!fields.id&&fields.start!=null&&durationSec<=86400){
    const cut=new Date(fields.start);cut.setHours(24,0,0,0)
    const first=Math.round((cut.getTime()-fields.start)/1000)
-   if(first>0&&first<durationSec){
+   if(first>1&&first<durationSec){
     const groupId=fields.groupId||uid('sg-')
-    sessions.add({...fields,groupId,start:cut.getTime()-1-first*1000,durationSec:first})
-    return sessions.add({...fields,groupId,start:cut.getTime(),durationSec:durationSec-first})
+    sessions.add({...fields,groupId,start:Math.round(fields.start),durationSec:first-1})
+    return sessions.add({...fields,groupId,start:cut.getTime(),durationSec:durationSec-first+1})
    }
   }
   const found=subjects.resolve(fields.subjectId?subjects.get(fields.subjectId)?.code:fields.subject||'Other')
@@ -629,10 +668,22 @@ const sessions=S.sessions={
   for(const k of ['rating','note'])if(fields[k]!==undefined)next[k]=fields[k]
   if(!(next.durationSec>0)||endOf(next)>Date.now()+60000)return{ok:false,problem:'A session has to end before now'}
   if(Object.keys(was).length)next.corrections=[...(row.corrections||[]),{at:Date.now(),was}]
-  return S.undo.run('Session corrected to '+sessions.name(next),()=>{
+  const name=sessions.name(next),cut=new Date(next.start);cut.setHours(24,0,0,0)
+  const first=Math.round((cut.getTime()-next.start)/1000)
+  /** @type {any} */
+  let rest=null
+  // A new time across midnight is split there, as a new entry is.
+  if((was.start!==undefined||was.durationSec!==undefined)&&first>1&&first<next.durationSec&&next.durationSec<=86400){
+   next.groupId??=uid('sg-')
+   const{segments,markers,distractions,corrections,rating,note,...own}=next
+   rest={...own,id:uid('ss-'),start:cut.getTime(),durationSec:next.durationSec-first+1,createdAt:Date.now()}
+   next.durationSec=first-1
+  }
+  return S.undo.run('Session corrected to '+name,()=>{
    lower(()=>{
-    write(LEDGER,allRows().map(s=>s.id===id?next:s))
+    write(LEDGER,[...allRows().map(s=>s.id===id?next:s),...rest?[rest]:[]])
     project(row,next)
+    if(rest){track(LEDGER,rest.id);project(null,rest)}
    })
    saveViews()
   },options)
@@ -803,14 +854,15 @@ S.streak=()=>{
  const met=d=>need(d)>0&&(hours.get(localDate(d))||0)>=need(d)-1e-6
  const day=new Date();day.setHours(12,0,0,0)
  const todayMet=met(day)
- let current=0,reached=true
- for(let i=0;localDate(day)>=first;i++,day.setDate(day.getDate()-1)){
-  if(met(day))current++
-  else if(i&&need(day)>0){reached=false;break}
- }
  // Older versions kept only 14 days, so days before the stored history are remembered as a number.
  const before=studyStreak.before
- if(reached&&current&&before?.first===first)current+=+before.days||0
+ let current=0,there=null
+ for(let i=0;localDate(day)>=first;i++,day.setDate(day.getDate()-1)){
+  if(met(day))current++
+  else if(i&&need(day)>0)break
+  if(localDate(day)===before?.first)there=current
+ }
+ if(there)current=Math.max(current,there+(+before.days||0))
  return{current,longest:Math.max(current,studyStreak.longest||0),todayMet,rule:min?min+' min a day':'Daily goal met'}
 }
 window.updateStreak=()=>{

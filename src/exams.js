@@ -877,7 +877,7 @@ window.deleteExam=async id=>{
 const menuFor=(anchor,name,items,label)=>{
  const m=ui.menu(anchor,items,label+' for '+name)
  // The heading changes the height, so the menu takes its place again.
- if(m?.el){m.el.insertAdjacentHTML('afterbegin','<p class="f05-menuhead" role="presentation">'+esc(name)+'</p>');dispatchEvent(new Event('scroll'))}
+ if(m?.el){m.el.insertAdjacentHTML('afterbegin','<p class="f05-menuhead" role="presentation">'+esc(name)+'</p>');window.dispatchEvent(new Event('scroll'))}
  return m
 }
 // A rating moves the exam to another list, so focus goes to the next one that asks.
@@ -1016,10 +1016,10 @@ function dial(list,note='Next exam'){
  return K.panel('<div class="f05-dial">'+K.dial({value:n/span,text:String(big),sub:small||'',marks:list.slice(1).map(daysTo).filter(d=>d!==n&&d<=span).map(d=>d/span),label:title(x)+' '+ui.due(x.date),size:124})+'<div><span class="fx-note">'+note+'</span><button type="button" class="f05-link strong" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button><span class="fx-note">'+esc(ui.date(x.date)+(x.time?', '+x.time:''))+'</span></div></div><p class="fx-note">The ring covers '+span+' days.'+(list.some(o=>daysTo(o)>n&&daysTo(o)<=span)?' Marks show later exams.':'')+'</p>',{cls:'f05-next'})
 }
 function calendar(list){
- const[y,m]=view.month.split('-').map(Number),first=new Date(y,m-1,1),count=new Date(y,m,0).getDate(),sunday=settings.weekStart==='sunday',offset=(first.getDay()+(sunday?0:6))%7,next=list[0]?.date
+ const[y,m]=view.month.split('-').map(Number),first=new Date(y,m-1,1),count=new Date(y,m,0).getDate(),first0=S.weekStartDay(),offset=(first.getDay()-first0+7)%7,next=list[0]?.date
  const on=new Map(),work=new Set(list.flatMap(x=>plan(x).steps.filter(s=>!stepDone(x,s)&&!gone(s)).map(s=>s.date)))
  for(const x of exams)if(!x.archived)on.set(x.date,[...(on.get(x.date)||[]),x])
- const names=['Mon','Tue','Wed','Thu','Fri','Sat'],week=sunday?['Sun',...names]:[...names,'Sun']
+ const names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],week=[...names.slice(first0),...names.slice(0,first0)]
  const cells=Array.from({length:count},(_,i)=>{
   const key=view.month+'-'+String(i+1).padStart(2,'0'),has=on.get(key)||[]
   return'<button type="button" data-day="'+key+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(has.length&&key<today()?'past ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'

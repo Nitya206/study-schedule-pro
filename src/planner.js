@@ -413,6 +413,8 @@ const T=S.targets={
   const share=test=>all?goals.filter(([k])=>test(k)).reduce((n,[,h])=>n+h,0)/all:0
   const expectedSec=Math.round(target*share(k=>k<date)),dueTonightSec=Math.round(target*share(k=>k===date))
   const gapSec=expectedSec-doneSec
+  // An archived subject keeps its hours and asks for no more.
+  if(subjectId&&S.subjects.get(subjectId)?.archived)return{doneSec,expectedSec,targetSec:target,gapSec:0,dueTonightSec:0,status:'none'}
   return{doneSec,expectedSec,targetSec:target,gapSec,dueTonightSec,status:!target?'none':doneSec>=target?'done':gapSec>=1800?'behind':gapSec<=-1800?'ahead':'on'}
  },
  setWeek:(start,subjectId,hours)=>S.undo.run(codeFor(subjectId)+' target changed for this week',()=>{const all=structuredClone(S.read(WEEK,{}));(all[start]??={})[subjectId]=Math.max(0,+hours);S.write(WEEK,all)}),
@@ -483,13 +485,13 @@ S.taskOrder=scoped((/** @type {any} */{filter}={})=>{
   const factors=[],put=(name,points,max,text,open)=>{if(points>0)factors.push({name,points:Math.round(points*10)/10,max,text,...(open&&{open})})}
   const subjectId=task.subjectId||byCode(task.subject)?.id,left=P.left(task)
   const days=task.dueDate?span(task.dueDate):null
-  if(days!=null&&days<=0)put('Due',weights.due,weights.due,days<0?'Overdue by '+S.ui.plural(-days,'day'):'Due today')
+  if(days!=null&&days<=0)put('Due',weights.due,weights.due,days<0?'Overdue by '+S.ui.plural(-days,'day'):task.dueTime&&P.mins(task.dueTime)<nowMin()?'Overdue since '+task.dueTime:'Due today')
   else if(days!=null&&days<=60){const room=free(task.dueDate);put('Due later',(room?Math.min(1,left/room):1)*weights.later,weights.later,left+' min left, '+S.ui.hours(room*60)+' free before '+dueText(task.dueDate))}
   const p=String(task.priority||'').toLowerCase()
   put('Priority',{urgent:1,high:1,medium:.5}[p]*weights.priority||0,weights.priority,p&&p[0].toUpperCase()+p.slice(1)+' priority')
   const exam=near.find(x=>task.examPlanId===x.id)||near.find(x=>examSubject(x)&&examSubject(x)===subjectId),until=exam?span(exam.date):null
   if(until!=null&&until<=14)put('Exam',(15-until)/15*weights.exam,weights.exam,S.records.exam.title(exam)+' '+dueText(exam.date),'exam:'+exam.id)
-  if(subjectId&&subjectId!=='s-other'){const g=paceOf(subjectId);if(g.targetSec&&g.gapSec>0)put('Behind target',Math.min(1,g.gapSec/g.targetSec)*weights.behind,weights.behind,S.ui.hours(g.gapSec)+' behind this week')}
+  if(subjectId&&subjectId!=='s-other'){const g=paceOf(subjectId);if(g.status==='behind')put('Behind target',Math.min(1,g.gapSec/g.targetSec)*weights.behind,weights.behind,S.ui.hours(g.gapSec)+' behind this week')}
   const made=new Date(task.createdAt||(+task.id>1e12&&+task.id<8e12?+task.id:NaN)).getTime(),age=Number.isFinite(made)?Math.floor((Date.now()-made)/DAY):0
   put('Open a while',Math.min(weights.age,Math.floor(Math.max(0,age-7)/7)),weights.age,'Open for '+S.ui.plural(age,'day'))
   const pinned=!!task.pinned,tier=pinned||days!=null&&days<=0?2:until!=null&&until<=7?3:5
@@ -558,7 +560,7 @@ S.recommend=scoped((/** @type {any} */{limit=5,for:where='today',origin,now=new 
  const subjectRow=(x,tier)=>({key:'subject:'+x.id,kind:'subject',id:x.id,tier,subjectId:x.id,title:x.code,...length(focusMin()),verb:'Start',reasons:context(x.id),start:{subjectId:x.id,minutes:length(focusMin()).minutes}})
  // An overnight block keeps the date it started on.
  const blockRow=b=>{const id=b.date+'~'+b.id,minutes=Math.max(5,b.end-nowMin(now)-(b.date<date?1440:0));return{key:'block:'+id,kind:'block',id,tier:1,subjectId:b.subjectId,title:b.title||b.activity,minutes,verb:'Start',
-  reasons:[{text:'Planned until '+clock(b.end),open:'block:'+id},...context(b.subjectId)],start:{subjectId:b.subjectId,blockId:b.id,minutes}}}
+  reasons:[{text:'Planned until '+clock(b.end),open:'block:'+id},...context(b.subjectId)],start:{subjectId:b.subjectId,taskId:S.links.for('block',id,'task-block')[0]?.other.id,blockId:b.id,minutes}}}
  const tier=(n,name,list)=>{const open=list.filter(r=>!hidden.has(r.key)&&!rows.some(x=>x.key===r.key));rows.push(...open.slice(0,2));if(open.length>2)more[n]=open.length-2}
  const find=key=>{
   const{kind,ref}=refOf(key);if(hidden.has(key))return null

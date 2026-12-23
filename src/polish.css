@@ -38,8 +38,6 @@ body .auth-modal-content,body .sched-modal,body .srs-modal-inner,body .shortcuts
 #main-content .card-section .section-header-actions{flex-wrap:wrap!important}
 #main-content .card-section .section-content :is(button,select){max-width:100%;white-space:normal}
 #main-content .card-section .section-content .btn-primary:disabled{opacity:.6!important}
-body.high-contrast{--ink:#fff;--muted:#fff;--paper:#000;--panel:#000;--well:#141414;--line:#fff}
-[data-mode=light] body.high-contrast{--ink:#000;--muted:#000;--paper:#fff;--panel:#fff;--well:#eee;--line:#000}
 @media(max-width:760px){
  #v8Today .salute{align-items:flex-start!important}
  #v8Today .vista h2{font-size:32px!important}

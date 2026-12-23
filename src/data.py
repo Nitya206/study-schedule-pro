@@ -196,6 +196,7 @@ DATA = r"""
     }
     function apply(values) {
         const before = snapshot();
+        /** @type {string[]} */
         const changed = [];
         try {
             for (const [key,value] of Object.entries(values)) {

@@ -77,7 +77,7 @@ self.addEventListener('install', (event) => {
         })).concat(
           // Refresh the shared navigation script even on previously installed hubs.
           CORE.filter((u) => PAGES.indexOf(u) === -1).map((u) =>
-            /hub-nav\.js|push-client\.js/.test(u) ? cache.add(new Request(u,{cache:'reload'})) : cache.match(u).then((hit) => hit || cache.add(u)))
+            /(hub-nav|push-client|sync-engine)\.js/.test(u) ? cache.add(new Request(u,{cache:'reload'})) : cache.match(u).then((hit) => hit || cache.add(u)))
         )
       ))
       .then(() => self.skipWaiting())

@@ -93,7 +93,7 @@ def patch(s):
     # Correct calendar comparisons and remaining weekly pace. Use local day keys to avoid ISO UTC rollover.
     between('            // Calculate this week\'s hours\n','            // Update UI\n','''            const today = new Date();
             const startOfWeek = new Date(today.getFullYear(),today.getMonth(),today.getDate());
-            const elapsedDays = (today.getDay()-(settings.weekStart==='sunday'?0:1)+7)%7;
+            const elapsedDays = (today.getDay()-Study.weekStartDay()+7)%7;
             startOfWeek.setDate(startOfWeek.getDate()-elapsedDays);
             const previousWeek = new Date(startOfWeek); previousWeek.setDate(previousWeek.getDate()-7);
             const startKey = localDate(startOfWeek), previousKey=localDate(previousWeek), todayKey=localDate(today);
@@ -106,7 +106,7 @@ def patch(s):
 ''')
     between('            const weeklyGoal = settings.weeklyGoal ||','        // ==================== PART 2: DISTRACTION COUNTER', '''            const goal = Number(settings.weeklyGoal) || 0;
             const remaining = Math.max(0,goal-thisWeek);
-            const elapsed = (new Date().getDay()-(settings.weekStart==='sunday'?0:1)+7)%7;
+            const elapsed = (new Date().getDay()-Study.weekStartDay()+7)%7;
             const daysLeft=7-elapsed;
             const required = remaining/daysLeft;
             const expected = goal*elapsed/7;

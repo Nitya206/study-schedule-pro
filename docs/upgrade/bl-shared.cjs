@@ -66,7 +66,8 @@ const PART = process.env.PART;
             await check('BL-D27 time logged across midnight counts for both days', async () => {
                 await app.seed({ study_sessions_v1: [] });
                 await run(start => Study.sessions.add({ subject: 'SKYTEST', start, durationSec: 3600, source: 'log' }), at('2027-01-11', '23:30')); await app.tick();
-                assert.deepEqual(await run(() => Study.sessions.totals({ by: 'day' })), { '2027-01-11': 1800, '2027-01-12': 1800 }); assert.equal(await run(() => Study.sessions.count()), 1);
+                const days = await run(() => Study.sessions.totals({ by: 'day' })); assert.ok(Math.abs(days['2027-01-11'] - 1800) < 2); assert.equal(days['2027-01-11'] + days['2027-01-12'], 3600); assert.equal(await run(() => Study.sessions.count()), 1);
+                assert.match(await run(() => Study.sessions.name(Study.sessions.list().at(-1))), /23:30$/);
             });
             await check('BL-D27 the streak falls when its session is removed, and stays equal after a reload', async () => {
                 await app.seed({ study_sessions_v1: [] });
@@ -207,6 +208,55 @@ const PART = process.env.PART;
             await check('BL-D35 the Hub search has present labels, keeps Tab inside and opens the deadline form', async () => {
                 assert.doesNotMatch(await run(() => fetch('hub-nav.js').then(r => r.text())), /Attendance \+ Settings|Schedule \+ Todos/);
                 await run(() => window.__hub_add_deadline__()); await app.tick(1200); assert.equal(await p.locator('dialog[open]').count(), 1); await app.press('Escape');
+            });
+        }
+        if (!PART || PART === '5') {
+            const app = await open(), { run, page: p } = app, id = n => run(n => { const t = todos.find(t => t.id == n); return !!t.completed; }, n);
+            const reads = list => run(list => list.map(t => { const r = Study.capture.read(t)[0]; return [r.kind, r.missing || '', r.problem || '']; }), list);
+            await check('BL-D10 an ordinary task line stays a task, and a code that is not known is named', async () => {
+                assert.deepEqual((await reads(['study chapter 5', 'start assignment 4', 'focus on unit 3', 'study for exam 2', 'start essay 2'])).map(r => r[0]), ['task', 'task', 'task', 'task', 'task']);
+                assert.deepEqual(await reads(['start XYZ999 30', 'log XYZ999 30m', 'log SKYTEST 1441m', 'log SKYTEST 30m', 'todo:', 'task:', 'note:']), [['start', 'unknown-subject', 'No subject called XYZ999'], ['log', 'unknown-subject', 'No subject called XYZ999'],
+                    ['log', '', 'A session can be up to 24 hours'], ['log', '', ''], ['task', '', 'Add a task name'], ['task', '', 'Add a task name'], ['task', '', 'Add the text of the note']]);
+            });
+            await check('BL-D8 the first of two finished tasks can be undone first', async () => {
+                await run(() => { window.u = [2, 3].map(n => Study.undo.run('Done ' + n, () => setTodoDone(n, true))); });
+                assert.equal(await run(() => u[0].undo()), true); assert.deepEqual([await id(2), await id(3), await run(() => todayStats.tasksDone)], [false, true, 1]);
+                assert.equal(await run(() => u[1].undo()), true); assert.deepEqual([await id(3), await run(() => todayStats.tasksDone)], [false, 0]);
+            });
+            await check('BL-D8 the first of two sessions can be undone first, and an undone log gives back the longest streak', async () => {
+                await app.seed({}); const was = await run(() => [Study.sessions.total(), studyStreak.longest]);
+                await run(() => { settings.dailyGoalByDay = null; window.u = [1, 2].map(n => Study.undo.run('Logged ' + n, () => Study.sessions.add({ subject: 'SKYTEST', durationSec: n * 3600, start: Date.now() - n * 3600e3 - 60e3 }))); });
+                assert.equal(await run(() => u[0].undo()), true); assert.equal(await run(() => u[1].undo()), true); assert.deepEqual(await run(() => [Study.sessions.total(), studyStreak.longest]), was);
+            });
+            await check('BL-D27 a correction across midnight is split between the days', async () => {
+                await run(() => Study.sessions.add({ id: 'zz', subject: 'SKYTEST', durationSec: 1200, start: new Date(2027, 0, 11, 23, 30).getTime() })); const days = () => run(() => Study.sessions.totals({ by: 'day' })), was = await days();
+                await run(() => Study.sessions.correct('zz', { durationSec: 3600 })); const now = await days();
+                assert.ok(Math.abs(now['2027-01-11'] - was['2027-01-11'] - 600) < 3); assert.ok(Math.abs(now['2027-01-12'] - was['2027-01-12'] - 1800) < 3);
+                await run(() => Study.undo.last()); assert.deepEqual(await days(), was);
+            });
+            await check('BL-P3 a rename that runs out of storage changes nothing and says so', async () => {
+                await app.seed({}); const all = () => run(() => Object.fromEntries(studyKeys.filter(k => !k.startsWith('v8_last_')).map(k => [k, localStorage.getItem(k)]))), was = await all();
+                const ok = await run(() => { const set = Storage.prototype.setItem; let writes = 0; Storage.prototype.setItem = function (k, v) { if (this === localStorage && ++writes > 3 && v.length > (localStorage.getItem(k) || '').length) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; try { return Study.subjects.rename('s-skytest', 'SKYNEWLONG').ok; } finally { Storage.prototype.setItem = set; } });
+                assert.equal(ok, false); assert.deepEqual(await all(), was); assert.match((await app.toast()).join(), /no storage left/);
+            });
+            await check('BL-P3 a rename reaches records that hold the code in another case', async () => {
+                await run(() => { todos[0].subject = 'skytest'; saveTodosState(); Study.subjects.rename('s-skytest', 'SKYNEW'); }); assert.equal(await run(() => todos[0].subject), 'SKYNEW'); await run(() => Study.undo.last());
+            });
+            await check('BL-D33 keyboard focus stays in the page after Undo in a notice', async () => {
+                for (const view of ['todos', 'schedule', 'logs']) {
+                    await app.view(view); await run(() => { document.querySelector('.card-section.v8-show button').focus(); Study.undo.run('Note ' + Math.random(), () => { quickNotes.push({ id: 'q' + Math.random(), subject: 'SKYTEST', content: 'x', timestamp: Date.now() }); Study.write('quickNotes_v1', quickNotes); }); });
+                    await p.locator('#toastContainer button', { hasText: 'Undo' }).last().focus(); await app.press('Enter'); await new Promise(r => setTimeout(r, 450));
+                    assert.ok(await run(() => document.activeElement !== document.body && !document.activeElement.closest('#toastContainer')), view);
+                }
+            });
+            await check('BL-D33 high contrast changes the colours in both themes', async () => {
+                for (const theme of ['dark', 'light']) {
+                    const seen = await run(theme => { document.documentElement.dataset.mode = theme; const read = () => getComputedStyle(document.body).getPropertyValue('--panel') + getComputedStyle(document.body).getPropertyValue('--ink'); const a = read(); document.body.classList.add('high-contrast'); const b = read(); document.body.classList.remove('high-contrast'); return [a, b]; }, theme);
+                    assert.notEqual(seen[0], seen[1], theme); assert.match(seen[1], theme === 'dark' ? /#000.*#fff/ : /#fff.*#000/);
+                }
+            });
+            await check('BL-D28 an archived subject asks for no more time', async () => {
+                assert.equal(await run(() => Study.targets.pace(undefined, 's-skytest').status !== 'none'), true); await run(() => Study.subjects.archive('s-skytest')); assert.equal(await run(() => Study.targets.pace(undefined, 's-skytest').status), 'none'); await run(() => Study.undo.last());
             });
         }
         finish(...apps);

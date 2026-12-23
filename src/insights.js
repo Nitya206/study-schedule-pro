@@ -561,7 +561,7 @@ function slipsPopover(){
  const finish=e=>{
   if(!box?.isConnected){end();return}
   const input=box.querySelector('.st-inline input')
-  if(input&&!box.contains(e.target))input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))
+  if(input&&!box.contains(e.target))input.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter'}))
  }
  addEventListener('pointerdown',finish,true)
  const stop=S.on('distractions_v1',()=>{

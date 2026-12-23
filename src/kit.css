@@ -34,7 +34,7 @@
 .fx-input:hover:not(:focus):not(:disabled){border-color:color-mix(in srgb,var(--rim) 60%,var(--line))!important}
 .fx-input:disabled{opacity:.55;cursor:default}
 .fx-input::placeholder{color:var(--muted)!important;opacity:1}
-.fx-seg{display:inline-flex!important;gap:2px;padding:3px!important;scroll-padding-inline:3px;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--well)!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.fx-seg{display:inline-flex!important;min-height:42px;gap:2px;padding:3px!important;scroll-padding-inline:3px;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--well)!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .fx-seg button{min-height:36px!important;padding:0 14px!important;margin:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:var(--muted)!important;font:560 14px InterPro,system-ui,sans-serif!important;white-space:nowrap;box-shadow:none!important;cursor:pointer;transition:color var(--settle),background var(--settle)!important}
 .fx-seg button[aria-pressed=false]:hover{color:var(--ink)!important;background:color-mix(in srgb,var(--panel) 55%,transparent)!important}
 .fx-seg button:focus-visible{outline-offset:-2px!important}

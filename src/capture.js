@@ -147,7 +147,8 @@ const C=S.capture={
    if(m||context==='log'){
     const r=read(m?raw.slice(m[0].length):raw,{...options,context:'log'}),mins=value(r,'length'),d=value(r,'date'),t=value(r,'time')
     const start=t&&S.parseDay(d||localDate()).getTime()+P.mins(t.start)*6e4,span=t?.end?((P.mins(t.end)-P.mins(t.start)+1440)%1440):mins
-    put(finish('log',r,{minutes:span,problem:!span?'Add a length, such as 40m':(d||'')>localDate()||start&&start+span*6e4>Date.now()+6e4?'A session cannot be in the future':''}))
+    const lead=!value(r,'subject')&&!unclear(r)&&/^([a-z]{2,6}\s?\d{2,4}[a-z]?)(?=\s|$)/i.exec(r.title),long=/\b(\d+(?:\.\d+)?)\s*(h|m)/i.exec(raw)
+    put(finish('log',r,{minutes:span,...(lead&&{missing:'unknown-subject',unknown:lead[1]}),problem:lead?'No subject called '+lead[1]:!span?long&&+long[1]*(long[2].toLowerCase()==='h'?60:1)>1440?'A session can be up to 24 hours':'Add a length, such as 40m':(d||'')>localDate()||start&&start+span*6e4>Date.now()+6e4?'A session cannot be in the future':''}))
    }
   }
   if(out.length){out[0].first=true;return out}
@@ -156,15 +157,17 @@ const C=S.capture={
    const problem=context==='block'?!t?.end&&!value(r,'length')?'Add a time, such as 9-10':'':!value(r,'subject')&&!r.title?'Add a subject':!value(r,'date')?'Add a date':''
    return[finish(context,r,{problem,first:true})]
   }
-  const task=/^(todo:?\s+)/i.exec(raw),r=read(task?raw.slice(task[0].length):raw,options),subject=value(r,'subject'),mins=value(r,'length')
+  const task=/^((?:todo|task):\s*|todo\s+)/i.exec(raw),r=read(task?raw.slice(task[0].length):raw,options),subject=value(r,'subject'),mins=value(r,'length')
   const kinds=new Set(r.chips.map(c=>c.type)),rich=['date','repeat','priority','time'].some(k=>kinds.has(k))
-  const add=finish('task',r,{problem:!r.title?'Add a task name':''})
+  const add=finish('task',r,{problem:!r.title?'Add a task name':/^(?:todo:|task:)?\s*note:$/i.test(raw)?'Add the text of the note':''})
   if(context==='task'||task){add.first=true;return[add]}
   // A start or focus word asks for a session, also when the subject is not known.
   const go=/^(?:start|focus|study)\s+(\S.*?)(?:\s+(?:for\s+)?(\d{1,4})\s*(?:m|min|mins|minutes)?)?$/i.exec(raw)
-  if(go){
+  const bare=/^(?:start|focus)\s+(\d{1,4})\s*(?:m|min|mins|minutes)?$/i.exec(raw)
+  if(bare)put(finish('start',{...read(''),title:''},{minutes:+bare[1],problem:+bare[1]>0&&+bare[1]<=180?'':LONG}))
+  if(go&&!bare){
    const s=read(go[1]),known=value(s,'subject'),code=/^[a-z]{2,6}\s?\d{2,4}[a-z]?$/i.test(go[1])
-   if(known&&!s.title||!known&&(code||go[2])){
+   if(known&&!s.title||!known&&code){
     const n=go[2]?+go[2]:null
     put(finish('start',{...s,title:''},{minutes:n,...(!known&&{missing:'unknown-subject',unknown:go[1]}),problem:!known?'No subject called '+go[1]:n!=null&&!(n>0&&n<=180)?LONG:''}))
    }
