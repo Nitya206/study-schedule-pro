@@ -44,7 +44,7 @@
 .f07-text{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;min-width:0}
 .f07-need{display:inline-grid}
 .f07-need b{font-size:17px!important;font-weight:600!important;font-variant-numeric:tabular-nums;color:var(--ink)}
-.f07-need small{font-size:13px!important;color:var(--muted)!important}
+.f07-need small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px!important;line-height:19px!important;color:var(--muted)!important}
 .f07-tail{display:flex;gap:2px;justify-content:flex-end}
 .f07-moved,.f07-reach{margin:0 0 10px!important;padding:10px 14px!important;border-radius:12px;background:var(--well);font-size:14px!important;color:var(--ink)!important}
 .f07-reach{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--warm)!important}
@@ -90,6 +90,7 @@
 .f07-score{display:flex;align-items:center;gap:7px;color:var(--muted)}
 .f07-max,.f07-fig{font-size:14px;font-variant-numeric:tabular-nums}
 .f07-max{color:var(--muted)}
+.f07-max.guess{text-decoration:underline dashed var(--rim);text-underline-offset:4px;text-decoration-thickness:1px;cursor:help}
 .f07-score .fx-input{width:92px!important;padding:8px 12px!important;font-weight:560!important;font-size:16px!important;text-align:center}
 .f07-part .fx-meta{align-items:center;gap:2px 10px;min-height:28px}
 .f07-exam{display:inline-flex;gap:8px}
@@ -162,7 +163,7 @@
 .f07-trow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;min-height:54px}
 .f07-calcgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .f07-sheet .f07-say{font-size:18px!important}
-.st-popover.f07-why{width:340px;display:grid;gap:10px}
+:is(.st-popover,.st-pop-ghost).f07-why{width:340px;display:grid;gap:10px}
 .f07-why h3{margin:0!important;font-size:16px!important;font-weight:600!important;color:var(--ink)!important}
 .f07-why h4{margin:4px 0 -4px!important;font-size:14px!important;font-weight:600!important;color:var(--ink)!important}
 .f07-sum{display:grid;gap:2px;margin:0!important;font-size:13px}
@@ -193,6 +194,8 @@
  .f07-tips .fx-row .grow,.f07-plan .fx-row .grow{flex-basis:100%}
  .f07-line{grid-template-columns:minmax(0,1fr) 156px}
  .f07-text{grid-column:1;grid-row:2}
+ /* Two lines are kept for every need note, so a saved mark that shortens one moves nothing below. */
+ .f07-need small{min-height:38px}
  .f07-tail{grid-column:2;grid-row:2;align-self:start}
  [data-feature=F07] .fx-btn.small{min-height:44px!important}
  .f07-aim .fx-btn{width:44px!important}

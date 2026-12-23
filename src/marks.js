@@ -276,7 +276,7 @@ function pickPart(anchor,examId){
 // ---------- View state ----------
 
 const opened=new Set(innerWidth>760?['ledger']:[]),drafts={},errors={}
-let moved=[],news='',allTips=false,pressed=false,stale=false
+let moved=[],news='',allTips=false,pressed=false,stale=false,back=null
 const openTerm=t=>{opened.add('ledger');opened.add('term-'+t.id);opened.delete('shut-'+t.id);draw()}
 const focusSoon=selector=>{draw();setTimeout(()=>{const el=host.querySelector(selector);if(el instanceof HTMLElement){el.focus();el.scrollIntoView({block:'center'});if(el instanceof HTMLInputElement)el.select()}})}
 function focusScore(key){
@@ -361,7 +361,7 @@ function lineHtml(m,x){
  const at=R.step(shown),name=esc(short(x.course))
  const text=issue?'<span class="fx-warn">'+esc(R.issueText(issue))+'</span> '+doButton('Fix','fix',x.id,{small:true})
   :stuck?'<span class="fx-warn">Will be E. '+esc(stuck)+'</span>'
-  :needs.length?needs.map(n=>'<span class="f07-need"><b class="'+(n.status==='needed'||n.status==='secured'?'':'fx-warn')+'">'+paperName(n.paper)+' '+esc(needMarks(n))+'</b> <small>'+esc(ruleText(n)+takenFor(n))+'</small></span>').join('')
+  :needs.length?needs.map(n=>'<span class="f07-need"><b class="'+(n.status==='needed'||n.status==='secured'?'':'fx-warn')+'">'+paperName(n.paper)+' '+esc(needMarks(n))+'</b> <small title="'+esc(ruleText(n)+takenFor(n))+'">'+esc(ruleText(n)+takenFor(n))+'</small></span>').join('')
   :'<span class="fx-note">Waiting for '+esc(waitingFor(x).join(', '))+'</span>'
  return'<li class="f07-line" data-id="'+esc(x.id)+'"><div class="f07-who"><button type="button" class="f07-link" data-open="mark:'+esc(x.id)+'">'+name+'</button><small>'+esc([longName(x.course),x.attempt?x.attempt.kind:'',exam?ui.date(exam.date):''].filter(Boolean).join(' · '))+'</small></div>'+
   '<div class="f07-aim" role="group" aria-label="Aim for '+name+'">'+K.button('−',{small:true,attrs:{'data-do':'aim:down','data-id':x.id,'aria-label':'Lower the aim for '+name,disabled:at<=1}})+
@@ -414,6 +414,10 @@ function savedHtml(m){
 
 // ---------- Ledger ----------
 
+// A maximum the student never typed is the weight standing in for it, so it reads as assumed before and after entry.
+const maxGuess=paper=>!(num(paper.total)>0)||!!paper.totalAssumed
+const maxSuffix=(paper,max)=>!max?'':maxGuess(paper)?'<span class="f07-max guess" title="Assumed from the weight. If the paper is out of another number, type it like 15/40">/'+fmt(max)+'</span>':'<span class="f07-max">/'+fmt(max)+'</span>'
+const scoreLabel=(text,paper,max)=>text+(max&&maxGuess(paper)?', out of '+fmt(max)+' assumed':'')
 const scoreField=(key,paper,label,places)=>'<span class="f07-score"><input class="fx-input" data-score="'+esc(key)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(label)+'" placeholder="–" value="'+esc(errors[key]?.text??(R.entered(paper)?fmt(num(paper.scored)):paper.scored??''))+'"'+(errors[key]?' aria-invalid="true"':'')+'>'+places+'</span>'+(errors[key]?'<small class="st-error" role="alert">'+esc(errors[key].why)+'</small>':'')
 function partHtml(x,c,fixing){
  const role=R.roleIn(c),legacy=x.course.firstAttempt==='not-stored'&&ROLE_ORDER.includes(role)
@@ -421,7 +425,7 @@ function partHtml(x,c,fixing){
  const assumed=R.entered(shown)&&!!c.totalAssumed,a=role==='attendance'?suggestAttendance(x.id):null
  const blank=num(c.weight)===null
  return'<div class="f07-part" data-ref="component:'+esc(c.id)+'"><span class="f07-partname">'+esc(c.label)+'</span>'+
-  scoreField('comp:'+c.id,shown,short(x.course)+' '+c.label+' score',max?'<span class="f07-max">/'+fmt(max)+'</span>':'')+
+  scoreField('comp:'+c.id,shown,scoreLabel(short(x.course)+' '+c.label+' score',shown,max),maxSuffix(shown,max))+
   '<div class="fx-meta">'+(fixing||blank?'<label class="f07-weight"><input class="fx-input" data-weight="'+esc(c.id)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(short(x.course)+' '+c.label)+' weight" value="'+esc(c.weight??'')+'"><span>% weight</span></label>':'<span>'+fmt(num(c.weight)||0)+'%</span>')+
   (assumed?'<button type="button" class="f07-mini warn" data-do="max" data-id="'+esc(c.id)+'">max assumed</button>':'')+
   (c.source==='attendance'?'<span>From attendance</span>':'')+
@@ -476,7 +480,7 @@ function attemptsHtml(x){
  return'<ol class="f07-attempts">'+row('first','First sitting',x.res.first,'','')+list.map(a=>{
   const e=x.res.attempts.find(y=>y.id===a.id),title=(a.kind==='reappear'?'Reappear ':'Improvement ')+(++n[a.kind]),exam=linkedExam('attempt',a.id)
   const parts=R.sitting(c,a,marksState.rules).filter(p=>p.retake)
-  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+' <small>'+fmt(p.weight)+'%</small></span>'+scoreField('att:'+a.id+':'+p.role,p,short(c)+' '+title+' '+paperName(p.role)+' score','<span class="f07-max">/'+fmt(R.maxOf(p))+'</span>')+
+  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+' <small>'+fmt(p.weight)+'%</small></span>'+scoreField('att:'+a.id+':'+p.role,p,scoreLabel(short(c)+' '+title+' '+paperName(p.role)+' score',p,R.maxOf(p)),maxSuffix(p,R.maxOf(p)))+
     (R.entered(p)&&p.totalAssumed?'<small class="fx-warn">Max assumed. Type it like 40/100</small>':'')+(parts.length>1&&!R.entered(p)&&firstPaper(c,p.role)?'<button type="button" class="f07-mini" data-do="samePaper:'+p.role+'" data-id="'+esc(a.id)+'">Same as first sitting</button>':'')+'</div>').join('')+'</div>',
    '<div class="fx-actions">'+(exam?'<button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button>':'')+doButton('Delete','dropAttempt',a.id,{small:true,kind:'quiet',attrs:{'aria-label':'Delete '+title+' for '+short(c)}})+'</div>')
  }).join('')+'</ol>'
@@ -550,9 +554,19 @@ function paint(){
  if(typing&&document.activeElement===typing){host.dataset.stale='1';return}
  stale=false;typing=null
  if(!K.draw(host,render()))return
+ refocus()
  const now=document.activeElement
  if(now instanceof HTMLInputElement&&host.contains(now)&&now.matches(FIELDS)&&now.value!==now.defaultValue)now.value=now.defaultValue
  for(const list of host.querySelectorAll('[data-list]'))ui.reorder(list,{onMove:(id,to)=>edit(id,'moved',(c,t)=>{const from=t.subjects.indexOf(c);t.subjects.splice(from,1);t.subjects.splice(to,0,c)})})
+}
+// Undoing a score from the toast removes the button that held focus, so focus goes back to the score field.
+const returnTo=key=>{back={key,at:performance.now()}}
+function refocus(){
+ const b=back;back=null
+ const now=document.activeElement
+ if(!b||performance.now()-b.at>2000||now&&now!==document.body&&now.isConnected)return
+ const field=host.querySelector('[data-score="'+CSS.escape(b.key)+'"]')
+ if(field instanceof HTMLInputElement&&field.offsetParent)field.focus()
 }
 addEventListener('pointerdown',()=>{pressed=true},true)
 for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>setTimeout(()=>{pressed=false;if(stale)draw()}),true)
@@ -592,7 +606,7 @@ function saveScore(key,text){
  if(!text.trim()){
   delete errors[key]
   if(paper.scored==null||hidden){draw();return true}
-  withNews(hit.course.id,short(hit.course)+' '+name+' cleared',()=>edit(hit.course.id,name+' cleared',()=>{paper.scored=null;delete paper.source}))
+  withNews(hit.course.id,short(hit.course)+' '+name+' cleared',()=>edit(hit.course.id,name+' cleared',()=>{paper.scored=null;delete paper.source},{also:()=>returnTo(key)}))
   return true
  }
  const v=readScore(text)
@@ -613,7 +627,7 @@ function saveScore(key,text){
   const at=kind==='comp'?paper:c.attempts.find(a=>same(a.id,id)).papers[role]??={}
   Object.assign(at,{scored:v.scored,total});delete at.source
   if(assumed)at.totalAssumed=true;else delete at.totalAssumed
- }))
+ },{also:()=>returnTo(key)}))
  return true
 }
 function saveWeight(id,text){
@@ -979,9 +993,15 @@ function openPaste(text=''){
  }
 }
 const ticked=(st,key,base)=>st.on.has(key)||base&&!st.off.has(key)
+// A sheet that is still fading out after Escape or Close no longer counts as open, so a paste right after it still opens the preview.
+const leaving=new WeakMap()
+const leave=d=>{if(d instanceof window.HTMLDialogElement)leaving.set(d,performance.now())}
+document.addEventListener('cancel',e=>leave(e.target),true)
+document.addEventListener('click',e=>{if(e.target instanceof Element&&e.target.closest('dialog .st-close'))leave(e.target.closest('dialog'))},true)
+const live=d=>!d.matches('[data-closing],.closing,[inert]')&&!(performance.now()-(leaving.get(d)??-Infinity)<600)
 document.addEventListener('paste',e=>{
- const t=e.target
- if(document.body.dataset.activeSub!=='marks'||document.querySelector('dialog[open]')||t instanceof Element&&t.closest('input,textarea,select,[contenteditable=true]'))return
+ const t=e.target,box=t instanceof Element?t.closest('dialog'):null
+ if(document.body.dataset.activeSub!=='marks'||[...document.querySelectorAll('dialog[open]')].some(live)||(!box||live(box))&&t instanceof Element&&t.closest('input,textarea,select,[contenteditable=true]'))return
  const text=e.clipboardData?.getData('text/plain')||''
  if(!text.trim())return
  e.preventDefault();openPaste(text)

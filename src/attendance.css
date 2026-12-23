@@ -153,4 +153,10 @@ dialog.st-dialog:has(.f06-plan,.f06-sync,.f06-track) #toastContainer{bottom:92px
 @media(pointer:fine) and (min-width:761px){.f06-pct .st-inline input{min-height:34px!important;padding:5px 10px!important;font-size:15px!important}}
 @media(prefers-reduced-motion:reduce){.f06-class{transition:none}}
 body:is(.reduce-motion,.reduced-motion) .f06-class{transition:none}
+/* History result: the value stays readable, the quiet ⋯ says it opens a menu, as in the other row menus. */
+.fx-btn.quiet.f06-result{flex-direction:row-reverse;gap:6px!important;margin-left:auto!important;color:var(--ink)!important}
+.fx-btn.f06-result svg{width:16px;height:16px;color:var(--muted)}
+.fx-btn.f06-result:hover svg{color:var(--ink)}
+/* Quiet buttons sit on the well here, so their hover uses the panel tone to stay visible. */
+.f06-more .fx-btn.quiet:hover:not(:disabled){background:var(--panel)!important}
 }
