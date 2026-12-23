@@ -224,7 +224,8 @@ async function rename(id,value){
   if(S.subjects.get(id)?.code!==from)return putBack(id)
   if(moved.length)await protect('Before renaming '+from+' to '+to)
   delete state.errors['code:'+id];delete state.typed['code:'+id]
-  S.subjects.rename(id,to)
+  // A refused save keeps the typed code in its field.
+  if(S.subjects.rename(id,to).problem)state.typed['code:'+id]=to
   state.focus='code:'+id
   schedule()
  }finally{asking=false}
@@ -1787,6 +1788,10 @@ kit.on(host,'keydown','input',(el,e)=>{
   }
   return
  }
+ if(e.key==='Escape'&&el.dataset.col==='code'&&'code:'+el.closest('[data-id]').dataset.id in state.typed){
+  e.preventDefault()
+  return putBack(el.closest('[data-id]').dataset.id)
+ }
  if(e.key!=='Enter'||el.type==='checkbox')return
  e.preventDefault()
  if(el.dataset.add)return addSubjectRow()
@@ -1892,6 +1897,8 @@ S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','haptic
  // Undo can take a key away, so memory is rebuilt from storage and not merged.
  const saved=keys.includes('settings_v4')&&read('settings_v4',null)
  if(saved)settings={...structuredClone(settingDefaults),dailyGoalByDay:settings.dailyGoalByDay,...saved}
+ // A target that follows the subjects can come back from Undo with an older sum.
+ if(saved)syncTarget()
  applyPrefs()
  S.quietly(()=>{hideCompleted=!!settings.autoHideCompleted;try{renderSchedule();renderTodos();initializeNotifications()}catch{}})
  schedule()

@@ -6,6 +6,16 @@ Branch `backlog/pass-4`, started from `polish/pass-3.5` at `0f7c98e`. The brief 
 
 **The last commit is not tested in a browser.** It builds, `outputs/` matches `src/`, and the type check reports 0 errors. No browser check has finished on this exact code.
 
+### Progress of the last session (24 December, on the owner's Mac)
+
+- Build and types pass. The newest checks ran, and their faults are fixed in `src/`:
+  - `finder.js`: search opened again during its 120 ms closing fade had no cursor in its field, so the next keys were lost. This was the cause of `bl-finder4`.
+  - `tasklist.js`: reopening a task of an earlier day no longer lowers today's done count.
+  - `setup.js`: undoing an own weekly target stores the present sum, and a new code typed for a subject stays in its field when storage is full.
+  - `connect.js`: undoing a rename no longer adds an empty `allocation` field.
+- Checks corrected, with no assertion loosened: `bl-logs2`, `bl-settings3` and `bl-shared2` pressed Control+A, which does not select text on a Mac. `bl-logs2` and `bl-logs4` clicked Clear answers inside the 0.8 second double-click guard. One part of `bl-shared2` used a subject that an earlier part had left behind.
+- Next: the full run (step 4 below), then the notes (step 6).
+
 ### What is fixed
 
 - Rounds 1 and 2 (up to `10bcbd8`): all 58 items, plus a data loss where the task list was emptied on the first open of a new week.

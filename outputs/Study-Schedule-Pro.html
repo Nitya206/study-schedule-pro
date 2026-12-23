@@ -34289,7 +34289,7 @@ const places=S.places={
  study_schedule_dates_v1:(v,m)=>({...v,days:Object.fromEntries(Object.entries(v.days||{}).map(([d,x])=>[d,x.blocks?{...x,blocks:x.blocks.map(b=>swapActivity(b,m))}:x]))}),
  lobdellSessions_v1:swapField('subject'),
  sessionRatings_v1:swapField('subject'),
- todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),allocation:swapKeys(v.allocation||{},m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))}),
+ todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),...(v.allocation&&{allocation:swapKeys(v.allocation,m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))})}),
  exams_v1:swapField('subject'),
  studypro_v7_deadlines:swapField('subject'),
  studypro_v7_session_history:swapField('subject'),
@@ -45208,7 +45208,8 @@ async function rename(id,value){
   if(S.subjects.get(id)?.code!==from)return putBack(id)
   if(moved.length)await protect('Before renaming '+from+' to '+to)
   delete state.errors['code:'+id];delete state.typed['code:'+id]
-  S.subjects.rename(id,to)
+  // A refused save keeps the typed code in its field.
+  if(S.subjects.rename(id,to).problem)state.typed['code:'+id]=to
   state.focus='code:'+id
   schedule()
  }finally{asking=false}
@@ -46771,6 +46772,10 @@ kit.on(host,'keydown','input',(el,e)=>{
   }
   return
  }
+ if(e.key==='Escape'&&el.dataset.col==='code'&&'code:'+el.closest('[data-id]').dataset.id in state.typed){
+  e.preventDefault()
+  return putBack(el.closest('[data-id]').dataset.id)
+ }
  if(e.key!=='Enter'||el.type==='checkbox')return
  e.preventDefault()
  if(el.dataset.add)return addSubjectRow()
@@ -46876,6 +46881,8 @@ S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','haptic
  // Undo can take a key away, so memory is rebuilt from storage and not merged.
  const saved=keys.includes('settings_v4')&&read('settings_v4',null)
  if(saved)settings={...structuredClone(settingDefaults),dailyGoalByDay:settings.dailyGoalByDay,...saved}
+ // A target that follows the subjects can come back from Undo with an older sum.
+ if(saved)syncTarget()
  applyPrefs()
  S.quietly(()=>{hideCompleted=!!settings.autoHideCompleted;try{renderSchedule();renderTodos();initializeNotifications()}catch{}})
  schedule()
@@ -47250,16 +47257,19 @@ function changeCompletion(todo,done,back=true){
  if(!todo||!!todo.completed===done||done&&!canComplete(todo))return null
  if(activeTimerId===todo.id)stopTimer()
  const keep=['completed','completedAt','notDone','notDoneDate','repeatEnded'],was=Object.fromEntries(keep.map(k=>[k,todo[k]])),had=new Set(todos.filter(t=>t.previousRecurringId===todo.id).map(t=>t.id))
+ const counted=todayStats.tasksDone
  todo.completed=done
  if(done){todo.completedAt=new Date().toISOString();delete todo.notDone;delete todo.notDoneDate;todayStats.tasksDone++;const n=nextOccurrence(todo);if(n)news.push(n)}
- else{delete todo.completedAt;delete todo.repeatEnded;todayStats.tasksDone=Math.max(0,todayStats.tasksDone-1)}
+ else{delete todo.completedAt;delete todo.repeatEnded;if(was.completedAt&&localDate(new Date(was.completedAt))===localDate())todayStats.tasksDone=Math.max(0,todayStats.tasksDone-1)}
+ // Only a task that was done today counts in today's number.
+ const moved=todayStats.tasksDone-counted
  const copy=!done&&back?takeBack(todo):null;if(copy)returned.push(copy)
  const made=todos.filter(t=>t.previousRecurringId===todo.id&&!had.has(t.id)).map(t=>t.id)
  return()=>{
   const now=find(todo.id);if(!now||!!now.completed!==done)return
   for(const k of keep)if(was[k]===undefined)delete now[k];else now[k]=was[k]
   now.completed=!!was.completed
-  todayStats.tasksDone=Math.max(0,todayStats.tasksDone+(done?-1:1))
+  todayStats.tasksDone=Math.max(0,todayStats.tasksDone-moved)
   todos=todos.filter(t=>!made.includes(t.id)||t.completed||t.accumulatedSeconds>0)
   if(copy?.taken&&!find(copy.taken.id))todos.unshift(copy.taken)
  }
@@ -54055,6 +54065,8 @@ function open(text){
  Object.assign(state,{at:0,all:false,forced:'',actions:null,list:''})
  fit();draw();results.scrollTop=0
  input.focus({preventScroll:true})
+ // While a closing fade still runs, the field has no layout and refuses the focus.
+ if(document.activeElement!==input){for(const a of dialog.getAnimations())a.finish();input.focus({preventScroll:true})}
  if(typeof text==='string')input.setSelectionRange(text.length,text.length);else input.select()
  return true
 }

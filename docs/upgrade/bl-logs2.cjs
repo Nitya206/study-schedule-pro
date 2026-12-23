@@ -66,7 +66,7 @@ const more = { quickNotes_v1: [
             await note(31).getByRole('button', { name: 'More note actions' }).click();
             assert.deepEqual((await page.locator('.st-menu button').allInnerTexts()).map(x => x.split('\n')[0]), ['Edit', 'Change subject', 'Pin', 'Link', 'Remove']);
             await app.press('Enter');
-            await page.keyboard.press('Control+a'); await page.keyboard.type('Ask about radar charts'); await app.press('Control+Enter');
+            await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Ask about radar charts'); await app.press('Control+Enter');
             assert.equal((await store('quickNotes_v1'))[0].text, 'Ask about radar charts');
             assert.match((await app.toast()).at(-1), /Note "Ask about radar charts" changed/);
             assert.match(await app.focus(), /f10-body/);
@@ -164,7 +164,7 @@ const more = { quickNotes_v1: [
             assert.equal((await week()).answers.improve, 'Sleep'); assert.equal(await store('study_log_drafts_v1'), null);
         });
         await check('BL-D26.6 Clear answers clears a saved review, says so, keeps its versions and undoes', async () => {
-            await button(panel, 'Clear answers').click(); await app.tick(50);
+            await app.tick(1000); await button(panel, 'Clear answers').click(); await app.tick(50); // The guard against a double click has passed.
             assert.match((await app.toast()).at(-1), /Answers cleared for .*11.* to .*17/);
             assert.equal(await active(), 'workedWell');
             const r = await week();

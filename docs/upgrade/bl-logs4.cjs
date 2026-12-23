@@ -139,7 +139,7 @@ const WEEK = '2027-01-11', DRAFTS = 'study_log_drafts_v1', WEEKS = 'study_week_r
 
         for (const saved of [true, false]) await check('BL-R3.4 the notice brings cleared answers back and they stay stored, ' + (saved ? 'after Save' : 'before Save'), async () => {
             await fresh(); await type(answer('workedWell'), 'Early mornings'); await app.tick(1200);
-            if (saved) { await button(panel, 'Save review').click(); await app.tick(300); }
+            if (saved) { await button(panel, 'Save review').click(); await app.tick(1300); } // The guard against a double click has passed.
             await button(panel, 'Clear answers').click(); await app.tick(300);
             assert.equal(await answer('workedWell').inputValue(), '');
             await undo(); await app.tick(300);
@@ -150,7 +150,7 @@ const WEEK = '2027-01-11', DRAFTS = 'study_log_drafts_v1', WEEKS = 'study_week_r
             await app.reload(); await app.view('logs'); assert.equal(await answer('workedWell').inputValue(), 'Early mornings');
         });
         await check('BL-R3.4 an answer typed after Clear stays beside the ones Undo brings back', async () => {
-            await fresh(); await type(answer('workedWell'), 'Labs'); await app.tick(1200); await button(panel, 'Save review').click(); await app.tick(300);
+            await fresh(); await type(answer('workedWell'), 'Labs'); await app.tick(1200); await button(panel, 'Save review').click(); await app.tick(1300);
             await button(panel, 'Clear answers').click(); await app.tick(300); await type(answer('focus'), 'Sleep'); await app.tick(300);
             await undo(); await app.tick(1200);
             assert.deepEqual([await answer('workedWell').inputValue(), await answer('focus').inputValue()], ['Labs', 'Sleep']);

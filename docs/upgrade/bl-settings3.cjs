@@ -205,7 +205,7 @@ const PART = process.env.PART || '1';
                     const f = app.k(key); await f.click(); await f.fill(value); await app.press('Enter'); await app.settle();
                     assert.equal(await app.at(), key); assert.equal(await f.inputValue(), value); assert.equal(await f.getAttribute('aria-invalid'), 'true');
                     assert.equal(await p.locator('[id="' + await f.getAttribute('aria-describedby') + '"]').innerText(), 'Use a number from 0 to ' + max);
-                    await p.keyboard.press('Control+a'); await p.keyboard.type(good); await app.press('Enter'); await app.settle();
+                    await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type(good); await app.press('Enter'); await app.settle();
                     assert.equal(await f.getAttribute('aria-invalid'), null); assert.equal(await app.host().locator('.f11-rowError').count(), 0); assert.equal(await app.at(), key.split(':')[0] + ':s-mth401');
                 }
                 const x = (await app.store('study_subjects_v1'))[0]; assert.deepEqual([x.credits, x.weeklyHours], [5, 7]);

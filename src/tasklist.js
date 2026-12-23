@@ -338,16 +338,19 @@ function changeCompletion(todo,done,back=true){
  if(!todo||!!todo.completed===done||done&&!canComplete(todo))return null
  if(activeTimerId===todo.id)stopTimer()
  const keep=['completed','completedAt','notDone','notDoneDate','repeatEnded'],was=Object.fromEntries(keep.map(k=>[k,todo[k]])),had=new Set(todos.filter(t=>t.previousRecurringId===todo.id).map(t=>t.id))
+ const counted=todayStats.tasksDone
  todo.completed=done
  if(done){todo.completedAt=new Date().toISOString();delete todo.notDone;delete todo.notDoneDate;todayStats.tasksDone++;const n=nextOccurrence(todo);if(n)news.push(n)}
- else{delete todo.completedAt;delete todo.repeatEnded;todayStats.tasksDone=Math.max(0,todayStats.tasksDone-1)}
+ else{delete todo.completedAt;delete todo.repeatEnded;if(was.completedAt&&localDate(new Date(was.completedAt))===localDate())todayStats.tasksDone=Math.max(0,todayStats.tasksDone-1)}
+ // Only a task that was done today counts in today's number.
+ const moved=todayStats.tasksDone-counted
  const copy=!done&&back?takeBack(todo):null;if(copy)returned.push(copy)
  const made=todos.filter(t=>t.previousRecurringId===todo.id&&!had.has(t.id)).map(t=>t.id)
  return()=>{
   const now=find(todo.id);if(!now||!!now.completed!==done)return
   for(const k of keep)if(was[k]===undefined)delete now[k];else now[k]=was[k]
   now.completed=!!was.completed
-  todayStats.tasksDone=Math.max(0,todayStats.tasksDone+(done?-1:1))
+  todayStats.tasksDone=Math.max(0,todayStats.tasksDone-moved)
   todos=todos.filter(t=>!made.includes(t.id)||t.completed||t.accumulatedSeconds>0)
   if(copy?.taken&&!find(copy.taken.id))todos.unshift(copy.taken)
  }

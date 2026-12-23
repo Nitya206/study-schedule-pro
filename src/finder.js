@@ -516,6 +516,8 @@ function open(text){
  Object.assign(state,{at:0,all:false,forced:'',actions:null,list:''})
  fit();draw();results.scrollTop=0
  input.focus({preventScroll:true})
+ // While a closing fade still runs, the field has no layout and refuses the focus.
+ if(document.activeElement!==input){for(const a of dialog.getAnimations())a.finish();input.focus({preventScroll:true})}
  if(typeof text==='string')input.setSelectionRange(text.length,text.length);else input.select()
  return true
 }

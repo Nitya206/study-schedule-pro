@@ -440,7 +440,7 @@ const places=S.places={
  study_schedule_dates_v1:(v,m)=>({...v,days:Object.fromEntries(Object.entries(v.days||{}).map(([d,x])=>[d,x.blocks?{...x,blocks:x.blocks.map(b=>swapActivity(b,m))}:x]))}),
  lobdellSessions_v1:swapField('subject'),
  sessionRatings_v1:swapField('subject'),
- todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),allocation:swapKeys(v.allocation||{},m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))}),
+ todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),...(v.allocation&&{allocation:swapKeys(v.allocation,m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))})}),
  exams_v1:swapField('subject'),
  studypro_v7_deadlines:swapField('subject'),
  studypro_v7_session_history:swapField('subject'),
