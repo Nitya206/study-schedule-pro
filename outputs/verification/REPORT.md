@@ -102,6 +102,43 @@ Before on the left, after on the right, in `polish/report/`: every screen at 144
 ### For the next pass
 Bugs and flow problems found during the audit are listed under "For the next pass" in `polish/AUDIT.md`. The most useful: the Hub app switcher keeps hidden links focusable (`outputs/hub-nav.js`), focus returns to the page body after a toast Undo, a merged end-term paste in Marks opens no preview, the `e` key on an exam row doesn't open the date editor, and two primaries show in the Exams plan sheet while a step is being edited.
 
+### Round 2: the left issues (Dec 23)
+
+Same branch, same scope rules. Three groups were asked for.
+
+| Group | Fixed | Left |
+|---|---|---|
+| The 10 partly fixed findings (E15, E19, M01, L12, L13, T03, N11, N13, O04, P02) | 10 | 0 |
+| "For the next pass" items in AUDIT.md (23) | 12 fixed, 8 decided as choices, 2 already fixed by round 1 | 0; 1 was a measurement artifact, not a bug |
+| Planner check "a year of data stays fast" | Passes: Study.recommend() 33 ms → 2.5 ms; the check's timed write 172–202 ms → 55 ms | 0 |
+
+**Why the planner was slow.** recommend() recomputed the same per-task numbers for every comparison, and every write redrew views that were not on screen (Analytics about 19 ms, the Timer about 18 ms). Now one ranking reuses its numbers (results are byte-identical), and hidden Analytics and Timer views are marked stale and drawn when shown.
+
+**Sheet and menu exit (O04).** The real sheet or menu still leaves at once, because checks, focus return and keys rely on it. An inert copy with no ids or names fades for 150 ms in its place. Reduced motion turns it off.
+
+**Choices made (all reversible):**
+- Native date and time pickers stay, with the app's own date and 24-hour time shown beside them (exams).
+- An assumed maximum in Marks shows a dashed underline and a hint; no calculation changed.
+- Logs filters stay hidden until something is recorded.
+- Both searches stay in the header; the Hub one is named "Search all apps".
+- "New suggestions" takes the place of the Up next header actions.
+- Facts are solid chips, reasons and suggestions are dashed.
+- Task priority shows once, as the chip.
+- Keyboard shortcuts button hidden on touch-only devices.
+- Notes say Remove, like sessions and distractions.
+
+**Checks changed (same thing tested):**
+- `f05.cjs:113`: new readiness wording.
+- `f10.cjs:218`, `review.cjs:50`: "Delete note" → "Remove note".
+- `keyboard.cjs:24`: Hub search's new name.
+- `usability.cjs:29`: waits up to 1 s for the system theme to apply instead of a fixed 90 ms. The round-1 build also missed 90 ms on this machine (150–270 ms measured for both builds).
+
+**Shared Hub file.** `outputs/hub-nav.js` now makes the closed app switcher and Hub search inert and hidden after their fade, so Tab no longer walks into them. It is shared by every Hub app, so it is worth a look when merging.
+
+**Results.** Full suite 37 of 37 (f12 and usability needed a solo rerun under load; both pass alone). check.cjs: published HTML matches source, 0 TypeScript diagnostics, 0 new ESLint errors. Contrast clean in both themes, including the header brand button that was flagged before. Before/after crops: `polish/round2/`.
+
+**Left for the next pass** (noticed during round 2, not on the list): see "Left after round 2" in AUDIT.md.
+
 ## Feature rework (pass 3)
 
 Pass 3 replaced how each feature works (not only how it looks) while keeping every saved-data key and legacy read intact in [IDENTITY.md](IDENTITY.md). All twelve reworked features build together into `outputs/Study-Schedule-Pro.html` with `0` ESLint errors, `0` TypeScript errors, strict backup/recovery passing, and `0` contrast violations across all 11 views in light and dark.
