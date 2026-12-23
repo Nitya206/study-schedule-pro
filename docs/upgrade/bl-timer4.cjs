@@ -67,12 +67,28 @@ const { page4 } = require('./bl-timer.cjs');
                 await pick(root, focus ? '2' : '3'); await a.tick(900); await good(root + ' one', 1); await a.tick(9000); await pick(root, '4'); await a.tick(900); await good(root + ' two', 2);
                 // The buttons can be pressed while both notices show.
                 await a.page.locator(root + ' [data-f04-do="toggle"]').click({ timeout: 2000 }); await a.tick(); assert.equal((await a.run(() => Study.session.current())).state, 'paused'); await good(root + ' paused', 1); await a.page.locator(root + ' [data-f04-do="toggle"]').click({ timeout: 2000 }); await a.tick();
-                await a.run(f => (f ? document.querySelector('#f04Focus') : document.scrollingElement).scrollBy({ top: 300, behavior: 'instant' }), focus); await a.tick(300); await good(root + ' scrolled', 1); await a.run(f => (f ? document.querySelector('#f04Focus') : document.scrollingElement).scrollTo({ top: 0, behavior: 'instant' }), focus); await a.tick(15000);
+                await a.run(f => (f ? document.querySelector('#f04Focus') : document.scrollingElement).scrollBy({ top: 300, behavior: 'instant' }), focus);
+                // The browser reports a scroll in real time, which the test clock does not drive.
+                await a.page.waitForTimeout(400); await a.tick(300); await good(root + ' scrolled', 1); await a.run(f => (f ? document.querySelector('#f04Focus') : document.scrollingElement).scrollTo({ top: 0, behavior: 'instant' }), focus); await a.tick(15000);
                 assert.equal((await hits()).n, 0);
             }
             await a.page.locator('#f04Focus [data-f04-do="finish"]').click(); await a.tick(900); await good('finished', 1);
             // Elsewhere notices keep their usual place at the foot.
             await a.run(() => Study.session.openFocus(false)); await a.view('todos'); await a.run(() => showToast('Plain notice', 'warning')); await a.tick(900); assert.ok(await a.run(() => document.querySelector('#toastContainer').getBoundingClientRect().bottom > innerHeight - 110)); assert.equal(await a.run(() => document.querySelector('#toastContainer').hasAttribute('data-f04-up')), false);
+        });
+        for (const [width, height] of [[1280, 800], [1280, 670], [1090, 525], [1440, 900], [1024, 700]]) await check('Focus fits a laptop screen without scrolling at ' + width + ' by ' + height, async () => {
+            const a = await start(browser, { width, height }); apps.push(a); const { page: q, run } = a, over = () => run(() => { const f = document.getElementById('f04Focus'); return [f.scrollHeight - f.clientHeight, f.scrollWidth - f.clientWidth]; });
+            await a.view('timer'); await run(() => Study.session.start({ subject: 'SKYTEST', taskId: 2, minutes: 15 })); await a.tick(300); await run(() => Study.session.openFocus(true)); await a.tick(900); assert.deepEqual(await over(), [0, 0], 'running');
+            const menu = q.locator('#f04Focus [data-f04="live-subject"]'); assert.equal(await menu.evaluate(e => getComputedStyle(e).appearance), 'base-select');
+            await menu.click(); await a.tick(2500); await q.keyboard.press('ArrowDown'); await q.keyboard.press('Enter'); await a.tick(400);
+            assert.equal(await run(() => Study.session.current().subjectId), 's-mth401'); assert.equal(await run(() => document.activeElement.dataset.f04), 'live-subject', 'the menu keeps the focus');
+            // Keys in an open menu belong to the menu. Escape closes it and stays in Focus.
+            const before = await run(() => { const c = Study.session.current(); return [c.state, c.step]; }); await menu.click(); await a.tick(300);
+            for (const k of ['d', 's', 'f', 'Escape']) { await q.keyboard.press(k); await a.tick(200); }
+            assert.deepEqual(await run(() => { const c = Study.session.current(); return [c.state, c.step]; }), before); assert.equal((await a.store('distractions_v1')).count, 1, 'no distraction is logged');
+            assert.deepEqual(await run(() => [document.body.classList.contains('focus-mode-active'), document.querySelector('#f04Focus [data-f04="live-subject"]').matches(':open'), document.activeElement.dataset.f04]), [true, false, 'live-subject']);
+            await a.tick(390000); await q.locator('#f04Focus [data-f04-do="finish"]').click(); await a.tick(900); assert.deepEqual(await over(), [0, 0], 'finished');
+            await q.locator('#f04Focus [data-f04-do="dismiss"]').click(); await a.tick(900); assert.deepEqual(await over(), [0, 0], 'ready');
         });
         finish(...apps);
     } finally { await browser.close(); }

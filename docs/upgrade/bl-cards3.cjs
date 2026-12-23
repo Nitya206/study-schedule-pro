@@ -100,7 +100,8 @@ const { assert, chromium, start, suite, card, at } = require('./bl-fixture.cjs')
 
         await check('BL-D33 arrow keys on the Deck list keep focus there', async () => {
             await seed(); await p.locator('.f08-composer [name=deck]').focus(); const seen = [];
-            for (const k of ['ArrowDown', 'ArrowDown', 'ArrowUp']) { await press(k); await tick(400); seen.push(await run(() => document.activeElement.name + ':' + document.activeElement.value)); }
+            // On a Mac an arrow key opens the menu of a closed list, and a letter changes its value.
+            for (const k of process.platform === 'darwin' ? ['m', 'p', 'm'] : ['ArrowDown', 'ArrowDown', 'ArrowUp']) { await press(k); await tick(400); seen.push(await run(() => document.activeElement.name + ':' + document.activeElement.value)); }
             assert.deepEqual(seen, ['deck:MTH401', 'deck:PHY110', 'deck:MTH401']);
             await p.locator('[data-paste]').click(); await p.locator('.st-body [name=deck]').focus(); await press('ArrowDown'); assert.equal(await run(() => document.activeElement.name), 'deck'); await press('Escape');
         });

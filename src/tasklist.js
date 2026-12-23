@@ -407,11 +407,13 @@ function tickRow(id){
  holding=true
  let went=true
  try{went=toggle(id)}finally{
-  if(!went){holding=false;paint();settleFocus();return}
-  const leaves=!matches(t)||folded(todos.filter(x=>matches(x))).includes(t)
-  row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
-  if(leaves){back.add(String(id));setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)}
-  setTimeout(()=>{holding=false;paint();if(inside&&(lost()||host.contains(document.activeElement)))settleFocus()},leaves?340:200)
+  if(!went){holding=false;paint();settleFocus()}
+  else{
+   const leaves=!matches(t)||folded(todos.filter(x=>matches(x))).includes(t)
+   row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
+   if(leaves){back.add(String(id));setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)}
+   setTimeout(()=>{holding=false;paint();if(inside&&(lost()||host.contains(document.activeElement)))settleFocus()},leaves?340:200)
+  }
  }
 }
 const finish=id=>visible()&&rowOf(id)?tickRow(id):toggle(id)

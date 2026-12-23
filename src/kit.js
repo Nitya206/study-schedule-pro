@@ -36,7 +36,7 @@ const K=S.kit={
   if(!host)return false
   if(host.querySelector('.st-inline')||host.querySelector('.st-dragging')){host.dataset.stale='1';return false}
   /** @type {any} */
-  const el=document.activeElement,unsaved=typing.has(el),keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
+  const at=document.activeElement,el=at?.matches('option')?at.closest('select'):at,unsaved=typing.has(el),keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
   const near=keep?around(host,el):null
   const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
   // Removing a field makes the browser report a change, which would save half-typed text.
@@ -98,7 +98,8 @@ let mark=null
 let keys=false,loose=false
 addEventListener('pointerdown',()=>{keys=false},true)
 addEventListener('focusin',e=>{
- const el=e.target
+ // An option in an open menu stands for its field.
+ const el=e.target instanceof HTMLElement&&e.target.matches('option')?e.target.closest('select'):e.target
  if(!(el instanceof HTMLElement)||el===document.body||el.closest('#toastContainer'))return
  if(!el.closest('dialog'))loose=false
  mark={el,path:keyOf(el),near:around(el.closest('dialog,[data-feature],.card-section')||document.body,el)}
@@ -120,6 +121,8 @@ addEventListener('keydown',e=>{
  if(['Shift','Control','Alt','Meta'].includes(e.key))return
  keys=true
  if(!(at instanceof HTMLElement))return
+ // An open menu keeps its own keys, so no shortcut of the app runs from it.
+ if(at.matches('option')){e.stopImmediatePropagation();return}
  if(at===document.body){loose=true;return}
  const left=e.key==='Escape'&&at.matches('input,textarea,select')?at:null
  // Tab may leave the page from its last control. It is held only when a redraw took the control away.

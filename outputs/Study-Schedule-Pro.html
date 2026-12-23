@@ -17884,6 +17884,58 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
 .f04-foot{display:flex;justify-content:space-between;gap:16px;font-size:calc(14px*var(--fs,1));color:#f4ffff}
 .f04-foot span+span{text-align:right}
 
+/* The menus of the timer and of Focus use the look of the app where the browser allows it. Others keep their own menu. */
+@supports(appearance:base-select){
+ body.v8-active :is(#f04Focus,.f04) select:not([multiple],[size]),body.v8-active :is(#f04Focus,.f04) select:not([multiple],[size])::picker(select){appearance:base-select!important}
+ body.v8-active :is(#f04Focus,.f04) select:not([multiple],[size]){position:relative;display:block;padding-inline:14px 38px!important;line-height:26px!important;white-space:nowrap!important;overflow:clip!important;overflow-clip-margin:content-box;cursor:pointer;--arm:transparent 42%,var(--muted) 43% 57%,transparent 58%;background:linear-gradient(45deg,var(--arm)) right 21px center/7px 7px no-repeat,linear-gradient(-45deg,var(--arm)) right 15px center/7px 7px no-repeat,var(--well)!important}
+ body.v8-active :is(#f04Focus,.f04) .f04-sound select{padding-left:42px!important}
+ body.v8-active :is(#f04Focus,.f04) .f04-sound svg{z-index:1}
+ /* The field draws its own arrow, so a long name ends before it. */
+ body.v8-active :is(#f04Focus,.f04) select:not([multiple],[size])::picker-icon{display:none}
+ body.v8-active :is(#f04Focus,.f04) select::picker(select){box-sizing:border-box;width:anchor-size(width);min-width:200px;max-width:calc(100vw - 24px);max-height:min(340px,56dvh);margin-block:8px;padding:6px;overflow:auto;scrollbar-width:thin;border:1px solid color-mix(in srgb,var(--line) 62%,transparent);border-radius:16px;background:color-mix(in srgb,var(--panel) 84%,transparent);backdrop-filter:blur(26px) saturate(1.35);color:var(--ink);box-shadow:0 18px 48px #00101c73;font:450 calc(14.5px*var(--fs,1))/1.35 InterPro,system-ui,sans-serif}
+ body.v8-active :is(#f04Focus,.f04) select option{display:block;min-height:36px;margin:1px 0;padding:8px 10px;border-radius:10px;color:var(--ink);background:none;white-space:normal;overflow-wrap:anywhere;outline:none}
+ body.v8-active :is(#f04Focus,.f04) select option:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ink) 9%,transparent)}
+ body.v8-active :is(#f04Focus,.f04) select option:focus-visible{outline:1.5px solid color-mix(in srgb,var(--rim,var(--line)) 80%,transparent)!important;outline-offset:-1.5px!important}
+ body.v8-active :is(#f04Focus,.f04) select option[value^=__]{margin-top:9px;overflow:visible;position:relative}
+ body.v8-active :is(#f04Focus,.f04) select option[value^=__]::before{content:'';position:absolute;inset:-5px 4px auto;height:1px;background:color-mix(in srgb,var(--line) 55%,transparent)}
+ body.v8-active :is(#f04Focus,.f04) select option:checked{background:color-mix(in srgb,var(--blue) 17%,transparent)}
+ body.v8-active :is(#f04Focus,.f04) select option:checked:is(:hover,:focus-visible){background:color-mix(in srgb,var(--blue) 25%,transparent)}
+ body.v8-active :is(#f04Focus,.f04) select option:disabled{color:var(--muted);opacity:.7}
+ body.v8-active :is(#f04Focus,.f04) select option::checkmark{display:none}
+ body.v8-active :is(#f04Focus,.f04) select optgroup{color:var(--muted);font-size:calc(12.5px*var(--fs,1));padding-top:6px}
+ body.v8-active :is(#f04Focus,.f04) select optgroup option{font-size:calc(14.5px*var(--fs,1))}
+ body.v8-active.high-contrast :is(#f04Focus,.f04) select::picker(select){background:var(--panel);border-color:var(--line)}
+ body.v8-active.high-contrast :is(#f04Focus,.f04) select option:checked{outline:2px solid var(--ink);outline-offset:-2px}
+ body.v8-active.high-contrast :is(#f04Focus,.f04) select option:focus-visible{outline:3px solid var(--blue)!important;outline-offset:-3px!important}
+ @media(pointer:coarse){body.v8-active :is(#f04Focus,.f04) select option{min-height:44px;padding-block:12px}}
+ @media(prefers-reduced-motion:no-preference){
+  body.v8-active:not(.reduce-motion,.reduced-motion) :is(#f04Focus,.f04) select::picker(select){transition:opacity 140ms ease-out,transform 140ms ease-out}
+  @starting-style{body.v8-active:not(.reduce-motion,.reduced-motion) :is(#f04Focus,.f04) select:open::picker(select){opacity:0;transform:translateY(-4px)}}
+ }
+}
+/* A laptop screen is wide and low, so the dial stands beside the controls and everything fits without scrolling. */
+@media(min-width:901px) and (max-height:1100px){
+ .f04-dock{grid-template-columns:auto minmax(0,540px);justify-content:center;align-items:center;gap:clamp(12px,2.6dvh,26px) clamp(32px,5vw,80px);max-width:1160px}
+ .f04-dock h2{grid-column:1/-1}
+ .f04-dock .f04-dial{grid-column:1;width:min(33vw,52dvh,440px)}
+ .f04-dock .f04-side,.f04-dock .f04-done{grid-column:2}
+ .f04-dock:has(>.f04-done){row-gap:12px}
+ .f04-dock>.f04-done{grid-row:1}
+ .f04-dock>.f04-done~.f04-dial{grid-row:1/span 2}
+ .f04-dock>.f04-done~.f04-side{grid-row:2}
+}
+/* The result and the next session share a low screen. The idle dial returns when the result closes. */
+@media(min-width:901px) and (max-height:960px){
+ .f04-dock:has(>.f04-done){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:24px}
+ .f04-dock>.f04-done~.f04-dial{display:none}
+ .f04-dock>.f04-done{grid-column:1}
+ .f04-dock>.f04-done~.f04-side{grid-column:2;grid-row:1}
+}
+@media(min-width:901px) and (max-height:760px){
+ #f04Focus{gap:6px}
+ .f04-dock .f04-side,.f04-dock .f04-done{padding:14px 18px!important;gap:10px}
+ .f04-dock:has(>.f04-done) :is(.f04-side,.f04-strip){gap:8px}
+}
 @media(max-width:1000px){.f04-what{flex-wrap:wrap}.f04-what select:first-child{flex-basis:100%}.f04-length .f04-minutes{flex:1 1 96px}.f04-minutes input{width:100%!important}.f04-stage{grid-template-columns:minmax(180px,230px) minmax(0,1fr);gap:22px 26px;padding:22px!important}.f04-stage .f04-dial strong{font-size:calc(44px*var(--fs,1))!important}.f04-stage .f04-dial strong.long{font-size:calc(34px*var(--fs,1))!important}}
 @media(max-width:760px){
  .f04 .fx-btn.small{min-height:44px!important}
@@ -35410,7 +35462,7 @@ const K=S.kit={
   if(!host)return false
   if(host.querySelector('.st-inline')||host.querySelector('.st-dragging')){host.dataset.stale='1';return false}
   /** @type {any} */
-  const el=document.activeElement,unsaved=typing.has(el),keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
+  const at=document.activeElement,el=at?.matches('option')?at.closest('select'):at,unsaved=typing.has(el),keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
   const near=keep?around(host,el):null
   const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
   // Removing a field makes the browser report a change, which would save half-typed text.
@@ -35472,7 +35524,8 @@ let mark=null
 let keys=false,loose=false
 addEventListener('pointerdown',()=>{keys=false},true)
 addEventListener('focusin',e=>{
- const el=e.target
+ // An option in an open menu stands for its field.
+ const el=e.target instanceof HTMLElement&&e.target.matches('option')?e.target.closest('select'):e.target
  if(!(el instanceof HTMLElement)||el===document.body||el.closest('#toastContainer'))return
  if(!el.closest('dialog'))loose=false
  mark={el,path:keyOf(el),near:around(el.closest('dialog,[data-feature],.card-section')||document.body,el)}
@@ -35494,6 +35547,8 @@ addEventListener('keydown',e=>{
  if(['Shift','Control','Alt','Meta'].includes(e.key))return
  keys=true
  if(!(at instanceof HTMLElement))return
+ // An open menu keeps its own keys, so no shortcut of the app runs from it.
+ if(at.matches('option')){e.stopImmediatePropagation();return}
  if(at===document.body){loose=true;return}
  const left=e.key==='Escape'&&at.matches('input,textarea,select')?at:null
  // Tab may leave the page from its last control. It is held only when a redraw took the control away.
@@ -47326,11 +47381,13 @@ function tickRow(id){
  holding=true
  let went=true
  try{went=toggle(id)}finally{
-  if(!went){holding=false;paint();settleFocus();return}
-  const leaves=!matches(t)||folded(todos.filter(x=>matches(x))).includes(t)
-  row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
-  if(leaves){back.add(String(id));setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)}
-  setTimeout(()=>{holding=false;paint();if(inside&&(lost()||host.contains(document.activeElement)))settleFocus()},leaves?340:200)
+  if(!went){holding=false;paint();settleFocus()}
+  else{
+   const leaves=!matches(t)||folded(todos.filter(x=>matches(x))).includes(t)
+   row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
+   if(leaves){back.add(String(id));setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)}
+   setTimeout(()=>{holding=false;paint();if(inside&&(lost()||host.contains(document.activeElement)))settleFocus()},leaves?340:200)
+  }
  }
 }
 const finish=id=>visible()&&rowOf(id)?tickRow(id):toggle(id)
