@@ -37,6 +37,10 @@ function change(label,fn,options){
  return{...u,ok:result!==false,result}
 }
 
+// How a notice names cards: the question of one card, or the count and its deck.
+const nameOf=card=>{const t=String(card.front||'Card').replace(/\s+/g,' ').trim();return'"'+(t.length>60?t.slice(0,57).trimEnd()+'…':t)+'"'}
+const naming=hits=>hits.length===1?nameOf(hits[0].card):plural(hits.length,'card')+(hits.every(e=>e.code===hits[0].code)?' in '+hits[0].code:'')
+
 // ---------- Days ----------
 
 const today=()=>localDate()
@@ -45,6 +49,7 @@ const dayStart=key=>S.parseDay(key).getTime()
 const between=(a,b)=>Math.round((dayStart(b)-dayStart(a))/DAY)
 const cap=text=>text.charAt(0).toUpperCase()+text.slice(1)
 const dayLabel=ms=>{const key=dayKey(ms),n=ui.daysTo(key);return cap(n<0?ui.date(key,{day:'numeric',month:'short'}):ui.due(key))}
+// The one rule for due cards. A card without a date is new, so it is due.
 const isDue=(card,now=Date.now())=>!card.suspended&&!(card.due>now)
 const isNew=card=>!(card.reps>0)&&!(card.lapses>0)&&!card.lastAt&&!card.s
 
@@ -227,7 +232,7 @@ function addCard(code,front,back,topic){
  front=String(front||'').trim();back=String(back||'').trim()
  if(!front||!back){showToast('Enter both sides of the card','warning');return null}
  let id
- const r=change('Card added',()=>{id=insert(code,front,back,topic);if(topic)fitAll(srs())})
+ const r=change(nameOf({front})+' added to '+code,()=>{id=insert(code,front,back,topic);if(topic)fitAll(srs())})
  return r.ok?id:null
 }
 function addCards(code,rows,topic){
@@ -239,14 +244,14 @@ function addCards(code,rows,topic){
 function removeCards(ids){
  const hits=ids.map(id=>find(id)).filter(Boolean)
  if(!hits.length)return
- change(hits.length===1?'Card deleted':plural(hits.length,'card')+' deleted',()=>{for(const e of hits)delete srs()[e.code][e.id]})
+ change(naming(hits)+' deleted',()=>{for(const e of hits)delete srs()[e.code][e.id]})
 }
 function moveCards(ids,to){
  const hits=ids.map(id=>find(id)).filter(e=>e&&e.code!==to)
  if(!hits.length)return true
  const clash=hits.find(e=>Object.hasOwn(srs()[to]||{},e.id))
  if(clash){showToast('Not moved. '+to+' already has a card with the same id: '+clash.card.front.slice(0,60),'error');return false}
- return change(plural(hits.length,'card')+' moved to '+to,()=>{
+ return change(naming(hits)+' moved to '+to,()=>{
   for(const e of hits){(srs()[to]??={})[e.id]=e.card;delete srs()[e.code][e.id]}
   fitAll(srs())
  }).ok
@@ -263,13 +268,18 @@ function reset(card){
  if(card.suspended)card.heldDue=Date.now()
  else card.due=Date.now()
 }
+// label gets the name of the cards and returns the notice.
 const each=(ids,label,fn)=>{
  const hits=ids.map(id=>find(id)).filter(Boolean)
- if(hits.length)change(label+' · '+plural(hits.length,'card'),()=>{for(const e of hits)fn(e.card,e);fitAll(srs())})
+ if(hits.length)change(label(naming(hits)),()=>{for(const e of hits)fn(e.card,e);fitAll(srs())})
 }
 const setDue=(card,due)=>{suspend(card,false);unfit(card);card.due=due;if(card.startDue>due)card.startDue=due}
 function setTopic(ids,topic){
- change(topic?'Topic set':'Topic removed',()=>{
+ const hits=ids.map(id=>find(id)).filter(Boolean),idx=linkIndex()
+ if(!hits.length)return
+ const had=[...new Set(ids.flatMap(id=>idx.cards[id]||[]).map(x=>topicName(x.topic)))]
+ if(!topic&&!had.length)return showToast(naming(hits)+(hits.length===1?' has':' have')+' no topic','info')
+ change(topic?naming(hits)+' linked to '+topicName(topic):(had.length===1&&had[0]||'Topics')+' removed from '+naming(hits),()=>{
   const rest=S.links.all().filter(l=>!(l.type==='card-topic'&&ids.includes(String(l.from.id))))
   S.write('study_links_v1',rest)
   if(topic)for(const id of ids)S.links.add('card-topic',{kind:'card',id},{kind:'topic',id:topic},{toast:false})
@@ -279,14 +289,16 @@ function setTopic(ids,topic){
 function linkDeck(code,exam){
  const from={kind:'subject',id:deckKey(code),subjectId:deckKey(code)}
  let result
- const label=exam?code+' cards linked to '+examName(exam):code+' cards unlinked from the exam'
+ const old=(linkIndex().decks[from.id]||[]).map(x=>x.exam).filter(Boolean)[0],fitted=()=>entries().filter(e=>e.code===code&&e.card.fitFor).length,had=fitted()
+ const label=code+' cards '+(exam?'linked to '+examName(exam):'unlinked from '+(old?examName(old):'the exam'))
  const out=change(label,()=>{
   S.write('study_links_v1',S.links.all().filter(l=>!(l.type==='deck-exam'&&(l.from.subjectId||l.from.id)===from.id)))
   if(exam)S.links.add('deck-exam',from,{kind:'exam',id:exam.id},{toast:false})
   result=fitAll(srs())
  },{toast:false})
  if(!out.ok)return
- showToast(exam?'Linked to '+examName(exam)+'. '+fitText(result):'Exam link removed','success',out.undo?{label:'Undo',fn:out.undo}:undefined)
+ const back=Math.max(0,had-fitted())
+ showToast(label+(exam?'. '+fitText(result):back?'. '+plural(back,'review')+' back on '+(back===1?'its':'their')+' own date'+(back===1?'':'s'):''),'success',out.undo?{label:'Undo',fn:out.undo}:undefined)
 }
 // What a link would move, worked out on a copy.
 const previewLink=(code,exam)=>fitAll(structuredClone(srs()),linkIndex([{type:'deck-exam',from:{id:deckKey(code)},to:{id:exam.id}}]))
@@ -364,7 +376,11 @@ function nextCard(){
 }
 // In Classic timing a card seen again after Again keeps the date Again gave it.
 const repeatOnly=id=>run.practice||(timing()==='classic'&&run.history.some(h=>h.id===id&&!h.practice))
-const dateOf=(card,g)=>g===1&&card.due-Date.now()<=AGAIN_WAIT+1000?'10 min':dayLabel(card.due)
+// What a rating does next. After Again the card returns in this run, whatever its date.
+function outcome(e,g){
+ if(g===1)return timing()==='memory'&&!run.practice?'10 min, or end of this run':'Later in this run'
+ return run.practice?'Date unchanged':dayLabel((repeatOnly(e.id)?e.card:rated(e,g)).due)
+}
 
 function drawRun(){
  const e=find(run.current),{card}=e,body=run.sheet.body,exam=examFor(e),idx=linkIndex()
@@ -380,13 +396,14 @@ function drawRun(){
   return
  }
  const rates=()=>RATINGS.map((name,i)=>{
-  const g=i+1,when=run.practice?'Date unchanged':repeatOnly(e.id)?(g===1?'End of run':dateOf(card,0)):dateOf(rated(e,g),g)
+  const g=i+1,when=outcome(e,g)
   return'<button type="button" class="f08-rate f08-g'+g+'" data-rate="'+g+'" aria-keyshortcuts="'+g+'"><strong>'+name+'</strong><span>'+esc(when)+'</span></button>'
  }).join('')
- body.innerHTML=bar+(why||run.practice?'<p class="f08-why">'+esc([run.practice?'Practice':'',why].filter(Boolean).join(' · '))+'</p>':'<p class="f08-why"></p>')+
+ const note=run.practice?'Practice. Dates stay the same':repeatOnly(e.id)?'Practice after Again. The next date stays '+ui.due(dayKey(card.due))+', whatever you pick':''
+ body.innerHTML=bar+'<p class="f08-why" role="status">'+esc([run.undone,note,why].filter(Boolean).join(' · '))+'</p>'+
   '<div class="f08-card'+(run.shown?' shown':'')+(fresh?' fresh':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-label="'+(run.shown?'Hide answer':'Show answer')+'"><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<div class="f08-face f08-answer" aria-live="polite">'+esc(card.back)+'</div>':'')+'</div>'+
   // The line keeps its space on every card, so the card above it keeps one height from card to card.
-  '<p class="f08-hard">'+(card.lapses>=HARD_LAPSES?'Hard to hold. Press E and make the question smaller.':'')+'</p>'+
+  '<p class="f08-hard">'+(card.lapses>=HARD_LAPSES?'Hard to hold. Edit the card and make the question smaller.<span class="f08-key"> Press E.</span>':'')+'</p>'+
   '<div class="f08-dock">'+(run.shown?'<div class="f08-rates">'+rates()+'</div>':K.button('Show answer',{kind:'primary',attrs:{'data-flip':true,'aria-keyshortcuts':'Space'}}))+
   '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length,'aria-keyshortcuts':'z'}})+K.button('Edit card',{kind:'quiet',small:true,attrs:{'data-editcard':true,'aria-keyshortcuts':'e'}})+'</div></div>'
  body.querySelector('.f08-card').focus({preventScroll:true})
@@ -394,40 +411,82 @@ function drawRun(){
 }
 function flip(){if(!run?.current||run.editing)return;run.shown=!run.shown;drawRun()}
 
+// The fields a rating sets. Undoing a rating leaves the rest of the card alone.
+const SCHEDULING=['ef','interval','reps','lapses','due','s','d','lastAt','baseDue','startDue','fitFor']
+const scheduling=card=>Object.fromEntries(SCHEDULING.filter(k=>card[k]!==undefined).map(k=>[k,card[k]]))
+const restore=(card,was)=>{for(const k of SCHEDULING)if(was[k]===undefined)delete card[k];else card[k]=was[k]}
+const ownDate=card=>card.baseDue||card.due
+// The log keeps an undone rating and marks it.
+function markUndone(row){
+ const data=log(),undoneAt=Date.now()
+ data.rows=data.rows.some(r=>r.id===row.id)?data.rows.map(r=>r.id===row.id?{...r,undoneAt}:r):[...data.rows,{...row,undoneAt}].sort((a,b)=>a.at-b.at)
+ S.write(LOG,data)
+}
+// The run is stored outside the rating's undo step, so its end time never blocks that step.
+// It also holds the card as it was before the latest rating, for an undo after a reload.
+function keepRun(start,last){
+ keepTiming()
+ const data=log()
+ if(last)for(const r of data.runs)delete r.last
+ const own=data.runs.find(r=>r.id===run.id)
+ if(own)Object.assign(own,last&&{last})
+ else data.runs.push({id:run.id,start,sessionIds:[],...(last&&{last})})
+ S.write(LOG,data)
+ S.track(LOG,run.id)
+}
 function rate(g){
  if(!run?.current||!run.shown||run.editing||![1,2,3,4].includes(g))return
  const e=find(run.current);if(!e)return nextCard()
- const practice=repeatOnly(e.id),before=structuredClone(e.card),now=Date.now()
+ const practice=repeatOnly(e.id),before=e.card,now=Date.now()
  const row={id:S.uid('rv-'),cardId:e.id,runId:run.id,at:now,rating:g,ms:Math.min(6e4,Math.max(0,now-run.at)),from:before.interval||0,to:before.interval||0,subject:e.code,subjectId:deckKey(e.code),...(studying()&&{covered:true}),...(practice&&{practice:true})}
  const next=practice?before:rated(e,g,now)
  row.to=next.interval||0
- const state={id:e.id,code:e.code,before,rowId:row.id,practice,queue:[...run.queue],waiting:run.waiting.map(w=>({...w})),done:run.done}
- const saved=change('Card rated',()=>{
-  if(!practice)srs()[e.code][e.id]=next
-  const data=log()
-  if(!data.runs.some(r=>r.id===run.id))data.runs.push({id:run.id,start:now-row.ms,sessionIds:[]})
-  data.rows.push(row)
-  S.write(LOG,data)
-  S.track(LOG,row.id);S.track(LOG,run.id)
- },{toast:false})
+ const state={id:e.id,code:e.code,was:scheduling(before),row,practice,queue:[...run.queue],waiting:run.waiting.map(w=>({...w})),done:run.done}
+ let saved
+ try{
+  keepRun(now-row.ms,practice?null:{row:row.id,card:e.id,was:state.was,date:ownDate(next)})
+  saved=change(RATINGS[g-1]+' on '+nameOf(e.card),()=>{
+   if(!practice){srs()[e.code][e.id]=next;if(!saveCards())return false}
+   const data=log()
+   data.rows.push(row)
+   try{S.write(LOG,data)}
+   catch(error){if(!practice){srs()[e.code][e.id]=before;saveCards()}throw error}
+   S.track(LOG,row.id)
+  },{toast:false,also:()=>markUndone(row)})
+ }catch{showToast('The rating could not be saved. Check available storage.','error');return}
  if(!saved.ok)return
- run.history.push(state)
+ run.history.push({...state,undo:saved.undo})
  if(g===1)run.waiting.push({id:e.id,at:now+AGAIN_WAIT})
  else run.done++
+ run.undone=''
  nextCard()
 }
 function undoRating(){
  if(!run||run.editing||!run.history.length)return
  if(run.time){run.time.undo?.();run.time=null;setRun(run.id,{end:undefined,sessionIds:[]})}
- const h=run.history.pop()
- change('Rating undone',()=>{
-  if(!h.practice&&srs()[h.code]?.[h.id])srs()[h.code][h.id]=h.before
-  const data=log()
-  data.rows=data.rows.map(r=>r.id===h.rowId?{...r,undoneAt:Date.now()}:r)
-  S.write(LOG,data)
+ const h=run.history.pop(),had=new Set(document.querySelectorAll('#toastContainer .toast'))
+ // The run shows the undone rating above the card, where a notice would cover the ratings on a phone.
+ if(h.undo()){for(const t of document.querySelectorAll('#toastContainer .toast'))if(!had.has(t))t.remove()}
+ else change(RATINGS[h.row.rating-1]+' undone',()=>{
+  const card=srs()[h.code]?.[h.id]
+  if(!h.practice&&card)restore(card,h.was)
+  markUndone(h.row)
  },{toast:false})
- Object.assign(run,{queue:h.queue,waiting:h.waiting,done:h.done,current:h.id,shown:true,at:Date.now()})
+ Object.assign(run,{queue:h.queue,waiting:h.waiting,done:h.done,current:h.id,shown:true,at:Date.now(),undone:RATINGS[h.row.rating-1]+' undone'})
  drawRun()
+}
+// Today's latest rating, while nothing has changed that card's dates since.
+function lastRating(){
+ if(run)return null
+ const data=log(),last=data.runs.findLast(r=>r.last)?.last,row=last&&data.rows.find(r=>r.id===last.row)
+ if(!row||row.undoneAt||dayKey(row.at)!==today())return null
+ const e=find(last.card)
+ return e&&!e.card.suspended&&e.card.lastAt===row.at&&ownDate(e.card)===last.date?{e,row,was:last.was}:null
+}
+function undoLast(){
+ const last=lastRating();if(!last)return
+ const label=RATINGS[last.row.rating-1]+' on '+nameOf(last.e.card)+' undone'
+ change(label,()=>{restore(last.e.card,last.was);markUndone(last.row);fitAll(srs())},{message:label+'. Its earlier date is back.'})
 }
 function onRunClick(event){
  const t=event.target.closest('button,[data-flip]');if(!t||!run)return
@@ -445,7 +504,7 @@ function saveEdit(){
  const form=run.sheet.body.querySelector('form'),front=form.elements.namedItem('front').value.trim(),back=form.elements.namedItem('back').value.trim()
  if(!front||!back){showToast('Enter both sides of the card','warning');return}
  const e=find(run.current)
- if(front!==e.card.front||back!==e.card.back)change('Card edited',()=>Object.assign(e.card,{front,back}))
+ if(front!==e.card.front||back!==e.card.back)change(nameOf({front})+' edited',()=>Object.assign(e.card,{front,back}))
  run.editing=false
  drawRun()
 }
@@ -482,7 +541,7 @@ function endRun(id,{toast=false}={}){
  const sec=adds.reduce((n,x)=>n+x.sec,0)
  const text=sec?plural(new Set(t.rows.map(r=>r.cardId)).size,'card')+', '+timeText(sec)+' added to '+adds.map(x=>x.subject).join(', '):''
  let undo
- if(adds.length)undo=S.undo.run('Review time added',()=>{
+ if(adds.length)undo=S.undo.run(timeText(sec)+' of review time in '+adds.map(x=>x.subject).join(', '),()=>{
   adds.forEach((x,i)=>S.sessions.add(/** @type {any} */({id:sessionIds[i],subject:x.subject,durationSec:x.sec,start:x.end-x.sec*1000,source:'cards',groupId:id})))
  },{toast:false}).undo
  if(toast&&text)showToast(text,'success',{label:'Undo',fn:undo})
@@ -502,7 +561,7 @@ function finishRun(){
   (run.time?.covered?'<p class="fx-note">Time inside another study session is counted there, so it is not added again.</p>':'')+
   '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length}})+K.button('Back to Today',{attrs:{'data-today':true}})+K.button('Done',{kind:'primary',attrs:{'data-close':true}})+'</div></div>'
  run.sheet.body.querySelector('[data-close]').focus()
- run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{run.time.undo();run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
+ run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{run.time.undo();run.time.undo=null;run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
 }
 function closeRun(){
  const r=run;if(!r)return
@@ -646,8 +705,14 @@ function cardRow(e,idx){
   '<div class="f08-tags">'+K.badge(text,tone)+(card.fitFor&&card.baseDue&&exam?K.badge('Moved up for '+examName(exam),'auto'):'')+(card.lapses>=HARD_LAPSES?K.badge('Hard to hold','warn'):'')+(card.noFit?K.badge('No exam timing'):'')+
    links.map(l=>topicName(l.topic)?'<button type="button" class="f08-topic" data-open="topic:'+esc(l.topic)+'">'+esc(topicName(l.topic))+'</button>':'').join('')+
    (card.suspended?'':isNew(card)&&card.due>Date.now()?K.button('Start now',{kind:'quiet',small:true,attrs:{'data-now':id}}):'')+
-   '<button type="button" class="f08-deckchip" data-edit="card:'+esc(id)+':deck" aria-label="Move to another deck. Now in '+esc(e.code)+'">'+esc(e.code)+'</button>'+
+   '<button type="button" class="f08-deckchip" data-move="'+esc(id)+'" aria-haspopup="menu" aria-label="Move to another deck. Now in '+esc(e.code)+'">'+esc(e.code)+'</button>'+
+   '<button type="button" class="f08-more" data-editcard="'+esc(id)+'" aria-label="Edit card: '+esc(card.front)+'" title="Edit card">'+K.icon('pencil-line')+'</button>'+
    '<button type="button" class="f08-more" data-more="card:'+esc(id)+'" aria-label="More for '+esc(card.front)+'">···</button></div></li>'
+}
+// The cards of the open deck that fit its search.
+function matching(list){
+ const q=ui.fold(view.query).trim()
+ return list.filter(e=>!q||ui.fold(e.card.front+' '+e.card.back).includes(q))
 }
 function deckRow(code,list,idx,coming){
  const open=view.open===code,due=list.filter(e=>isDue(e.card)).length,learned=list.filter(e=>e.card.reps>0).length
@@ -657,14 +722,18 @@ function deckRow(code,list,idx,coming){
   (list.length&&(coming.length||linked)?'<button type="button" class="f08-examchip'+(linked?' on':'')+'" data-link="'+esc(code)+'">'+esc(linked?examName(linked):'Link exam')+'</button>':'')+
   (due?K.badge(due+' due','good'):next?K.badge(dayKey(next.card.due)===today()?'Later today':dayLabel(next.card.due)):'')+'</div>'
  if(open){
-  const q=view.query.trim().toLowerCase(),shown=list.filter(e=>!q||(e.card.front+' '+e.card.back).toLowerCase().includes(q)).sort((a,b)=>(a.card.due||0)-(b.card.due||0)||a.id.localeCompare(b.id))
+  const q=view.query.trim(),shown=matching(list).sort((a,b)=>(a.card.due||0)-(b.card.due||0)||a.id.localeCompare(b.id))
   const n=view.selected.size
   html+='<div class="f08-inside">'+(list.length?'<div class="f08-tools"><input type="search" name="search" class="fx-input" placeholder="Search '+esc(code)+'" aria-label="Search '+esc(code)+' cards" value="'+esc(view.query)+'">'+
     K.button('Review '+due+' due',{small:true,attrs:{'data-deckrun':code,disabled:!due}})+K.button('Add card',{small:true,attrs:{'data-addto':code}})+K.button(view.selecting?'Done selecting':'Select',{kind:'quiet',small:true,attrs:{'data-selecting':true}})+'</div>':'')+
-   (view.selecting?'<div class="f08-bulk" role="toolbar" aria-label="Selected cards"><span>'+n+' selected</span>'+[['all','Select all'],['move','Move'],['topic','Topic'],['suspend','Suspend'],['reset','Reset progress'],['delete','Delete']].map(([k,l])=>K.button(l,{kind:k==='delete'?'danger':'',small:true,attrs:{'data-bulk':k,disabled:k!=='all'&&!n}})).join('')+'</div>':'')+
-   (list.length?shown.length?'<ul class="f08-cards">'+shown.slice(0,view.limit).map(e=>cardRow(e,idx)).join('')+'</ul>'+(shown.length>view.limit?K.button('Show '+Math.min(60,shown.length-view.limit)+' more',{kind:'quiet',attrs:{'data-morecards':true}}):''):K.empty('No card matches this search.'):K.empty('No cards yet.',K.button('Add card',{kind:'primary',attrs:{'data-addto':code}})))+'</div>'
+   (view.selecting?'<div class="f08-bulk" role="toolbar" aria-label="Selected cards"><span>'+n+' selected</span>'+[['all',q?'Select matches':'Select all'],['move','Move'],['topic','Topic'],['suspend','Suspend'],['reset','Reset progress'],['delete','Delete']].map(([k,l])=>K.button(l,{kind:k==='delete'?'danger':'',small:true,attrs:{'data-bulk':k,disabled:k!=='all'&&!n}})).join('')+'</div>':'')+
+   (list.length?shown.length?'<ul class="f08-cards">'+shown.slice(0,view.limit).map(e=>cardRow(e,idx)).join('')+'</ul>'+(shown.length>view.limit?K.button('Show '+Math.min(60,shown.length-view.limit)+' more',{kind:'quiet',attrs:{'data-morecards':true}}):''):K.empty('No card in '+code+' matches "'+q+'".',K.button('Clear search',{attrs:{'data-clearsearch':true}})):K.empty('No cards yet.',K.button('Add card',{kind:'primary',attrs:{'data-addto':code}})))+'</div>'
  }
  return html+'</li>'
+}
+function lastLine(){
+ const last=lastRating()
+ return last?'<div class="f08-last"><p>Last rating: '+RATINGS[last.row.rating-1]+' on <strong>'+esc(nameOf(last.e.card))+'</strong></p>'+K.button('Undo last rating',{kind:'quiet',small:true,attrs:{'data-unrate':true}})+'</div>':''
 }
 function render(){
  const el=host();if(!el||!window.v7)return
@@ -676,7 +745,7 @@ function render(){
  const side=forecast(all)+examPanel(all)
  const decks=K.panel('<ul class="f08-decks">'+codes.map(c=>deckRow(c,by[c],idx,coming)).join('')+'</ul>',{title:'Decks',cls:'f08-library'})
  K.draw(el,K.head('Flashcards',{sub,actionsHtml:K.button('Review settings',{kind:'quiet',iconName:'settings-2',attrs:{'data-settings':true}})})+offer(all)+strip(due)+
-  '<div class="f08-grid'+(all.length?'':' f08-first')+'"><div class="f08-main">'+hero(all,due)+'</div>'+(side?'<div class="f08-side-col">'+side+'</div>':'')+'</div>'+composer(all)+decks)
+  '<div class="f08-grid'+(all.length?'':' f08-first')+'"><div class="f08-main">'+hero(all,due)+lastLine()+'</div>'+(side?'<div class="f08-side-col">'+side+'</div>':'')+'</div>'+composer(all)+decks)
 }
 let queued=false
 function queueDraw(){if(!queued){queued=true;queueMicrotask(()=>{queued=false;render()})}}
@@ -696,6 +765,47 @@ function openDeck(code){
  render()
  const el=host().querySelector('.f08-deck[data-id="'+CSS.escape(code)+'"] .f08-toggle')
  el?.scrollIntoView({block:'nearest'});el?.focus({preventScroll:true})
+}
+
+// ---------- Correcting a card ----------
+
+const moreButton=id=>/** @type {HTMLElement|null} */(document.querySelector('[data-more="card:'+CSS.escape(id)+'"]'))
+// Where focus goes once these cards leave the list: the next card, the one before, or the deck.
+function afterLeaving(ids){
+ const rows=[...host().querySelectorAll('.f08-item')].map(x=>/** @type {HTMLElement} */(x).dataset.ref.slice(5)),at=rows.findLastIndex(id=>ids.includes(id))
+ if(at<0)return()=>{}
+ const next=rows.slice(at+1).find(id=>!ids.includes(id))??rows.slice(0,at).findLast(id=>!ids.includes(id))
+ return()=>{
+  const el=next!=null&&host().querySelector('.f08-item[data-ref="card:'+CSS.escape(next)+'"] .f08-front')||host().querySelector('.f08-deck.open .f08-toggle')
+  if(el instanceof HTMLElement)el.focus()
+ }
+}
+function takeAway(ids,fn){
+ const focus=afterLeaving(ids)
+ if(fn()===false)return false
+ render();focus()
+ return true
+}
+const deleteCards=ids=>takeAway(ids,()=>removeCards(ids))
+const moveTo=(ids,to)=>takeAway(ids,()=>moveCards(ids,to))
+const deckMenu=(anchor,ids,done)=>ui.menu(anchor,deckCodes().filter(c=>ids.some(id=>find(id)?.code!==c)).map(c=>({label:c,run:()=>{if(moveTo(ids,c))done?.()}})),'Move to')
+// Both sides and the deck in one form. The dates and the review log stay.
+async function editCard(id){
+ const e=find(id);if(!e)return
+ const v=await ui.form({title:'Edit card',body:'Review dates and history stay as they are.',action:'Save card',fields:[
+  {name:'front',label:'Question',type:'textarea',rows:3,required:true,value:e.card.front},
+  {name:'back',label:'Answer',type:'textarea',rows:4,required:true,value:e.card.back},
+  {name:'deck',label:'Deck',type:'select',options:deckCodes(),value:e.code}],
+  validate:x=>x.deck!==e.code&&Object.hasOwn(srs()[x.deck]||{},e.id)?x.deck+' already has a card with the same id. Pick another deck.':''})
+ const now=v&&find(id);if(!now)return
+ const text=v.front!==now.card.front||v.back!==now.card.back,moves=v.deck!==now.code
+ if(!text&&!moves)return
+ const save=()=>change(nameOf(v)+(text?' edited':'')+(text&&moves?' and':'')+(moves?' moved to '+v.deck:''),()=>{
+  Object.assign(now.card,{front:v.front,back:v.back})
+  if(moves)return moveCards([now.id],v.deck)
+ }).ok
+ if(moves)takeAway([now.id],save)
+ else save()
 }
 
 // ---------- Page events ----------
@@ -735,11 +845,18 @@ function pasteSheet(){
  }
  actions()
 }
+// What Again does and what a first rating gives, from the same functions that set the dates.
+function timingNote(){
+ const first=[2,3,4].map(g=>memory({reps:0,lapses:0},g,Date.now()).interval),second=[2,3,4].map(g=>classic({reps:1,interval:1},g,Date.now()).interval)
+ return'<p><strong>Again</strong> brings the card back later in the same run. In Memory it is due 10 minutes later, or at the end of the run. In Classic its date becomes tomorrow, and the repeat in the run is practice.</p>'+
+  '<p><strong>A new card</strong> in Memory waits '+first[0]+', '+first[1]+' or '+plural(first[2],'day')+' after Hard, Good or Easy. In Classic every first rating gives 1 day. The second gives '+second[0]+' days for Hard and '+second[1]+' for Good or Easy.</p>'
+}
 function settingsSheet(){
  const num=(name,label,hint,value,min,max)=>'<label class="st-field"><span>'+label+'</span><input type="number" name="'+name+'" min="'+min+'" max="'+max+'" value="'+value+'"><small>'+hint+'</small></label>'
  const pick=(name,label,options,value,hint='')=>'<label class="st-field"><span>'+label+'</span><select name="'+name+'">'+options.map(([v,l])=>'<option value="'+v+'"'+(v===String(value)?' selected':'')+'>'+l+'</option>').join('')+'</select><small>'+hint+'</small></label>'
  ui.sheet({title:'Review settings',actions:[{label:'Done',primary:true}],content:body=>{
-  body.innerHTML=pick('timing','Timing',[['memory','Memory timing'],['classic','Classic timing']],timing(),'Memory timing asks again when recall nears your target. Classic multiplies the last interval by the card’s ease.')+
+  body.innerHTML=pick('timing','Timing',[['memory','Memory timing'],['classic','Classic timing']],timing(),'Memory asks again when recall nears your target. Classic multiplies the last interval by the card’s ease.')+
+   '<div class="f08-explain">'+timingNote()+'</div>'+
    num('target','Target recall, %','Memory timing only. A higher target means more reviews.',Math.round(opt('target')*100),80,95)+
    num('newPerDay','New cards a day','0 means no limit.',opt('newPerDay'),0,500)+
    num('dailyMin','Review minutes a day','Used to spread exam reviews and to suggest catching up. 0 means no limit.',opt('dailyMin'),0,600)+
@@ -753,15 +870,28 @@ function settingsSheet(){
    if(input.type==='number'&&(value===''||+value<+input.min||+value>+input.max)){showToast('Use a number from '+input.min+' to '+input.max,'warning');input.value=name==='target'?Math.round(opt(name)*100):opt(name);return}
    const next=name==='target'?+value/100:input.type==='number'?+value:value==='true'?true:value==='false'?false:value
    setOption(name,next)
+   body.querySelector('.f08-explain').innerHTML=timingNote()
   })
  }})
 }
-function setOption(name,value){
- S.undo.run('Review setting changed',()=>{
+const settingText=(name,v)=>({
+ timing:()=>'Card timing is now '+(v==='memory'?'Memory':'Classic'),
+ target:()=>'Target recall is now '+Math.round(v*100)+'%',
+ newPerDay:()=>v?'New cards a day: '+v:'New cards a day: no limit',
+ dailyMin:()=>v?'Review minutes a day: '+v:'Review minutes a day: no limit',
+ examFit:()=>v?'Reviews move before a linked exam':'Reviews no longer move before exams',
+ order:()=>'Run order: '+(v==='exam'?'exam cards first':'due order'),
+ addTime:()=>v?'Review time is added to study time':'Review time is no longer added to study time'
+})[name]()
+function setOption(name,value,label=settingText(name,value)){
+ /** @type {any} */
+ const options={}
+ S.undo.run(label,()=>{
   S.settings.set('cards.'+name,value)
   if(name==='timing')S.settings.set('cards.offered',true)
-  if(fitAll(srs()).changed)saveCards()
- })
+  const n=fitAll(srs()).changed
+  if(n&&saveCards())options.message=label+'. '+plural(n,'review date')+' changed.'
+ },options)
  queueDraw()
 }
 function linkMenu(button,code){
@@ -776,17 +906,21 @@ function topicMenu(anchor,ids){
   {label:topics.length?'No topic':'No coming exam has topics for '+code,disabled:!topics.length,run:()=>setTopic(ids,'')}],'Topic')
 }
 async function bulk(kind,button){
- const ids=[...view.selected],done=()=>{view.selected.clear();render()}
- if(kind==='all'){for(const id of Object.keys(srs()[view.open]||{}))view.selected.add(id);return render()}
- if(kind==='move')return ui.menu(button,deckCodes().filter(c=>c!==view.open).map(c=>({label:c,run:()=>{if(moveCards(ids,c))done()}})),'Move to')
+ const ids=[...view.selected],hits=ids.map(id=>find(id)).filter(Boolean)
+ const done=()=>{view.selected.clear();render()}
+ if(kind==='all'){for(const e of matching(entries().filter(e=>e.code===view.open)))view.selected.add(e.id);return render()}
+ if(kind==='move')return deckMenu(button,ids,()=>{view.selected.clear();queueDraw()})
  if(kind==='topic')return topicMenu(button,ids)
- if(kind==='suspend'){const on=ids.some(id=>!find(id)?.card.suspended);each(ids,on?'Suspended':'Resumed',c=>suspend(c,on))}
- if(kind==='reset')each(ids,'Progress reset',reset)
  if(kind==='delete'){
-  if(!await ui.confirm({title:'Delete '+plural(ids.length,'card')+'?',body:'Their review progress goes with them. You can undo this.',action:'Delete',danger:true}))return
-  removeCards(ids)
+  const first=hits.slice(0,3).map(e=>nameOf(e.card)),more=hits.length-first.length
+  if(!await ui.confirm({title:'Delete '+(hits.length===1?'1 card in '+hits[0].code:naming(hits))+'?',body:first.join(', ')+(more?' and '+more+' more':'')+'. '+(hits.length===1?'Its':'Their')+' review progress goes too. You can undo this.',action:'Delete',danger:true}))return
+  deleteCards(ids);view.selected.clear();return queueDraw()
  }
+ if(kind==='suspend'){const on=hits.some(e=>!e.card.suspended);each(ids,who=>who+(on?' suspended':' resumed'),c=>suspend(c,on))}
+ if(kind==='reset')each(ids,who=>'Progress reset for '+who,reset)
  done()
+ // The action that ran is off without a selection, so focus stays in its toolbar.
+ host().querySelector('[data-bulk=all]')?.focus()
 }
 function wire(el){
  el.addEventListener('input',e=>{
@@ -798,7 +932,7 @@ function wire(el){
   const t=e.target
   if(t.name==='deck'){view.deck=t.value;view.topic='';render()}
   if(t.name==='topic')view.topic=t.value
-  if(t.dataset.fit){const rest=(opt('skipExams')||[]).filter(x=>x!==t.dataset.fit);setOption('skipExams',t.checked?rest:[...rest,t.dataset.fit])}
+  if(t.dataset.fit){const rest=(opt('skipExams')||[]).filter(x=>x!==t.dataset.fit);setOption('skipExams',t.checked?rest:[...rest,t.dataset.fit],'Reviews '+(t.checked?'':'no longer ')+'move before '+examName(exams.find(x=>String(x.id)===t.dataset.fit)))}
   if(t.dataset.select){t.checked?view.selected.add(t.dataset.select):view.selected.delete(t.dataset.select);render()}
  })
  el.addEventListener('submit',e=>{e.preventDefault();saveComposer()})
@@ -828,7 +962,7 @@ function wire(el){
    box.querySelector('form').addEventListener('submit',x=>{x.preventDefault();go()})
    box.querySelector('[data-go]').addEventListener('click',go)
   },{label:'Change the spread'})
-  else if('unspread'in d){S.undo.run('Suggestion hidden for today',()=>S.links.dismiss(loadKey(),{until:today()}));render()}
+  else if('unspread'in d){S.undo.run('Catch-up suggestion hidden for today',()=>S.links.dismiss(loadKey(),{until:today()}));render()}
   else if('weak'in d)reviewExam(exams.find(x=>String(x.id)===d.weak))
   else if('deck'in d){view.open=view.open===d.deck?null:d.deck;view.query='';view.selecting=false;view.selected.clear();view.limit=60;render()}
   else if('link'in d)linkMenu(t,d.link)
@@ -837,29 +971,38 @@ function wire(el){
   else if('selecting'in d){view.selecting=!view.selecting;view.selected.clear();render()}
   else if('morecards'in d){view.limit+=60;render()}
   else if('bulk'in d)bulk(d.bulk,t)
-  else if('now'in d)each([d.now],'Started now',c=>setDue(c,Date.now()))
+  else if('now'in d)each([d.now],who=>who+' starts now',c=>setDue(c,Date.now()))
+  else if('move'in d)deckMenu(t,[d.move])
+  else if('editcard'in d)editCard(d.editcard)
+  else if('unrate'in d)undoLast()
+  else if('clearsearch'in d){view.query='';render();el.querySelector('[name=search]')?.focus()}
  })
 }
 
 // ---------- Shared surfaces ----------
 
+// The notice of an edit in place names the card.
+const told=(id,what)=>showToast(nameOf(find(id).card)+what,'success')
 ui.editable('card',{
- front:{label:'Question',type:'textarea',rows:3,required:true,get:id=>find(id)?.card.front,set:(id,v)=>{keepTiming();find(id).card.front=v;saveCards();queueDraw()}},
- back:{label:'Answer',type:'textarea',rows:4,required:true,get:id=>find(id)?.card.back,set:(id,v)=>{keepTiming();find(id).card.back=v;saveCards();queueDraw()}},
- deck:{label:'Deck',type:'select',get options(){return deckCodes()},get:id=>find(id)?.code,set:(id,v)=>{moveCards([String(id)],v)}}
+ front:{label:'Question',type:'textarea',rows:3,required:true,get:id=>find(id)?.card.front,set:(id,v)=>{keepTiming();find(id).card.front=v;if(saveCards())told(id,': question changed');queueDraw()}},
+ back:{label:'Answer',type:'textarea',rows:4,required:true,get:id=>find(id)?.card.back,set:(id,v)=>{keepTiming();find(id).card.back=v;if(saveCards())told(id,': answer changed');queueDraw()}},
+ deck:{label:'Deck',type:'select',get options(){return deckCodes()},get:id=>find(id)?.code,set:(id,v)=>{if(moveCards([String(id)],v))told(id,' moved to '+v)}}
 })
 S.actions.register('card',(_,id)=>{
  const e=find(id);if(!e)return[]
- const{card}=e,ids=[e.id],postpone=n=>each(ids,'Postponed',c=>setDue(c,dayStart(P.addDays(today(),n))))
+ const{card}=e,ids=[e.id],anchor=()=>moreButton(e.id)
+ const postpone=n=>{const day=P.addDays(today(),n);each(ids,who=>who+' postponed to '+ui.date(day),c=>setDue(c,dayStart(day)))}
  return[
-  {id:'f08-now',label:'Review now',run:()=>each(ids,'Due now',c=>setDue(c,Date.now()))},
+  {id:'f08-edit',label:'Edit card',run:()=>editCard(e.id)},
+  {id:'f08-move',label:'Move to another deck',run:()=>anchor()?deckMenu(anchor(),ids):editCard(e.id)},
+  {id:'f08-now',label:'Review now',run:()=>each(ids,who=>who+' is due now',c=>setDue(c,Date.now()))},
   {id:'f08-day',label:'Postpone 1 day',run:()=>postpone(1)},
   {id:'f08-week',label:'Postpone 1 week',run:()=>postpone(7)},
-  {id:'f08-suspend',label:card.suspended?'Resume':'Suspend',run:()=>each(ids,card.suspended?'Resumed':'Suspended',c=>suspend(c,!c.suspended))},
-  {id:'f08-topic',label:'Set topic',run:()=>{const a=document.querySelector('[data-more="card:'+CSS.escape(e.id)+'"]')||document.activeElement;topicMenu(a,ids)}},
-  {id:'f08-fit',label:card.noFit?'Use exam timing':'Leave out of exam timing',run:()=>each(ids,card.noFit?'Exam timing on':'Exam timing off',c=>{if(c.noFit)delete c.noFit;else c.noFit=true})},
-  {id:'f08-reset',label:'Reset progress',run:()=>each(ids,'Progress reset',reset)},
-  {id:'f08-delete',label:'Delete',danger:true,run:()=>removeCards(ids)}]
+  {id:'f08-suspend',label:card.suspended?'Resume':'Suspend',run:()=>each(ids,who=>who+(card.suspended?' resumed':' suspended'),c=>suspend(c,!c.suspended))},
+  {id:'f08-topic',label:'Set topic',run:()=>topicMenu(anchor()||document.activeElement,ids)},
+  {id:'f08-fit',label:card.noFit?'Use exam timing':'Leave out of exam timing',run:()=>each(ids,who=>who+(card.noFit?' uses exam timing':' left out of exam timing'),c=>{if(c.noFit)delete c.noFit;else c.noFit=true})},
+  {id:'f08-reset',label:'Reset progress',run:()=>each(ids,who=>'Progress reset for '+who,reset)},
+  {id:'f08-delete',label:'Delete',danger:true,run:()=>deleteCards(ids)}]
 })
 S.facts.register('exam','cards',exam=>{
  if(!comingUp(exam))return[]
@@ -911,6 +1054,8 @@ for(const[key,label,fn]of[[' ','Show answer',flip],['1','Again',()=>rate(1)],['2
 // ---------- Legacy names ----------
 
 const api=/** @type {any} */(window)
+// Every view that counts due cards uses this rule. due returns the cards, and count their number.
+S.cards={isDue,due:(now=Date.now())=>entries().filter(e=>isDue(e.card,now)),count:(now=Date.now())=>S.cards.due(now).length}
 api.f08={
  model,memory,classic,parseList,
  render:queueDraw,
@@ -926,7 +1071,7 @@ api.f08={
  flip,
  answer:rating=>rate(rating+1),
  close:()=>run?.sheet.close(),
- dueCount:()=>entries().filter(e=>isDue(e.card)).length
+ dueCount:()=>S.cards.count()
 }
 window.addDeskCard=()=>openComposer()
 

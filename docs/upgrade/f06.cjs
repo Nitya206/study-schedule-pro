@@ -279,7 +279,7 @@ const { open, chromium } = require('./walk.cjs');
         let s = await saved(); assert.deepEqual(s.subjects.map(c => [c.name, c.currentPresent, c.currentTotal, c.goal, c.subjectId]), [['CSE205: Data Structures', 14, 20, 75, 's-cse205'], ['MTH166: Calculus', 0, 0, 75, 's-mth166'], ['PHY110: Physics', 0, 0, 75, 's-phy110']]);
         const id = s.subjects[0].id; await click(`[data-expand="${id}"]`); await click(`[data-archive="${id}"]`); assert.ok((await saved()).subjects[0].archived);
         await click('details[data-key=archived] summary'); await click(`[data-restore="${id}"]`); assert.equal((await saved()).subjects[0].archived, false);
-        await run(id => deleteSubject(id), id); await settle(); assert.equal((await saved()).subjects.length, 2); await click('[data-do=undo]'); assert.equal((await saved()).subjects.length, 3);
+        await run(id => { deleteSubject(id); }, id); await settle(); await page.locator('dialog[open] footer button', { hasText: 'Delete course' }).click(); await settle(); assert.equal((await saved()).subjects.length, 2); await click('[data-do=undo]'); assert.equal((await saved()).subjects.length, 3);
     });
     await check('no term asks for the end date, and marks convert only with a table', async () => {
         await seed({ study_term_v1: null }); assert.match(await page.locator('[data-ref="course:1"]').innerText(), /Attend the next 4 to reach 75%/);

@@ -1,7 +1,7 @@
 // LPU marks rules as pure functions. Nothing here reads the page, storage or the clock, and no input is changed.
 Study.marksRules=(()=>{
 const POINTS={O:10,'A+':9,A:8,'B+':7,B:6,C:5,D:4,E:0,F:0,G:0,I:0}
-const LADDER=['E','D','C','B','B+','A','A+','O'],TARGETS=LADDER.slice(1),FAILS=['E','F','G']
+const LADDER=['E','D','C','B','B+','A','A+','O'],TARGETS=LADDER.slice(1),FAILS=['E','F','G'],NO_PASS=[...FAILS,'I']
 const BANDS={O:91,'A+':81,A:71,'B+':61,B:51,C:46,D:40}
 // Defaults the app shipped before the LPU bands.
 const OLD_BANDS={O:90,'A+':80,A:65,'B+':59,B:50,C:40,D:35}
@@ -18,6 +18,9 @@ const PRESETS={
 const num=v=>v===null||v===undefined||v===''?NaN:Number(v)
 const sum=(list,fn)=>list.reduce((n,x)=>n+fn(x),0)
 const fmt=n=>String(Math.round(n*100)/100)
+// Cut, not rounded, so a value below a limit never reads as the limit.
+const floor2=n=>fmt(Math.floor(n*100+1e-6)/100)
+const pc=n=>fmt(Math.floor(n*1000+1e-6)/10)+'%'
 const points=g=>POINTS[g]??null
 const step=g=>LADDER.indexOf(g)
 const rulesOf=rules=>({...DEFAULTS,...rules})
@@ -141,9 +144,17 @@ const limitOf=(course,rules)=>{
  const own=num(course.chancesTotal)
  return own>0&&(course.limitSet||own!==5)?own:rulesOf(rules).attemptsAllowed
 }
+const isBlankTry=a=>!Object.values(a.papers||{}).some(p=>!Number.isNaN(num(p?.scored)))
 function courseResult(course,cutoffs,rules){
  const first=evaluate(course,null,cutoffs,rules),issues=first.issues
- const tries=(course.attempts||[]).map(a=>({id:a.id,kind:a.kind,...evaluate(course,a,cutoffs,rules)}))
+ // A blank attempt takes its kind from the results before it. A mark in it, or the student's choice, fixes the kind.
+ let passedYet=first.grade?first.status==='pass':first.status==='fail'&&!issues.length?false:null
+ const tries=(course.attempts||[]).map(a=>{
+  const e=evaluate(course,a,cutoffs,rules),blank=isBlankTry(a),known=!course.grade?passedYet:blank?!NO_PASS.includes(course.grade):null
+  const fits=known===null?a.kind:known?'improvement':'reappear'
+  if(e.grade)passedYet=!!passedYet||e.status==='pass'
+  return{id:a.id,kind:a.kindSet||!blank?a.kind:fits,fits,...e}
+ })
  const all=[{id:'first',kind:'first',...first},...tries],marked=all.filter(x=>x.grade)
  const passed=marked.filter(x=>x.status==='pass').sort((a,b)=>POINTS[b.grade]-POINTS[a.grade]||b.total-a.total||all.indexOf(a)-all.indexOf(b))
  const from=passed[0]||marked.at(-1)||null
@@ -156,6 +167,18 @@ function courseResult(course,cutoffs,rules){
 }
 // The sitting that still waits for marks. Null means the first one.
 const openAttempt=course=>(course.attempts||[]).findLast(a=>!sitting(course,a,DEFAULTS).filter(p=>p.weight>0).every(entered))||null
+
+// Where a course stands, for every row, button and other feature. kind is the attempt that can be added next.
+const STAGE={E:'reappear',F:'fail',G:'backlog',I:'incomplete'}
+function standing(course,cutoffs,rules,result=courseResult(course,cutoffs,rules)){
+ const{counted,used,allowed}=result,open=openAttempt(course),now=open?result.attempts.find(a=>a.id===open.id):result.first
+ // The marks can already rule out a pass before every paper is in.
+ const lost=!counted&&now.status==='fail'&&!now.issues.length,fail=lost||NO_PASS.includes(counted)
+ const left=Math.max(0,allowed-used),stage=fail?counted||'E':null
+ return{grade:counted,actual:!!course.grade,fail,lost,stage,used,allowed,left,
+  kind:fail?left?'reappear':null:counted&&counted!=='S'?'improvement':null,
+  text:fail?stage+' ('+STAGE[stage]+') · '+used+' of '+allowed+' used, '+(left||'none')+' left':counted?counted==='S'?'S, outside the TGPA':'Passed with '+counted:'Pending'}
+}
 
 // The grades a sitting ends on with nothing more, and with full marks from here.
 function bounds(course,attempt,cutoffs,rules){
@@ -315,11 +338,20 @@ function oldEstimate(course,cutoffs){
  const total=sum(used,c=>share(c)*real(c))
  return{total,grade:Object.entries(cutoffs||OLD_BANDS).sort((a,b)=>b[1]-a[1]).find(([,cut])=>total>=cut)?.[0]||'E'}
 }
+const byMethod=c=>c.method==='raw'?'by raw marks':'by weightage'
 function checkText(c){
- const pc=n=>fmt(Math.floor(n*1000+1e-6)/10)+'%'
- if(c.id==='total-40')return'Total '+fmt(c.value)+', needs 40'
+ if(c.id==='total-40')return'Total '+floor2(c.value)+', needs 40'
  if(c.id==='practical-30')return'Practical '+pc(c.alone)+', needs 30%'
- return'ETE '+pc(c.alone)+(c.combined==null?'':', ETE + MTE '+pc(c.combined)+' by '+(c.method==='raw'?'raw marks':'weightage'))+', needs 30%'
+ return'ETE '+pc(c.alone)+(c.combined==null?'':', ETE + MTE '+pc(c.combined)+' '+byMethod(c))+', needs 30%'
+}
+// A check that is met names the route that met it, and what the other route gives.
+function passText(c){
+ if(c.id==='total-40')return'Total '+floor2(c.value)+', needs 40'
+ if(c.id==='practical-30')return'30% rule met by the practical at '+pc(c.alone)
+ const alone=c.alone>=SHARE-EPS,both=c.combined>=SHARE-EPS
+ if(c.combined==null)return'30% rule met by ETE at '+pc(c.alone)
+ if(alone)return'30% rule met by ETE alone at '+pc(c.alone)+'. ETE + MTE '+byMethod(c)+(both?' also meets it at '+pc(c.combined):' is '+pc(c.combined)+', below 30%')
+ return'30% rule met by ETE + MTE at '+pc(c.combined)+' '+byMethod(c)+'. ETE alone is '+pc(c.alone)+', below 30%'
 }
 const issueText=i=>({
  'no-components':'No components yet',
@@ -350,7 +382,53 @@ function migrateState(state){
  return next
 }
 
-return{POINTS,LADDER,TARGETS,FAILS,BANDS,OLD_BANDS,DEFAULTS,PRESETS,PASS,num,fmt,step,rulesOf,entered,share,maxOf,nameOf,guess,roleOf,roleIn,courseType,typeFromRoles,cutoffProblems,courseIssues,issueText,checkText,
- sitting,passChecks,gradeBand,evaluate,limitOf,courseResult,openAttempt,bounds,need,showGpa,gpa,gpaRange,planTargets,retakeOptions,calibrate,suggestAttendance,
+// ---------- Portal text ----------
+
+const COURSE_LINE=/^([A-Za-z]{2,4}\s?\d{3})\s*:\s*(.+)$/
+const PORTAL_NOISE=/^(present|absent|awaited|view marks details\.*|marks distribution.*|regular|reappear\/improvement|statistical analysis|marks|grades|\|)$/i
+// A mark such as 22 or 22/25. Anything else gives null.
+function readScore(text){const m=/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?$/.exec(String(text).trim());return m?{scored:+m[1],total:m[2]===undefined?null:+m[2]}:null}
+// Courses with their components, and every line that could not be used. A mark that cannot be right keeps its text and a problem.
+function readPortal(text){
+ const courses=[],unread=[]
+ /** @type {any} */
+ let cur=null,label=null,marks=null
+ const skip=(what,why)=>unread.push({code:cur?.code||'',text:what,why})
+ const close=()=>{if(marks)skip(label+', '+marks.text,'the Weighted Marks line is missing');else if(label)skip(label,'no marks under it');label=marks=null}
+ for(const raw of String(text||'').split(/\r?\n/)){
+  const line=raw.trim().replace(/\s*\|\s*view marks details\.*/i,'').replace(/^[✓✔•\-\s]+/,'').trim()
+  if(!line)continue
+  const head=COURSE_LINE.exec(line)
+  if(head){
+   close()
+   const code=head[1].replace(/\s/g,'').toUpperCase()
+   cur={code,name:code+': '+head[2].trim(),components:[]};courses.push(cur);continue
+  }
+  const got=/^(marks\s*obtained|weighted\s*marks)\s*:\s*([^/]*?)\s*(?:\/\s*(.*))?$/i.exec(line)
+  if(got){
+   const weighted=/^w/i.test(got[1]),max=(got[3]??'').trim()
+   if(!cur||!label){if(marks)close();skip(line,cur?'no component name above it':'no course above it');continue}
+   if(!weighted){if(marks)skip(label+', '+marks.text,'the Weighted Marks line is missing');marks={text:line.replace(/^.*?:\s*/,''),scored:got[2],total:max,cut:got[3]===undefined};continue}
+   const weight=num(max)
+   if(!marks)skip(label,'the Marks Obtained line is missing')
+   else if(!(weight>=0&&weight<=100))skip(label+', '+marks.text,'its weight is missing or not from 0 to 100')
+   else{
+    const waits=/^(awaited)?$/i.test(marks.scored),scored=/^-?\d+(\.\d+)?$/.test(marks.scored)?+marks.scored:NaN,total=num(marks.total),full=total>0?total:null
+    const problem=waits?'':Number.isNaN(scored)?'Not a number':scored<0?'A mark cannot be below 0':marks.cut||marks.total&&!full?'The maximum is missing':scored>(full??weight)?'Above its maximum of '+fmt(full??weight):''
+    cur.components.push({label,scored:waits||problem?null:scored,total:full,weight,...(problem&&{problem,text:marks.text})})
+   }
+   label=marks=null;continue
+  }
+  if(PORTAL_NOISE.test(line)||/^\d+(\.\d+)?$/.test(line))continue
+  if(/^(marks|weighted)\b/i.test(line)){if(cur){skip((label?label+', ':'')+line,'this line is cut off');label=marks=null}continue}
+  if(cur){close();label=line}
+ }
+ close()
+ for(const c of courses)if(!c.components.length&&!unread.some(u=>u.code===c.code))unread.push({code:c.code,text:c.name,why:'no marks under it'})
+ return{courses:courses.filter(c=>c.components.length),unread}
+}
+
+return{POINTS,LADDER,TARGETS,FAILS,NO_PASS,BANDS,OLD_BANDS,DEFAULTS,PRESETS,PASS,num,fmt,step,rulesOf,entered,share,maxOf,nameOf,guess,roleOf,roleIn,courseType,typeFromRoles,cutoffProblems,courseIssues,issueText,checkText,passText,pc,floor2,
+ sitting,passChecks,gradeBand,evaluate,limitOf,courseResult,standing,isBlankTry,openAttempt,readScore,readPortal,bounds,need,showGpa,gpa,gpaRange,planTargets,retakeOptions,calibrate,suggestAttendance,
  migrateCutoffs,migrateCourse,migrateState,oldEstimate}
 })()

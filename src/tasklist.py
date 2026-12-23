@@ -5,10 +5,12 @@ SWAPS = {
     'renderTodos': 'function renderTodos() {}',
     # The new list reads weekday repeats, so the first pass waits for it.
     'processRecurringTodos': 'function processRecurringTodos() {}',
-    'v7SetFilter': 'function v7SetFilter(name) { window.Study?.tasks?.filter(name); }',
+    'v7SetFilter': 'function v7SetFilter(name) { window.Study?.tasks?.filter(name, name === "all" ? "" : "all"); }',
     'v7ApplyFilter': 'function v7ApplyFilter() {}',
     'v7DecorateTodos': 'function v7DecorateTodos() {}',
     'injectSmartFilterBar': 'function injectSmartFilterBar() {}',
+    # Read due dates as local dates and count by the same rules as the list.
+    'getTodoSummary': "function getTodoSummary() { return window.Study?.tasks?.summary?.() || { open: 0, top: '—', urgent: 0 }; }",
 }
 
 

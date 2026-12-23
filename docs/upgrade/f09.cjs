@@ -222,7 +222,7 @@ if (require.main === module) (async () => {
         for (const part of ['SUMMARY', 'SUBJECTS', 'PLAN BESIDE ACTUAL', 'SESSIONS', 'against the same days last week', 'Current streak']) assert.ok(r.text.includes(part), part);
         await click('[data-f09=export]');
         const [file] = await Promise.all([page.waitForEvent('download'), click('[data-export=csv]', page.locator('.f09-export'))]);
-        assert.equal(file.suggestedFilename(), 'time-report-2027-01-11.csv');
+        assert.equal(file.suggestedFilename(), 'time-report-2027-01-11-to-2027-01-17.csv');
         await click('[data-f09=export]'); await page.locator('.f09-export select').selectOption('2027-01-04'); await click('[data-export=preview]', page.locator('.f09-export'));
         assert.match(await page.locator('dialog[open]').innerText(), /(4 Jan|Jan 4)[\s\S]*4h 15m/);
         await page.keyboard.press('Escape'); await tick();

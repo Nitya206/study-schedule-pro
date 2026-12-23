@@ -48,7 +48,8 @@ def patch(s):
 ''')
     s=s.replace("function v8SaveNavPrefs() {","""function v8SaveNavPrefs() {
                 const legacy=id=>({timer:'lobdell',exams:'exam'})[id]||id;
-                const order=['plan','review'].flatMap(t=>v8OrderedSubs(t).map(sub=>legacy(sub.id)));
+                // A hidden section keeps its place in the order.
+                const order=['plan','review'].flatMap(t=>[...new Set([...(v8NavPrefs.order[t]||[]),...TAB_CONFIG[t].subs.map(sub=>sub.id)])].map(legacy));
                 const hidden=Object.keys(v8NavPrefs.off).filter(k=>v8NavPrefs.off[k]).map(legacy);
                 localStorage.setItem('sectionLayout_v1',JSON.stringify({order,hidden}));
                 renderSectionLayoutManager();""")

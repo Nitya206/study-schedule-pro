@@ -6,12 +6,13 @@ const host=S.host('F05')
 /** @param {string} id @returns {any} */
 const $=id=>document.getElementById(id)
 const PARTS={paper:{label:'Past paper',flag:'pastPaperDone',minutes:90,step:2},revision:{label:'Final revision',flag:'revisionDone',minutes:45,step:3}}
-/** @type {[string,number][]} */
-const CLASSIC=[['Review all # notes',7],['Practice problems - #',5],['Past papers - #',3],['Final revision - #',1]]
+// Name, days before the exam, and the name older plans used.
+/** @type {[string,number,string][]} */
+const CLASSIC=[['Review all notes',7,'Review all # notes'],['Practice problems',5,'Practice problems - #'],['Past papers',3,'Past papers - #'],['Final revision',1,'Final revision - #']]
 const RATE=['Terrible','Not great','Okay','Good','Nailed it']
 const SORTS=[['date','Date'],['attention','Needs attention'],['subject','Subject'],['category','Type']]
 /** @type {any} */
-const view={text:'',when:'',sticky:null,open:new Set(),arrive:null,noticed:new Set(),month:localDate().slice(0,7),sheet:null}
+const view={text:'',when:'',sticky:null,open:new Set(),arrive:null,noticed:new Set(),month:localDate().slice(0,7),sheet:null,note:null,queue:null}
 if(S.read('exam_view_v1',{}).sort==='attention')examSort='attention'
 
 // ---------- Reading an exam ----------
@@ -28,12 +29,26 @@ const past=x=>x.date<today()||x.date===today()&&!!x.time&&P.mins(x.time)<=nowMin
 const closed=x=>!!(x.rating||x.archived)
 const ahead=x=>!!x.date&&!closed(x)&&!past(x)
 const length=x=>x.durationMin||(/ete|end/i.test(x.kind||x.name||'')?180:90)
+const running=x=>x.date===today()&&!!x.time&&past(x)&&P.mins(x.time)+length(x)>nowMin()
+// Still to come, going on now, or without a date yet.
+const current=x=>!closed(x)&&(!past(x)||running(x))
 const isPlan=(t,x)=>t.examPlanId!=null&&String(t.examPlanId)===String(x.id)
 const clip=(text,n)=>text.length>n?text.slice(0,n-1).trimEnd()+'…':text
+const partFor=step=>({2:'paper',3:'revision'})[step]||null
 const nextId=()=>Math.max(Date.now(),...exams.map(x=>+x.id+1||0))
 const partOf=t=>/^past paper/i.test(t.task)&&t.examPlanStep===2?'paper':/^final revision/i.test(t.task)&&t.examPlanStep===3?'revision':t.examPlanPart||null
+// A task the student put aside or crossed off no longer stands for its step.
+const live=t=>!t.archived&&!t.notDone
+// The student's own task that joined the plan. Its name, date and subject stay the student's.
+const joined=t=>!!t.examPlanJoined||t.examPlanDue===''
+const andList=list=>list.length<2?list.join(''):list.slice(0,-1).join(', ')+' and '+list.at(-1)
+const counted=(tasks,blocks,word='task',other='block')=>andList([tasks&&plural(tasks,word),blocks&&plural(blocks,other)].filter(Boolean))
+const quoted=list=>andList([...list.slice(0,3).map(t=>'"'+clip(t.task,60)+'"'),...(list.length>3?[plural(list.length-3,'more task')]:[])])
+const tell=(...parts)=>showToast(parts.filter(Boolean).join('. '),'success')
+// Text that fn returns is added to the notice.
 const change=(text,fn,options)=>{
- try{return S.undo.run(text,()=>{const r=fn();saveExams();return r},{message:text,...options})}
+ const o={message:text,...options}
+ try{return S.undo.run(text,()=>{const r=fn();if(r&&typeof r==='string')o.message+='. '+r;saveExams();return r},o)}
  catch(error){console.warn('[Study] exam not saved',error);loadExams();showToast('Not saved. Check available storage.','error');return{ok:false,problem:'Not saved'}}
 }
 
@@ -41,7 +56,7 @@ const change=(text,fn,options)=>{
 let memo=new Map()
 function plan(x){
  if(memo.has(x.id))return memo.get(x.id)
- const topics=new Map((x.topics||[]).map(t=>[String(t.id),t])),tasks=todos.filter(t=>isPlan(t,x)),byId=new Map(tasks.map(t=>[String(t.id),t]))
+ const topics=new Map((x.topics||[]).map(t=>[String(t.id),t])),every=new Map(todos.map(t=>[String(t.id),t])),tasks=todos.filter(t=>isPlan(t,x)&&(t.completed||live(t))),byId=new Map(tasks.map(t=>[String(t.id),t]))
  const topicOf=new Map(),steps=new Map(),all=S.links.all()
  for(const l of all)if(!l.off&&l.type==='task-topic'&&topics.has(String(l.to.id)))topicOf.set(String(l.from.id),topics.get(String(l.to.id)))
  for(const l of all){
@@ -54,23 +69,92 @@ function plan(x){
   if(own)s.part=f.part
   steps.set(l.to.id,s)
  }
- const list=[...steps.values()].map(s=>({...s,block:P.block(s.date,s.id)})).filter(s=>s.block).sort((a,b)=>a.key<b.key?-1:1)
- const value={tasks,topicOf,steps:list}
+ // A block whose task was deleted or put aside stands for nothing any more.
+ const left=new Map()
+ for(const l of all)if(!l.off&&l.type==='task-block'&&steps.has(l.to?.id)){const t=every.get(String(l.from.id));left.set(l.to.id,left.get(l.to.id)||!!t&&(t.completed||live(t)))}
+ const list=[...steps.values()].map(s=>({...s,block:P.block(s.date,s.id)})).filter(s=>s.block).sort((a,b)=>a.key<b.key?-1:1),dead=s=>left.get(s.key)===false
+ const value={tasks,topicOf,steps:list.filter(s=>!dead(s)),loose:list.filter(dead)}
  memo.set(x.id,value)
  return value
 }
 const gone=s=>s.date<today()||s.date===today()&&s.block.end<=nowMin()
 const stepDone=(x,s)=>!!(s.task?.completed||s.topic?.done||s.part&&x[PARTS[s.part]?.flag])
+// Blocks the plan may take away again.
+const spare=s=>!gone(s)&&s.block.source==='auto'&&!s.block.locked
 const stepName=(x,s)=>s.task?.task||s.topic?.name||PARTS[s.part]?.label||title(x)
+
+// ---------- Names that follow the exam ----------
+
+// A plan name carries the exam. Older plans used the bare topic or the subject.
+const planName=(base,x)=>clip(base,Math.max(40,180-title(x).length))+' for '+title(x)
+const forms=({topic,part,step,extra})=>/** @type {((x:any)=>string)[]} */([
+ extra&&topic&&(()=>'Practise '+topic.name),topic&&(x=>planName(topic.name,x)),topic&&(()=>topic.name),part&&(x=>planName(PARTS[part].label,x)),
+ CLASSIC[step]&&(x=>planName(CLASSIC[step][0],x)),CLASSIC[step]&&(x=>CLASSIC[step][2].replace('#',x.subject)),x=>'Intensive review - '+x.subject].filter(Boolean))
+// The name after an edit, or null when the student wrote the present one.
+function renamer(x,text,about,made){
+ if(made!=null&&made!==text)return null
+ const tail=/ \(\d+ of \d+\)$/.exec(text)?.[0]||'',list=forms(about)
+ for(const end of tail?['',tail]:['']){
+  const bare=text.slice(0,text.length-end.length),f=list.find(f=>f(x)===bare)||made!=null&&(end||!tail)&&list.find(f=>bare.startsWith(f(x).split(' for ')[0]+' for '))
+  if(f)return()=>f(x)+end
+ }
+ return null
+}
+const DATES='study_schedule_dates_v1'
+// Runs an edit, then gives plan tasks and coming blocks the new name and subject where they still had the app's.
+function follow(x,edit){
+ memo.delete(x.id)
+ const{topicOf,steps,loose}=plan(x),home=()=>Object.hasOwn(allocation,codeOf(x))?codeOf(x):'Other',was=home(),wasId=subjectId(x),sign=()=>' · '+title(x)+' '+(x.date?ui.date(x.date):''),wasSign=sign()
+ const mine=todos.filter(t=>!joined(t)&&(isPlan(t,x)||t.examPlanTitle&&topicOf.has(String(t.id)))).map(t=>({t,at:t.subject===was,name:renamer(x,t.task,{topic:topicOf.get(String(t.id)),part:partOf(t),step:t.examPlanStep,extra:!isPlan(t,x)},t.examPlanTitle)}))
+ const slots=[...steps,...loose].filter(s=>!gone(s)&&s.block.source==='auto'&&!(s.task&&joined(s.task))).map(s=>({s,at:(s.block.subjectId||null)===(wasId||null),name:renamer(x,s.block.title||'',{topic:s.topic,part:s.part,step:s.task?.examPlanStep},s.task?.examPlanTitle===s.block.title?s.block.title:undefined)}))
+ edit()
+ memo.delete(x.id)
+ const now=home(),nowId=subjectId(x)
+ let tasks=0,blocks=0,touched=false
+ for(const{t,at,name}of mine){
+  const next=name?.()||t.task,move=at&&now!==was
+  if(next===t.task&&!move)continue
+  if(next!==t.task)t.task=t.examPlanTitle=next
+  if(move){t.subject=now;if(exact(codeOf(x)))t.subjectId=exact(codeOf(x));else delete t.subjectId}
+  tasks++
+ }
+ if(tasks){saveTodosState();renderTodos()}
+ const all=slots.length?S.read(DATES,{}):null
+ for(const{s,at,name}of slots){
+  const b=all.days?.[s.date]?.blocks?.find(b=>b.id===s.id);if(!b)continue
+  const next=name?.()||b.title,move=at&&nowId!==wasId
+  if(String(b.reason||'').endsWith(wasSign)&&sign()!==wasSign){b.reason=b.reason.slice(0,-wasSign.length)+sign();touched=true}
+  if(next===b.title&&!move)continue
+  b.title=next
+  if(move){if(nowId)b.subjectId=nowId;else delete b.subjectId;b.activity=S.subjects.get(nowId)?.code||'Other'}
+  blocks++;touched=true
+ }
+ if(touched){S.write(DATES,all);window.renderSchedule?.()}
+ return tasks||blocks?counted(tasks,blocks)+' updated to match':''
+}
+// A renamed subject also changes the code inside the names that plans gave.
+const swapCode=(text,map,mark)=>{
+ for(let i=String(text??'').indexOf(mark);i>=0;i=text.indexOf(mark,i+1)){
+  const at=i+mark.length,words=text.slice(at).split(' ')
+  for(let n=1;n<=Math.min(4,words.length);n++){const code=words.slice(0,n).join(' ');if(map(code)!==code)return text.slice(0,at)+map(code)+text.slice(at+code.length)}
+ }
+ return text
+}
+const places=S.places,placeTasks=places.todosState_v4,placeDates=places[DATES]
+places.todosState_v4=(v,m)=>{const out=placeTasks(v,m);return{...out,todos:(out.todos||[]).map(t=>{
+ if(t.examPlanId==null||joined(t)||t.examPlanTitle!==t.task&&!(t.examPlanTitle===undefined&&/^(past paper|final revision) for /i.test(t.task)))return t
+ const task=swapCode(t.task,m,' for ');return task===t.task?t:{...t,task,examPlanTitle:task}
+})}}
+places[DATES]=(v,m)=>{const out=placeDates(v,m);return{...out,days:Object.fromEntries(Object.entries(out.days||{}).map(([d,x])=>[d,x.blocks?{...x,blocks:x.blocks.map(b=>b.source!=='auto'?b:{...b,...(b.title&&{title:swapCode(b.title,m,' for ')}),...(b.reason&&{reason:swapCode(b.reason,m,' · ')})})}:x]))}}
 
 // Work that no plan covers yet.
 function unplanned(x){
  const{tasks,topicOf,steps}=plan(x),covered=new Set([...tasks.map(t=>topicOf.get(String(t.id))),...steps.filter(s=>!gone(s)).map(s=>s.topic)].filter(Boolean))
  const rank={low:0,medium:1,high:2}
- const out=(x.topics||[]).filter(t=>!t.done&&!covered.has(t)).map((t,i)=>({key:'topic:'+t.id,kind:'topic',topic:t,step:0,title:t.name,minutes:P.topicMinutes(t),order:[rank[t.confidence]??1,i],
+ const out=(x.topics||[]).filter(t=>!t.done&&!covered.has(t)).map((t,i)=>({key:'topic:'+t.id,kind:'topic',topic:t,step:0,title:planName(t.name,x),minutes:P.topicMinutes(t),order:[rank[t.confidence]??1,i],
   reason:t.confidence?({low:'Low',medium:'Medium',high:'High'})[t.confidence]+' confidence':'No confidence set'})).sort((a,b)=>a.order[0]-b.order[0]||a.order[1]-b.order[1])
  for(const[kind,p]of Object.entries(PARTS))if(!x[p.flag]&&!tasks.some(t=>partOf(t)===kind)&&!steps.some(s=>s.part===kind&&!gone(s)))
-  out.push({key:'exam:'+x.id+'#'+kind,kind,step:p.step,title:p.label+' for '+title(x),minutes:p.minutes,order:[3],reason:kind==='paper'?'After the topics':'Last free time before the exam',...(kind==='revision'&&{last:true})})
+  out.push({key:'exam:'+x.id+'#'+kind,kind,step:p.step,title:planName(p.label,x),minutes:p.minutes,order:[3],reason:kind==='paper'?'After the topics':'Last free time before the exam',...(kind==='revision'&&{last:true})})
  return out
 }
 
@@ -176,6 +260,7 @@ function putBlock(x,item,slot,task,reason){
 
 // ---------- Writes ----------
 
+// Returns what else changed with the exam, as text.
 function setFields(x,fields){
  if(fields.date!==undefined&&fields.date!==x.date){
   const{tasks,steps}=plan(x)
@@ -189,8 +274,10 @@ function setFields(x,fields){
   }
   if(fields.date>=today())delete x.archived
  }
- Object.assign(x,fields)
- for(const k of ['durationMin','room','seat','subjectId'])if(x[k]==null||x[k]==='')delete x[k]
+ return follow(x,()=>{
+  Object.assign(x,fields)
+  for(const k of ['durationMin','room','seat','subjectId'])if(x[k]==null||x[k]==='')delete x[k]
+ })
 }
 function insert(fields){
  const x={id:nextId(),...JSON.parse(JSON.stringify(fields)),v:2}
@@ -199,10 +286,15 @@ function insert(fields){
 }
 const exact=code=>{const r=S.subjects.resolve(code);return r.match==='exact'?r.id:undefined}
 const addTopics=(x,names,/** @type {(name:string)=>any} */extra=()=>({}))=>{
- const had=new Set((x.topics||[]).map(t=>t.name.toLowerCase())),fresh=[]
- for(const name of names){const n=name.trim().slice(0,200);if(n&&!had.has(n.toLowerCase())){had.add(n.toLowerCase());fresh.push({id:S.uid('tp-'),name:n,done:false,...extra(name)})}}
+ const fresh=names.map(n=>n.trim().slice(0,200)).filter(Boolean).map(name=>({id:S.uid('tp-'),name,done:false,...extra(name)}))
  x.topics=[...(x.topics||[]),...fresh]
  return fresh
+}
+// A topic may be on the list more than once. The notice names it.
+function repeats(x,names){
+ const key=n=>ui.fold(n).trim(),n=new Map();for(const t of x.topics||[])n.set(key(t.name),(n.get(key(t.name))||0)+1)
+ const out=[...new Map(names.map(v=>[key(v),v.trim()]))].filter(([k])=>n.get(k)>1)
+ return!out.length?'':out.length===1?out[0][1]+' is on the list '+(n.get(out[0][0])===2?'twice':n.get(out[0][0])+' times'):andList([...out.slice(0,3).map(o=>o[1]),...(out.length>3?[out.length-3+' more']:[])])+' are on the list more than once'
 }
 const topicLines=text=>text.split(/\r?\n/).map(l=>l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s*/,'').trim()).filter(Boolean)
 const topicAt=id=>{for(const x of exams){const t=x.topics?.find(t=>String(t.id)===String(id));if(t)return{x,t}}return null}
@@ -218,7 +310,7 @@ function setPart(x,part,on){
 function syncParts(){
  let hit=false
  for(const x of exams)if(ahead(x))for(const[part,p]of Object.entries(PARTS)){
-  const mine=todos.filter(t=>isPlan(t,x)&&partOf(t)===part)
+  const mine=todos.filter(t=>isPlan(t,x)&&partOf(t)===part&&(t.completed||live(t)))
   if(mine.length&&mine.every(t=>t.completed)!==!!x[p.flag]){x[p.flag]=!x[p.flag];hit=true}
  }
  if(hit)saveExams()
@@ -420,7 +512,7 @@ function openForm(editId,prefill){
  const x=editId!=null&&find(editId)
  examForm=x?examFormFromExam(x):{editId:null,cat:'regular',subject:S.subjects.get(view.sticky)?.code||offers()[0]?.subject.code||examCurrentSubjects()[0]||'__other',subjectText:'',kind:'',kindText:'',mode:'theory',date:view.when||'',time:'',durationMin:'',room:'',seat:'',nameText:'',...prefill}
  if(!x&&examForm.cat!=='competitive'&&examForm.subject!=='__other'&&!S.subjects.byCode(examForm.subject))Object.assign(examForm,{subjectText:examForm.subject,subject:'__other'})
- const sheet=formSheet=ui.sheet({title:x?'Edit exam':'Add exam',content:'<form class="f05-form" novalidate></form>',onClose:()=>{if(formSheet===sheet)formSheet=null},
+ const sheet=formSheet=ui.sheet({title:x?'Edit '+title(x):'Add exam',content:'<form class="f05-form" novalidate></form>',onClose:()=>{if(formSheet===sheet)formSheet=null},
   actions:[{label:'Cancel'},{label:x?'Save changes':'Add exam',primary:true,run:()=>addExam()}]})
  sheet.el.id='addExamModal'
  const form=sheet.body.querySelector('form')
@@ -472,7 +564,7 @@ window.addExam=()=>{
  const kind=examKindsFor(f.cat).find(k=>k.id===f.kind),old=f.editId!=null&&find(f.editId)
  const fields={subject,subjectId:exact(subject),name:f.nameText?.trim()||examComposeName(f)||subject+' Exam',date:f.date,time:f.time||null,cat:f.cat,kind:f.kind||null,mode:kind?.mode?f.mode:null,durationMin:long,room:f.room?.trim()||undefined,seat:f.seat?.trim()||undefined}
  let x=old
- const u=change(title(fields)+(old?' updated':' added for '+ui.date(fields.date)),()=>{if(old)setFields(old,fields);else x=insert(fields)})
+ const u=change(title(fields)+(old?' updated':' added for '+ui.date(fields.date)),()=>{if(old)return setFields(old,fields);x=insert(fields)})
  if(!u.ok&&u.problem)return
  formSheet?.close();examForm=null
  if(old){render();row(x.id)?.focus({preventScroll:true})}
@@ -488,8 +580,12 @@ function planSheet(x){
  const code=codeOf(x),key=t=>String(t.task).trim().toLowerCase()
  const own=()=>plan(x).tasks
  // Tasks the student already has can join, but only when ticked.
- const topicNames=new Set((x.topics||[]).map(t=>t.name.trim().toLowerCase())),classicNames=new Set(CLASSIC.map(([t])=>t.replace('#',x.subject).toLowerCase()))
- const join=todos.filter(t=>!t.completed&&!t.archived&&t.examPlanId==null&&(topicNames.has(key(t))||classicNames.has(key(t)))&&(t.subject===code||!t.subject||t.subject==='Other')).map(t=>({task:t,on:false}))
+ /** @type {Map<string,any>} */
+ const fits=new Map(),low=text=>text.trim().toLowerCase()
+ CLASSIC.forEach(([name,,old],i)=>{const as={own:'step:'+i,step:i,part:partFor(i)};fits.set(low(planName(name,x)),as);fits.set(low(old.replace('#',x.subject)),as)})
+ for(const[part,p]of Object.entries(PARTS))fits.set(low(planName(p.label,x)),{own:'exam:'+x.id+'#'+part,step:p.step,part})
+ for(const topic of[...(x.topics||[])].reverse()){const as={own:'topic:'+topic.id,step:0,topic};fits.set(low(planName(topic.name,x)),as);fits.set(low(topic.name),as)}
+ const join=todos.filter(t=>!t.completed&&live(t)&&t.examPlanId==null&&fits.has(key(t))&&(t.subject===code||!t.subject||t.subject==='Other')).map(t=>({task:t,on:false,...fits.get(key(t))}))
  const dueFor=(r,i,n)=>{
   if(r.kind==='revision')return last
   const paper=P.addDays(last,-1);if(r.kind==='paper')return paper<today()?today():paper
@@ -498,8 +594,9 @@ function planSheet(x){
  function fresh(){
   if(mode==='classic'){
    const have=new Set(own().map(t=>t.examPlanStep))
-   rows=CLASSIC.map(([t,n],i)=>({key:'step:'+i,kind:'step',step:i,title:t.replace('#',x.subject),minutes:null,when:'due',due:P.addDays(x.date,-Math.max(1,days>=7?n:Math.round(n*days/7))),reason:'Classic step',on:true})).filter(r=>!have.has(r.step))
+   rows=CLASSIC.map(([t,n],i)=>({key:'step:'+i,kind:'step',step:i,title:planName(t,x),minutes:null,when:'due',due:P.addDays(x.date,-Math.max(1,days>=7?n:Math.round(n*days/7))),reason:'Classic step',on:true})).filter(r=>!have.has(r.step))
   }else rows=unplanned(x).map(r=>({...r,on:true,when:mode==='due'?'due':'auto'}))
+  rows=rows.map(r=>({...r,made:r.title,on:!join.some(j=>j.on&&j.own===r.key)}))
   arrange()
  }
  function arrange(){
@@ -519,13 +616,14 @@ function planSheet(x){
  function draw(){
   const groups=new Map(),miss=[],off=[]
   for(const r of rows){if(!r.on)off.push(r);else if(r.why)miss.push(r);else{const d=r.slot?.date||r.due;groups.set(d,[...(groups.get(d)||[]),r])}}
-  const use=rows.filter(ready),min=use.reduce((n,r)=>n+(r.minutes||0),0),joined=join.filter(j=>j.on).length,n=use.length+joined
+  const spareLeft=plan(x).loose.filter(spare).length
+  const use=rows.filter(ready),min=use.reduce((n,r)=>n+(r.minutes||0),0),n=use.length+join.filter(j=>j.on).length
   K.draw(box,(message?'<p class="fx-note fx-warn" role="alert">'+esc(message)+'</p>':'')+K.seg('mode',[{id:'timed',label:'Timed blocks'},{id:'due',label:'Due dates only'},{id:'classic',label:'Classic steps'}],mode,'How to plan')+
-   '<p class="f05-total">'+(use.length?plural(use.length,'step')+(min?', '+ui.hours(min*60):'')+' on '+plural(groups.size,'day'):rows.length?'No step fits yet':'Everything here is already planned')+'</p><p class="fx-note">Suggested. Nothing is added until you apply it.'+(x.topics?.length||mode==='classic'?'':' Add topics to plan more than revision.')+'</p>'+
+   '<p class="f05-total">'+(use.length?plural(use.length,'step')+(min?', '+ui.hours(min*60):'')+' on '+plural(groups.size,'day'):rows.length?'No step fits yet':'Everything here is already planned')+'</p><p class="fx-note">Suggested. Nothing is added until you apply it.'+(x.topics?.length||mode==='classic'?'':' Add topics to plan more than revision.')+(use.length?' Steps become '+esc(code)+' study tasks, High priority in the last 2 days and Medium before.':'')+(spareLeft&&n?' '+(spareLeft===1?'1 planned block has no task any more and is':spareLeft+' planned blocks have no task any more and are')+' removed.':'')+'</p>'+
    [...groups].sort((a,b)=>a[0]<b[0]?-1:1).map(([d,list])=>'<h3 class="f05-day">'+esc(ui.date(d))+'<small>'+esc(ui.due(d))+'</small></h3><ul class="f05-steps">'+list.sort((a,b)=>(a.slot?.start??0)-(b.slot?.start??0)).map(line).join('')+'</ul>').join('')+
    (miss.length?'<h3 class="f05-day fx-warn">Does not fit</h3><ul class="f05-steps">'+miss.map(line).join('')+'</ul><p class="fx-note">Shorten a step, leave it with a due date, or <button type="button" class="f05-link st-link" data-open="feature:schedule">change your free time</button>.</p>':'')+
    (off.length?'<h3 class="f05-day">Left out</h3><ul class="f05-steps">'+off.map(line).join('')+'</ul>':'')+
-   (join.length?'<h3 class="f05-day">Already in Tasks</h3><p class="fx-note">Tick a task to add it to this plan. Its date stays yours.</p><ul class="f05-steps">'+join.map((j,i)=>'<li class="f05-step"><input type="checkbox" data-join="'+i+'" aria-label="Add '+esc(j.task.task)+' to the plan"'+(j.on?' checked':'')+'><div class="grow"><span class="title">'+esc(j.task.task)+'</span><span class="fx-meta">'+(j.task.dueDate?'Due '+esc(ui.date(j.task.dueDate)):'No due date')+'</span></div></li>').join('')+'</ul>':''))
+   (join.length?'<h3 class="f05-day">Already in Tasks</h3><p class="fx-note">Tick a task to add it to this plan. It stays your own task, with your name and date, also when the exam is deleted.</p><ul class="f05-steps">'+join.map((j,i)=>'<li class="f05-step"><input type="checkbox" data-join="'+i+'" aria-label="Add '+esc(j.task.task)+' to the plan"'+(j.on?' checked':'')+'><div class="grow"><span class="title">'+esc(j.task.task)+'</span><span class="fx-meta">'+(j.task.dueDate?'Due '+esc(ui.date(j.task.dueDate)):'No due date')+'</span></div></li>').join('')+'</ul>':''))
   // While a step is being changed, its Save is the one primary action on screen.
   sheet.setActions([{label:'Cancel'},...(n?[{label:'Apply '+plural(n,'step'),primary:!stepOpen,run:apply}]:[])])
  }
@@ -539,7 +637,7 @@ function planSheet(x){
   }
   const now=r.when==='pin'?r.slot.date+'T'+r.slot.start:r.when
   stepOpen=true;draw()
-  const v=await ui.form({title:'Change step',action:'Save',fields:[{name:'title',label:'Name',value:r.title,required:true,maxlength:200},
+  const v=await ui.form({title:'Change a step for '+title(x),action:'Save',fields:[{name:'title',label:'Name',value:r.title,required:true,maxlength:200},
    ...(r.minutes?[{name:'minutes',label:'Minutes',type:'number',min:10,max:600,step:5,value:r.minutes,required:true,hint:'Estimate'},
     {name:'when',label:'When',type:'select',value:now,options:[['auto','First free time that fits'],['due','Due date only'],...(r.when==='pin'&&!choices.some(c=>c.date+'T'+c.start===now)?[[now,slotText(r.slot)]]:[]),...choices.map(c=>[c.date+'T'+c.start,ui.date(c.date)+', from '+P.clock(c.start)+' (free until '+P.clock(c.end)+')'])],
      validate:(w,all)=>{const c=choices.find(c=>c.date+'T'+c.start===w);return c&&c.start+ +all.minutes>c.end?'That gap is shorter than '+all.minutes+' minutes':''}}]:[]),
@@ -556,21 +654,23 @@ function planSheet(x){
   arrange();draw()
  }
  function apply(){
-  const use=rows.filter(ready),joined=join.filter(j=>j.on)
+  const use=rows.filter(ready),picked=join.filter(j=>j.on)
   if(use.some(r=>r.slot&&!isFree(r.slot.date,r.slot.start,r.slot.end))){
    for(const r of rows)if(r.when==='pin'&&!isFree(r.slot.date,r.slot.start,r.slot.end))r.when='auto'
    message='This time is taken now. The steps below were moved.';arrange();draw();return
   }
-  const n=use.length+joined.length
+  const n=use.length+picked.length
   const u=change(plural(n,'step')+' planned for '+title(x),()=>{
+   for(const s of plan(x).loose.filter(spare))dropBlock(s)
    for(const r of use){
     const task=makeTask(x,{title:r.title,minutes:r.minutes,due:r.slot?.date||r.due,step:r.step,topic:r.topic})
-    if(r.kind==='paper'||r.kind==='revision')task.examPlanPart=r.kind
+    const part=PARTS[r.kind]?r.kind:partFor(r.step)
+    if(part)task.examPlanPart=part
+    if(r.title===r.made)task.examPlanTitle=r.title
     if(r.slot)putBlock(x,r,r.slot,task,r.reason+' · '+title(x)+' '+ui.date(x.date))
    }
-   for(const{task}of joined){
-    const topic=(x.topics||[]).find(t=>t.name.trim().toLowerCase()===key(task))
-    Object.assign(task,{examPlanId:x.id,examPlanStep:0,examPlanDue:''})
+   for(const{task,topic,part,step}of picked){
+    Object.assign(task,{examPlanId:x.id,examPlanStep:step,examPlanDue:'',examPlanJoined:true,...(part&&{examPlanPart:part})})
     if(topic)S.links.add('task-topic',{kind:'task',id:task.id},{kind:'topic',id:topic.id},{toast:false})
    }
    saveTodosState();renderTodos()
@@ -580,12 +680,12 @@ function planSheet(x){
  }
  K.on(box,'click','[data-mode]',el=>{mode=el.dataset.mode;message='';fresh();draw()})
  K.on(box,'change','[data-tick]',el=>{at(el.dataset.tick).on=el.checked;arrange();draw()})
- K.on(box,'change','[data-join]',el=>{join[el.dataset.join].on=el.checked;draw()})
+ K.on(box,'change','[data-join]',el=>{const j=join[el.dataset.join];j.on=el.checked;for(const r of rows)if(r.key===j.own)r.on=!j.on;arrange();draw()})
  K.on(box,'click','[data-change]',el=>edit(at(el.dataset.change)))
  K.on(box,'click','[data-dueonly]',el=>{const r=at(el.dataset.dueonly);r.when='due';r.slot=null;r.why='';arrange();draw()})
  K.on(box,'click','[data-split]',el=>{
   const r=at(el.dataset.split),parts=P.split({key:r.key,minutes:r.minutes},r.split)
-  rows.splice(rows.indexOf(r),1,...parts.map((p,i)=>({...r,key:p.key,minutes:p.minutes,title:r.title+' ('+(i+1)+' of '+parts.length+')',why:'',split:0})))
+  rows.splice(rows.indexOf(r),1,...parts.map((p,i)=>({...r,key:p.key,minutes:p.minutes,title:r.title+' ('+(i+1)+' of '+parts.length+')',made:r.made+' ('+(i+1)+' of '+parts.length+')',why:'',split:0})))
   arrange();draw()
  })
  fresh();draw()
@@ -630,19 +730,20 @@ function copyTopics(x,from){
 function topicsHtml(x){
  const{topicOf,tasks}=plan(x),from=source(x),linked=new Map()
  for(const l of S.links.all())if(!l.off&&l.type==='task-topic'){const t=todos.find(t=>String(t.id)===String(l.from.id));if(t)linked.set(String(l.to.id),[...(linked.get(String(l.to.id))||[]),t])}
- const list=x.topics||[]
- return'<div class="f05-topics'+(view.arrive===String(x.id)?' arrive':'')+'" data-exam="'+esc(x.id)+'">'+(from?'<div class="f05-copy">'+K.button('Copy '+plural(from.topics.filter(t=>!t.done).length,'open topic')+' from '+label(from),{small:true,attrs:{'data-copy':x.id}})+'</div>':'')+
+ const list=x.topics||[],note=view.note?.id===String(x.id)?view.note:null
+ return'<div class="f05-topics'+(view.arrive===String(x.id)?' arrive':'')+'" data-exam="'+esc(x.id)+'">'+(from?'<div class="f05-copy">'+K.button('Copy '+plural(from.topics.filter(t=>!t.done).length,'open topic')+' from '+clip(label(from),22),{small:true,attrs:{'data-copy':x.id,'aria-label':'Copy open topics from '+title(from)}})+'</div>':'')+
   (list.length?'<ol class="fx-list f05-topiclist" data-list="'+esc(x.id)+'">'+list.map(t=>{
    const mine=linked.get(String(t.id))||[],offer=!t.done&&mine.length&&mine.every(k=>k.completed)
    return'<li class="fx-row f05-topic'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'" data-ref="topic:'+esc(t.id)+'"><button type="button" class="f05-grip" data-handle aria-label="Move '+esc(t.name)+'. Alt and arrow keys also work"></button><input type="checkbox" data-done="'+esc(t.id)+'" aria-label="'+esc(t.name)+' is done"'+(t.done?' checked':'')+'><div class="grow"><button type="button" class="f05-edit title" data-edit="topic:'+esc(t.id)+':name">'+esc(t.name)+'</button><div class="f05-facts">'+S.facts.html('topic',t.id)+(offer?K.button('Mark done',{small:true,attrs:{'data-markdone':t.id}}):'')+'</div></div><button type="button" class="f05-edit f05-conf '+(t.confidence||'')+'" data-conf="'+esc(t.id)+'" aria-label="Confidence for '+esc(t.name)+', '+(confidence[t.confidence]||'not set')+'">'+(confidence[t.confidence]||'Confidence')+'</button><button type="button" class="f05-edit fx-num" data-edit="topic:'+esc(t.id)+':minutes" aria-label="Estimate for '+esc(t.name)+', '+P.topicMinutes(t)+' minutes">'+P.topicMinutes(t)+' min</button><button type="button" class="fx-btn quiet small only f05-more" data-more="topic:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">⋯</button></li>'
   }).join('')+'</ol>':'')+
-  '<div class="f05-field"><label class="f05-sr" for="f05-topic-'+esc(x.id)+'">Add a topic to '+esc(title(x))+'</label><input class="fx-input" id="f05-topic-'+esc(x.id)+'" data-newtopic="'+esc(x.id)+'" autocomplete="off" placeholder="Add a topic, or paste a list">'+K.button('Add',{attrs:{'data-addtopic':x.id}})+'</div>'+
+  '<div class="f05-field"><label class="f05-sr" for="f05-topic-'+esc(x.id)+'">Add a topic to '+esc(title(x))+'</label><input class="fx-input" id="f05-topic-'+esc(x.id)+'" data-newtopic="'+esc(x.id)+'" autocomplete="off" aria-describedby="f05-note-'+esc(x.id)+'"'+(note?.bad?' aria-invalid="true"':'')+' placeholder="Add a topic, or paste a list">'+K.button('Add',{attrs:{'data-addtopic':x.id,'aria-label':'Add topic'}})+'</div><small id="f05-note-'+esc(x.id)+'" class="f05-topicnote '+(note?.bad?'st-error':'fx-note fx-warn')+'" role="'+(note?.bad?'alert':'status')+'">'+esc(note?.text||'')+'</small>'+
   '<div class="f05-parts">'+Object.entries(PARTS).map(([k,p])=>'<label><input type="checkbox" data-part="'+k+'"'+(x[p.flag]?' checked':'')+'><span>'+p.label+'</span><small>'+p.minutes+' min</small></label>').join('')+'</div>'+
   '<dl class="f05-place"><div><dt>Room</dt><dd><button type="button" class="f05-edit" data-edit="exam:'+esc(x.id)+':room">'+esc(x.room||'Add room')+'</button></dd></div><div><dt>Seat</dt><dd><button type="button" class="f05-edit" data-edit="exam:'+esc(x.id)+':seat">'+esc(x.seat||'Add seat')+'</button></dd></div><div><dt>Length</dt><dd><button type="button" class="f05-edit" data-edit="exam:'+esc(x.id)+':durationMin">'+length(x)+' min'+(x.durationMin?'':' assumed')+'</button></dd></div></dl>'+
   '<p class="fx-note">Topic minutes are estimates.'+(tasks.some(t=>!t.completed&&!topicOf.get(String(t.id))&&!partOf(t))?' '+plural(tasks.filter(t=>!t.completed&&!topicOf.get(String(t.id))&&!partOf(t)).length,'other plan task')+' in Tasks.':'')+'</p></div>'
 }
 function toggleTopics(x,on=!view.open.has(String(x.id)),focus=true){
  const id=String(x.id)
+ view.note=null
  if(phone()){
   if(!on)return
   const sheet=ui.sheet({title:'Topics for '+title(x)+', '+ui.date(x.date),content:'<div class="f05-topicsheet" data-ref="exam:'+esc(id)+'"></div>',actions:[{label:'Done'}],onClose:()=>{view.sheet=null;render()}})
@@ -663,23 +764,33 @@ const reorder=root=>{for(const list of root.querySelectorAll('[data-list]'))ui.r
  change(t.name+' moved',()=>{x.topics=x.topics.filter(o=>o!==t);x.topics.splice(to,0,t)},{toast:false});render()
 }})}
 function saveTopics(x,text){
- const names=topicLines(text);if(!names.length)return
- const had=new Set((x.topics||[]).map(t=>t.name.toLowerCase())),fresh=[...new Map(names.map(n=>[n.toLowerCase(),n])).values()].filter(n=>!had.has(n.toLowerCase()))
- if(fresh.length)change((fresh.length===1?fresh[0]:plural(fresh.length,'topic'))+' added to '+title(x),()=>addTopics(x,fresh))
- else showToast(names.length===1?'That topic is already here':'Those topics are already here','info')
- for(const el of document.querySelectorAll('[data-newtopic="'+CSS.escape(String(x.id))+'"]'))/** @type {any} */(el).value=''
+ const names=topicLines(text).map(n=>n.slice(0,200)),id=String(x.id)
+ view.note=null
+ if(!names.length)view.note={id,bad:true,text:'Type a topic name'}
+ else{
+  const u=change((names.length===1?names[0]:plural(names.length,'topic'))+' added to '+title(x),()=>{addTopics(x,names);return repeats(x,names)})
+  if(!u.ok)return
+  const twice=repeats(x,names);if(twice)view.note={id,text:twice}
+  for(const el of document.querySelectorAll('[data-newtopic="'+CSS.escape(id)+'"]'))/** @type {any} */(el).value=''
+ }
  render()
+}
+// Tasks and blocks of a removed topic stay, and lose their link to it.
+function removeTopic(x,t){
+ memo.delete(x.id)
+ const{topicOf,steps}=plan(x),tasks=todos.filter(k=>!k.completed&&live(k)&&topicOf.get(String(k.id))===t).length,blocks=steps.filter(s=>s.topic===t&&!gone(s)).length
+ change(t.name+' removed from '+title(x),()=>{dropLinks(new Set(['topic:'+t.id]));x.topics=x.topics.filter(o=>o!==t);return tasks||blocks?'Its '+counted(tasks,blocks)+(tasks+blocks===1?' stays':' stay'):''})
 }
 const setTopic=(id,fields,text)=>{const hit=topicAt(id);if(hit)change(text,()=>{for(const[k,v]of Object.entries(fields))if(v==null)delete hit.t[k];else hit.t[k]=v})}
 async function topicTask(x,t){
- const v=await ui.form({title:'Add task for '+t.name,action:'Add task',fields:[{name:'title',label:'Task',value:'Practise '+t.name,required:true,maxlength:200},{name:'minutes',label:'Minutes',type:'number',min:5,max:600,step:5,value:P.topicMinutes(t)},{name:'due',label:'Due date',type:'date',value:''}]})
- if(v)S.undo.run(v.title+' added',()=>{makeTask(x,{title:v.title,minutes:+v.minutes||null,due:v.due||null,topic:t,priority:'medium'});saveTodosState();renderTodos()},{message:v.title+' added to Tasks'})
+ const v=await ui.form({title:'Add task for '+t.name+' in '+title(x),action:'Add task',fields:[{name:'title',label:'Task',value:'Practise '+t.name,required:true,maxlength:200},{name:'minutes',label:'Minutes',type:'number',min:5,max:600,step:5,value:P.topicMinutes(t)},{name:'due',label:'Due date',type:'date',value:''}]})
+ if(v)S.undo.run(v.title+' added',()=>{const k=makeTask(x,{title:v.title,minutes:+v.minutes||null,due:v.due||null,topic:t,priority:'medium'});if(v.title==='Practise '+t.name)k.examPlanTitle=v.title;saveTodosState();renderTodos()},{message:v.title+' added to Tasks'})
 }
 async function topicCard(x,t){
- const v=await ui.form({title:'Add card for '+t.name,action:'Add card',fields:[{name:'front',label:'Question',type:'textarea',rows:3,value:t.name,required:true},{name:'back',label:'Answer',type:'textarea',rows:3,required:true}]})
+ const v=await ui.form({title:'Add card for '+t.name+' in '+title(x),action:'Add card',fields:[{name:'front',label:'Question',type:'textarea',rows:3,value:t.name,required:true},{name:'back',label:'Answer',type:'textarea',rows:3,required:true}]})
  if(!v)return
  const deck=codeOf(x),had=new Set(Object.keys(v7.srs[deck]||{}))
- S.undo.run('Card added',()=>{window.createSRSCard(deck,v.front,v.back);for(const id of Object.keys(v7.srs[deck]||{}))if(!had.has(id))S.links.add('card-topic',{kind:'card',id},{kind:'topic',id:t.id},{toast:false})})
+ S.undo.run('Card for '+t.name+' added to '+deck,()=>{window.createSRSCard(deck,v.front,v.back);for(const id of Object.keys(v7.srs[deck]||{}))if(!had.has(id))S.links.add('card-topic',{kind:'card',id},{kind:'topic',id:t.id},{toast:false})})
 }
 async function weakTopics(x){
  const list=x.topics||[]
@@ -711,33 +822,77 @@ const courseFor=x=>{
 }
 function failed(x){
  if(x.kind!=='end'||!past(x)||exams.some(o=>o!==x&&o.subject===x.subject&&o.cat==='reappear'&&o.date>x.date))return false
- try{const v=window.marksPassFailVerdict(courseFor(x)||{components:[]});return!!v&&v.complete&&v.pass===false}catch{return false}
+ const c=courseFor(x);if(!c)return false
+ // Marks answers for an actual grade as well. The pass rule stands in while it gives no answer.
+ try{
+  const now=S.marks?.standing?.(c.id)
+  if(typeof now?.fail==='boolean')return now.fail&&(now.kind===undefined||now.kind==='reappear')
+  if(c.grade)return['E','F','G'].includes(String(c.grade).trim().toUpperCase())
+  const v=window.marksPassFailVerdict(c);return!!v&&v.complete&&v.pass===false
+ }catch{return false}
+}
+const PLAN_FIELDS=['examPlanId','examPlanStep','examPlanDue','examPlanPart','examPlanTitle','examPlanJoined']
+const unlinkTask=t=>{for(const k of PLAN_FIELDS)delete t[k]}
+// Links of records that are gone go with them, so nothing points at a missing exam or topic.
+function dropLinks(ends){
+ const hit=e=>!!e&&ends.has(e.kind+':'+e.id),all=S.links.all(),rest=all.filter(l=>!(hit(l.from)||hit(l.to)))
+ if(rest.length<all.length)S.write('study_links_v1',rest)
 }
 window.deleteExam=async id=>{
  const x=find(id);if(!x)return
- const{tasks,steps}=plan(x),open=tasks.filter(t=>!t.completed),blocks=steps.filter(s=>!gone(s)&&s.block.source==='auto'&&!s.block.locked)
+ memo.delete(x.id)
+ const{tasks,steps,loose,topicOf}=plan(x),name=title(x),done=tasks.filter(t=>t.completed),open=tasks.filter(t=>!t.completed&&!joined(t))
+ const own=tasks.filter(t=>!t.completed&&joined(t)),side=todos.filter(t=>!t.completed&&live(t)&&!isPlan(t,x)&&topicOf.has(String(t.id)))
+ const blocks=[...steps,...loose].filter(s=>spare(s)&&!(s.task&&joined(s.task))),n=open.length,m=blocks.length
  let how='keep'
- if(open.length||blocks.length){
-  how=await new Promise(resolve=>ui.sheet({title:'Delete '+title(x)+'?',kind:'ask',onClose:resolve,content:'<p>Its plan still has '+[open.length&&plural(open.length,'open task'),blocks.length&&plural(blocks.length,'planned block')].filter(Boolean).join(' and ')+'. Done tasks always stay.</p>',
-   actions:[{label:'Cancel'},{label:open.length?'Keep tasks':'Keep blocks',value:'keep'},{label:open.length?'Remove open tasks':'Remove blocks',value:'remove',danger:true}]}))
+ if(n||m||own.length||side.length){
+  const what=n?'tasks':'blocks',one=n+m===1
+  const fates=n||m?[['Keep '+what,(n?'The '+(n===1?'task stays':n+' tasks stay')+' in Tasks':'')+(n&&m?' and the ':m?'The ':'')+(m?(m===1?'block stays':m+' blocks stay')+' in Schedule':'')+'. '+(one?'It loses':'They lose')+' the link to this exam.'],
+   ['Remove '+(n?'open ':'')+what,'Deletes '+(n?'the '+counted(n,0):'')+(n&&m?' and the ':m?'the ':'')+(m?plural(m,'planned block'):'')+'.']]:[]
+  const stays=[own.length&&quoted(own)+(own.length===1?', your own task':', your own tasks'),side.length&&quoted(side)+(side.length===1?', added':', added')+' from a topic'].filter(Boolean)
+  how=await new Promise(resolve=>ui.sheet({title:'Delete '+name+'?',kind:'ask',onClose:resolve,content:(n||m?'<p>Its plan has '+esc(counted(n,m,'open task','planned block'))+'.</p><dl class="f05-fate">'+fates.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>':'')+
+    (stays.length?'<p>'+(n||m?'Either way, these stay':'These stay')+' in Tasks without the link: '+esc(stays.join('; '))+'.</p>':'')+(done.length?'<p class="fx-note">'+(done.length===1?'1 done task stays':done.length+' done tasks stay')+'.</p>':''),
+   actions:[{label:'Cancel'},...(n||m?[{label:fates[0][0],value:'keep'},{label:fates[1][0],value:'remove',danger:true}]:[{label:'Delete exam',value:'keep',danger:true}])]}))
   if(!how)return
  }
- if(how==='remove'&&open.some(t=>t.id===activeTimerId))stopTimer()
- change(title(x)+' deleted',()=>{
-  if(how==='remove'){
+ const near=neighbours(id),cut=how==='remove',kept=[...own,...side],total=(x.topics||[]).length
+ if(cut&&open.some(t=>t.id===activeTimerId))stopTimer()
+ change(name+' deleted'+(total?' with '+plural(total,'topic'):''),()=>{
+  const ends=new Set(['exam:'+x.id,...(x.topics||[]).map(t=>'topic:'+t.id)])
+  if(cut){
    for(const s of blocks)dropBlock(s)
+   for(const t of open)ends.add('task:'+t.id)
    todos=todos.filter(t=>!open.includes(t))
-  }else for(const t of open){delete t.examPlanId;delete t.examPlanStep;delete t.examPlanDue;delete t.examPlanPart}
-  if(open.length){saveTodosState();renderTodos()}
+  }
+  const loosened=todos.filter(t=>isPlan(t,x)&&!t.completed);loosened.forEach(unlinkTask)
+  dropLinks(ends)
+  if(loosened.length||cut&&open.length){saveTodosState();renderTodos()}
   exams=exams.filter(e=>e!==x)
+  return[(n||m)&&counted(n,m)+(cut?' removed':n+m===1?' stays':' stay'),kept.length&&quoted(kept)+(kept.length===1?' stays':' stay')+' in Tasks'].filter(Boolean).join('. ')
  })
  view.open.delete(String(id))
- render();$('f05-line')?.focus({preventScroll:true})
+ render();land(...near.map(rowAt),'[data-allcats]','#f05-line')
 }
-const rateMenu=(x,anchor)=>ui.menu(anchor,[...RATE.map((l,i)=>({label:(x.rating===i+1?'✓ ':'')+l,run:()=>rateExam(x.id,i+1)})),x.rating&&{label:'Clear rating',run:()=>rateExam(x.id,null)}],'How did it go?')
-const kindMenu=(x,anchor)=>ui.menu(anchor,[...examKindsFor(x.cat).filter(k=>k.id!=='other').flatMap(k=>k.mode?[[k.id,'theory'],[k.id,'practical']]:[[k.id,null]]).map(([kind,mode])=>{
+// A menu that shows which record it acts on.
+const menuFor=(anchor,name,items,label)=>{
+ const m=ui.menu(anchor,items,label+' for '+name)
+ // The heading changes the height, so the menu takes its place again.
+ if(m?.el){m.el.insertAdjacentHTML('afterbegin','<p class="f05-menuhead" role="presentation">'+esc(name)+'</p>');dispatchEvent(new Event('scroll'))}
+ return m
+}
+// A rating moves the exam to another list, so focus goes to the next one that asks.
+function rate(x,n){
+ const was=closed(x),near=neighbours(x.id,'.f05-asked')
+ rateExam(x.id,n)
+ if(was===closed(x))return
+ render()
+ if(closed(x))land(...near.map(rowAt),'.f05-pastbox>summary','#f05-line')
+ else{if(past(x)&&!running(x)){view.queue=true;render()}land(rowAt(x.id),'#f05-line')}
+}
+const rateMenu=(x,anchor)=>menuFor(anchor,title(x),[...RATE.map((l,i)=>({label:(x.rating===i+1?'✓ ':'')+l,run:()=>rate(x,i+1)})),x.rating&&{label:'Clear rating',run:()=>rate(x,null)}],'Rating')
+const kindMenu=(x,anchor)=>menuFor(anchor,title(x),[...examKindsFor(x.cat).filter(k=>k.id!=='other').flatMap(k=>k.mode?[[k.id,'theory'],[k.id,'practical']]:[[k.id,null]]).map(([kind,mode])=>{
  const name=examComposeName({cat:x.cat||'regular',kind,mode})
- return{label:(x.kind===kind&&(x.mode||null)===mode?'✓ ':'')+examShownName({cat:x.cat,name}),run:()=>change(x.subject+' is now '+name,()=>setFields(x,{kind,mode,name}))}
+ return{label:(x.kind===kind&&(x.mode||null)===mode?'✓ ':'')+examShownName({cat:x.cat,name}),run:()=>change(title(x)+' is now '+title({...x,name}),()=>setFields(x,{kind,mode,name}))}
 }),{label:'Another name',run:()=>openForm(x.id,{})}],'Exam type')
 function whyPopover(x,anchor){
  const r=P.readiness(x),open=(x.topics||[]).filter(t=>!t.done),sum=open.reduce((n,t)=>n+P.topicMinutes(t),0),before=P.exams().filter(o=>o!==x&&(o.date<x.date))
@@ -745,12 +900,21 @@ function whyPopover(x,anchor){
  ui.popover(anchor,el=>{
   el.innerHTML='<div class="f05-why"><strong>How this adds up</strong><dl>'+[[plural(open.length,'open topic'),h(sum)],['Past paper',x.pastPaperDone?'Done':'1h 30m'],['Final revision',x.revisionDone?'Done':'45m'],['Work left',h(r.work||0)],...(r.label==='Timetable not set'||r.label==='No topics'?[]:[['Free before '+ui.date(x.date),h(r.free)]])].map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd class="fx-num">'+esc(b)+'</dd></div>').join('')+'</dl><p class="fx-note">Topic times are estimates. Free time leaves out classes and blocks, and stops at your daily goal. On track means 1.5 times the work.'+(other?' Earlier exams need '+esc(h(other))+' of the same time.':'')+'</p>'+K.button('Close',{small:true})+'</div>'
   el.querySelector('button').onclick=()=>ui.closePopover()
- },{label:'How readiness adds up'})
+ },{label:'How readiness adds up for '+title(x)})
 }
 
 // ---------- Rows ----------
 
-const row=id=>host.querySelector('.f05-exam[data-ref="exam:'+CSS.escape(String(id))+'"]')
+const rowAt=id=>':is(.f05-exam,.f05-past)[data-ref="exam:'+CSS.escape(String(id))+'"]'
+/** @returns {HTMLElement|null} */
+const row=id=>host.querySelector(rowAt(id))
+// The rows after and before one, nearest first.
+const neighbours=(id,sel='.f05-exam,.f05-past')=>{
+ const all=/** @type {HTMLElement[]} */([...host.querySelectorAll(sel)]).filter(e=>e.getClientRects().length).map(e=>e.dataset.id),i=all.indexOf(String(id))
+ return i<0?[]:[all[i+1],all[i-1]].filter(Boolean)
+}
+// Focuses the first of these that is on screen.
+const land=(...selectors)=>{for(const sel of selectors){const el=host.querySelector(sel);if(el instanceof HTMLElement&&el.getClientRects().length){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});return}}}
 const focusRow=id=>{const el=row(id);if(el){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});studyPulse(el)}}
 function countdown(x){
  const n=daysTo(x)
@@ -762,7 +926,7 @@ function countdown(x){
 }
 function nextStep(x){
  const r=P.readiness(x),left=unplanned(x),far=daysTo(x)>0,from=source(x)
- if(r.label==='No topics')return from?{text:'Copy '+plural(from.topics.filter(t=>!t.done).length,'topic')+' from '+label(from),attrs:{'data-copy':x.id},plan:far&&left.length}:{text:'Add topics',attrs:{'data-topics':x.id},plan:far&&left.length}
+ if(r.label==='No topics')return from?{text:'Copy '+plural(from.topics.filter(t=>!t.done).length,'topic')+' from '+clip(label(from),22),attrs:{'data-copy':x.id,'aria-label':'Copy '+plural(from.topics.filter(t=>!t.done).length,'topic')+' from '+title(from)},plan:far&&left.length}:{text:'Add topics',attrs:{'data-topics':x.id},plan:far&&left.length}
  if(r.label==='Timetable not set')return{text:'Add timetable',attrs:{'data-open':'feature:schedule'},plan:far&&left.length}
  if(far&&left.length)return{text:plan(x).tasks.length||plan(x).steps.length?'Plan '+left.length+' more':'Plan',attrs:{'data-plan':x.id}}
  const rank={low:0,medium:1,high:2},t=(x.topics||[]).filter(t=>!t.done).sort((a,b)=>(rank[a.confidence]??1)-(rank[b.confidence]??1))[0]
@@ -789,8 +953,18 @@ const linked=x=>{
 }
 const linkChoices=x=>(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).filter(c=>(c.subjectId||S.subjects.resolve(String(c.name).split(':')[0]).id)===subjectId(x)&&subjectId(x)).flatMap(c=>(c.components||[]).map(p=>({course:c,part:p,term:t.name}))))
 const markLinks=x=>S.links.for('exam',x.id).filter(l=>['component','attempt'].includes(l.other.kind))
+const linkTo=(x,o)=>S.undo.run(title(x)+' linked to '+(o.part.label||'Marks'),()=>{for(const l of markLinks(x))S.links.remove(l.id);S.links.add('exam-component',{kind:'exam',id:x.id},{kind:'component',id:o.part.id},{toast:false})})
 function linkMenu(x,anchor){
- ui.menu(anchor,linkChoices(x).map(o=>({label:o.part.label||'Component',detail:[o.course.name,o.term].filter(Boolean).join(' · '),run:()=>S.undo.run(title(x)+' linked to '+(o.part.label||'Marks'),()=>{for(const l of markLinks(x))S.links.remove(l.id);S.links.add('exam-component',{kind:'exam',id:x.id},{kind:'component',id:o.part.id},{toast:false})})})),'Marks component')
+ menuFor(anchor,title(x),linkChoices(x).map(o=>({label:o.part.label||'Component',detail:[o.course.name,o.term].filter(Boolean).join(' · '),run:()=>linkTo(x,o)})),'Marks component')
+}
+// Marks finds the part of a standard paper by itself. Any other exam needs a link first.
+const PAPER={mid:/mid|\bmte\b/i,end:/end|\bete\b/i,ca1:/\bca/i,ca2:/\bca/i,ca3:/\bca/i}
+async function enterMarks(x){
+ const list=linkChoices(x)
+ if(linked(x)||need(x)||!list.length||list.some(o=>PAPER[x.kind]?.test(o.part.label||'')))return S.marks.openEntry(x.id)
+ const v=await ui.form({title:title(x)+' is not linked to Marks',body:'Choose the part of the course that this result counts for.',action:'Link to Marks',extra:{label:'Open Marks only',run:()=>S.open({feature:'marks'})},
+  fields:[{name:'part',label:'Marks part',type:'select',options:list.map((o,i)=>[i,(o.part.label||'Component')+' · '+[o.course.name,o.term].filter(Boolean).join(' · ')])}]})
+ if(v&&linkTo(x,list[+v.part]).ok)S.marks.openEntry(x.id)
 }
 function examRow(x,lead){
  const id=esc(x.id),done=past(x),n=done?null:nextStep(x),r=done?null:P.readiness(x),[big,small]=countdown(x),c=examCat(x),topics=x.topics||[],open=view.open.has(String(x.id))&&!phone()
@@ -798,23 +972,31 @@ function examRow(x,lead){
  const text=need(x)?.text,facts=S.facts.for('exam',x.id).filter(f=>!f.home&&f.text!==text).slice(0,4).map(f=>'<button type="button" class="st-fact '+esc(f.tone||'')+'"'+(f.open?' data-open="'+esc(f.open)+'"':'')+(f.why?' title="'+esc(f.why)+'"':'')+'>'+esc(f.text)+'</button>').join('')
  // A notice rises in only on the draw that first shows it.
  const fresh=notice&&!view.noticed.has(String(x.id));view.noticed[notice?'add':'delete'](String(x.id))
- const running=done&&x.date===today()&&P.mins(x.time)+length(x)>nowMin(),rate=done||!x.time&&x.date===today()
+ const rate=done||!x.time&&x.date===today()
  return'<article class="f05-exam'+(done?' done':'')+(!done&&daysTo(x)<=3?' near':'')+'" tabindex="0" data-id="'+id+'" data-ref="exam:'+id+'" aria-label="'+esc(title(x)+', '+ui.date(x.date))+'">'+
   '<div class="f05-count"><strong>'+esc(big)+'</strong><small>'+esc(small)+'</small></div>'+
   '<div class="f05-what"><div class="f05-name"><i style="background:'+esc(S.subjects.color(x.subject))+'" aria-hidden="true"></i><button type="button" class="f05-edit strong" data-edit="exam:'+id+':subject">'+esc(x.subject||'Add subject')+'</button><button type="button" class="f05-edit" data-kind="'+id+'" aria-label="Type, '+esc(label(x))+'">'+esc(label(x))+'</button>'+(c.id==='regular'?'':K.badge(c.label))+'</div>'+
   '<div class="f05-when"><button type="button" class="f05-edit" data-edit="exam:'+id+':date" aria-label="Date, '+esc(ui.date(x.date))+'">'+esc(ui.date(x.date))+'</button><button type="button" class="f05-edit" data-edit="exam:'+id+':time" aria-label="Time, '+esc(x.time||'not set')+'">'+esc(x.time||'Add time')+'</button>'+(x.room?'<button type="button" class="f05-edit" data-edit="exam:'+id+':room">Room '+esc(x.room)+'</button>':'')+(x.seat?'<button type="button" class="f05-edit" data-edit="exam:'+id+':seat">Seat '+esc(x.seat)+'</button>':'')+'</div></div>'+
   (r?'<div class="f05-ready"><button type="button" class="f05-verdict '+(r.tone||'')+'" data-why="'+id+'" aria-label="'+esc(r.label+'. '+r.text)+'. Show the sum"><b>'+esc(r.label)+'</b><span>'+esc(r.text)+'</span></button>'+(r.work&&r.free?K.meter({planned:r.work,target:r.free,max:Math.max(r.free,r.work),label:ui.hours(r.work*60)+' of work, '+ui.hours(r.free*60)+' free',color:r.tone==='warn'?'var(--warm)':''}):'')+'</div>':
-   '<div class="f05-ready">'+(running?'<span class="f05-verdict"><b>In progress</b></span>':'')+'</div>')+
-  '<div class="f05-corner"><button type="button" class="fx-btn quiet small only f05-more" data-more="exam:'+id+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="fx-btn quiet small only f05-del" data-delete="'+id+'" aria-label="Delete '+esc(title(x))+'">'+K.icon('x')+'</button></div>'+
+   '<div class="f05-ready">'+(running(x)?'<span class="f05-verdict"><b>In progress</b></span>':'')+'</div>')+
+  cornerHtml(x)+
   '<div class="f05-foot"><div class="f05-facts">'+needHtml(x)+facts+'</div><div class="f05-acts">'+
-   (rate?'<div class="f05-rate" role="group" aria-label="Rate '+esc(title(x))+'">'+RATE.map((l,i)=>'<button type="button" class="fx-chip" data-rate="'+(i+1)+'">'+l+'</button>').join('')+'</div>':'')+(done?resultButtons(x):'')+
+   (rate?rateHtml(x):'')+(done?resultButtons(x):'')+
    (n?.plan?K.button('Plan',{small:true,attrs:{'data-plan':x.id}}):'')+(n?K.button(n.text,{small:true,kind:first&&!notice?'primary':'',attrs:n.attrs}):'')+
    (topics.length||open?K.button(open?'Hide topics':'Topics '+topics.filter(t=>t.done).length+' of '+topics.length,{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':String(open)}}):'')+'</div></div>'+
   (notice?'<div class="f05-notice'+(fresh?' arrive':'')+'" role="status"><span><b>Plan needs a change</b> '+esc(fix.text)+'</span><div class="fx-actions">'+K.button('Not now',{kind:'quiet',small:true,attrs:{'data-notnow':x.id}})+K.button('Review change',{kind:first?'primary':'',small:true,attrs:{'data-repair':x.id}})+'</div></div>':'')+
   (open?topicsHtml(x):'')+'</article>'
 }
 const resultButtons=x=>(typeof S.marks?.openEntry==='function'&&(linked(x)||need(x)||linkChoices(x).length)?K.button('Enter marks',{small:true,attrs:{'data-marks':x.id}}):'')+(x.topics?.length?K.button('Weak topics',{small:true,kind:'quiet',attrs:{'data-weaktopics':x.id}}):'')+(failed(x)?K.button('Add reappear exam',{small:true,attrs:{'data-reappear':x.id}}):'')
-const pastRow=x=>'<li class="fx-row f05-past" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(ui.date(x.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+'</span>'+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span></div><div class="f05-acts">'+resultButtons(x)+K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}})+'</div><div class="f05-corner"><button type="button" class="fx-btn quiet small only f05-more" data-more="exam:'+esc(x.id)+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="fx-btn quiet small only f05-del" data-delete="'+esc(x.id)+'" aria-label="Delete '+esc(title(x))+'">'+K.icon('x')+'</button></div></li>'
+const cornerHtml=x=>'<div class="f05-corner"><button type="button" class="fx-btn quiet small only f05-more" data-more="exam:'+esc(x.id)+'" aria-label="More for '+esc(title(x))+'">⋯</button><button type="button" class="fx-btn quiet small only f05-del" data-delete="'+esc(x.id)+'" aria-label="Delete '+esc(title(x))+'">'+K.icon('x')+'</button></div>'
+const rateHtml=x=>'<div class="f05-rate" role="group" aria-label="Rate '+esc(title(x))+'">'+RATE.map((l,i)=>'<button type="button" class="fx-chip" data-rate="'+(i+1)+'">'+l+'</button>').join('')+'</div>'
+// One line for an exam that is over. An unrated one asks how it went.
+function pastRow(x){
+ const ask=!!x.date&&!closed(x),topics=x.topics||[],open=view.open.has(String(x.id))&&!phone()
+ return'<li class="fx-row f05-past'+(ask?' f05-asked':'')+'" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'" aria-label="'+esc(title(x))+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(x.date?ui.date(x.date,ask?undefined:{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'No date')+'</span>'+(ask?'<span>'+esc(ui.due(x.date))+'</span>':'')+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span>'+(ask&&(linked(x)||need(x))?needHtml(x):'')+'</div>'+
+  (ask?rateHtml(x):'')+'<div class="f05-acts">'+(open?K.button('Hide topics',{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':'true'}}):ask&&topics.length?K.button('Topics '+topics.filter(t=>t.done).length+' of '+topics.length,{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':'false'}}):'')+resultButtons(x)+
+  (ask?'':K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}}))+'</div>'+cornerHtml(x)+(open?topicsHtml(x):'')+'</li>'
+}
 
 // ---------- Page ----------
 
@@ -828,10 +1010,10 @@ function answer(list){
  if(bare.length)return bare[0].r.label==='Timetable not set'?'Add your timetable to see if you will be ready.':'Add topics to '+(bare.length===1?title(bare[0].x):plural(bare.length,'exam'))+' to see if you will be ready.'
  return list.length===1?'You have time to get ready for '+title(list[0])+'.':'You have time to get ready for '+(list.length===2?'both exams.':'all '+list.length+' exams.')
 }
-function dial(list){
+function dial(list,note='Next exam'){
  const x=list[0];if(!x)return''
  const n=daysTo(x),span=Math.max(30,n),[big,small]=countdown(x)
- return K.panel('<div class="f05-dial">'+K.dial({value:n/span,text:String(big),sub:small||'',marks:list.slice(1).map(daysTo).filter(d=>d!==n&&d<=span).map(d=>d/span),label:title(x)+' '+ui.due(x.date),size:124})+'<div><span class="fx-note">Next exam</span><button type="button" class="f05-link strong" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button><span class="fx-note">'+esc(ui.date(x.date)+(x.time?', '+x.time:''))+'</span></div></div><p class="fx-note">The ring covers '+span+' days.'+(list.some(o=>daysTo(o)>n&&daysTo(o)<=span)?' Marks show later exams.':'')+'</p>',{cls:'f05-next'})
+ return K.panel('<div class="f05-dial">'+K.dial({value:n/span,text:String(big),sub:small||'',marks:list.slice(1).map(daysTo).filter(d=>d!==n&&d<=span).map(d=>d/span),label:title(x)+' '+ui.due(x.date),size:124})+'<div><span class="fx-note">'+note+'</span><button type="button" class="f05-link strong" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button><span class="fx-note">'+esc(ui.date(x.date)+(x.time?', '+x.time:''))+'</span></div></div><p class="fx-note">The ring covers '+span+' days.'+(list.some(o=>daysTo(o)>n&&daysTo(o)<=span)?' Marks show later exams.':'')+'</p>',{cls:'f05-next'})
 }
 function calendar(list){
  const[y,m]=view.month.split('-').map(Number),first=new Date(y,m-1,1),count=new Date(y,m,0).getDate(),sunday=settings.weekStart==='sunday',offset=(first.getDay()+(sunday?0:6))%7,next=list[0]?.date
@@ -853,21 +1035,26 @@ function groups(shown){
  }
  if(examSort==='subject')return[...new Set(shown.map(x=>x.subject||'No subject'))].sort().map(s=>[s,shown.filter(x=>(x.subject||'No subject')===s)])
  if(examSort==='category')return EXAM_CATS.map(c=>[c.label,shown.filter(x=>examCat(x).id===c.id)])
- return[['How did it go?',shown.filter(past)],['This week',shown.filter(x=>!past(x)&&daysTo(x)<=7)],['Later',shown.filter(x=>!past(x)&&daysTo(x)>7)]]
+ return[['This week',shown.filter(x=>daysTo(x)<=7)],['Later',shown.filter(x=>daysTo(x)>7)]]
 }
+// What each type holds: exams still to come, and exams that are over, rated or not.
+const inType=(x,id)=>id==='all'||examCat(x).id===id
+const tally=id=>{const list=exams.filter(x=>inType(x,id)),n=list.filter(current).length;return n+' current, '+(list.length-n)+' past'}
+const typeName=id=>id==='all'?'All types':EXAM_CATS.find(c=>c.id===id)?.label||'All types'
+const typesNow=()=>EXAM_CATS.filter(c=>c.id===examFilter||exams.some(x=>examCat(x)===c))
 function page(){
- const live=exams.filter(x=>x.date&&!closed(x)).sort(byDate),done=exams.filter(closed).sort((a,b)=>byDate(b,a)),coming=live.filter(ahead),fit=x=>examFilter==='all'||examCat(x).id===examFilter
- const cats=EXAM_CATS.filter(c=>exams.some(x=>examCat(x)===c)),shown=live.filter(fit),list=groups(shown).filter(g=>g[1].length)
+ const fit=x=>inType(x,examFilter),open=exams.filter(x=>x.date&&!closed(x)).sort(byDate),coming=open.filter(ahead),now=open.filter(current),asked=open.filter(x=>!current(x)&&fit(x)).reverse(),done=exams.filter(x=>closed(x)&&fit(x)).sort((a,b)=>byDate(b,a))
+ const shown=now.filter(fit),list=groups(shown).filter(g=>g[1].length),undated=exams.filter(x=>!x.date&&!closed(x)&&fit(x)),part=examFilter!=='all',types=typesNow()
  const lead=[...coming].sort((a,b)=>P.readiness(a).rank-P.readiness(b).rank||byDate(a,b))[0]
- const undated=exams.filter(x=>!x.date&&!closed(x))
- const bar=live.length>1||cats.length>1?'<div class="f05-bar">'+K.seg('sort',SORTS.map(([id,l])=>({id,label:l})),examSort,'Sort exams')+'<div class="fx-actions">'+(cats.length>1?K.button(examFilter==='all'?'All types':EXAM_CATS.find(c=>c.id===examFilter).label,{kind:'quiet',small:true,attrs:{'data-filter':true,'aria-label':'Show exam types'}}):'')+K.button(examView==='boxes'?'Show as list':'Show as boxes',{kind:'quiet',small:true,attrs:{'data-view':examView==='boxes'?'strips':'boxes'}})+'</div></div>':''
- const pastList=done.filter(fit)
- return K.head('Exams',{sub:answer(coming)})+'<div class="f05-grid"><div class="f05-main">'+composer()+bar+
+ const bar=part||now.length>1||types.length>1?'<div class="f05-bar">'+K.seg('sort',SORTS.map(([id,l])=>({id,label:l})),examSort,'Sort exams')+'<div class="fx-actions">'+(part||types.length>1?K.button(part?typeName(examFilter)+' · '+shown.length+' current':'All types',{kind:'quiet',small:true,attrs:{'data-filter':true,'aria-label':'Exam types, showing '+typeName(examFilter)+', '+tally(examFilter)}}):'')+(part&&shown.length?K.button('Show all types',{kind:'quiet',small:true,attrs:{'data-allcats':true}}):'')+K.button(examView==='boxes'?'Show as list':'Show as boxes',{kind:'quiet',small:true,attrs:{'data-view':examView==='boxes'?'strips':'boxes'}})+'</div></div>':''
+ const unrated=view.queue??asked.length<=3
+ return K.head('Exams',{sub:(part?'All types: ':'')+answer(coming)})+'<div class="f05-grid"><div class="f05-main">'+composer()+bar+
   (shown.length?list.map(([name,items])=>(name&&(list.length>1||examSort!=='date')?'<h3 class="f05-group">'+esc(name)+' <small>'+items.length+'</small></h3>':'')+'<div class="f05-list'+(examView==='boxes'?' boxes':'')+'">'+items.map(x=>examRow(x,lead)).join('')+'</div>').join(''):
-   '<div class="fx-panel">'+K.empty(live.length?'No exams of this type.':done.length?'No exams ahead. Type the next one above, or paste a datesheet.':'Exams you add show here with the work left and the free time before them.',live.length?K.button('Show all types',{attrs:{'data-allcats':true}}):K.button('Paste a datesheet',{kind:'primary',attrs:{'data-sheet':true}}),'graduation-cap')+'</div>')+
+   '<div class="fx-panel">'+K.empty(part?'No current '+typeName(examFilter).toLowerCase()+' exams.':exams.length?'No exams ahead. Type the next one above, or paste a datesheet.':'Exams you add show here with the work left and the free time before them.',part?K.button('Show all types',{attrs:{'data-allcats':true}}):K.button('Paste a datesheet',{kind:'primary',attrs:{'data-sheet':true}}),'graduation-cap')+'</div>')+
   (undated.length?'<h3 class="f05-group">No date</h3><ul class="fx-list fx-panel">'+undated.map(pastRow).join('')+'</ul>':'')+
-  (pastList.length?'<details class="fx-panel f05-pastbox" data-key="f05-past"'+(examPastOpen?' open':'')+'><summary>Past exams <small>'+pastList.length+'</small></summary><ul class="fx-list">'+pastList.map(pastRow).join('')+'</ul></details>':'')+
-  '</div><aside class="f05-side" aria-label="Calendar and next exam">'+dial(coming)+calendar(coming)+'</aside></div>'
+  (asked.length?'<details class="fx-panel f05-queue" data-key="f05-queue"'+(unrated?' open':'')+'><summary>How did they go? <small>'+asked.length+'</small></summary><ul class="fx-list">'+asked.map(pastRow).join('')+'</ul></details>':'')+
+  (done.length?'<details class="fx-panel f05-pastbox" data-key="f05-past"'+(examPastOpen?' open':'')+'><summary>Past exams <small>'+done.length+'</small></summary><ul class="fx-list">'+done.map(pastRow).join('')+'</ul></details>':'')+
+  '</div><aside class="f05-side" aria-label="Calendar and next exam">'+dial(coming,part?'Next exam, all types':'Next exam')+calendar(coming)+'</aside></div>'
 }
 let shown='',dirty=true,waiting=0
 function render(force=false){
@@ -890,21 +1077,23 @@ function wire(root){
   if(r){const f=fieldsFrom({...r,chips:r.chips}),kind=f.kind||'';fill=Object.fromEntries(Object.entries({cat:f.cat,subject:f.subject,kind,kindText:kind==='other'?label(f):'',mode:f.mode||'theory',date:f.date||view.when,time:f.time||'',durationMin:f.durationMin||'',room:f.room||''}).filter(([,v])=>v))}
   openForm(null,fill)})
  on('sheet',()=>datesheet());on('cleardate',()=>{view.when='';render();$('f05-line').focus()});on('offer',takeOffer)
- on('sort',id=>setExamSort(id));on('view',id=>setExamView(id));on('allcats',()=>setExamFilter('all'))
- on('filter',(_,el)=>ui.menu(el,[{label:(examFilter==='all'?'✓ ':'')+'All types',run:()=>setExamFilter('all')},...EXAM_CATS.filter(c=>exams.some(x=>examCat(x)===c)).map(c=>({label:(examFilter===c.id?'✓ ':'')+c.label,detail:plural(exams.filter(x=>examCat(x)===c).length,'exam'),run:()=>setExamFilter(c.id)}))],'Show'))
+ on('sort',id=>setExamSort(id));on('view',id=>setExamView(id));on('allcats',()=>{setExamFilter('all');land('[data-filter]','.f05-exam','#f05-line')})
+ on('filter',(_,el)=>ui.menu(el,[{id:'all'},...typesNow()].map(c=>({label:(examFilter===c.id?'✓ ':'')+typeName(c.id),detail:tally(c.id),run:()=>setExamFilter(c.id)})),'Show'))
  with_('topics',x=>toggleTopics(x));with_('plan',planSheet);with_('repair',repairSheet);with_('delete',x=>deleteExam(x.id));with_('why',whyPopover);with_('kind',kindMenu);with_('ratemenu',rateMenu);with_('weaktopics',weakTopics);with_('link',linkMenu)
- with_('marks',x=>S.marks.openEntry(x.id));with_('reappear',x=>openForm(null,{cat:'reappear',subject:x.subject,kind:'end',mode:x.mode||'theory'}))
+ with_('marks',enterMarks);with_('reappear',x=>openForm(null,{cat:'reappear',subject:x.subject,kind:'end',mode:x.mode||'theory'}))
  with_('copy',x=>{const from=source(x);if(from){copyTopics(x,from);if(!phone())view.open.add(String(x.id));render()}})
  with_('notnow',x=>{S.undo.run('Plan notice hidden for today',()=>S.links.dismiss(repairKey(x),{until:today()}));render();row(x.id)?.focus({preventScroll:true})})
- on('rate',(n,el)=>{const x=find(el.closest('.f05-exam').dataset.id);rateExam(x.id,+n)})
+ on('rate',(n,el)=>{const x=find(el.closest('[data-ref^="exam:"]').dataset.id);if(x)rate(x,+n)})
  on('start',id=>{const hit=topicAt(id);if(hit)start(hit.x,hit.t,P.topicMinutes(hit.t))})
- on('startpart',(part,el)=>start(find(el.closest('.f05-exam').dataset.id),null,PARTS[part].minutes))
+ on('startpart',(part,el)=>start(find(el.closest('[data-ref^="exam:"]').dataset.id),null,PARTS[part].minutes))
  on('markdone',id=>setTopic(id,{done:true},topicAt(id).t.name+' done'))
- on('conf',(id,el)=>{const{t}=topicAt(id);ui.menu(el,[...Object.entries(confidence).map(([k,l])=>({label:(t.confidence===k?'✓ ':'')+l,detail:({low:60,medium:45,high:20})[k]+' min',run:()=>setTopic(id,{confidence:k},t.name+' set to '+l.toLowerCase()+' confidence')})),t.confidence&&{label:'Not set',run:()=>setTopic(id,{confidence:null},t.name+' confidence cleared')}],'Confidence')})
+ on('conf',(id,el)=>{const{t}=topicAt(id);menuFor(el,t.name,[...Object.entries(confidence).map(([k,l])=>({label:(t.confidence===k?'✓ ':'')+l,detail:({low:60,medium:45,high:20})[k]+' min',run:()=>setTopic(id,{confidence:k},t.name+' set to '+l.toLowerCase()+' confidence')})),t.confidence&&{label:'Not set',run:()=>setTopic(id,{confidence:null},t.name+' confidence cleared')}],'Confidence')})
  on('addtopic',(id,el)=>{const input=el.parentElement.querySelector('input');saveTopics(find(id),input.value);$('f05-topic-'+id)?.focus({preventScroll:true})})
  on('month',(by,el)=>{const[y,m]=view.month.split('-').map(Number);view.month=localDate(new Date(y,m-1+ +by,1)).slice(0,7);render();studyPulse(host.querySelector('.f05-days'),5,230)})
  on('day',key=>{if(view.when===key){view.when='';render()}else compose(view.text,key)})
- root.addEventListener('input',e=>{const t=/** @type {any} */(e.target);if(t.id==='f05-line'){view.text=t.value;drawReading()}})
+ root.addEventListener('input',e=>{const t=/** @type {any} */(e.target);if(t.id==='f05-line'){view.text=t.value;drawReading()}
+  // Typing again takes the notice away.
+  else if(t.dataset?.newtopic&&view.note){view.note=null;t.removeAttribute('aria-invalid');const note=t.closest('.f05-topics').querySelector('.f05-topicnote');if(note)note.textContent='';shown=''}})
  root.addEventListener('change',e=>{
   const t=/** @type {any} */(e.target)
   if(t.dataset.done)setTopic(t.dataset.done,{done:t.checked},topicAt(t.dataset.done)?.t.name+(t.checked?' done':' reopened'))
@@ -942,19 +1131,21 @@ function wire(root){
  // The topics sheet redraws once an open field closes.
  root.addEventListener('focusout',()=>setTimeout(()=>{if(root.dataset.stale&&!root.querySelector('.st-inline'))root===host?render(true):drawSheet()},30))
 }
+K.on(host,'click','.f05-queue>summary',el=>{view.queue=!el.parentElement.open})
 host.addEventListener('toggle',e=>{const t=/** @type {any} */(e.target);if(t.dataset?.key==='f05-past')examPastOpen=t.open},true)
 
 // ---------- Shared surfaces ----------
 
-const field=(name,text,more={})=>({[name]:{label:text,get:id=>find(id)?.[name]??'',set:(id,v)=>{const x=find(id);setFields(x,{[name]:v===''?null:v});saveExams();queue()},...more}})
+const SAYS={date:(x,v)=>title(x)+' moved to '+ui.date(v),time:(x,v)=>title(x)+(v?' starts at '+v:' has no time now'),room:(x,v)=>title(x)+(v?' is in room '+v:' has no room now'),seat:(x,v)=>title(x)+(v?' has seat '+v:' has no seat now'),durationMin:(x,v)=>title(x)+(v?' lasts '+v+' min':' has no set length now')}
+const field=(name,text,more={})=>({[name]:{label:text,get:id=>find(id)?.[name]??'',set:(id,v)=>{const x=find(id),also=setFields(x,{[name]:v===''?null:v});saveExams();queue();tell(SAYS[name](x,v),also)},...more}})
 ui.editable('exam',{
  ...field('date','Exam date',{type:'date',required:true}),...field('time','Exam time',{type:'time'}),...field('room','Room',{maxlength:40}),...field('seat','Seat',{maxlength:40}),
  ...field('durationMin','Exam length',{type:'number',min:5,max:600,step:5}),
- subject:{label:'Exam subject',type:'subject',other:false,required:true,get:id=>find(id)?.subject||'',set:(id,v)=>{const x=find(id);setFields(x,{subject:v,subjectId:exact(v),name:x.name===x.subject+' Exam'?v+' Exam':x.name});saveExams();queue()}}
+ subject:{label:'Exam subject',type:'subject',other:false,required:true,get:id=>find(id)?.subject||'',set:(id,v)=>{const x=find(id),was=title(x),also=setFields(x,{subject:v,subjectId:exact(v),name:x.name===x.subject+' Exam'?v+' Exam':x.name});saveExams();queue();tell(was+' is now '+title(x),also)}}
 })
 ui.editable('topic',{
- name:{label:'Topic name',required:true,maxlength:200,get:id=>topicAt(id)?.t.name||'',set:(id,v)=>{topicAt(id).t.name=v;saveExams();queue()}},
- minutes:{label:'Topic minutes',type:'number',min:5,max:600,step:5,get:id=>P.topicMinutes(topicAt(id).t),set:(id,v)=>{const{t}=topicAt(id);if(v)t.estimatedMinutes=v;else delete t.estimatedMinutes;saveExams();queue()}}
+ name:{label:'Topic name',required:true,maxlength:200,get:id=>topicAt(id)?.t.name||'',set:(id,v)=>{const{x,t}=topicAt(id),was=t.name,also=follow(x,()=>{t.name=v});saveExams();queue();tell(was+' is now '+v,also,repeats(x,[v]))}},
+ minutes:{label:'Topic minutes',type:'number',min:5,max:600,step:5,get:id=>P.topicMinutes(topicAt(id).t),set:(id,v)=>{const{t}=topicAt(id);if(v)t.estimatedMinutes=v;else delete t.estimatedMinutes;saveExams();queue();tell(t.name+' set to '+P.topicMinutes(t)+' min')}}
 })
 const anchorFor=(kind,id)=>document.querySelector('[data-more="'+CSS.escape(kind+':'+id)+'"]')||document.activeElement
 S.actions.register('exam',x=>{
@@ -980,7 +1171,7 @@ S.actions.register('topic',(_,id)=>{
   ahead(x)&&!t.done&&{id:'f05-t-start',label:'Start '+P.topicMinutes(t)+' min',run:()=>start(x,t,P.topicMinutes(t))},
   {id:'f05-t-task',label:'Add task',run:()=>topicTask(x,t)},
   cards&&{id:'f05-t-card',label:'Add card',run:()=>topicCard(x,t)},
-  cards&&Object.values(v7.srs[deck]||{}).some((/** @type {any} */c)=>c.due<=Date.now())&&{id:'f05-t-review',label:'Review '+deck+' cards',run:()=>window.v7StartReviewDeck(deck)},
+  cards&&Object.values(v7.srs[deck]||{}).some((/** @type {any} */c)=>S.cards?.isDue?.(c)??!(c.due>Date.now()))&&{id:'f05-t-review',label:'Review '+deck+' cards',run:()=>window.v7StartReviewDeck(deck)},
   {id:'f05-t-up',label:'Move up',disabled:!i,run:()=>move(i-1)},{id:'f05-t-down',label:'Move down',disabled:i===x.topics.length-1,run:()=>move(i+1)},
   {id:'f05-t-remove',label:'Remove',danger:true,run:()=>removeExamTopic(x.id,i)}]
 })
@@ -999,16 +1190,17 @@ S.facts.register('exam','prep',x=>{
  return out
 })
 S.facts.register('task','exam',t=>{const x=t.examPlanId!=null&&find(t.examPlanId);return x?{text:title(x)+' '+ui.date(x.date),open:'exam:'+x.id,why:'Part of this exam plan'}:[]})
-S.facts.register('topic','tasks',t=>{const list=S.links.for('topic',t.id,'task-topic').map(l=>todos.find(k=>String(k.id)===String(l.other.id))).filter(k=>k&&!k.completed);return list.length?{text:plural(list.length,'open task'),open:'task:'+list[0].id}:[]})
+S.facts.register('topic','tasks',t=>{const list=S.links.for('topic',t.id,'task-topic').map(l=>todos.find(k=>String(k.id)===String(l.other.id))).filter(k=>k&&!k.completed&&live(k));return list.length?{text:plural(list.length,'open task'),open:'task:'+list[0].id}:[]})
 S.onOpen('exams',({kind,record,action,fields})=>{
  const x=kind==='topic'?find(record?.examId):kind==='exam'?find(record?.id):null
  if(x){
   if(examFilter!=='all'&&examCat(x).id!==examFilter)examFilter='all'
   if(closed(x))examPastOpen=true
+  else if(!current(x))view.queue=true
   if(kind==='topic'&&!phone())view.open.add(String(x.id))
  }
  dirty=true;render()
- const box=host.querySelector('.f05-pastbox');if(x&&closed(x)&&box)box.setAttribute('open','')
+ const box=x&&host.querySelector(closed(x)?'.f05-pastbox':current(x)?null:'.f05-queue');if(box)box.setAttribute('open','')
  if(kind==='topic'&&phone()&&x)toggleTopics(x,true,false)
  if(!x&&action==='add')openForm(null,fields&&Object.fromEntries(['cat','subject','kind','mode','date'].filter(k=>fields[k]).map(k=>[k,fields[k]])))
  if(x&&action==='edit')openForm(x.id)
@@ -1032,7 +1224,7 @@ Object.assign(window,{
  showExamTopicsChecklist:id=>{const x=find(id);if(x)toggleTopics(x,true)},
  addExamTopic:(id,text)=>{const x=find(id);if(x)saveTopics(x,text??/** @type {any} */($('f05-topic-'+id))?.value??'')},
  toggleExamTopic:(id,i)=>{const t=find(id)?.topics?.[i];if(t)setTopic(t.id,{done:!t.done},t.name+(t.done?' reopened':' done'))},
- removeExamTopic:(id,i)=>{const x=find(id),t=x?.topics?.[i];if(t)change(t.name+' removed from '+title(x),()=>{x.topics=x.topics.filter(o=>o!==t)})}
+ removeExamTopic:(id,i)=>{const x=find(id),t=x?.topics?.[i];if(t)removeTopic(x,t)}
 })
 S.exams={form:(id,prefill)=>openForm(id??null,prefill),plan:id=>createExamStudyPlan(id),topics:id=>showExamTopicsChecklist(id),compose,datesheet,title,broken:id=>{const x=find(id);memo.clear();return x?broken(x):null}}
 

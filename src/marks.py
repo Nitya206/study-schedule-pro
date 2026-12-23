@@ -13,6 +13,7 @@ updateComponent addComponent deleteComponent applyComponentPreset changeMarksThr
 applyImportMarks statusBadgeForSubject renderComponentEditor showGradeEditor""".split()
 # Older code names these directly, so a definition stays until marks.js takes over.
 KEPT = {
+    'parseUMSMarks': ' return Study.marksRules.readPortal(subjects).courses; ',
     'loadMarksState': '', 'renderMarks': '', 'showAddSemesterModal': '', 'showImportMarksModal': '', 'toggleMarksSimpleMode': '',
     'computeSGPA': ' return null; ',
 }

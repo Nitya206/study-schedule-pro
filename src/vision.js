@@ -39,7 +39,7 @@ function studyPulse(el,offset=6,duration=290){
   if(sub===previous)return
   if(previous){
    document.querySelectorAll('#toastContainer .toast:not(:has(.toast-action)):not(.error):not(.warning)').forEach(t=>t.remove())
-   // A notice that offers Undo comes along on one line, still naming what it undoes.
+   // A notice that offers Undo comes along in a compact form, still naming what it undoes.
    for(const t of document.querySelectorAll('#toastContainer .toast:has(.toast-action)')){
     const text=t.querySelector('.toast-message')?.textContent||''
     for(const b of t.querySelectorAll('button.toast-action')){

@@ -76,7 +76,7 @@ const parts = {
         await check('Each record shows once, and one check-in row covers the class', async () => {
             const keys = await t.keys(); assert.equal(new Set(keys).size, keys.length); assert.equal(keys.length, 4);
             assert.ok(keys[0].startsWith('class:2027-01-13~c1')); assert.ok(!keys.some(k => k === 'subject:s-mth166'));
-            assert.match(await page.locator('[data-f01="queue-foot"]').innerText(), /2 more due/);
+            assert.match(await page.locator('[data-f01="queue-foot"]').innerText(), /1 more overdue\s+1 more due today/);
         });
         await check('A01-1 a completed task, a block change and a target change update Today without a reload', async () => {
             await t.seed(); await run(() => window.setTodoDone(11, true)); await t.settle();

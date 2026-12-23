@@ -100,7 +100,7 @@ const cache=new Map();let version=-1,signature='',lastSlots=[],lastLens=[]
 const examEnd=x=>x.durationMin||(/ete|end/i.test(x.kind||x.name||'')?180:90)
 P.on=date=>{
  // Legacy views and loadScheduleState change these maps or slot arrays without bumping S.version().
- const now=S.version()+'|'+JSON.stringify([skippedSlots,adjustments,bufferChoices])
+ const now=S.version()+'|'+JSON.stringify([skippedSlots,adjustments,bufferChoices,settings?.defaultBuffer])
  const slotsChanged=names.some((d,i)=>{const s=scheduleData[d]?.slots;return s!==lastSlots[i]||(s?.length??-1)!==lastLens[i]})
  if(version!==S.version()||signature!==now||slotsChanged){cache.clear();version=S.version();signature=now;lastSlots=names.map(d=>scheduleData[d]?.slots);lastLens=lastSlots.map(s=>s?.length??-1)}
  if(cache.has(date))return cache.get(date)
@@ -114,7 +114,7 @@ P.on=date=>{
   const skip=dated.skips?.[id]||old.skip,shift=dated.shifts?.[id]
   const b={...block,id,kind,origin,date,start,end,state:'on',cancelled:false,suspended:false,clashes:[],source:block.source||'student',
    subjectId:block.subjectId||idFor(block.activity),locked:block.locked??block.source!=='auto'}
-  if(kind==='buffer')b.buffer=dated.buffers?.[id]??old.buffer??null
+  if(kind==='buffer')b.buffer=dated.buffers?.[id]??old.buffer??(settings?.defaultBuffer||null)
   if(shift){Object.assign(b,times(shift.time),{state:'shifted',patternTime:block.time,time:shift.time})}
   else if(old.shift&&start!=null){
    Object.assign(b,{start:start+old.shift,end:end==null?null:end+old.shift,state:'shifted',patternTime:block.time})
@@ -160,7 +160,7 @@ P.nearClashes=(date,id)=>{
 }
 // The kind of a block as it is used that day.
 const typeWords={class:'Class',study:'Study',revision:'Revision',break:'Break',exam:'Exam',marker:'Exam',other:'Other'}
-P.typeLabel=b=>{const kind=b.kind||kindOf(b.type);return kind==='buffer'?{break:'Break (buffer)',study:'Study (buffer)',free:'Free time (buffer)'}[b.buffer]||'Buffer':typeWords[kind]||'Other'}
+P.typeLabel=b=>{const kind=b.kind||kindOf(b.type);return kind==='buffer'?{break:'Break (buffer)',study:'Study (buffer)',hobby:'Free time (buffer)',free:'Free time (buffer)'}[b.buffer]||'Buffer':typeWords[kind]||'Other'}
 // Planned study minutes of a date. `sum` adds every block, `unique` counts shared time once.
 P.load=date=>{
  const list=P.on(date).blocks.filter(b=>studies(b)).sort((a,b)=>a.start-b.start)
@@ -445,7 +445,7 @@ P.exams=upcoming
 const readiness=exam=>{
  const topics=exam.topics||[],open=topics.filter(t=>!t.done)
  if(!topics.length)return{label:'No topics',tone:'',text:'Add topics to check readiness',work:0,free:0,rank:2}
- const planned=todos.filter(t=>t.examPlanId===exam.id&&!t.completed).length
+ const planned=todos.filter(t=>t.examPlanId===exam.id&&!t.completed&&!t.archived&&!t.notDone).length
  const past=exam.pastPaperDone?0:90,final=exam.revisionDone?0:45
  const work=open.reduce((n,t)=>n+P.topicMinutes(t),0)+past+final
  if(!P.hasTimetable())return{label:'Timetable not set',tone:'',text:'Add your timetable to check free time',work,free:0,rank:2,planned}

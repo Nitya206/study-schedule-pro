@@ -12,7 +12,7 @@ const legacyKey=id=>({timer:'lobdell',exams:'exam'})[id]||id
 const DEFAULTS={pomodoroDuration:45,breakDuration:10,defaultBuffer:'',weekStart:'monday',autoHideCompleted:false,showTimeRemaining:true,notifyBlockStart:true,notifyBreaks:true,notifySounds:false,reminderBefore:5,themeMode:'dark',accentColor:'blue',fontSize:'medium',reducedMotion:false,autoDailyReview:true}
 const GOALS={0:4,1:8,2:8,3:8,4:8,5:8,6:6}
 
-const state={query:'',errors:{},typed:{},open:new Set(),add:{code:'',hours:''},paste:'',pasteOpen:false,draft:null,hold:{},points:null,lastDownload:0,firstSeen:0,space:null,persisted:null,expanded:new Set(),page:null,busy:false}
+const state={query:'',errors:{},typed:{},open:new Set(),add:{code:'',hours:''},paste:'',pasteOpen:false,draft:null,hold:{},points:null,lastDownload:0,asked:null,firstSeen:0,space:null,persisted:null,expanded:new Set(),page:null,busy:false}
 
 // ---------- Small helpers ----------
 
@@ -89,13 +89,13 @@ const feature=(key,value,label)=>run(label,()=>{smartFeatures[key]=value;saveSma
 const access=(key,value,label)=>run(label,()=>{accessibilitySettings[key]=value;saveAccessibilitySettings();applyPrefs()})
 const motion=on=>run(on?'Motion reduced':'Motion restored',()=>{settings.reducedMotion=on;persist();accessibilitySettings.reduceMotion=on;saveAccessibilitySettings();applyVisual()})
 function theme(value){
- run('Theme changed',()=>{chooseMode(value);persist()},{message:'Theme: '+(value==='auto'?'System':value==='dark'?'Dark':'Light')})
+ run('Theme: '+(value==='auto'?'System':value==='dark'?'Dark':'Light'),()=>{chooseMode(value);persist()})
 }
 function textSize(value){
- run('Text size changed',()=>{settings.fontSize=value;persist();localStorage.setItem('fontSize',value==='medium'?'normal':value);applyVisual()})
+ run('Text size: '+cap(value),()=>{settings.fontSize=value;persist();localStorage.setItem('fontSize',value==='medium'?'normal':value);applyVisual()})
 }
 function sound(value){
- run('Timer sound changed',()=>{
+ run('Timer sound: '+cap(value),()=>{
   timerSound=value;localStorage.setItem('timerSound',value)
   const focus=read('study_focus_prefs_v1',null)
   if(focus)write('study_focus_prefs_v1',{...focus,sound:value})
@@ -196,57 +196,84 @@ function undoRule(id){
 
 // ---------- Subjects ----------
 
-const usage=id=>S.subjects.usage(id)
-const WORDS={tasks:'task',exams:'exam',cards:'card',notes:'note',sessions:'study session',attendance:'attendance course',marks:'marks course',blocks:'timetable block'}
-const counts=u=>Object.entries(WORDS).filter(([k])=>u[k]).map(([k,w])=>ui.plural(u[k],w))
+// Everything that follows a subject, in words.
+const counts=(id,into)=>S.subjects.impact(id,into).parts.map(x=>x.count+' '+x.label)
 const list=items=>items.length<2?items.join(''):items.slice(0,-1).join(', ')+' and '+items.at(-1)
 
+// One question at a time. The field reports the same change again when the question takes its focus.
+let asking=false
+// Puts the stored code back into its field, and the caret with it.
+function putBack(id){
+ const key='code:'+id,el=/** @type {HTMLInputElement|null} */(host.querySelector('[data-k="'+CSS.escape(key)+'"]'))
+ delete state.errors[key];delete state.typed[key]
+ if(el){el.value=S.subjects.get(id)?.code||'';el.focus({preventScroll:true})}
+ schedule()
+}
 async function rename(id,value){
+ if(asking)return
  const x=S.subjects.get(id),to=String(value).trim()
  if(!x||to===x.code)return clear('code:'+id)
  const other=live().concat(S.subjects.list({archived:true})).find(s=>s.id!==id&&s.code.toLowerCase()===to.toLowerCase())
- if(other){clear('code:'+id);return merge(id,other.id)}
+ if(other){if(!(await merge(id,other.id)))putBack(id);return}
  const problem=S.subjects.problem(to,id)
  if(problem)return fail('code:'+id,problem,to)
- const moved=counts(usage(id))
- if(moved.length&&!(await ui.confirm({title:'Rename '+x.code+' to '+to+'?',body:'This also updates '+list(moved)+'. '+x.code+' still finds this subject when you type it.',action:'Rename'})))return clear('code:'+id)
- delete state.errors['code:'+id];delete state.typed['code:'+id]
- S.subjects.rename(id,to)
- schedule()
+ const moved=counts(id),from=x.code
+ asking=true
+ try{
+  if(moved.length&&!(await asks('Rename '+from+' to '+to+'?','<p>'+esc('This also updates '+list(moved)+'.')+'</p><p>'+esc(from+' still finds this subject when you type it. A restore point is saved first.')+'</p>','Rename')))return putBack(id)
+  if(S.subjects.get(id)?.code!==from)return putBack(id)
+  if(moved.length)await protect('Before renaming '+from+' to '+to)
+  delete state.errors['code:'+id];delete state.typed['code:'+id]
+  S.subjects.rename(id,to)
+  state.focus='code:'+id
+  schedule()
+ }finally{asking=false}
 }
+// Returns true once the two subjects are one.
 async function merge(fromId,toId){
  const from=S.subjects.get(fromId)
- if(!from)return
- if(!toId){
-  const others=S.subjects.list({archived:true}).filter(x=>x.id!==fromId)
-  const v=await ui.form({title:'Merge '+from.code,body:'Choose the subject to keep.',action:'Next',fields:[{name:'to',label:'Keep',type:'select',options:others.map(x=>[x.id,x.code+(x.name?' · '+x.name:'')])}]})
-  if(!v)return
-  toId=v.to
- }
- const to=S.subjects.get(toId),moved=counts(usage(fromId))
- if(!(await ui.confirm({title:'Merge '+from.code+' into '+to.code+'?',body:to.code+' is kept, with its '+hrs(+to.weeklyHours||0)+' weekly target. '+(moved.length?list(moved)+' move to '+to.code+'. ':from.code+' has no records to move. ')+from.code+' and its '+hrs(+from.weeklyHours||0)+' target are removed.',action:'Merge'})))return draw()
- await protect('Before merging '+from.code+' into '+to.code)
- run(from.code+' merged into '+to.code,()=>{
-  S.subjects.move(fromId,toId)
-  const weeks=structuredClone(read('study_week_targets_v1',{}))
-  let changed=false
-  for(const week of Object.values(weeks))if(week[fromId]!=null){week[toId]??=week[fromId];delete week[fromId];changed=true}
-  if(changed)write('study_week_targets_v1',weeks)
-  syncTarget()
- })
- closePage()
- schedule()
+ if(!from||asking)return false
+ asking=true
+ try{
+  if(!toId){
+   const others=S.subjects.list({archived:true}).filter(x=>x.id!==fromId)
+   const v=await ui.form({title:'Merge '+from.code,body:'Choose the subject to keep.',action:'Next',fields:[{name:'to',label:'Keep',type:'select',options:others.map(x=>[x.id,x.code+(x.name?' · '+x.name:'')])}]})
+   if(!v)return false
+   toId=v.to
+  }
+  const to=S.subjects.get(toId),moved=counts(fromId),{clashes}=S.subjects.impact(fromId,toId)
+  const html='<p>'+esc(to.code+' is kept, with its '+hrs(+to.weeklyHours||0)+' weekly target. '+(moved.length?list(moved)+' move to '+to.code+'. ':from.code+' has no records to move. ')+from.code+' and its '+hrs(+from.weeklyHours||0)+' target are removed.')+'</p>'+
+   (clashes.length?'<div class="f11-clash"><p><strong>Check these after the merge</strong></p><ul>'+clashes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')+'<p>'+esc(from.code+' still finds '+to.code+' when you type it. A restore point is saved first.')+'</p>'
+  if(!(await asks('Merge '+from.code+' into '+to.code+'?',html,'Merge')))return false
+  await protect('Before merging '+from.code+' into '+to.code)
+  run(from.code+' merged into '+to.code,()=>{
+   S.subjects.move(fromId,toId)
+   const weeks=structuredClone(read('study_week_targets_v1',{}))
+   let changed=false
+   for(const week of Object.values(weeks))if(week[fromId]!=null){week[toId]??=week[fromId];delete week[fromId];changed=true}
+   if(changed)write('study_week_targets_v1',weeks)
+   syncTarget()
+  })
+  closePage()
+  state.focus='code:'+toId
+  schedule()
+  return true
+ }finally{asking=false}
 }
+// The control that takes the focus once a subject has left the list.
+const neighbour=id=>{const rows=live().map(x=>x.id),i=rows.indexOf(id),next=i<0?null:rows[i+1]||rows[i-1];return next?'code:'+next:'add:code'}
 async function archive(id){
- const x=S.subjects.get(id),kept=counts(usage(id))
+ const x=S.subjects.get(id),kept=counts(id)
  if(!(await ui.confirm({title:'Archive '+x.code+'?',body:'It leaves subject lists, and the weekly total drops by '+hrs(+x.weeklyHours||0)+'. '+(kept.length?'Its '+list(kept)+' stay.':'It has no records yet.'),action:'Archive'})))return
+ state.focus=neighbour(id)
  run(x.code+' archived',()=>{S.subjects.archive(id);syncTarget()})
  closePage()
 }
 const restore=id=>run(S.subjects.get(id).code+' restored',()=>{S.subjects.archive(id,false);syncTarget()})
 function remove(id){
- const x=S.subjects.get(id),kept=counts(usage(id)),others=S.subjects.list({archived:true}).length>1
- const go=()=>{sheet.close();run(x.code+' removed. Its records were kept.',()=>{S.subjects.remove(id);syncTarget()});closePage()}
+ const x=S.subjects.get(id),kept=counts(id),others=S.subjects.list({archived:true}).length>1
+ const next=neighbour(id)
+ const go=()=>{sheet.close();state.focus=next;run(x.code+' removed. Its records were kept.',()=>{S.subjects.remove(id);syncTarget()});closePage()}
  const sheet=ui.sheet({title:'Remove '+x.code+'?',kind:'ask',
   content:'<p>'+esc(kept.length?x.code+' is used by '+list(kept)+'. Removing the subject keeps those records under the code '+x.code+'.':x.code+' has no records.')+'</p>'+(x.archived?'':'<p>Archiving hides it and keeps everything linked.</p>'),
   actions:[{label:'Cancel'},
@@ -255,10 +282,12 @@ function remove(id){
    {label:'Remove subject only',danger:true,run:go}]})
  sheet.el.querySelector('footer button').focus()
 }
+// The list speaks a bare position first, so the named one follows it.
+const tellMove=(name,index,total)=>{const text=name+' moved to position '+(index+1)+' of '+total;setTimeout(()=>ui.say(text),90);return text}
 const reorder=(id,index)=>{
  const ids=live().map(x=>x.id)
  ids.splice(ids.indexOf(id),1);ids.splice(index,0,id)
- S.subjects.reorder(ids)
+ run(tellMove(S.subjects.get(id).code,index,ids.length),()=>S.subjects.reorder(ids))
 }
 function colourMenu(anchor,id){
  const x=S.subjects.get(id)
@@ -287,6 +316,7 @@ function addSubjectRow(){
 
 // ---------- Subject page ----------
 
+const CUT={task:'task',exam:'exam',note:'note',session:'session',block:'block'}
 const unlinkers={
  task:id=>{const t=todos.find(x=>String(x.id)===id);t.subject='Other';delete t.subjectId;saveTodosState();renderTodos()},
  exam:id=>{const x=exams.find(e=>String(e.id)===id);x.subject='Other';delete x.subjectId;write('exams_v1',exams);S.quietly(()=>renderExamCountdown())},
@@ -353,16 +383,21 @@ function openPage(id){
  sheet.body.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return
   if('addalias'in b.dataset)addAlias()
-  if(b.dataset.alias){S.subjects.update(id,{aliases:S.subjects.get(id).aliases.filter(a=>a!==b.dataset.alias)});fresh()}
+  if(b.dataset.alias){S.subjects.update(id,{aliases:S.subjects.get(id).aliases.filter(a=>a!==b.dataset.alias)},{message:'“'+b.dataset.alias+'” no longer finds '+S.subjects.get(id).code});fresh();sheet.body.querySelector('[data-alias],[data-p=alias]').focus()}
   if(b.dataset.cut){
-   const[kind,...rest]=b.dataset.cut.split(':')
-   run('Unlinked from '+S.subjects.get(id).code+'. The record was kept.',()=>S.quietly(()=>unlinkers[kind](rest.join(':'))))
+   const[kind,...rest]=b.dataset.cut.split(':'),row=b.closest('li'),name=row.querySelector('.title').textContent
+   const cuts=[...sheet.body.querySelectorAll('[data-cut]')],i=cuts.indexOf(b),near=[cuts[i+1],cuts[i-1]].filter(Boolean).map(x=>x.dataset.cut)
+   run('“'+name+'” unlinked from '+S.subjects.get(id).code+'. The '+(CUT[kind]||kind)+' was kept.',()=>S.quietly(()=>unlinkers[kind](rest.join(':'))))
    fresh()
+   // The rest of a long group moves up, so the next row may be a new one.
+   const next=near.map(k=>sheet.body.querySelector('[data-cut="'+CSS.escape(k)+'"]')).find(Boolean)||sheet.body.querySelector('[data-cut],[data-p=name]')
+   next?.focus()
   }
  })
 }
 S.onOpen('settings',target=>{
- if(target.kind==='subject'&&target.record)setTimeout(()=>openPage(String(target.id)))
+ if(target.action==='target')setTimeout(()=>focusTarget(target.id))
+ else if(target.kind==='subject'&&target.record)setTimeout(()=>openPage(String(target.id)))
  else if(target.action)setTimeout(()=>focusSetting(target.action))
 })
 
@@ -437,7 +472,8 @@ function buildDraft(){
   const edit=held[r.key]||{}
   if(r.number!=null)r[asCredits?'credits':'hours']=r.number
   for(const f of ['code','name','credits','hours','color'])if(edit[f]!==undefined)r[f]=edit[f]
-  r.use=edit.use??true
+  // Rows found in other records wait for a tick once a list is pasted.
+  r.use=edit.use??!(r.extra&&rows.length)
   if(r.near){
    r.same=edit.same
    if(r.same){r.alias=r.near.code;r.name||=r.near.name}
@@ -457,7 +493,7 @@ function setUp(){
  const draft=buildDraft(),rows=accepted(draft)
  if(!rows.length)return
  state.hadSubjects=live().length>0
- run('Term set up with '+ui.plural(rows.length,'subject'),()=>{
+ run(state.hadSubjects?'Added '+list(rows.map(r=>String(r.code).trim())):'Term set up with '+ui.plural(rows.length,'subject'),()=>{
   for(const r of rows)S.subjects.add({code:String(r.code).trim(),weeklyHours:Math.max(0,Math.min(60,+r.hours||0)),name:r.name||undefined,credits:r.credits??undefined,color:r.color,
    targetSource:r.hoursFrom==='Suggested'?'credits':'student',...(r.alias&&{aliases:[r.alias]})})
   settings.setup={...settings.setup,started:true}
@@ -488,7 +524,7 @@ function draftHtml(){
   (draft.rows.some(r=>r.credits)?'<label class="f11-factor">Hours of study per credit <input class="fx-input" type="number" min="0.25" max="5" step="0.25" data-k="factor" value="'+factor+'"><small>App starting value. LPU does not set this.</small></label>':'')+
   '<p class="fx-note">Daily goals now: '+ORDER.map(d=>WEEKDAYS[d].slice(0,3)+' '+(S.isRest(d)?'rest':goals()[d])).join(', ')+'.</p>'+
   '<label class="f11-toggleLine"><input type="checkbox" class="f11-check" data-k="draft:split"'+(state.hold.split?' checked':'')+'> Split the '+esc(hrs(sum))+' weekly total across study days</label>'+
-  '<div class="fx-actions">'+kit.button('Set up term',{kind:'primary',attrs:{'data-act':'setup','data-k':'setup',disabled:!n}})+'<small class="fx-note">'+ui.plural(n,'subject')+', '+esc(hrs(sum))+' a week</small></div></div>'
+  '<div class="fx-actions">'+kit.button(n?'Add '+ui.plural(n,'subject'):'Add subjects',{kind:'primary',attrs:{'data-act':'setup','data-k':'setup',disabled:!n}})+'<small class="fx-note">'+esc(sum?hrs(sum)+' a week':'No weekly hours yet')+(draft.rows.some(r=>r.extra&&!r.use&&!r.problem)&&state.paste.trim()?'. Rows found in other records stay out until you tick them':'')+'</small></div></div>'
 }
 const narrow=matchMedia('(max-width:760px)')
 narrow.addEventListener('change',()=>{state.review?.close();schedule()})
@@ -497,7 +533,7 @@ function pasteHtml(){
  return box+'<div data-part="'+(narrow.matches?'review':'draft')+'">'+(narrow.matches?reviewButton():draftHtml())+'</div>'
 }
 function reviewButton(){
- const draft=buildDraft(),n=draft.rows.length
+ const draft=buildDraft(),n=accepted(draft).length||draft.rows.length
  return n||draft.unread.length?'<div class="fx-actions">'+kit.button(n?'Check '+ui.plural(n,'subject'):'Check the list',{kind:'primary',attrs:{'data-act':'review','data-k':'act:review'}})+'</div>':''
 }
 // The draft and its button both follow the pasted text.
@@ -583,7 +619,7 @@ function addFollows(){
  const date=state.typed['newfol:date'],follows=+(state.typed['newfol:day']??1)
  if(!date){state.errors.newfol='Choose a date';return draw()}
  delete state.errors.newfol;delete state.typed['newfol:date']
- P.term.setOverride(date,{follows});draw()
+ run(short(date)+' follows '+WEEKDAYS[follows],()=>P.term.setOverride(date,{follows}));draw()
 }
 async function newTerm(){
  const subjects=live()
@@ -600,7 +636,313 @@ async function newTerm(){
 }
 async function removeTerm(id){
  const t=P.term.get(id)
- if(await ui.confirm({title:'Remove '+t.name+'?',body:'Its dates, '+ui.plural(t.holidays.length,'holiday')+' and day changes are removed. Attendance marks and study records stay.',action:'Remove term',danger:true}))P.term.remove(id)
+ if(await ui.confirm({title:'Remove '+t.name+'?',body:'Its dates, '+ui.plural(t.holidays.length,'holiday')+' and day changes are removed. Attendance marks and study records stay.',action:'Remove term',danger:true})){state.focus='term:name';P.term.remove(id)}
+}
+
+// ---------- What a backup holds ----------
+
+const LIVE='study_live_session_v1'
+const jsonOf=raw=>{try{return JSON.parse(raw)}catch{return null}}
+const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+const rowsIn=v=>Array.isArray(v)?v.filter(isObj):[]
+/** @param {any} o @param {(k:string,v:any)=>any} fn */
+const each=(o,fn)=>Object.entries(isObj(o)?o:{}).flatMap(([k,v])=>fn(k,v)??[])
+const low=text=>ui.fold(text).trim()
+const leadOf=name=>String(name??'').split(':')[0].trim()
+const canon=v=>JSON.stringify(v,(k,x)=>isObj(x)?Object.fromEntries(Object.entries(x).filter(([,y])=>y!=null).sort(([m],[n])=>m<n?-1:1)):x)
+// A row has the id and name of a record. alt finds the same record under another id, and who tells two records with one id apart.
+/** @param {any} id @param {any} name @param {any} value @param {any} [more] */
+const R=(id,name,value,more={})=>({id:String(id),name:String(name||'Untitled').replace(/\s+/g,' ').trim().replace(/^(.{60}).{3,}$/,'$1…'),value,...more})
+/** @type {(x:any,at?:any)=>any} */
+const plain=x=>isObj(x)?R(x.id??canon(x),x.name||x.title||x.label||x.text||x.subject||'',x):R(canon(x),x,x)
+const onDay=key=>/^\d{4}-\d\d-\d\d$/.test(key)?short(key):String(key)
+const codeFor=id=>S.subjects.get(id)?.code||String(id)
+/** @type {Record<string,(x:any,at?:any)=>any>} */
+const ROW={
+ subject:x=>R(x.id??low(x.code),x.code,x,{alt:low(x.code)}),
+ task:x=>R(x.id??low(x.task),x.task,x),
+ exam:x=>R(x.id??canon(x),[x.subject,x.name||x.kind].filter(Boolean).join(' '),x,{alt:low([x.subject,x.name,x.date].join('|'))}),
+ note:x=>R(x.id??canon(x),x.text,x,{alt:low(x.text)+'|'+x.createdAt}),
+ course:x=>R(x.id??low(x.name),x.name,x,{alt:low(leadOf(x.name)),who:leadOf(x.name)}),
+ term:x=>R(x.id??low(x.name),x.name,{...x,subjects:null},{alt:low(x.name)}),
+ mark:(x,term)=>R(x.id??low(x.name),leadOf(x.name)+(term?.name?' in '+term.name:''),x,{alt:low(leadOf(x.name)),who:leadOf(x.name)}),
+ block:(x,day)=>R(day+'|'+(x.id??[x.time,x.activity,x.type].join('|')),day[0].toUpperCase()+day.slice(1)+' '+x.time+' '+(x.title||x.activity||''),x,{alt:day+'|'+[x.time,x.activity,x.type].join('|'),who:x.activity,own:x.id}),
+ card:(x,deck)=>R(deck+'|'+x.id,x.front,x,{alt:deck+'|'+low(x.front),own:x.id}),
+ template:x=>R(x.id??low(x.name),x.name,x,{alt:low(x.name)}),
+ deadline:x=>R(x.id??canon(x),x.label,x,{alt:low([x.label,x.date].join('|'))}),
+ daily:x=>R(x.id??x.date,'Daily review of '+onDay(x.date),x,{alt:x.date}),
+ holiday:x=>R(x.id??x.start,(x.name||'Holiday')+', '+onDay(x.start),x,{alt:low(x.name)+'|'+x.start}),
+ override:x=>R(x.id??x.date,onDay(x.date)+(x.follows!=null?' follows '+WEEKDAYS[x.follows]:' runs a class'),x,{alt:x.date+'|'+(x.blockId||'')})
+}
+const runsIn=(v,gone)=>{
+ const groups=new Map()
+ for(const x of rowsIn(v))if(!!x.removed===gone)groups.set(x.groupId||x.id,[...(groups.get(x.groupId||x.id)||[]),x])
+ return[...groups].map(([id,list])=>R(id,/** @type {any} */(S.sessions).name({...list[0],start:Math.min(...list.map(x=>x.start)),durationSec:list.reduce((n,x)=>n+x.durationSec,0)}),list))
+}
+const dated=(field,word)=>v=>each(v?.days,(d,x)=>each(x?.[field],(id,y)=>R(d+'|'+id,word+' on '+onDay(d),y)))
+// Every kind of record in the backup: its key, its name for one and for many, and its rows.
+/** @type {[string,string,string,(v:any)=>any[]][]} */
+const KINDS=[
+ ['study_subjects_v1','subject','subjects',v=>rowsIn(v).map(x=>ROW.subject(x))],
+ ['todosState_v4','task','tasks',v=>rowsIn(v?.todos).map(x=>ROW.task(x))],
+ ['exams_v1','exam','exams',v=>rowsIn(v).map(x=>ROW.exam(x))],
+ ['study_sessions_v1','study session','study sessions',v=>runsIn(v,false)],
+ ['study_sessions_v1','removed session','removed sessions',v=>runsIn(v,true)],
+ [LIVE,'running session','running sessions',v=>rowsIn(v?.segments).length?[R(v.id,(S.subjects.get(v.segments.at(-1).subjectId)?.code||'Free study')+' timer started '+when(v.startedAt||v.segments[0].start),v)]:[]],
+ ['scheduleState_v4','weekly block','weekly blocks',v=>each(v?.slotsByDay,(d,list)=>rowsIn(list).map(x=>ROW.block(x,d)))],
+ ['scheduleState_v4','older weekly change','older weekly changes',v=>['adjustments','skippedSlots','bufferChoices'].flatMap(f=>each(v?.[f],(k,x)=>x?R(f+'|'+k,k.replace('-',' block '),x):[]))],
+ ['study_schedule_dates_v1','skipped block','skipped blocks',dated('skips','Skip')],
+ ['study_schedule_dates_v1','moved block','moved blocks',dated('shifts','Move')],
+ ['study_schedule_dates_v1','buffer choice','buffer choices',dated('buffers','Buffer choice')],
+ ['study_schedule_dates_v1','block outcome','block outcomes',dated('outcomes','Outcome')],
+ ['study_schedule_dates_v1','one-off block','one-off blocks',v=>each(v?.days,(d,x)=>rowsIn(x?.blocks).map(b=>R(b.id??d+b.time,(b.title||b.activity||'Block')+' on '+onDay(d)+', '+b.time,b)))],
+ ['study_term_v1','term','terms',v=>rowsIn(v?.terms).map(x=>R(x.id,x.name,{...x,holidays:null,overrides:null},{alt:low(x.name)+'|'+x.start}))],
+ ['study_term_v1','holiday or exam week','holidays and exam weeks',v=>rowsIn(v?.terms).flatMap(t=>rowsIn(t.holidays).map(x=>ROW.holiday(x)))],
+ ['study_term_v1','changed day','changed days',v=>rowsIn(v?.terms).flatMap(t=>rowsIn(t.overrides).map(x=>ROW.override(x)))],
+ ['study_week_targets_v1','target for one week','targets for one week',v=>each(v,(week,x)=>each(x,(id,h)=>R(week+'|'+id,codeFor(id)+' '+hrs(+h)+', week of '+onDay(week),h)))],
+ ['attendanceState_v1','attendance course','attendance courses',v=>rowsIn(v?.subjects).map(x=>ROW.course(x))],
+ ['attendanceState_v1','day of attendance marks','days of attendance marks',v=>each(v?.dayLog,(d,x)=>R(d,'Marks of '+onDay(d),x))],
+ ['attendanceState_v1','extra class','extra classes',v=>each(v?.makeups,(d,list)=>rowsIn(list).map(x=>R(d+'|'+x.id+'|'+(x.slot??''),'Extra class on '+onDay(d),x)))],
+ ['attendanceState_v1','older timetable class','older timetable classes',v=>each(v?.timetable,(d,list)=>Array.isArray(list)?list.map((x,i)=>R(d+'|'+i,'Older class '+(i+1)+', '+(WEEKDAYS[d]||d),x)):[])],
+ ['marksState_v1','marks term','marks terms',v=>rowsIn(v?.semesters).map(x=>ROW.term(x))],
+ ['marksState_v1','marks course','marks courses',v=>rowsIn(v?.semesters).flatMap(t=>rowsIn(t.subjects).map(x=>ROW.mark(x,t)))],
+ ['studypro_v7_srs','flashcard','flashcards',v=>each(v,(deck,cards)=>each(cards,(id,x)=>ROW.card({...x,id},deck)))],
+ ['study_reviews_v1','card review','card reviews',v=>rowsIn(v?.rows).map(x=>R(x.id,'Card review, '+when(x.at),x))],
+ ['study_reviews_v1','review run','review runs',v=>rowsIn(v?.runs).map(x=>R(x.id,'Review run, '+when(x.start),x))],
+ ['quickNotes_v1','note','notes',v=>rowsIn(v).map(x=>ROW.note(x))],
+ ['study_links_v1','link between records','links between records',v=>rowsIn(v).filter(x=>!x.off).map(x=>R(x.id,String(x.type||'link').replace('-',' to '),x))],
+ ['study_links_v1','hidden suggestion','hidden suggestions',v=>rowsIn(v).filter(x=>x.off).map(x=>R(x.id,x.key,x,{alt:x.key}))],
+ ['customTemplates_v1','task template','task templates',v=>rowsIn(v).map(x=>ROW.template(x))],
+ ['studypro_v7_deadlines','deadline','deadlines',v=>rowsIn(v).map(x=>ROW.deadline(x))],
+ ['study_task_prefs_v1','saved task view','saved task views',v=>rowsIn(v?.views).map(x=>plain(x))],
+ ['dailyReviews_v1','daily review','daily reviews',v=>rowsIn(v).map(x=>ROW.daily(x))],
+ ['study_week_reviews_v1','weekly review','weekly reviews',v=>rowsIn(v).map(x=>R(x.id,'Week of '+onDay(x.id),x))],
+ ['distractions_v1','distraction','distractions',v=>rowsIn(v?.log).map(x=>R(x.id??x.time,'Distraction, '+when(x.time),x))],
+ ['study_log_checks_v1','answered log check','answered log checks',v=>rowsIn(v).map(x=>R(x.id,String(x.key||x.kind||'Log check'),x))],
+ ['study_recent_v1','learned place','learned places',v=>rowsIn(v).map(x=>plain(x))],
+ ['timerHistory_v1','timer history entry','timer history entries',v=>rowsIn(v).map(x=>R(x.id??canon(x),x.task||x.subject,x))],
+ ['lobdellSessions_v1','focus cycle','focus cycles',v=>rowsIn(v).map(x=>R(x.id??canon(x),(x.subject||'Focus')+' cycle, '+onDay(x.date),x))],
+ ['sessionRatings_v1','session rating','session ratings',v=>rowsIn(v).map(x=>R(x.id??canon(x),x.subject||'Rating',x))],
+ ['studypro_v7_session_history','older session row','older session rows',v=>rowsIn(v).map(x=>R(x.sid??canon(x),x.subject,x))],
+ ['analyticsState_v4','daily study total','daily study totals',v=>rowsIn(v?.dailyHistory).map(x=>R(x.date,onDay(x.date)+', '+hrs(+x.hours||0),x))],
+ ['achievements_v1','achievement','achievements',v=>(Array.isArray(v)?v:[]).map(x=>plain(x))],
+ ['studypro_v7_planned','older planned task','older planned tasks',v=>each(v,(slot,list)=>(Array.isArray(list)?list:[]).map(id=>R(slot+'|'+id,slot.replace('-',' block '),id)))]]
+// Everything else a backup holds is a choice or a total, and not a list of records.
+const PARTS={settings_v4:'Settings and goals',theme:'Appearance',fontSize:'Appearance',viewMode:'Appearance',accessibilitySettings_v5:'Accessibility',smartFeatures_v5:'Smart options',hapticsEnabled:'Haptic feedback',timerSound:'Timer sound',
+ v8_nav_prefs:'Section order',sectionLayout_v1:'Section order',collapsedSections_v5:'Open and closed groups',study_task_prefs_v1:'Task list options',study_focus_prefs_v1:'Timer options',study_custom_timer:'Custom timer',pomodoroVariant:'Timer options',sessionGoal:'Session goal',exam_view_v1:'Exam order',
+ study_today_v1:'Choices for today',lastDailyReview:'Last daily review date',weeklyGoals_v1:'Older weekly goals',subjectColors_v1:'Older subject colours',subjectGrades_v1:'Older subject grades',hourlyStudyData_v1:'Study time by hour',scheduleAccuracy_v1:'Schedule accuracy',analyticsState_v4:'Study totals of this week',
+ todosState_v4:'Task totals and streak',scheduleState_v4:'Open day in Schedule',attendanceState_v1:'Attendance options',marksState_v1:'Marks options',study_term_v1:'Current term',study_schedule_dates_v1:'Schedule confirmations',distractions_v1:'Distraction count',study_ledger_meta_v1:'Session log state',
+ lobdellState_v4:'Older timer state',activeTimer:'Older timer state',v8_last_tab:'Last open page',v8_last_sub_plan:'Last open page',v8_last_sub_review:'Last open page',v8_last_sub_more:'Last open page',studypro_v7_state:'Older app state'}
+// A key that neither list knows is still named, so nothing changes unseen.
+const partName=key=>PARTS[key]||KINDS.find(k=>k[0]===key)?.[2].replace(/^./,c=>c.toUpperCase())||'Other saved data ('+key+')'
+const rowsFor=(kind,value)=>{try{return kind[3](value)}catch{return[]}}
+const countKinds=storage=>KINDS.map(k=>[k,rowsFor(k,jsonOf(storage[k[0]])).length]).filter(([,n])=>n)
+
+// True when a holds everything that b says.
+const covers=(a,b)=>b==null||(Array.isArray(a)&&Array.isArray(b)?a.length===b.length&&b.every((x,i)=>covers(a[i],x)):isObj(a)&&isObj(b)?Object.keys(b).every(k=>covers(a[k],b[k])):canon(a)===canon(b))
+// The app fills these again, so an older file without them still holds the same record.
+const REFILLED=['subjectId','id','color']
+const alike=(a,b)=>covers(a,b)&&covers(b,isObj(a)&&isObj(b)?Object.fromEntries(Object.entries(a).filter(([k])=>!REFILLED.includes(k)||k in b)):a)
+// Short numbers repeat from file to file, so an id says little when the record was made at another time or has another name.
+const strong=id=>typeof id==='number'?id>=1e11:String(id).length>=8&&!/^\d{1,10}$/.test(String(id))
+const born=x=>x?.createdAt==null?null:new Date(x.createdAt).getTime()||null
+const OWNED=new Set(['tasks','exams','notes','attendance courses','marks terms','marks courses','flashcards','weekly blocks','deadlines','task templates'])
+const stranger=(m,t)=>{
+ if(strong(m.own??m.value?.id??m.id))return false
+ const a=born(m.value),b=born(t.value)
+ return a&&b?a!==b:low(m.who??m.name)!==low(t.who??t.name)
+}
+function match(mine,theirs,own){
+ const ids=new Map(mine.map(x=>[x.id,x])),alts=new Map(mine.filter(x=>x.alt).map(x=>[x.alt,x])),used=new Set(),out={fresh:[],pairs:[],gone:[]}
+ for(const t of theirs){
+  const hit=ids.get(t.id),m=hit&&!(own&&stranger(hit,t))?hit:t.alt?alts.get(t.alt):null
+  if(m&&!used.has(m)){used.add(m);out.pairs.push([m,t])}else out.fresh.push(t)
+ }
+ out.gone=mine.filter(x=>!used.has(x))
+ return out
+}
+
+// ---------- Adding what is missing ----------
+
+// The file's rows take the ids and codes this device uses for the same records. A record that only shares its number with another one gets a new number.
+function align(now,theirs){
+ /** @type {Record<string,Map<string,any>>} */
+ const maps={subject:new Map(),task:new Map(),exam:new Map(),note:new Map(),course:new Map(),mark:new Map(),component:new Map(),block:new Map(),card:new Map()}
+ const codes=new Map(),renumbered=[]
+ let next=Date.now()
+ const made=id=>typeof id==='number'?++next:S.uid('im-')
+ const adopt=(kind,mine,list,row,at)=>{
+  const own=rowsIn(mine).map(x=>row(x,at)),ids=new Map(own.map(x=>[x.id,x])),alts=new Map(own.filter(x=>x.alt).map(x=>[x.alt,x]))
+  return rowsIn(list).map(x=>{
+   const t=row(x,at),hit=ids.get(t.id),odd=!!hit&&stranger(hit,t),same=hit&&!odd?hit:alts.get(t.alt)
+   if(same){
+    if(x.id==null||same.value.id==null||same.value.id===x.id)return x
+    maps[kind]?.set(String(x.id),same.value.id)
+    return{...x,id:same.value.id}
+   }
+   if(!odd)return x
+   const id=made(x.id)
+   maps[kind]?.set(String(x.id),id)
+   renumbered.push([t.name,hit.name])
+   return{...x,id}
+  })
+ }
+ const T=structuredClone(theirs),N=key=>now[key]
+ if(T.study_subjects_v1){
+  const mine=S.subjects.list({archived:true})
+  T.study_subjects_v1=rowsIn(T.study_subjects_v1).map(x=>{
+   const m=mine.find(s=>x.id&&s.id===x.id)||mine.find(s=>low(s.code)===low(x.code))||mine.find(s=>s.aliases?.some(a=>low(a)===low(x.code)))
+   if(!m)return x
+   if(x.id&&x.id!==m.id)maps.subject.set(x.id,m.id)
+   if(x.code!==m.code)codes.set(x.code,m.code)
+   return{...x,id:m.id,code:m.code}
+  })
+ }
+ if(codes.size)for(const key of Object.keys(T))if(S.places[key]&&T[key])try{T[key]=S.places[key](T[key],v=>codes.get(v)??v)}catch{}
+ if(T.todosState_v4)T.todosState_v4.todos=adopt('task',N('todosState_v4')?.todos,T.todosState_v4.todos,ROW.task)
+ if(T.exams_v1)T.exams_v1=adopt('exam',N('exams_v1'),T.exams_v1,ROW.exam)
+ if(T.quickNotes_v1)T.quickNotes_v1=adopt('note',N('quickNotes_v1'),T.quickNotes_v1,ROW.note)
+ if(T.customTemplates_v1)T.customTemplates_v1=adopt('template',N('customTemplates_v1'),T.customTemplates_v1,ROW.template)
+ if(T.studypro_v7_deadlines)T.studypro_v7_deadlines=adopt('deadline',N('studypro_v7_deadlines'),T.studypro_v7_deadlines,ROW.deadline)
+ if(T.attendanceState_v1){
+  const s=T.attendanceState_v1,id=v=>maps.course.get(String(v))??v
+  s.subjects=adopt('course',N('attendanceState_v1')?.subjects,s.subjects,ROW.course)
+  for(const log of Object.values(s.dayLog||{}))log.classes=rowsIn(log.classes).map(r=>({...r,subjectId:id(r.subjectId)}))
+  for(const[d,list]of Object.entries(s.makeups||{}))s.makeups[d]=rowsIn(list).map(r=>({...r,id:id(r.id)}))
+  for(const[d,list]of Object.entries(s.timetable||{}))s.timetable[d]=(Array.isArray(list)?list:[]).map(r=>isObj(r)?{...r,id:id(r.id)}:id(r))
+ }
+ if(T.marksState_v1){
+  T.marksState_v1.semesters=adopt('term',N('marksState_v1')?.semesters,T.marksState_v1.semesters,ROW.term).map(t=>{
+   const list=rowsIn(rowsIn(N('marksState_v1')?.semesters).find(x=>String(x.id)===String(t.id))?.subjects),was=rowsIn(t.subjects)
+   // Exams point at the parts of a course, so a course under a new number gives its parts new numbers too.
+   return{...t,subjects:adopt('mark',list,was,ROW.mark).map((x,i)=>x===was[i]||list.some(y=>y.id===x.id)?x:{...x,components:rowsIn(x.components).map(c=>{const id=made(c.id);maps.component.set(String(c.id),id);return{...c,id}})})}
+  })
+ }
+ if(T.scheduleState_v4?.slotsByDay)for(const[d,list]of Object.entries(T.scheduleState_v4.slotsByDay))T.scheduleState_v4.slotsByDay[d]=adopt('block',N('scheduleState_v4')?.slotsByDay?.[d],list,ROW.block,d)
+ if(T.studypro_v7_srs)for(const[deck,cards]of Object.entries(T.studypro_v7_srs)){
+  const mine=Object.entries(N('studypro_v7_srs')?.[deck]||{}).map(([id,x])=>({...x,id}))
+  T.studypro_v7_srs[deck]=Object.fromEntries(adopt('card',mine,Object.entries(cards||{}).map(([id,x])=>({...x,id})),ROW.card,deck).map(x=>[x.id,x]))
+ }
+ const FIELDS={subjectId:'subject',taskId:'task',todoId:'task',linkedTodoId:'task',dependsOn:'task',dependencies:'task',previousRecurringId:'task',examId:'exam',examPlanId:'exam',noteId:'note',blockId:'block',cardId:'card',componentId:'component'}
+ const to=(kind,id)=>{
+  const text=String(id),hit=maps[kind]?.get(text)
+  if(hit!==undefined)return typeof id==='string'?String(hit):hit
+  const cut=kind==='block'?text.indexOf('~'):-1
+  return cut<0?id:text.slice(0,cut+1)+to(kind,text.slice(cut+1))
+ }
+ const walk=v=>{
+  if(Array.isArray(v))return v.map(walk)
+  if(!isObj(v))return v
+  const out=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,['skips','shifts','buffers','outcomes','confirmed'].includes(k)&&isObj(x)?Object.fromEntries(Object.entries(x).map(([id,y])=>[to('block',id),y])):
+   FIELDS[k]&&x!=null?Array.isArray(x)?x.map(y=>isObj(y)?walk(y):to(FIELDS[k],y)):isObj(x)?walk(x):to(FIELDS[k],x):walk(x)]))
+  if(maps[v.kind]&&v.id!=null&&!v.start)out.id=to(v.kind,v.id)
+  return out
+ }
+ if(Object.values(maps).some(m=>m.size))for(const key of Object.keys(T))if(key!=='study_subjects_v1')T[key]=walk(T[key])
+ if(T.study_week_targets_v1)for(const[week,x]of Object.entries(T.study_week_targets_v1))T.study_week_targets_v1[week]=Object.fromEntries(Object.entries(x||{}).map(([id,h])=>[to('subject',id),h]))
+ return{theirs:T,renumbered}
+}
+// Appends rows that are not here yet. Rows that are here stay exactly as they are.
+function union(mine,theirs,row=plain,at){
+ const here=Array.isArray(mine)?mine:[],own=here.map(x=>row(x,at)),ids=new Set(own.map(x=>x.id)),alts=new Set(own.map(x=>x.alt).filter(Boolean))
+ return[...here,...(Array.isArray(theirs)?theirs:[]).filter(x=>{const t=row(x,at);return!ids.has(t.id)&&!alts.has(t.alt)})]
+}
+const unionMap=(mine,theirs,join)=>{const out={...mine};for(const[k,v]of Object.entries(theirs||{}))out[k]=k in out?join?join(out[k],v,k):out[k]:v;return out}
+const ROWS={study_subjects_v1:ROW.subject,exams_v1:ROW.exam,quickNotes_v1:ROW.note,timerHistory_v1:plain,achievements_v1:plain,dailyReviews_v1:ROW.daily,customTemplates_v1:ROW.template,lobdellSessions_v1:plain,sessionRatings_v1:plain,studypro_v7_session_history:plain,studypro_v7_deadlines:ROW.deadline,study_sessions_v1:plain,study_links_v1:plain,study_recent_v1:plain,study_week_reviews_v1:plain,study_log_checks_v1:plain}
+/** @type {Record<string,(a:any,b:any)=>any>} */
+const NESTED={
+ todosState_v4:(a,b)=>({...a,todos:union(a.todos,b.todos,ROW.task)}),
+ // Marks of a course that is here stay as they are, because its totals already count them.
+ attendanceState_v1:(a,b)=>{
+  const here=new Set((a.subjects||[]).map(x=>String(x.id))),extra=log=>({...log,classes:rowsIn(log?.classes).filter(r=>!here.has(String(r.subjectId)))})
+  const days=Object.fromEntries(Object.entries(b.dayLog||{}).map(([d,x])=>[d,extra(x)]).filter(([,x])=>x.classes.length))
+  return{...a,subjects:union(a.subjects,b.subjects,ROW.course),...((a.dayLog||b.dayLog)&&{dayLog:unionMap(a.dayLog,days,(x,y)=>({...x,classes:[...(x.classes||[]),...y.classes]}))}),
+   ...((a.makeups||b.makeups)&&{makeups:unionMap(a.makeups,b.makeups,(x,y)=>union(x,y,r=>R(r.id+'|'+(r.slot??''),'',r)))}),
+   ...(!Object.values(a.timetable||{}).some(x=>x?.length)&&b.timetable&&{timetable:b.timetable})}
+ },
+ marksState_v1:(a,b)=>({...a,semesters:union(a.semesters,b.semesters,ROW.term).map(t=>({...t,subjects:union(t.subjects,rowsIn(b.semesters).find(x=>String(x.id)===String(t.id))?.subjects,ROW.mark)}))}),
+ scheduleState_v4:(a,b)=>({...a,slotsByDay:unionMap(a.slotsByDay,b.slotsByDay,(x,y,d)=>union(x,y,ROW.block,d))}),
+ studypro_v7_srs:(a,b)=>unionMap(a,b,(x,y)=>unionMap(x,y)),
+ study_term_v1:(a,b)=>({...a,current:a.current??b.current,terms:union(a.terms,b.terms).map(t=>{const y=rowsIn(b.terms).find(x=>x.id===t.id);return y?{...t,holidays:union(t.holidays,y.holidays,ROW.holiday),overrides:union(t.overrides,y.overrides,ROW.override)}:t})}),
+ study_schedule_dates_v1:(a,b)=>({...a,days:unionMap(a.days,b.days,(x,y)=>({...x,...Object.fromEntries(['skips','shifts','buffers','outcomes'].filter(f=>y[f]).map(f=>[f,unionMap(x[f],y[f])])),...(y.blocks&&{blocks:union(x.blocks,y.blocks)})}))}),
+ study_reviews_v1:(a,b)=>({...a,rows:union(a.rows,b.rows),runs:union(a.runs,b.runs)}),
+ study_week_targets_v1:(a,b)=>unionMap(a,b,(x,y)=>unionMap(x,y)),
+ distractions_v1:(a,b)=>({...a,log:union(a.log,b.log)}),
+ study_task_prefs_v1:(a,b)=>({...a,...(b.views&&{views:union(a.views,b.views)})}),
+ subjectColors_v1:unionMap,subjectGrades_v1:unionMap,
+ analyticsState_v4:(a,b)=>{
+  const have=new Set((a.dailyHistory||[]).map(d=>d.date))
+  return{...a,currentWeekSessions:union(a.currentWeekSessions,b.currentWeekSessions),dailyHistory:[...(a.dailyHistory||[]),...(b.dailyHistory||[]).filter(d=>!have.has(d.date))].sort((x,y)=>x.date<y.date?-1:1)}
+ }
+}
+// Day totals grow by the sessions that arrive on them.
+function growDays(raw,rows,only){
+ const analytics=jsonOf(raw);if(!analytics)return raw
+ analytics.dailyHistory??=[]
+ for(const s of rows)if(!s.removed){
+  const date=S.sessions.day(s),day=analytics.dailyHistory.find(d=>d.date===date)
+  if(only&&!only.has(date))continue
+  if(day)day.hours+=s.durationSec/3600
+  else analytics.dailyHistory.push({date,hours:s.durationSec/3600})
+ }
+ return JSON.stringify(analytics)
+}
+function addMissing(values){
+ const now=studyBackup.payload().storage,out={},here={},file={}
+ for(const[key,raw]of Object.entries(values))if(raw!=null&&(ROWS[key]||NESTED[key])){file[key]=jsonOf(raw);here[key]=jsonOf(now[key])}
+ const{theirs,renumbered}=align(here,file)
+ for(const[key,next]of Object.entries(theirs)){
+  const mine=here[key]
+  const whole=mine===null&&key!=='study_task_prefs_v1'?next:ROWS[key]?union(mine,next,ROWS[key]):NESTED[key](mine||{},next)
+  if(canon(whole)!==canon(mine??{}))out[key]=JSON.stringify(whole)
+ }
+ if(out.study_sessions_v1&&now.analyticsState_v4){
+  const had=new Set((here.study_sessions_v1||[]).map(x=>x.id)),days=new Set((jsonOf(now.analyticsState_v4).dailyHistory||[]).map(d=>d.date))
+  out.analyticsState_v4=growDays(out.analyticsState_v4??now.analyticsState_v4,jsonOf(out.study_sessions_v1).filter(s=>!had.has(s.id)),days)
+ }
+ return{out,theirs,renumbered}
+}
+
+// ---------- Preview ----------
+
+// Compares each kind of record here with the file, for Replace and for Add missing.
+function survey(values,adding=true){
+ const now=studyBackup.payload().storage,add=adding?addMissing(values):null
+ const kinds=KINDS.map(kind=>{
+  const[key]=kind,mine=rowsFor(kind,jsonOf(now[key])),inFile=key in values,own=OWNED.has(kind[2])
+  const r=inFile?match(mine,rowsFor(kind,jsonOf(values[key])),own):null,changed=r?r.pairs.filter(([m,t])=>!alike(m.value,t.value)):[]
+  const row={kind,here:mine.length,after:r?r.fresh.length+r.pairs.length:null,gone:r?.gone||[],changed,fresh:r?.fresh||[]}
+  if(!add)return row
+  const after=key in add.out?rowsFor(kind,jsonOf(add.out[key])):mine
+  const a=key in add.theirs?match(mine,rowsFor(kind,add.theirs[key]),false):{pairs:[],fresh:[]},differs=a.pairs.filter(([m,t])=>!covers(m.value,t.value))
+  return{...row,added:after.length,came:after.length-mine.length,same:a.pairs.length-differs.length,differs}
+ }).filter(x=>x.here||x.after||x.added)
+ const listed=new Set(kinds.filter(x=>x.gone.length||x.changed.length||x.fresh.length).map(x=>x.kind[0]))
+ const parts=[...new Set(studyKeys.filter(key=>key in values&&!listed.has(key)&&canon(jsonOf(now[key])??now[key])!==canon(jsonOf(values[key])??values[key])).map(partName))]
+ return{kinds,parts,add}
+}
+const words=list=>list.filter(([n])=>n).map(([n,w])=>n+' '+w).join(', ')
+const cap=text=>text.replace(/^./,c=>c.toUpperCase())
+function namesHtml(title,kinds,pickRows,open){
+ const n=kinds.reduce((a,x)=>a+pickRows(x).length,0)
+ return n?'<details class="f11-names"'+(open?' open':'')+'><summary>'+esc(title(n))+'</summary><ul>'+kinds.filter(x=>pickRows(x).length).map(x=>{
+  const rows=pickRows(x),names=rows.slice(0,8).map(r=>Array.isArray(r)?r[0].name+(low(r[0].name)===low(r[1].name)?'':' (the file has '+r[1].name+')'):r.name)
+  return'<li><strong>'+esc(cap(x.kind[2]))+':</strong> '+esc(names.join('; '))+(rows.length>8?' and '+(rows.length-8)+' more':'')+'</li>'
+ }).join('')+'</ul></details>':''
+}
+function compare(found,verb='replace'){
+ const adding=!!found.add,moves=found.kinds.filter(x=>x.gone.length||x.changed.length||x.fresh.length||x.came||x.differs?.length),still=found.kinds.filter(x=>!moves.includes(x))
+ const cell=(n,detail)=>'<td>'+n+(detail?'<small>'+esc(detail)+'</small>':'')+'</td>'
+ const count=n=>ui.plural(n,'record')
+ return(moves.length?'<table class="f11-compare"><thead><tr><th scope="col">Records</th><th scope="col">Here now</th><th scope="col">After '+verb+'</th>'+(adding?'<th scope="col">After adding</th>':'')+'</tr></thead><tbody>'+moves.map(x=>
+   '<tr'+(x.after!==null&&(x.gone.length||x.changed.length||x.fresh.length)?' class="changes"':'')+'><th scope="row">'+esc(cap(x.kind[2]))+'</th><td>'+x.here+'</td>'+(x.after===null?'<td>Kept</td>':cell(x.after,words([[x.gone.length,'removed'],[x.changed.length,'changed'],[x.fresh.length,'new']])))+
+   (adding?cell(x.added,words([[x.came,'new'],[x.same,'same'],[x.differs.length,'different']])):'')+'</tr>').join('')+'</tbody></table>':'<p>'+(found.kinds.length?'The study records here and in this copy are the same.':'Neither side holds study records.')+'</p>')+
+  (still.length?'<p class="fx-note">No change: '+esc(still.map(x=>x.kind[2]+' '+x.here).join(', '))+'.</p>':'')+
+  (found.parts.length?'<p class="fx-note">'+cap(verb)+' also changes: '+esc(found.parts.join(', '))+'.</p>':'')+
+  namesHtml(n=>cap(verb)+' removes '+count(n),found.kinds,x=>x.gone,true)+
+  namesHtml(n=>cap(verb)+' changes '+count(n),found.kinds,x=>x.changed)+
+  (adding?namesHtml(n=>'Add missing keeps your version of '+count(n),found.kinds,x=>x.differs,true)+
+   (found.add.renumbered.length?'<p class="fx-note">'+found.add.renumbered.slice(0,4).map(([name,other])=>esc('“'+name+'” has the same number as “'+other+'” here, so it is added under a new one.')).join(' ')+(found.add.renumbered.length>4?' '+(found.add.renumbered.length-4)+' more get a new number too.':'')+'</p>':''):'')
 }
 
 // ---------- Backup, restore points and storage ----------
@@ -619,46 +961,59 @@ function savePoint(label,daily){
   return true
  }).catch(()=>false)
 }
+// The browser does not say whether a download was saved, so the row asks. Only a yes counts as a backup.
 function save(data,name){
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
  const link=Object.assign(document.createElement('a'),{href:url,download:name})
  document.body.append(link);link.click();link.remove()
  setTimeout(()=>URL.revokeObjectURL(url),1000)
- state.lastDownload=Date.now()
- S.device.set('lastDownload',state.lastDownload)
+ state.asked={at:Date.now(),name}
+ S.device.set('askDownload',state.asked)
 }
+function answerSave(yes){
+ const asked=state.asked;if(!asked)return
+ state.asked=null
+ S.device.set('askDownload',null)
+ if(yes){state.lastDownload=asked.at;S.device.set('lastDownload',asked.at)}
+ state.focus='act:download'
+ ui.say(yes?asked.name+' counts as your last backup':'That download does not count as a backup')
+ draw()
+}
+const started=name=>'Download started: '+name+'. Check your browser’s downloads.'
 // A risky action needs a way back first. Without the device store, that is a file.
 async function protect(label,name='study-before-change-'){
  const kept=await savePoint(label)
- if(!kept)save(studyBackup.payload(),name+today()+'.json')
+ if(!kept){const file=name+today()+'.json';save(studyBackup.payload(),file);showToast(started(file),'info')}
  return kept
 }
+// With no restore point, the file is the only way back, so the student confirms it first.
+async function fileIsSafe(){
+ const name=state.asked?.name
+ const yes=await asks('Did the file save?','<p>'+esc('This browser blocks restore points, so '+name+' is the only way back. Look in your browser’s downloads before you go on.')+'</p>','It saved, go on')
+ if(yes)answerSave(true)
+ return yes
+}
 function download(){
- try{save(studyBackup.payload(),'study-app-backup-'+today()+'.json');showToast('Backup downloaded','success')}
- catch(error){showToast('Download failed: '+error.message,'error')}
+ const name='study-app-backup-'+today()+'.json'
+ try{save(studyBackup.payload(),name);showToast(started(name),'info')}
+ catch(error){showToast('The backup could not be made: '+error.message,'error')}
  schedule()
 }
-
-const jsonOf=raw=>{try{return JSON.parse(raw)}catch{return null}}
-const size=v=>Array.isArray(v)?v.length:0
-/** @type {[string,string,(v: any) => number][]} */
-const MEASURES=[['Subjects','study_subjects_v1',size],['Tasks','todosState_v4',v=>size(v.todos)],['Exams','exams_v1',size],['Study sessions','study_sessions_v1',v=>v.filter(x=>!x.removed).length],
- ['Timetable blocks','scheduleState_v4',v=>Object.values(v.slotsByDay||{}).reduce((n,d)=>n+size(d),0)],['Attendance courses','attendanceState_v1',v=>size(v.subjects)],
- ['Marks courses','marksState_v1',v=>(v.semesters||[]).reduce((n,t)=>n+size(t.subjects),0)],['Flashcards','studypro_v7_srs',v=>Object.values(v).reduce((n,d)=>n+Object.keys(d).length,0)],
- ['Notes','quickNotes_v1',size],['Daily reviews','dailyReviews_v1',size]]
-function compare(values){
- const now=studyBackup.payload().storage
- const rows=MEASURES.map(([label,key,count])=>{
-  const of=raw=>{const v=raw==null?null:jsonOf(raw);return v?count(v):0}
-  return[label,of(now[key]),key in values?of(values[key]):null]
- }).filter(([,a,b])=>a||b)
- return rows.length?'<table class="f11-compare"><thead><tr><th scope="col">Records</th><th scope="col">Here now</th><th scope="col">After replace</th></tr></thead><tbody>'+rows.map(([l,a,b])=>'<tr'+(b!==null&&a!==b?' class="changes"':'')+'><th scope="row">'+l+'</th><td>'+a+'</td><td>'+(b===null?'Kept':b)+'</td></tr>').join('')+'</tbody></table>':'<p>Neither side holds study records.</p>'
-}
+// A question with its own markup, with the safe answer in focus.
+/** @param {string} title @param {string} html @param {string} action @param {{danger?:boolean}} [options] @returns {Promise<boolean>} */
+const asks=(title,html,action,{danger=false}={})=>new Promise(resolve=>{
+ const sheet=ui.sheet({title,kind:'ask',content:html,onClose:v=>resolve(v===true),actions:[{label:'Cancel',value:false},{label:action,value:true,primary:!danger,danger}]})
+ sheet.el.querySelector('footer button').focus()
+})
 // Writes the values, then reloads so every part of the app reads the same snapshot.
 function commit(values,message,point){
  try{studyBackup.apply(values)}
  catch(error){
-  ui.sheet({title:'Nothing was changed',kind:'ask',content:'<p>'+esc('The browser refused the write, so your data is as it was. '+error.message)+'</p>',actions:[{label:'Close'}]})
+  // The write is undone key by key and compared, so this says what was checked and not what was hoped.
+  const differs=[...new Set((error.differs||[]).map(partName))],kept=point&&state.points?.find(p=>p.id===point)
+  ui.sheet({title:differs.length?'Some data could not be put back':'Nothing was changed',kind:'ask',
+   content:'<p>'+esc('The browser refused the write. '+(differs.length?'These parts differ from before: '+list(differs)+'. ':'Every record was compared, and your data is as it was. ')+error.message)+'</p>'+(differs.length?'<p>'+esc(kept?'The restore point of '+when(kept.at)+' holds all of it. Free some space in this browser, then restore it.':'The file you just saved holds all of it. Free some space in this browser, then import it.')+'</p>':''),
+   actions:[{label:'Close'},...(differs.length&&kept?[{label:'Restore '+when(kept.at),primary:true,run:s=>{s.close();commit(studyBackup.prepare(kept.data),'Restored '+when(kept.at),point)}}]:[])]})
   return false
  }
  sessionStorage.setItem('f11-restored',JSON.stringify({message,point}))
@@ -667,68 +1022,59 @@ function commit(values,message,point){
 }
 async function replaceAll(values,message,label){
  const kept=await protect(label,'study-before-restore-')
+ if(!kept&&!(await fileIsSafe()))return showToast('Nothing was changed','info')
  commit(values,message,kept?state.points[0].id:null)
 }
 
-const identity=(row,key)=>{
- if(key==='study_subjects_v1')return String(row.code).toLowerCase()
- if(key==='scheduleState_v4')return[row.time,row.activity,row.type].join('|')
- if(key==='dailyReviews_v1')return row.date??row.id
- return row?.id??JSON.stringify(row)
+// The session on the clock, in words. null when nothing runs.
+function runningNow(){
+ const l=S.read(LIVE,null);if(!rowsIn(l?.segments).length)return null
+ const now=S.session?.current?.(),last=l.segments.at(-1),task=todos.find(t=>String(t.id)===String(last.taskId))
+ const code=S.subjects.get(last.subjectId)?.code||'Free study',sec=now?.countedSec??0
+ const pause=l.plan?.length===1&&l.plan[0].step==='break'
+ return{id:l.id,mine:now?.mine??true,pause,name:pause?'a break':(sec>0?ui.hours(sec)+' of ':'')+code+(task?', “'+task.task+'”':'')}
 }
-// Appends rows that are not here yet. Rows that are here stay exactly as they are.
-function union(mine=[],theirs=[],key){
- const ids=new Set(mine.map(x=>x?.id).filter(v=>v!=null).map(String)),same=new Set(mine.map(x=>String(identity(x,key))))
- return[...mine,...theirs.filter(x=>!(x?.id!=null&&ids.has(String(x.id)))&&!same.has(String(identity(x,key))))]
+const runningHtml=(on,verb)=>on?'<div class="f11-running"><p><strong>'+esc(on.pause?'A break is running.':'A session is running: '+on.name+'.')+'</strong> '+esc(verb+' would end it.')+'</p>'+(on.pause?'':'<label class="f11-field">With '+esc(verb)+
+ '<select class="fx-input" data-running>'+(on.mine&&S.session?.finish?'<option value="save">Finish it and keep its time</option>':'')+'<option value="keep">Keep it running</option><option value="drop">End it without saving its time</option></select></label>')+'</div>':''
+// Carries the running session over a replace. Returns false when it could not be saved.
+function carryRunning(values,choice){
+ if(choice==='keep'){values[LIVE]=localStorage.getItem(LIVE);return true}
+ // A copy made while this same session ran would put it back on the clock.
+ if(choice&&jsonOf(values[LIVE])?.id===S.read(LIVE,null)?.id)values[LIVE]=null
+ if(choice!=='save'||!S.read(LIVE,null))return true
+ const r=S.session.finish({keep:true})
+ if(!r?.ok)return false
+ const rows=(r.ids||[]).map(id=>S.sessions.get(id)).filter(Boolean)
+ if(!rows.length)return true
+ // A file without a session log leaves the log here in place, and the time is already in it.
+ if('study_sessions_v1'in values)values.study_sessions_v1=JSON.stringify([...(jsonOf(values.study_sessions_v1)||jsonOf(localStorage.getItem('study_sessions_v1'))||[]).filter(x=>!rows.some(y=>y.id===x.id)),...rows])
+ if('analyticsState_v4'in values)values.analyticsState_v4=growDays(values.analyticsState_v4??'{}',rows)
+ return true
 }
-const unionMap=(mine={},theirs={},join)=>{const out={...mine};for(const[k,v]of Object.entries(theirs||{}))out[k]=k in out?join?join(out[k],v):out[k]:v;return out}
-const ROWS=['study_subjects_v1','exams_v1','quickNotes_v1','timerHistory_v1','achievements_v1','dailyReviews_v1','customTemplates_v1','lobdellSessions_v1','sessionRatings_v1','studypro_v7_session_history','studypro_v7_deadlines','study_sessions_v1','study_links_v1','study_recent_v1','study_week_reviews_v1','study_log_checks_v1']
-const NESTED={
- todosState_v4:(a,b)=>({...a,todos:union(a.todos,b.todos)}),
- attendanceState_v1:(a,b)=>({...a,subjects:union(a.subjects,b.subjects),...((a.dayLog||b.dayLog)&&{dayLog:unionMap(a.dayLog,b.dayLog)})}),
- marksState_v1:(a,b)=>({...a,semesters:union(a.semesters,b.semesters).map(t=>({...t,subjects:union(t.subjects,b.semesters?.find(x=>String(x.id)===String(t.id))?.subjects)}))}),
- scheduleState_v4:(a,b)=>({...a,slotsByDay:unionMap(a.slotsByDay,b.slotsByDay,(x,y)=>union(x,y,'scheduleState_v4'))}),
- studypro_v7_srs:(a,b)=>unionMap(a,b,(x,y)=>unionMap(x,y)),
- study_term_v1:(a,b)=>({...a,current:a.current??b.current,terms:union(a.terms,b.terms)}),
- study_schedule_dates_v1:(a,b)=>({...a,days:unionMap(a.days,b.days,(x,y)=>({...x,...(y.blocks&&{blocks:union(x.blocks,y.blocks)})}))}),
- study_reviews_v1:(a,b)=>({...a,rows:union(a.rows,b.rows),runs:union(a.runs,b.runs)}),
- study_week_targets_v1:(a,b)=>unionMap(a,b,(x,y)=>unionMap(x,y)),
- distractions_v1:(a,b)=>({...a,log:union(a.log,b.log)}),
- subjectColors_v1:unionMap,subjectGrades_v1:unionMap,
- analyticsState_v4:(a,b)=>{
-  const have=new Set((a.dailyHistory||[]).map(d=>d.date))
-  return{...a,currentWeekSessions:union(a.currentWeekSessions,b.currentWeekSessions),dailyHistory:[...(a.dailyHistory||[]),...(b.dailyHistory||[]).filter(d=>!have.has(d.date))].sort((x,y)=>x.date<y.date?-1:1)}
- }
+const SYNCED='Devices that sync with this one get the same data.'
+function swap(sheet,read,message,label){
+ const pick=sheet.body.querySelector('[data-running]')?.value||''
+ sheet.close()
+ let values
+ try{values=read()}catch(error){return showToast('That copy could not be read: '+error.message,'error')}
+ if(!carryRunning(values,pick))return ui.sheet({title:'Nothing was changed',kind:'ask',content:'<p>The running session could not be saved, so it is still on the clock. Finish it in Timer, then try again.</p>',actions:[{label:'Close'}]})
+ replaceAll(values,message,label)
 }
-function addMissing(values){
- const now=studyBackup.payload().storage,out={}
- for(const[key,raw]of Object.entries(values)){
-  if(raw==null||!(ROWS.includes(key)||NESTED[key]))continue
-  if(now[key]==null){out[key]=raw;continue}
-  const mine=jsonOf(now[key]),theirs=jsonOf(raw)
-  const next=ROWS.includes(key)?union(mine,theirs,key):NESTED[key](mine,theirs)
-  if(JSON.stringify(next)!==JSON.stringify(mine))out[key]=JSON.stringify(next)
- }
- // Day totals on days that were already here grow by the sessions that arrive.
- if(out.study_sessions_v1&&now.analyticsState_v4){
-  const had=new Set((jsonOf(now.study_sessions_v1)||[]).map(x=>x.id))
-  const base=jsonOf(now.analyticsState_v4),days=new Set((base.dailyHistory||[]).map(d=>d.date))
-  const analytics=jsonOf(out.analyticsState_v4??now.analyticsState_v4)
-  for(const s of jsonOf(out.study_sessions_v1))if(!had.has(s.id)&&!s.removed&&days.has(S.sessions.day(s)))analytics.dailyHistory.find(d=>d.date===S.sessions.day(s)).hours+=s.durationSec/3600
-  out.analyticsState_v4=JSON.stringify(analytics)
- }
- return out
-}
-function reviewImport(data){
- const values=studyBackup.prepare(data),added=addMissing(values),n=Object.keys(added).length
- const made=new Date(data.exported)
+function reviewImport(data,file='the file'){
+ const values=studyBackup.prepare(data),found=survey(values),old=+data.version<6,made=new Date(data.exported)
+ const came=found.kinds.filter(x=>x.came>0),n=Object.keys(found.add.out).length,differs=found.kinds.reduce((a,x)=>a+x.differs.length,0)
+ const absent=old?[]:[...new Set(studyKeys.filter(k=>!Object.hasOwn(data.storage,k)&&localStorage.getItem(k)!==null).map(partName))]
+ const added=()=>(came.length?'Added '+list(came.map(x=>ui.plural(x.came,x.kind[1],x.kind[2]))):'Missing records added')+(differs?'. '+(differs===1?'1 record that differs stays':differs+' records that differ stay')+' as here':'')
  ui.sheet({title:'Import a backup',kind:'sheet',
-  content:'<p>Made '+esc(isNaN(made.getTime())?String(data.exported):made.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+'. Version '+esc(data.version)+'.</p>'+compare(values)+
-   '<p class="fx-note"><strong>Replace</strong> makes this device match the file, settings included. <strong>Add missing</strong> only adds records that are not here, and changes nothing you have.'+(n?'':' This file has nothing new to add.')+' A restore point is saved first.</p>',
+  content:'<dl class="f11-from"><dt>From</dt><dd>'+esc(file)+', made '+esc(isNaN(made.getTime())?String(data.exported):made.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+', version '+esc(data.version)+'</dd><dt>Into</dt><dd>This device. '+SYNCED+'</dd></dl>'+
+   runningHtml(LIVE in values?runningNow():null,'Replace')+compare(found)+
+   '<p class="fx-note"><strong>Replace</strong> '+(old?'swaps only what this older file holds: '+esc(list([...new Set(Object.keys(values).map(partOrKind))]))+'. Everything else stays.':'makes this device match the file, settings included.'+(absent.length?' This file is from before these were kept, so they are removed or built again from it: '+esc(list(absent))+'.':''))+
+   ' <strong>Add missing</strong> only adds records that are not here. It changes nothing you have, settings included, and leaves a running session alone.'+(n?'':' This file has nothing new to add.')+'</p><p class="fx-note">A restore point is saved first, and you can undo right after.</p>',
   actions:[{label:'Cancel'},
-   {label:'Add missing',run:s=>{if(!n)return showToast('Nothing new to add','info');s.close();replaceAll(added,'Missing records added','Before adding from a backup')}},
-   {label:'Replace',primary:true,run:s=>{s.close();replaceAll(values,'Backup imported','Before importing a backup')}}]})
+   {label:'Add missing',run:s=>{if(!n)return showToast('Nothing new to add','info');s.close();replaceAll(addMissing(studyBackup.prepare(data)).out,added(),'Before adding from a backup')}},
+   {label:'Replace',primary:true,run:s=>swap(s,()=>studyBackup.prepare(data),'Backup imported from '+file,'Before importing a backup')}]})
 }
+const partOrKind=key=>{const k=KINDS.find(x=>x[0]===key);return k?k[2]:partName(key).toLowerCase()}
 function chooseFile(){
  const input=document.createElement('input')
  input.type='file';input.accept='.json,application/json';input.hidden=true;input.id='f11-file'
@@ -737,29 +1083,36 @@ function chooseFile(){
  input.onchange=async()=>{
   const file=input.files[0];input.remove()
   if(!file)return
-  try{reviewImport(JSON.parse(await file.text()))}
+  try{reviewImport(JSON.parse(await file.text()),file.name)}
   catch(error){
-   ui.sheet({title:'That file could not be imported',kind:'ask',content:'<p>'+esc(error instanceof SyntaxError?'The file is damaged or is not a backup. It could not be read as JSON.':error.message+'.')+' Nothing was changed.</p>',actions:[{label:'Close'}]})
+   ui.sheet({title:'“'+file.name+'” could not be imported',kind:'ask',content:'<p>'+esc(error instanceof SyntaxError?'The file is damaged or is not a backup. It could not be read as JSON.':error.message+'.')+' Nothing was changed.</p><p>Use a .json backup from this app, version 4, 5 or 6.</p>',actions:[{label:'Close'}]})
   }
  }
  input.click()
 }
 function reviewPoint(id){
  const point=state.points?.find(p=>p.id===id);if(!point)return
- let values
- try{values=studyBackup.prepare(point.data)}catch(error){return showToast('That restore point is damaged: '+error.message,'error')}
- ui.sheet({title:'Restore '+when(point.at)+'?',content:'<p>'+esc(point.label)+'</p>'+compare(values)+'<p class="fx-note">The current state is saved as a restore point first.</p>',
-  actions:[{label:'Cancel'},{label:'Restore',primary:true,run:s=>{s.close();replaceAll(values,'Restored '+when(point.at),'Before restoring '+when(point.at))}}]})
+ let found
+ try{found=survey(studyBackup.prepare(point.data),false)}catch(error){return showToast('That restore point is damaged: '+error.message,'error')}
+ ui.sheet({title:'Restore '+when(point.at)+'?',content:'<p>'+esc(point.label)+'. '+SYNCED+'</p>'+runningHtml(runningNow(),'Restore')+compare(found,'restore')+'<p class="fx-note">The current state is saved as a restore point first, and you can undo right after.</p>',
+  actions:[{label:'Cancel'},{label:'Restore',primary:true,run:s=>swap(s,()=>studyBackup.prepare(point.data),'Restored '+when(point.at),'Before restoring '+when(point.at))}]})
 }
-const when=at=>ui.date(localDate(new Date(at)))+', '+new Date(at).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+const when=at=>{const d=new Date(at);return isNaN(d.getTime())?'no date':ui.date(localDate(d))+', '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}
 async function clearAll(){
- const v=await ui.form({title:'Clear all data?',action:'Clear everything',danger:true,
-  body:'This removes every subject, task, exam, record and setting from this device. Devices that sync with it lose the data too. Restore points on this device stay.',
-  fields:[{name:'word',label:'Type DELETE to confirm',required:true,validate:x=>x==='DELETE'?'':'Type DELETE in capital letters'},{name:'file',label:'Also download a backup file first',type:'checkbox',value:true}]})
+ const on=runningNow(),mine=on&&!on.pause&&on.mine&&S.session?.finish,held=countKinds(studyBackup.payload().storage)
+ const answer=ui.form({title:'Clear all data?',action:'Clear everything',danger:true,
+  body:'This removes everything below and every setting from this device. Devices that sync with it lose the data too. Restore points on this device stay, and you can undo right after.',
+  fields:[{name:'word',label:'Type DELETE to confirm',required:true,validate:x=>x==='DELETE'?'':'Type DELETE in capital letters'},{name:'file',label:'Also download a backup file first',type:'checkbox',value:true},
+   ...(mine?[{name:'finish',label:'Finish the running session first ('+on.name+'), so the way back holds its time',type:'checkbox',value:true}]:[])]})
+ const text=[...document.querySelectorAll('dialog[open] form>p:first-child')].at(-1)
+ text?.insertAdjacentHTML('afterend',held.length?'<p class="f11-held">'+esc(held.map(([k,n])=>ui.plural(n,k[1],k[2])).join(', '))+(on&&!mine?'. '+esc(on.pause?'The break':'The session')+' on the clock ends':'')+'</p>':'<p class="f11-held">No study records are saved here.</p>')
+ const v=await answer
  if(!v)return
+ if(v.finish&&S.read(LIVE,null)&&!S.session.finish({keep:true}).ok)return showToast('The running session could not be saved, so nothing was cleared','error')
  const kept=await savePoint('Before clearing all data')
  try{if(v.file||!kept)save(studyBackup.payload(),'study-before-reset-'+today()+'.json')}
  catch(error){return showToast('The backup could not be made, so nothing was cleared: '+error.message,'error')}
+ if(!kept&&!(await fileIsSafe()))return showToast('Nothing was cleared','info')
  if(commit(Object.fromEntries(studyKeys.map(k=>[k,null])),'All data cleared',kept?state.points[0].id:null))localStorage.removeItem('study_data_recovery_v1')
 }
 function space(){
@@ -777,6 +1130,7 @@ const backup=S.backup={
 async function loadDevice(){
  state.points=await S.device.get('points')||[]
  state.lastDownload=await S.device.get('lastDownload')||0
+ state.asked??=await S.device.get('askDownload')||null
  state.firstSeen=await S.device.get('firstSeen')||0
  if(!state.firstSeen){state.firstSeen=Date.now();await S.device.set('firstSeen',state.firstSeen)}
  try{state.space=await navigator.storage?.estimate?.()||null;state.persisted=await navigator.storage?.persisted?.()??null}catch{}
@@ -787,6 +1141,7 @@ async function loadDevice(){
 
 // ---------- Reset ----------
 
+/** @type {[string,string,boolean][]} */
 const RESETS=[
  ['look','Appearance: theme, accent, text size, density, motion, contrast',true],
  ['alerts','Reminders and sounds',true],
@@ -796,7 +1151,7 @@ const RESETS=[
  ['sections','Section order and hidden sections',false]]
 function applyReset(v){
  const set=keys=>{for(const k of keys)settings[k]=DEFAULTS[k]}
- run('Settings reset',()=>{
+ run('Settings reset: '+list(RESETS.filter(([k])=>v[k]).map(([,l])=>l.split(/[:(]/)[0].trim())),()=>{
   if(v.look){
    set(['themeMode','accentColor','fontSize','reducedMotion'])
    localStorage.setItem('theme',DEFAULTS.themeMode);localStorage.removeItem('fontSize');localStorage.removeItem('viewMode')
@@ -819,7 +1174,7 @@ function applyReset(v){
   persist()
   applyPrefs();ripple()
   if(v.sections)applyLayoutState()
- },{message:'Settings reset'})
+ })
  schedule()
 }
 async function resetDialog(){
@@ -841,12 +1196,14 @@ function navState(){
   return[tab,order.map(id=>({id,off:hidden.has(id)}))]
  }))
 }
+function saveNav(next){
+ const all=Object.values(next).flat()
+ window.syncLayoutNav?.({order:all.map(x=>legacyKey(x.id)),hidden:all.filter(x=>x.off).map(x=>legacyKey(x.id))})
+}
 function writeNav(label,next){
- run(label,()=>{
-  const all=Object.values(next).flat()
-  window.syncLayoutNav?.({order:all.map(x=>legacyKey(x.id)),hidden:all.filter(x=>x.off).map(x=>legacyKey(x.id))})
-  applyLayoutState()
- })
+ // The first change stores the usual order before it, so that two changes can be undone in any order.
+ if(!read('v8_nav_prefs',null))saveNav(navState())
+ run(label,()=>{saveNav(next);applyLayoutState()})
 }
 function showSection(tab,id,on){
  const next=navState()
@@ -857,7 +1214,7 @@ function showSection(tab,id,on){
 function moveSection(tab,id,index){
  const next=navState(),rows=next[tab],[row]=rows.splice(rows.findIndex(x=>x.id===id),1)
  rows.splice(index,0,row)
- writeNav(S.featureName(id)+' moved',next)
+ writeNav(tellMove(S.featureName(id),index,rows.length),next)
 }
 
 // ---------- Page ----------
@@ -897,6 +1254,7 @@ function subjectsHtml(){
 }
 const TODAY_TIERS=['now','due','exam','cards','pace']
 const FOCUS_METHODS={lobdell:'30/12/5',pomodoro:'25/0/5',deepwork:'50/0/10',ultradian:'90/0/20',sprint:'15/0/3'}
+const FOCUS_NAMES={lobdell:'Lobdell',pomodoro:'Pomodoro',deepwork:'Deep work',ultradian:'Ultradian',sprint:'Sprint'}
 const todayTiersHint=()=>{
  const on={now:true,due:true,exam:true,cards:true,pace:true,...settings.todayTiers}
  const n=TODAY_TIERS.filter(k=>on[k]).length
@@ -907,8 +1265,14 @@ const streakMinHint=()=>{
  return(min?min+' min a day.':'Uses your daily goal.')+' Choose what counts toward your streak in Today.'
 }
 const focusMethodText=()=>{
- const raw=settings.focusMethod||FOCUS_METHODS[localStorage.getItem('pomodoroVariant')]||'30/12/5'
- return raw==='open'?'Open-ended':String(raw).includes('/')?String(raw).split('/').filter(x=>+x).join('/'):raw+' min'
+ const variant=localStorage.getItem('pomodoroVariant'),own=read('study_custom_timer',null)
+ const raw=String(settings.focusMethod||(variant==='custom'&&own?.work?[own.work,own.process||0,own.break||0].join('/'):FOCUS_METHODS[variant])||'30/12/5')
+ if(raw==='open')return'Open-ended'
+ const usual=S.session?.methods?.().find(m=>m.usual)
+ if(usual&&usual.id===raw)return usual.name+' '+(raw.includes('/')?usual.steps+', ':'')+usual.total+' minutes'
+ const steps=raw.split('/').filter(x=>+x),total=steps.reduce((n,x)=>n+ +x,0)
+ const name=FOCUS_NAMES[Object.keys(FOCUS_METHODS).find(k=>FOCUS_METHODS[k]===raw)]||(steps.length>1?'Custom':'')
+ return[name,steps.length>1?steps.join('/')+',':'',total+' minutes'].filter(Boolean).join(' ')
 }
 function openTodayControl(name){
  S.open({feature:'today'})
@@ -919,14 +1283,15 @@ function openTodayTiers(){
  if(cmd)return cmd.run()
  openTodayControl('why')
 }
-function openFocusMethod(){
+// Opens the Timer's options with one control in focus.
+function openFocusMethod(field='default'){
  S.open({feature:'timer'})
  setTimeout(()=>{
   const d=/** @type {HTMLDetailsElement|null} */(document.querySelector('[data-feature=F04] details[data-key="f04-options"]'))
   if(!d)return
   d.open=true
   d.scrollIntoView({block:'center',behavior:studyReduced()?'auto':'smooth'})
-  const el=d.querySelector('[data-f04="default"]')
+  const el=d.querySelector('[data-f04="'+field+'"]')
   if(el instanceof HTMLElement)el.focus({preventScroll:true})
  },120)
 }
@@ -954,8 +1319,8 @@ function targetsHtml(){
  const pinned=pins(),map=goals(),now=new Date().getDay()
  const goalTotal=ORDER.reduce((n,d)=>n+(S.isRest(d)?0:+map[d]||0),0)
  const target=row('weeklyTarget','Weekly target',
-  (own?number('weeklyGoal',settings.weeklyGoal,1,100,1,'h')+button('Use '+hrs(sum)+' from subjects','usesum',{small:true,attrs:{disabled:!sum}}):'<strong class="f11-big" id="f11-weeklyTarget">'+esc(hrs(sum))+'</strong>'+button('Set a different target','own',{small:true})),
-  {hint:own?'Your own number. Subjects add to '+hrs(sum)+'.':'The sum of your subject hours.',find:'weekly goal hours week total',id:own?'f11-weeklyGoal':'f11-weeklyTarget',cls:'focal'})
+  (own?number('weeklyGoal',settings.weeklyGoal,1,100,1,'h')+button(sum?'Use '+hrs(sum)+' from subjects':'Use subject hours','usesum',{small:true,attrs:{disabled:!sum}}):'<strong class="f11-big'+(sum?'':' none')+'" id="f11-weeklyTarget">'+esc(sum?hrs(sum):'No target set')+'</strong>'+button(sum?'Set a different target':'Set a target','own',{small:true})),
+  {hint:own?'Your own number. '+(sum?'Subjects add to '+hrs(sum)+'.':'No subject has hours yet.'):sum?'The sum of your subject hours. Daily goals are separate.':'Give your subjects hours a week, or set one target here. Daily goals are separate.',find:'weekly goal hours week total',id:own?'f11-weeklyGoal':'f11-weeklyTarget',cls:'focal'})
  const days=row('goals','Daily goals','<div class="f11-days">'+ORDER.map(d=>{const rest=S.isRest(d);return'<div class="f11-day'+(d===now?' today':'')+(rest?' rest':'')+'"><label for="f11-goal-'+d+'">'+WEEKDAYS[d].slice(0,3)+(d===now?'<em> today</em>':'')+'</label>'+
    (rest?'<span class="f11-restLabel">Rest</span>':'<input type="number" class="fx-input" id="f11-goal-'+d+'" data-k="goal:'+d+'" min="0" max="16" step="0.5" aria-label="'+WEEKDAYS[d]+' study hours" value="'+esc(state.typed['goal:'+d]??map[d])+'">')+
    '<button type="button" class="f11-restBtn" data-rest="'+d+'" data-k="rest:'+d+'" aria-pressed="'+rest+'" aria-label="'+WEEKDAYS[d]+' is a rest day">'+(rest?'Study':'Rest')+'</button>'+
@@ -990,18 +1355,20 @@ function appearanceHtml(){
   row('keyboardNavigationHints','Screen reader focus announcements',toggle('keyboardNavigationHints',accessibilitySettings.keyboardNavigationHints),{hint:'Reads the focused control aloud. Takes effect after a reload.',find:'keyboard navigation hints accessibility'}))
 }
 function alertsHtml(){
- const permission='Notification'in window?Notification.permission:'unsupported'
- const text={granted:'Allowed. Reminders arrive while the app is open.',denied:'Blocked. Change this in the browser’s site settings.',default:'Not allowed yet.',unsupported:'This browser has no notifications.'}[permission]
+ const permission='Notification'in window?Notification.permission:'unsupported',lead=settings.reminderBefore??5
+ const time=new Date(),min=time.getHours()*60+time.getMinutes(),next=permission==='granted'?S.schedule?.reminderPlan?.(today())?.find(x=>x.min>min):null
+ const text={granted:'Allowed. '+(next?'Next today: '+next.at+', '+next.title+' ('+next.body+').':'Nothing more is due today.'),denied:'Blocked, so no reminder can arrive. Change this in the browser’s site settings.',default:'Not allowed yet, so no reminder can arrive.',unsupported:'This browser has no notifications, so no reminder can arrive.'}[permission]
  return group('alerts','Reminders and sounds','notifications alerts',
-  row('permission','Notifications','<span class="f11-actionsLine">'+(permission==='default'?button('Allow','allow',{small:true}):'')+button('Send test','test',{small:true,attrs:{disabled:permission!=='granted'}})+'</span>',{hint:text,find:'permission test notification bell',id:'f11-permission'})+
-  row('notifyBlockStart','Block start reminders',toggle('notifyBlockStart',settings.notifyBlockStart),{find:'notification class schedule alert'})+
-  row('reminderBefore','Remind before a block',number('reminderBefore',settings.reminderBefore??5,0,30,5,'min'),{hint:'0 means no early reminder.',find:'early notification lead time'})+
-  row('notifyBreaks','Break reminders',toggle('notifyBreaks',settings.notifyBreaks),{find:'notification rest'})+
-  row('breakReminders','Class warnings',toggle('breakReminders',smartFeatures.breakReminders),{hint:'10 and 5 minutes before a block, and when a class ends.',find:'enhanced notifications'})+
-  row('adaptiveReminders','Break nudges while studying',toggle('adaptiveReminders',smartFeatures.adaptiveReminders),{hint:'Fixed at 45, 90 and 120 minutes.',find:'adaptive break reminders smart'})+
-  row('autoDailyReview','Daily review reminder',toggle('autoDailyReview',settings.autoDailyReview!==false),{hint:'Asks at 21:00.',find:'evening reflect'})+
-  row('notifySounds','Sound effects',toggle('notifySounds',settings.notifySounds),{find:'audio alert'})+
-  row('timerSound','Timer sound',select('timerSound',[['beep','Beep'],['chime','Chime'],['bell','Bell'],['none','None']],localStorage.getItem('timerSound')||'beep'),{hint:'Plays when a timer ends.',find:'audio beep chime bell mute'}))
+  '<p class="fx-note f11-intro">Each switch works alone. When two of them fall on the same minute for one block, you get one alert, the more specific one. Reminders arrive while this app is open in the browser. When it is closed, or the computer sleeps, they do not.</p>'+
+  row('permission','Notifications','<span class="f11-actionsLine">'+(permission==='default'?button('Allow','allow',{small:true}):'')+button('Send test','test',{small:true,attrs:{disabled:permission!=='granted'}})+'</span>',{hint:text,find:'permission test notification bell reminders',id:'f11-permission'})+
+  row('notifyBlockStart','Block start reminders',toggle('notifyBlockStart',settings.notifyBlockStart),{hint:'At the minute a class, study block or exam starts.',find:'notification class schedule alert'})+
+  row('reminderBefore','Remind before a block',number('reminderBefore',lead,0,30,5,'min'),{hint:+lead?'Once, '+ui.plural(+lead,'minute')+' before each block. 0 turns this off.':'Off. Enter 5 to 30 for one early reminder before each block.',find:'early notification lead time'})+
+  row('notifyBreaks','Break reminders',toggle('notifyBreaks',settings.notifyBreaks),{hint:'At the minute a break in your schedule starts.',find:'notification rest'})+
+  row('breakReminders','Class warnings',toggle('breakReminders',smartFeatures.breakReminders),{hint:'10 and 5 minutes before a class or block, and 5 minutes before it ends.',find:'enhanced notifications'})+
+  row('adaptiveReminders','Break nudges while studying',toggle('adaptiveReminders',smartFeatures.adaptiveReminders),{hint:'A message in the app after 45, 90 and 120 minutes of study time in the day. It does not follow your schedule.',find:'adaptive break reminders smart'})+
+  row('autoDailyReview','Daily review reminder',toggle('autoDailyReview',settings.autoDailyReview!==false),{hint:'A message in the app from 21:00, until the day has a review.',find:'evening reflect'})+
+  row('notifySounds','Sound effects',toggle('notifySounds',settings.notifySounds),{hint:'A short sound with each notification.',find:'audio alert'})+
+  row('timerSound','Timer sound','<span class="f11-actionsLine">'+select('timerSound',[['beep','Beep'],['chime','Chime'],['bell','Bell'],['none','None']],localStorage.getItem('timerSound')||'beep')+(S.replaced.has('F04')?button('Open in Timer','timerSound',{small:true,kind:'quiet'}):'')+'</span>',{hint:'Plays when a timer step ends. The Timer shows the same choice.',find:'audio beep chime bell mute'}))
 }
 // Flashcards keeps its own review settings, so this opens them there.
 function reviewSettings(){
@@ -1010,15 +1377,13 @@ function reviewSettings(){
 }
 function timerHtml(){
  return group('timer','Timer and schedule','focus pomodoro timetable week tasks',
-  row('pomodoroDuration','Pomodoro length',number('pomodoroDuration',settings.pomodoroDuration??45,15,60,5,'min'),{hint:'The Lobdell method keeps its own 47 minute cycle.',find:'focus session duration minutes'})+
-  row('breakDuration','Break length',number('breakDuration',settings.breakDuration??10,5,30,5,'min'),{find:'duration minutes rest'})+
+  (S.replaced.has('F04')?row('focusMethod','Timer lengths',button('Open in Timer','focusMethod',{small:true}),{hint:'New sessions use '+focusMethodText()+'. Timer lengths are set in Timer.',find:'focus method default length timer lobdell pomodoro break deep work ultradian sprint custom open ended session duration minutes',id:'f11-focusMethod'}):'')+
   row('weekStart','Week starts on',select('weekStart',[['monday','Monday'],['sunday','Sunday'],['saturday','Saturday']],settings.weekStart||'monday'),{find:'first day calendar'})+
   row('defaultBuffer','Empty buffer slots',select('defaultBuffer',[['','Ask every time'],['study','Study time'],['break','Break time'],['hobby','Free time']],settings.defaultBuffer||''),{find:'default buffer choice'})+
   row('autoHideCompleted','Hide past blocks',toggle('autoHideCompleted',settings.autoHideCompleted),{find:'auto hide completed blocks schedule'})+
   row('showTimeRemaining','Show time remaining',toggle('showTimeRemaining',settings.showTimeRemaining!==false),{find:'countdown current block'})+
   row('autoHideCompletedTasks','Collapse finished tasks',toggle('autoHideCompletedTasks',smartFeatures.autoHideCompleted),{hint:'When three or more are done.',find:'auto hide completed todos'})+
   row('haptics','Haptic feedback',toggle('haptics',localStorage.getItem('hapticsEnabled')!=='false'),{hint:'Vibration on phones.',find:'vibrate vibration'})+
-  (S.replaced.has('F04')?row('focusMethod','Focus method',button('Open in Timer','focusMethod',{small:true}),{hint:'Now '+focusMethodText()+'. Default session length and timer options.',find:'focus method default length timer lobdell pomodoro deep work ultradian sprint open ended',id:'f11-focusMethod'}):'')+
   (S.replaced.has('F02')?row('planning','Hours the app may suggest study',kit.button('Open in Schedule',{small:true,attrs:{'data-open':'feature:schedule'}}),{find:'planning window planner',id:'f11-planning'}):'')+
   (S.replaced.has('F08')?row('reviews','Flashcard reviews',button('Open in Flashcards','reviews',{small:true}),{hint:'Timing, target recall, new cards a day and run order.',find:'flashcard review settings srs memory classic recall interval deck',id:'f11-reviews'}):'')+
   (S.replaced.has('F10')?row('logChecks','Log checks',button('Open in Logs','logChecks',{small:true}),{hint:'Missed planned blocks, overlapping sessions and unusually long sessions.',find:'log checks record missed overlap long session logs',id:'f11-logChecks'}):'')+
@@ -1050,15 +1415,17 @@ function sectionsHtml(){
  return group('sections','Sections','navigation layout order hide show',Object.entries(nav).map(([tab,rows])=>'<div data-row="sections-'+tab+'" data-find="'+esc(('section layout order hide show '+tab+' '+rows.map(x=>S.featureName(x.id)).join(' ')).toLowerCase())+'"><h4>'+(tab==='plan'?'Plan':'Review')+'</h4><ul class="fx-list f11-sections" data-tab="'+tab+'">'+rows.map((x,i)=>'<li class="fx-row" data-id="'+x.id+'"><button type="button" class="f11-handle" data-handle data-k="grip:'+x.id+'" aria-label="Move '+esc(S.featureName(x.id))+'. Alt and arrow keys also move it">⠿</button><label class="grow f11-toggleLine"><input type="checkbox" role="switch" class="f11-switch" data-k="show:'+tab+':'+x.id+'"'+(x.off?'':' checked')+'><span>'+esc(S.featureName(x.id))+'</span></label>'+
   kit.button('↑',{kind:'quiet',small:true,attrs:{'data-up':tab+':'+x.id,'data-k':'up:'+x.id,'aria-label':'Move '+S.featureName(x.id)+' up',disabled:!i}})+kit.button('↓',{kind:'quiet',small:true,attrs:{'data-down':tab+':'+x.id,'data-k':'down:'+x.id,'aria-label':'Move '+S.featureName(x.id)+' down',disabled:i===rows.length-1}})+'</li>').join('')+'</ul></div>').join(''))
 }
+// The browser cannot tell whether the file was saved, so the student does.
+const askHtml=()=>state.asked?'<div class="f11-reminder" data-row="asked" data-find="backup download saved" role="group" aria-label="Did the download save?"><p><strong>Did it save?</strong> '+esc(state.asked.name)+' started on '+esc(when(state.asked.at))+'. It counts as a backup once you say yes.</p><div class="fx-actions">'+button('Yes','saved',{small:true})+button('Not saved','notsaved',{small:true,kind:'quiet'})+'</div></div>':''
 function dataHtml(){
  const used=space(),limit=5*1024*1024,estimate=state.space,full=used>limit*.8||estimate?.usage>estimate?.quota*.9
  const points=state.points
- const reminder=backup.due()?'<div class="f11-reminder" role="status"><p>'+(state.lastDownload?'Your last backup was downloaded on '+esc(short(localDate(new Date(state.lastDownload))))+'.':'You have not downloaded a backup yet.')+'</p><div class="fx-actions">'+button('Download now','download',{small:true})+button('Later','later',{small:true,kind:'quiet'})+'</div></div>':''
+ const reminder=backup.due()&&!state.asked?'<div class="f11-reminder" role="status"><p>'+(state.lastDownload?'Your last saved backup was downloaded on '+esc(short(localDate(new Date(state.lastDownload))))+'.':'You have no saved backup yet.')+'</p><div class="fx-actions">'+button('Download now','download',{small:true,attrs:{'data-k':'download:now'}})+button('Later','later',{small:true,kind:'quiet'})+'</div></div>':''
  const body=reminder+
-  row('download','Backup file',button('Download backup','download',{kind:'primary'}),{hint:state.lastDownload?'Downloaded '+when(state.lastDownload):'Not downloaded on this device yet.',find:'export save backup json file',id:'f11-download'})+
-  row('import','Import a backup',button('Choose file','import'),{hint:'You see what changes before anything is written.',find:'restore load upload json',id:'f11-import'})+
+  row('download','Backup file',button('Download backup','download',{kind:'primary'}),{hint:state.lastDownload?'Last saved '+when(state.lastDownload)+'. One .json file with everything in this app.':'No saved backup from this device yet. One .json file with everything in this app.',find:'export save backup json file',id:'f11-download'})+askHtml()+
+  row('import','Import a backup',button('Choose file','import'),{hint:'Choose a .json backup from this app, version 4, 5 or 6. You see what it changes on this device first, a restore point is saved, and you can undo.',find:'restore load upload json',id:'f11-import'})+
   row('points','Restore points',points===null||!state.deviceReady?'<span class="fx-note">Updating</span>':points.length?'<details data-key="points"><summary>'+ui.plural(points.length,'restore point')+'</summary><ul class="fx-list">'+points.map(p=>'<li class="fx-row"><span class="grow"><span class="title">'+esc(when(p.at))+'</span><span class="fx-meta">'+esc(p.label)+'</span></span>'+kit.button('Restore',{small:true,attrs:{'data-point':p.id,'data-k':'point:'+p.id}})+'</li>').join('')+'</ul></details>':'<span class="fx-note">None yet. If this browser blocks device storage, risky actions download a file first.</span>',
-   {hint:'On this device only. Saved daily and before import, reset, merge and clear. The last 10 stay.',find:'history undo recover version',id:'f11-points',cls:'wide'})+
+   {hint:'On this device only. Saved daily and before import, reset, rename, merge and clear. The last 10 stay.',find:'history undo recover version',id:'f11-points',cls:'wide'})+
   (estimate?.quota?row('storage','Storage',state.persisted===false?button('Ask to keep it','persist',{small:true}):'',{hint:Math.max(1,Math.round(used/1024))+' KB of about 5 MB used by this site'+(full?'. Space is low, so download a backup.':'.')+(state.persisted===true?' The browser will keep it.':state.persisted===false?' The browser may clear it when the device is short of space.':''),hintCls:full?'f11-warnHint':'',find:'space quota full persistent',id:'f11-storage',cls:state.persisted===false?'':'wide'}):'')+
   row('sync','Syncing','',{hint:'If two devices are offline, both keep the rows they create. Other edits follow the last save.',find:'sync devices offline conflict',id:'f11-sync',cls:'wide'})+
   (S.replaced.has('F12')?(()=>{const recent=read('study_recent_v1',[]),n=Array.isArray(recent)?recent.length:0;return row('learnPlaces','Learned places','<span class="f11-actionsLine">'+(n?button('Forget all','forgetPlaces',{small:true,kind:'quiet'}):'')+toggle('learnPlaces',settings.learnPlaces!==false)+'</span>',{hint:n?ui.plural(n,'recent place')+' learned for search ranking. Turn off to stop reordering.':'No recent places learned yet. Turn off to stop reordering search results.',find:'learned places recent search ranking forget clear history'})})():'')+
@@ -1082,8 +1449,9 @@ function draw(){
  for(const el of host.querySelectorAll('.f11-sections'))ui.reorder(el,{onMove:(id,index)=>moveSection(el.dataset.tab,id,index)})
  filter()
  if(state.focus){
-  const next=host.querySelector('[data-k="'+CSS.escape(state.focus)+'"]');state.focus=null
-  next?.focus()
+  const next=/** @type {HTMLButtonElement|null} */(host.querySelector('[data-k="'+CSS.escape(state.focus)+'"]'));state.focus=null
+  // At the end of a list the arrow is off, so the focus stays on the row's handle.
+  ;(next?.disabled?/** @type {HTMLElement|null} */(next.closest('[data-id]')?.querySelector('[data-handle]')):next)?.focus({preventScroll:!!next?.closest('.f11-sections')})
  }
 }
 // The index marks the group in view. A group picked in the index stays marked until the reader scrolls on.
@@ -1137,8 +1505,8 @@ const fail=(key,problem,value)=>{state.errors[key]=problem;state.typed[key]=valu
 
 const ALIASES={color:'colour',colors:'colour',sound:'sound audio',password:'',notifications:'notification'}
 function filter(){
- const words=state.query.trim().toLowerCase().split(/\s+/).filter(Boolean).map(w=>ALIASES[w]||w)
- const hit=el=>words.every(w=>(el.dataset.find||'').includes(w))
+ const words=ui.fold(state.query.trim()).split(/\s+/).filter(Boolean).map(w=>ALIASES[w]||w)
+ const hit=el=>words.every(w=>ui.fold(el.dataset.find).includes(w))
  let count=0
  for(const section of host.querySelectorAll('.f11-group')){
   const title=section.querySelector('h3').textContent.toLowerCase(),all=words.every(w=>title.includes(w))
@@ -1156,7 +1524,20 @@ function filter(){
  const none=host.querySelector('.f11-none');if(none)none.hidden=!words.length||count>0
  const status=host.querySelector('.f11-search small');if(status)status.textContent=words.length?count?ui.plural(count,'group'):'No match':''
 }
+// Opens the weekly target, or the hours of one subject, with the caret in it.
+function focusTarget(subjectId){
+ const x=subjectId&&S.subjects.get(subjectId)
+ if(!x||x.reserved||x.archived)return focusSetting('weeklyTarget')
+ if(!visible())jump('settings')
+ state.query='';draw()
+ const el=host.querySelector('[data-k="'+CSS.escape('weeklyHours:'+x.id)+'"]');if(!(el instanceof HTMLInputElement))return
+ el.scrollIntoView({block:'center',behavior:studyReduced()?'auto':'smooth'})
+ el.focus({preventScroll:true});el.select()
+ studyPulse(el.closest('.f11-subject'))
+}
+const MOVED={pomodoroDuration:'focusMethod',breakDuration:'focusMethod'}
 function focusSetting(key){
+ key=MOVED[key]||key
  if(!visible())jump('settings')
  state.query=''
  draw()
@@ -1170,8 +1551,8 @@ function focusSetting(key){
 
 // ---------- Events ----------
 
-const RANGE={weeklyGoal:[1,100],reminderBefore:[0,30],pomodoroDuration:[15,60],breakDuration:[5,30],studyHoursPerCredit:[.25,5]}
-const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',pomodoroDuration:'Pomodoro length',breakDuration:'Break length',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide past blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
+const RANGE={weeklyGoal:[1,100],reminderBefore:[0,30],studyHoursPerCredit:[.25,5]}
+const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide past blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
 const bounded=(el,min,max)=>el.value!==''&&Number.isFinite(+el.value)&&+el.value>=min&&+el.value<=max
 function change(el){
  const[type,...rest]=el.dataset.k.split(':'),key=rest.join(':')
@@ -1186,14 +1567,14 @@ function change(el){
   if(key.startsWith('rule-'))return put('smartRules',{...smart(),[key.slice(5)]:on},RULES[key.slice(5)][0]+(on?' on':' off'))
   return put(key,on,LABEL[key]+(on?' on':' off'))
  }
- if(type==='set')return key==='timerSound'?sound(el.value):put(key,el.value,LABEL[key]+' changed')
+ if(type==='set')return key==='timerSound'?sound(el.value):put(key,el.value,LABEL[key]+': '+el.selectedOptions[0].text)
  if(type==='num'){
   const[min,max]=RANGE[key]
   if(!bounded(el,min,max))return fail(key,'Use a number from '+min+' to '+max,el.value)
   delete state.errors[key];delete state.typed['num:'+key]
   if(key==='weeklyGoal')return +el.value===+settings.weeklyGoal?undefined:useOwn(+el.value)
   if(+el.value===(settings[key]??(key==='studyHoursPerCredit'?1.5:DEFAULTS[key])))return schedule()
-  return put(key,+el.value,LABEL[key]+' changed')
+  return put(key,+el.value,LABEL[key]+': '+el.value+(key==='reminderBefore'?' minutes':' h'))
  }
  if(type==='goal'){
   if(!bounded(el,0,16))return fail('goals','Use a number from 0 to 16',el.value)
@@ -1220,7 +1601,7 @@ function change(el){
  if(type==='newhol'||type==='newfol'){state.typed[el.dataset.k]=el.value;return}
  if(type==='show'){const[tab,id]=key.split(':');return showSection(tab,id,el.checked)}
  if(type==='factor'){
-  if(bounded(el,.25,5))put('studyHoursPerCredit',+el.value,'Hours per credit changed')
+  if(bounded(el,.25,5))put('studyHoursPerCredit',+el.value,'Hours per credit: '+el.value+' h')
   return refreshDraft()
  }
  if(type==='draft'){
@@ -1236,7 +1617,8 @@ const ACTIONS={
  reviews:reviewSettings,
  streakMin:()=>openTodayControl('streak'),
  todayTiers:openTodayTiers,
- focusMethod:openFocusMethod,
+ focusMethod:()=>openFocusMethod(),
+ timerSound:()=>openFocusMethod('tone'),
  logChecks:openLogChecks,
  forgetPlaces,
  review,
@@ -1253,9 +1635,14 @@ const ACTIONS={
  test:()=>sendTestNotification(),
  stopwatch:()=>showStopwatch(),ics:()=>downloadICS(),print:()=>printSchedule(),report:()=>generateWeeklyReport(),
  addholiday:addHoliday,addfollows:addFollows,newterm:newTerm,
- download,import:chooseFile,later:()=>backup.later(),
+ download,saved:()=>answerSave(true),notsaved:()=>answerSave(false),import:chooseFile,later:()=>backup.later(),
  persist:()=>navigator.storage.persist().then(ok=>{state.persisted=ok;showToast(ok?'The browser will keep your data':'The browser declined. Keep a downloaded backup.',ok?'success':'info');schedule()}),
  reset:resetDialog,clear:clearAll
+}
+// The matching button of the next row, or of the row before. Without one, the control that adds a row.
+function beside(b,fallback){
+ const li=b.closest('li'),near=[li?.nextElementSibling,li?.previousElementSibling].map(x=>x?.querySelector('[data-unholiday],[data-unfollow],[data-unrun],[data-rmterm],[data-restore]')).find(Boolean)
+ return near instanceof HTMLElement?near.dataset.k:fallback
 }
 function click(b){
  const d=b.dataset
@@ -1272,17 +1659,17 @@ function click(b){
   return ui.menu(b,[{label:'Open subject page',run:()=>openPage(id)},{label:'Move up',disabled:!i,run:()=>reorder(id,i-1)},{label:'Move down',disabled:i===rows.length-1,run:()=>reorder(id,i+1)},{label:'Archive',run:()=>archive(id)},S.subjects.list({archived:true}).length>1&&{label:'Merge into…',run:()=>merge(id)},{label:'Remove…',danger:true,run:()=>remove(id)}],x.code+' actions')
  }
  if(d.expand){state.expanded.has(d.expand)?state.expanded.delete(d.expand):state.expanded.add(d.expand);return draw()}
- if(d.restore)return restore(d.restore)
+ if(d.restore){state.focus='code:'+d.restore;return restore(d.restore)}
  if(d.remove)return remove(d.remove)
  if(d.unit){state.hold.number=d.unit;return refreshDraft()}
  if(d.same){const[key,yes]=d.same.split('|');state.hold[key]={...state.hold[key],same:yes==='1'};return refreshDraft()}
  if(d.step)return openStep(d.step)
- if(d.skipstep)return put('setup',{...settings.setup,skippedSteps:[...(settings.setup?.skippedSteps||[]),d.skipstep]},'Step skipped')
+ if(d.skipstep)return put('setup',{...settings.setup,skippedSteps:[...(settings.setup?.skippedSteps||[]),d.skipstep]},STEPS.find(([id])=>id===d.skipstep)[1]+' skipped')
  if(d.rest!=null)return setRest(+d.rest,!S.isRest(+d.rest))
  if(d.sg){
   const start=S.week().from,x=T.suggest(start).find(s=>s.key===d.key);if(!x)return draw()
   if(d.sg==='accept')return accept(x,start)
-  if(d.sg==='later'){S.undo.run('Suggestion hidden for today',()=>S.links.dismiss(x.key,{until:today()}));return draw()}
+  if(d.sg==='later'){S.undo.run('Suggestion for '+codeFor(x.subjectId)+' hidden for today',()=>S.links.dismiss(x.key,{until:today()}));return draw()}
   if(d.sg==='stop')return put('smartRules',{...smart(),[x.rule==='exam'?'examAhead':'steadyGap']:false},RULES[x.rule==='exam'?'examAhead':'steadyGap'][0]+' off')
   return ui.popover(b,(el,close)=>{
    const input=Object.assign(document.createElement('input'),{type:'number',min:'0',max:'60',step:'.5',value:x.to,className:'fx-input'})
@@ -1293,23 +1680,24 @@ function click(b){
    el.append(input,go)
   },{label:'Change the suggested hours'})
  }
- if(d.weekclear)return T.clearWeek(S.week().from,d.weekclear)
+ if(d.weekclear)return run(codeFor(d.weekclear)+' uses its usual target this week',()=>T.clearWeek(S.week().from,d.weekclear))
  if(d.rule)return undoRule(d.rule)
- if(d.accent)return put('accentColor',d.accent,'Accent colour changed')
+ if(d.accent)return put('accentColor',d.accent,'Accent colour: '+cap(d.accent))
  for(const name of ['theme','fontSize','viewMode']){
   const value=b.getAttribute('data-seg-'+name.toLowerCase());if(value===null)continue
   if(name==='theme')return theme(value)
   if(name==='fontSize')return textSize(value)
-  return run('Density changed',()=>{currentViewMode=value;localStorage.setItem('viewMode',value);document.body.classList.toggle('compact-mode',value==='compact')})
+  return run('Density: '+cap(value),()=>{currentViewMode=value;localStorage.setItem('viewMode',value);document.body.classList.toggle('compact-mode',value==='compact')})
  }
- if(d.unholiday)return P.term.setHoliday(d.unholiday,null)
- if(d.unfollow)return P.term.setOverride(d.unfollow,{})
- if(d.unrun){const[date,blockId]=d.unrun.split('~');return P.term.setOverride(date,{blockId})}
- if(d.useterm)return P.term.use(d.useterm)
+ if(d.unholiday){state.focus=beside(b,'newhol:name');return P.term.setHoliday(d.unholiday,null)}
+ if(d.unfollow){state.focus=beside(b,'newfol:date');return run(short(d.unfollow)+' no longer follows another day',()=>P.term.setOverride(d.unfollow,{}))}
+ if(d.unrun){const[date,blockId]=d.unrun.split('~');state.focus=beside(b,'newfol:date');return run('The extra class on '+short(date)+' was removed',()=>P.term.setOverride(date,{blockId}))}
+ if(d.useterm){state.focus='term:name';return run(P.term.get(d.useterm).name+' is the current term',()=>P.term.use(d.useterm))}
  if(d.rmterm)return removeTerm(d.rmterm)
  if(d.point)return reviewPoint(d.point)
  if(d.up||d.down){
   const[tab,id]=(d.up||d.down).split(':'),i=navState()[tab].findIndex(x=>x.id===id)
+  state.focus=b.dataset.k
   return moveSection(tab,id,i+(d.up?-1:1))
  }
 }
@@ -1388,7 +1776,7 @@ window.studyClearAllData=window.clearAllData=clearAll
 window.studyExportData=download
 window.applyTheme=()=>applyVisual()
 window.toggleReduceMotion=enabled=>motion(!!enabled)
-window.toggleSmartFeature=(key,enabled)=>feature(key,!!enabled,'Setting changed')
+window.toggleSmartFeature=(key,enabled)=>feature(key,!!enabled,({adaptiveReminders:'Break nudges',breakReminders:'Class warnings',autoHideCompleted:'Collapse finished tasks'}[key]||'Smart option')+(enabled?' on':' off'))
 window.renderSectionLayoutManager=()=>schedule()
 window.renderSubjectsEditor=()=>schedule()
 window.openSubjects=()=>{jump('settings');draw();const el=host.querySelector('[data-k="add:code"]');el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true})}
@@ -1407,16 +1795,17 @@ window.editDeskGoal=()=>goalPopover(document.activeElement)
 S.setup={
  needed:()=>!live().length&&!settings.setup?.skipped,
  open:()=>focusSetting(live().length?'next':'setup'),
+ focusTarget:id=>{if(!visible())jump('settings');setTimeout(()=>focusTarget(id))},
  goal:goalPopover
 }
 
 // ---------- Commands ----------
 
 const FIND=[['subjects','Subjects','courses add rename merge colour'],['weeklyTarget','Weekly target','goal hours week'],['goals','Daily goals','rest day study hours'],['theme','Theme','dark light system mode'],['accentColor','Accent colour','color highlight'],['fontSize','Text size','font'],['viewMode','Density','compact view'],['motion','Reduce motion','animations'],['highContrastMode','High contrast','accessibility'],
- ['permission','Notifications','permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['pomodoroDuration','Pomodoro length','focus duration'],['breakDuration','Break length','duration'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide past blocks','completed'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
- ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
+ ['permission','Notifications','reminders alerts bell permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide past blocks','completed'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
+ ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore json file'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
 if(S.replaced.has('F01'))FIND.push(['streakMin','Streak minimum','streak minimum minutes rule day counts today'],['todayTiers','Today tiers','today tiers order suggestions priority'])
-if(S.replaced.has('F04'))FIND.push(['focusMethod','Focus method','focus method default length timer lobdell pomodoro'])
+if(S.replaced.has('F04'))FIND.push(['focusMethod','Timer lengths','focus method default length lobdell pomodoro break length duration'])
 if(S.replaced.has('F08'))FIND.push(['reviews','Flashcard reviews','srs recall timing new cards'])
 if(S.replaced.has('F10'))FIND.push(['logChecks','Log checks','record checks missed overlap long session'])
 if(S.replaced.has('F12'))FIND.push(['learnPlaces','Learned places','recent places search ranking forget'])
@@ -1431,7 +1820,11 @@ state.hadSubjects=!!read('study_subjects_v1',[]).length
 S.on(['study_subjects_v1'],()=>{syncTarget();schedule()})
 S.on(['settings_v4','study_term_v1','study_week_targets_v1','study_recent_v1','sectionLayout_v1','v8_nav_prefs','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','study_links_v1','study_sessions_v1','exams_v1','todosState_v4','attendanceState_v1','marksState_v1','scheduleState_v4','studypro_v7_srs','quickNotes_v1'],schedule)
 S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','sectionLayout_v1'],keys=>{
- if(keys.includes('sectionLayout_v1')){const layout=read('sectionLayout_v1',null);S.quietly(()=>{window.syncLayoutNav?.(layout||{order:[],hidden:[]});applyLayoutState()})}
+ if(keys.includes('sectionLayout_v1')){
+  const layout=read('sectionLayout_v1',null)
+  // The navigation keeps its own list. When only that one is stored, it is read back and not replaced.
+  S.quietly(()=>{if(!layout&&read('v8_nav_prefs',null))window.v8Nav?.load();else window.syncLayoutNav?.(layout||{order:[],hidden:[]});applyLayoutState()})
+ }
  // Undo can take a key away, so memory is rebuilt from storage and not merged.
  const saved=keys.includes('settings_v4')&&read('settings_v4',null)
  if(saved)settings={...structuredClone(settingDefaults),dailyGoalByDay:settings.dailyGoalByDay,...saved}

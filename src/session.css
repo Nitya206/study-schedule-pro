@@ -5,6 +5,14 @@
 .f04-what{display:flex;gap:10px;align-items:center;min-width:0}
 .f04-what select{flex:1 1 0;min-width:0;text-overflow:ellipsis}
 .f04 .f04-what .fx-btn.primary{min-width:112px}
+.f04 [hidden]{display:none!important}
+.f04-method{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:34px;margin:0!important;font-size:14px;color:var(--muted)}
+.f04-method strong{font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.f04-links{display:inline-flex;flex-wrap:wrap;gap:0 14px;margin-left:14px}
+.f04 .fx-head .st-link{color:var(--muted)!important;font-weight:500!important}
+.f04 .fx-head .st-link:hover{color:var(--blue)!important}
+.f04-rest{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.f04-rest>span{margin-right:4px}
 .f04-length{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-width:0}
 .f04-length .fx-seg{min-width:0}
 .f04-length .fx-seg button{min-width:48px}
@@ -22,6 +30,8 @@
 .f04-methods button span{font-size:12.5px;color:var(--muted)}
 .f04-methods button:hover{border-color:var(--rim)!important}
 .f04-methods button[aria-pressed=true]{border-color:var(--blue)!important;background:var(--wash)!important}
+.f04-more h4{margin:4px 0 -4px!important;font-size:14px!important;font-weight:600!important;color:var(--ink)!important}
+.f04-more .st-error:empty{display:none}
 .f04-custom{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .f04-custom label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
 .f04-custom input{width:84px!important}
@@ -102,6 +112,18 @@
 .f04-pop li[aria-current]{color:var(--ink);font-weight:560}
 .f04-pop li b{display:block;color:var(--blue);font-weight:560}
 
+/* The sound that plays, shown in the masthead away from the Timer. */
+#mast #utilities #f04Sound{order:0;display:flex!important;align-items:center!important;gap:7px!important;width:auto!important;min-height:37px!important;margin-right:6px!important;padding:0 12px!important;border-radius:25px!important;background:var(--wash)!important;box-shadow:inset 0 0 0 1px var(--rim)!important;color:var(--blue)!important;font-size:13px!important;white-space:nowrap}
+#mast #utilities #f04Sound[hidden]{display:none!important}
+#mast #utilities #f04Sound svg{width:16px;height:16px}
+#mast #utilities #f04Sound b{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1300px){#mast #utilities #f04Sound span{display:none!important}}
+body #mast:has(#f04Sound:not([hidden])) button.brand span,body #mast:has(#f04Sound:not([hidden])) button.brand:after{display:none!important}
+#mast #utilities #f04Sound b+svg{display:none!important}
+/* A phone has no room for the word, so the sound icon sits beside a cross. */
+@media(max-width:800px){#mast #utilities #f04Sound{margin-right:0!important;padding:0 9px!important;gap:4px!important}#mast #utilities #f04Sound b{display:none!important}#mast #utilities #f04Sound b+svg{display:block!important;width:13px;height:13px}}
+@media(max-width:480px){body #mast:has(#f04Sound:not([hidden])):has(#liveFocus:not([hidden])) button.brand{display:none!important}}
+
 #f04Focus{
  --ridge0:#456484;--ridge1:#305975;--ridge2:#1d4861;--ridge3:#11354b;--ridge4:#081f32;
  --sky:#081426;--sunlight:#ffdab3;--horizon:#76bab7;--water:#609fa9;--depth:#061323;
@@ -141,7 +163,9 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
 .f04-dock .f04-dial strong{font-size:clamp(44px,8dvh,78px)!important}
 .f04-dock .f04-dial strong.long{font-size:clamp(36px,6dvh,54px)!important}
 .f04-dock .f04-side,.f04-dock .f04-done{width:100%;padding:20px!important;border:1px solid var(--line)!important;border-radius:22px;background:var(--glass)!important;box-shadow:0 14px 40px #00182a33}
-.f04-dock .f04-main{justify-content:center}
+.f04-dock .f04-main,.f04-dock .f04-rest,.f04-dock .f04-method{justify-content:center}
+.f04-dock .f04-side>.fx-note{text-align:center}
+.f04-dock .f04-extra>.f04-sound:only-child{margin:0 auto}
 .f04-dock .f04-steps,.f04-dock .f04-tools{justify-content:center;margin-left:0!important}
 .f04-foot{display:flex;justify-content:space-between;gap:16px;font-size:14px;color:#f4ffff}
 .f04-foot span+span{text-align:right}
@@ -157,6 +181,16 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
  .f04-length .fx-seg{flex:1 1 100%}
  .f04-length .fx-seg button{flex:1 0 auto;min-width:44px;padding:0 9px!important}
  .f04-chips,.f04-steps{min-height:44px}
+ /* The links take the full width under the title, and the running method sits under the buttons, so Finish stays in reach. */
+ .f04 .fx-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px}
+ .f04 .fx-head>div:first-child{display:contents}
+ .f04 .fx-head p{grid-column:1/-1;order:1;display:flex;flex-wrap:wrap;gap:0 14px;margin:-4px 0 -14px!important}
+ .f04-links{margin-left:0}
+ .f04-side>.f04-method{order:1}
+ .f04-side>:is(.f04-tools,.f04-tools~*){order:2}
+ .f04 .fx-head .st-link{display:inline-flex!important;align-items:center;min-height:44px!important;line-height:1.3!important;text-align:left}
+ .f04-rest .fx-btn{flex:1 1 0;padding:0 8px!important}
+ .f04-rest>span{flex:1 0 100%}
  .f04-what{flex-wrap:wrap}
  .f04-what select{flex:1 1 100%}
  .f04-main{gap:8px}

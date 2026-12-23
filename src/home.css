@@ -77,8 +77,6 @@ body.v8-active #main-content #v8Today{padding:0!important;margin:0 auto!importan
 .captureLine kbd{color:var(--muted);font:13px InterPro;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--paper)}
 #v8Today .captureLine button{color:var(--muted);justify-content:center;min-width:32px}
 .captureDesk:focus-within{box-shadow:0 0 0 2px var(--blue)}
-#captureTips{display:flex;flex-wrap:wrap;gap:10px;padding:8px 0}
-#v8Today #captureTips button{padding:0 10px;background:var(--well);font-size:13px}
 .glance{margin:24px 0 12px}
 #v8Today .glance h2{font-size:22px}
 #v8Today .deskCards{grid-template-columns:repeat(3,minmax(0,1fr))}

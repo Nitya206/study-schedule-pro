@@ -51,7 +51,7 @@ const { open, chromium } = require('./walk.cjs');
         assert.deepEqual([t.subject, t.subjectId, t.dueDate, t.estimatedMinutes, t.priority], ['CSE205', 's-cse205', '2027-01-15', 90, 'High']);
         assert.ok(/stack lab record/i.test(t.task), t.task);
         assert.ok(clicks <= 1 && keys <= 53, clicks + ' ' + keys);
-        assert.ok((await page.locator('#toastContainer').innerText()).includes('Added to Fri'));
+        assert.ok((await page.locator('#toastContainer').innerText()).includes('added to Fri'));
         assert.equal(await run(() => document.activeElement.id), 'todoInput');
         await undo(); assert.equal(await run(() => todos.length), 1);
         console.log('  steps', clicks, keys);

@@ -305,6 +305,10 @@ def patch(s):
                 if (!lobdellState.isRunning) document.getElementById('lobdellSubject')?.focus();
                 showToast('Choose a subject and timer method, or open the stopwatch.', 'info');
             };''', s, count=1)
+    # The Timer names the sound in its own notice.
+    s, count = re.subn(r"(?m)^ *if \(typeof showToast === 'function'\) showToast\('[^']* Ambient sound: O(?:N|FF)', 'info'\);\n", '', s)
+    if count != 3:
+        raise ValueError('ambient sound notices: expected three, found ' + str(count))
     css = '''<style>@layer studio {
       .schedule-empty { text-align:center; padding:clamp(24px,5vw,60px) 16px; color:var(--ink); }
       .schedule-empty strong { font-size:20px; }

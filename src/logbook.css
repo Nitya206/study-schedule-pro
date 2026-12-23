@@ -41,8 +41,8 @@
 .f10-day li.f10-item:last-child{border-bottom:0}
 .f10-session{cursor:pointer}
 .f10-session:is(:hover,.open)::before{background:var(--well)}
-.f10-session:focus-visible{outline:none!important}
-.f10-session:focus-visible::after{content:"";position:absolute;inset:0 -8px;border-radius:10px;box-shadow:inset 0 0 0 2px var(--blue);pointer-events:none}
+.f10-item:focus,.f10-item:focus-visible{outline:none!important}
+.f10-item:focus-visible::after{content:"";position:absolute;inset:0 -8px;border-radius:10px;box-shadow:inset 0 0 0 2px var(--blue);pointer-events:none}
 .f10-new::before{background:var(--wash)!important;box-shadow:inset 0 0 0 1px var(--blue)}
 .f10-line{display:flex;gap:10px;align-items:flex-start}
 .f10-line>.grow{flex:1;min-width:0;display:grid;gap:4px;justify-items:start}
@@ -57,14 +57,20 @@
 .f10-text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:14px!important}
 .f10-body{display:block;width:100%;min-height:0;padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--ink)!important;font:400 15px/1.45 InterPro,system-ui,sans-serif!important;text-align:left!important;text-transform:none!important;letter-spacing:0!important;white-space:pre-wrap;overflow-wrap:anywhere}
 .f10-line .st-inline{width:100%}
+.f10-pen{display:inline-block;margin-left:6px;vertical-align:-2px;color:var(--muted);transition:color var(--settle)}
+.f10-pen svg{display:block;width:14px;height:14px}
+.f10-body:is(:hover,:focus-visible) .f10-pen{color:var(--blue)}
+[data-feature=F10] [hidden]{display:none!important}
+.f10-draft{color:var(--warm)!important}
+.f10-next{display:block;margin-top:1px;font-size:13px;font-weight:450;overflow-wrap:anywhere}
 .f10-link{display:inline!important;width:auto!important;min-height:0!important;padding:2px 0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--blue)!important;font:500 13px InterPro,system-ui,sans-serif!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer}
+.f10-link[data-edit]{text-decoration:underline dotted 1px!important;text-underline-offset:3px}
 .f10-quiet{color:var(--muted)!important;justify-self:start;margin-top:6px!important}
 .f10-chips{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
 .f10-chips:empty{display:none}
 .f10-acts{display:flex;gap:2px;flex:none;flex-wrap:wrap;justify-content:flex-end;margin:-5px 0!important}
 [data-feature=F10] .f10-acts .fx-btn.quiet.danger{color:var(--muted)!important}
 [data-feature=F10] .f10-acts .fx-btn.quiet.danger:is(:hover,:focus-visible):not(:disabled){background:color-mix(in srgb,var(--warm) 10%,transparent)!important;color:var(--warm)!important}
-@media(min-width:761px){.f10-note .f10-acts>[data-act=note-menu]{display:none!important}}
 .f10-range{white-space:nowrap}
 .f10-days.bare{margin-top:0!important}
 .f10-offer{justify-self:stretch;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px!important;font-size:13px}
@@ -76,7 +82,9 @@
 .f10-history dd{margin:0!important;overflow-wrap:anywhere}
 .f10-removed{margin-top:4px!important}
 .f10-removed summary{font-size:13px;color:var(--muted)!important;font-weight:500!important}
-.f10-removed li{padding:3px 0 3px 22px!important;text-decoration:line-through}
+.f10-removed li{position:relative;padding-left:20px!important}
+.f10-removed li:focus-visible{outline-offset:-2px!important}
+.f10-removed s{color:var(--muted);font-size:14px}
 .f10-distBar{display:flex;justify-content:flex-end}
 .f10-hours{margin:0!important;display:grid;gap:10px}
 .f10-hours figcaption{font-size:13px;color:var(--muted)}
@@ -142,6 +150,6 @@
  [data-feature=F10] .f10-line .fx-meta{align-items:center}
  .st-body .f10-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
-@media(prefers-reduced-motion:reduce){.f10-item::before{transition:none}}
-body:is(.reduce-motion,.reduced-motion) .f10-item::before{transition:none}
+@media(prefers-reduced-motion:reduce){.f10-item::before,.f10-pen{transition:none}}
+body:is(.reduce-motion,.reduced-motion) .f10-item::before,body:is(.reduce-motion,.reduced-motion) .f10-pen{transition:none}
 }

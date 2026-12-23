@@ -97,6 +97,12 @@ const PART = process.env.PART;
                 await app.seed(); const label = () => run(() => Study.planner.typeLabel(Study.planner.block('2027-01-13', 'w4')));
                 assert.equal(await label(), 'Buffer'); await run(() => Study.planner.change('2027-01-13', 'w4', { buffer: 'break' })); assert.equal(await label(), 'Break (buffer)');
             });
+            await check('BL-P5 a default use of buffers counts everywhere, and one block can still say otherwise', async () => {
+                const now = () => run(() => { const b = Study.planner.on('2027-01-20').blocks.find(x => x.kind === 'buffer'); return [b.buffer, Study.planner.typeLabel(b)]; });
+                await run(() => { Study.settings.set('defaultBuffer', 'hobby'); }); assert.deepEqual(await now(), ['hobby', 'Free time (buffer)']);
+                await run(() => { const b = Study.planner.on('2027-01-20').blocks.find(x => x.kind === 'buffer'); Study.planner.change('2027-01-20', b.id, { buffer: '' }); }); assert.deepEqual(await now(), ['', 'Buffer']);
+                await run(() => { Study.undo.last(); Study.undo.last(); }); assert.deepEqual(await now(), [null, 'Buffer']);
+            });
             await check('BL-INV2 a dropped, archived, done or removed task holds nothing up', async () => {
                 await app.seed(); const waits = fn => run(new Function('const t=todos.find(x=>x.id===1);' + fn + ';return Study.planner.waitsFor(todos.find(x=>x.id===4))?.id??null'));
                 assert.equal(await waits(''), 1); assert.equal(await waits('t.archived=true'), null); assert.equal(await waits('t.archived=false;t.notDone=true'), null); assert.equal(await waits('delete t.notDone;t.completed=true'), null);
@@ -149,6 +155,27 @@ const PART = process.env.PART;
             await check('BL-D10 taking the priority offer moves the word out of the title', async () => {
                 const t = await run(() => { const h = document.createElement('div'); document.body.append(h); let out; const r = Study.capture.read('todo: Revise MTH401 due fri high')[0]; Study.ui.chips(h, { ...r, text: r.text }, { onChange: x => { out = x; } }); h.querySelector('[data-offer]').click(); h.remove(); return out; });
                 assert.match(t, /!high$/); assert.doesNotMatch(t, / high /);
+            });
+            await check('BL-D8 two sections hidden in Settings undo in any order', async () => {
+                await app.view('settings');
+                const box = id => p.locator('[data-k$=":' + id + '"]').and(p.locator('input[type=checkbox]')).first(), off = () => run(() => Object.keys(Study.read('v8_nav_prefs', {}).off || {}).filter(k => Study.read('v8_nav_prefs', {}).off[k]).sort());
+                await run(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
+                await box('marks').uncheck(); await app.tick(); await run(() => { for (const d of document.querySelectorAll('details')) d.open = true; }); await box('exams').uncheck(); await app.tick();
+                assert.deepEqual(await off(), ['exams', 'marks']);
+                await run(() => Study.undo.list()[1].undo()); assert.deepEqual(await off(), ['exams']); await run(() => Study.undo.list()[0].undo()); assert.deepEqual(await off(), []);
+                assert.deepEqual(await run(() => Study.read('v8_nav_prefs').order.plan), ['schedule', 'todos', 'timer', 'exams', 'attendance', 'marks'], 'hiding moves nothing');
+            });
+            await check('BL-D33 a message is spoken from the open dialog, and an open field in a closing dialog is kept', async () => {
+                await run(() => { Study.ui.sheet({ title: 'Outer', content: '<button type="button" data-edit="task:2:title">Title</button>' }); Study.ui.say('Moved'); }); await app.tick(200);
+                assert.equal(await run(() => document.querySelector('dialog[open] .st-say')?.textContent), 'Moved');
+                await p.locator('dialog[open] [data-edit]').click(); const field = p.locator('dialog[open] .st-inline input'); await field.fill('Typed name');
+                await p.locator('dialog[open] .st-close').click(); await app.tick(200);
+                assert.equal(await run(() => todos.find(t => String(t.id) === '2').task), 'Typed name');
+                assert.match((await run(() => Study.undo.list()[0].label)), /changed for Due today sheet/);
+            });
+            await check('BL-D32 no function the page can still call opens a native dialog', async () => {
+                const left = await run(() => Object.getOwnPropertyNames(window).filter(k => { try { return typeof window[k] === 'function' && !/\[native code\]/.test(String(window[k])) && /(^|[^.\w])(confirm|prompt|alert)\(/.test(String(window[k])); } catch { return false; } }));
+                assert.deepEqual(left, []);
             });
             await check('BL-D12 search ignores accents', async () => {
                 await app.seed({ todosState_v4: { todos: [task(1, 'Update résumé for café')] } }); assert.equal((await run(() => Study.search('resume cafe'))).length, 1);

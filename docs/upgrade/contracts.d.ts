@@ -231,6 +231,10 @@ interface StudyAPI {
         total(filter?: StudySessionFilter): number;
         day(session: StudySession): string;
         end(session: StudySession): number;
+        count(filter?: StudySessionFilter): number;
+        runs(filter?: StudySessionFilter): {id: string; rows: StudySession[]; start: number; end: number; durationSec: number; subjects: string[]}[];
+        name(session: StudySession): string;
+        restore(id: string): any;
     };
     links: Record<string, any>;
     logbook?: { open(prefill?: Record<string, any>): void; [area: string]: any };

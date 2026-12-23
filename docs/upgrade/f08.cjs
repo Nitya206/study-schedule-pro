@@ -227,7 +227,7 @@ const { open, chromium } = require('./walk.cjs');
     await check('Again returns at the end of the run and Classic keeps its date', async () => {
         await seed({ studypro_v7_srs: { CSE205: deck([card('a', { due: NOW - 2 * DAY }), card('b')]) } });
         await key('r'); await key('Space');
-        assert.match(await page.locator('.f08-g1').innerText(), /Tomorrow/);
+        assert.match(await page.locator('.f08-g1').innerText(), /Later in this run/);
         await key('1');
         const after = (await cards()).a;
         assert.deepEqual([after.interval, after.reps, after.lapses, after.due - after.lastAt], [1, 0, 1, DAY]);
@@ -242,7 +242,7 @@ const { open, chromium } = require('./walk.cjs');
         await seed({ ...three, settings_v4: { cards: { timing: 'memory', offered: true } } });
         await key('r'); await key('Space');
         const labels = await page.locator('.f08-rate span').allInnerTexts();
-        assert.equal(labels[0], '10 min'); assert.notEqual(labels[2], labels[3]);
+        assert.equal(labels[0], '10 min, or end of this run'); assert.notEqual(labels[2], labels[3]);
         await key('1');
         const c = (await cards()).a;
         assert.equal(c.due - c.lastAt, 600000); assert.ok(c.s > 0 && c.d >= 1);
@@ -344,15 +344,15 @@ const { open, chromium } = require('./walk.cjs');
         assert.equal(await page.locator('.st-f08-run').count(), 1);
     });
 
-    await check('a typo takes two clicks, and a move takes three and keeps progress', async () => {
+    await check('a typo takes two clicks, and a move takes two and keeps progress', async () => {
         await seed(three);
         await open_('CSE205');
         await page.locator('[data-edit="card:a:front"]').click();
         await page.locator('.st-inline textarea').fill('Fixed'); await key('Control+Enter'); await tick();
         assert.equal((await cards()).a.front, 'Fixed');
         const was = (await cards()).a;
-        await page.locator('[data-edit="card:a:deck"]').click();
-        await page.locator('.st-inline select').selectOption('MTH166'); await tick();
+        await page.locator('[data-move="a"]').click();
+        await page.getByRole('menuitem', { name: 'MTH166', exact: true }).click(); await tick();
         assert.deepEqual((await cards('MTH166')).a, was);
         assert.equal((await cards()).a, undefined);
         await undo(); await undo();
@@ -362,8 +362,8 @@ const { open, chromium } = require('./walk.cjs');
     await check('a move onto a taken id stops and names the card', async () => {
         await seed({ studypro_v7_srs: { CSE205: deck([card('a')]), MTH166: deck([card('a', { front: 'Other one' })]) } });
         await open_('CSE205');
-        await page.locator('[data-edit="card:a:deck"]').click();
-        await page.locator('.st-inline select').selectOption('MTH166'); await tick();
+        await page.locator('[data-move="a"]').click();
+        await page.getByRole('menuitem', { name: 'MTH166', exact: true }).click(); await tick();
         assert.match(await page.locator('#toastContainer').innerText(), /already has a card with the same id: Question a/);
         assert.equal((await cards()).a.front, 'Question a'); assert.equal((await cards('MTH166')).a.front, 'Other one');
     });

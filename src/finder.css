@@ -51,6 +51,20 @@ dialog#commandOverlay[open]::backdrop{transition:opacity var(--settle)}
 .f12-more svg{width:18px;height:18px}
 .f12-chips{grid-area:chips;padding:6px 0 4px!important}
 .f12-row.last{margin-top:2px!important}
+/* Defaults show as dashed chips on the highlighted row, and as one line on the others. */
+.f12-row:not(.selected) :is(.f12-def:not(.need),.f12-onlyDefs){display:none!important}
+.f12-row.selected .f12-sum{display:none!important}
+#commandOverlay .f12-sum{white-space:normal!important}
+.f12-def button{color:var(--muted)!important}
+.f12-def button:hover{color:var(--ink)!important}
+.f12-def>button:only-child,.f12-chips .unclear>button:only-child{padding-right:12px!important}
+.f12-def.need{border-color:var(--warm)!important}
+.f12-chips{align-items:center}
+.f12-chips :is(button,input):focus-visible{outline:2px solid var(--blue)!important;outline-offset:-2px!important}
+.f12-ask{display:flex;flex:1 1 100%;gap:8px;align-items:center;max-width:460px}
+.f12-ask .fx-input{flex:1;min-width:0}
+.f12-ask .fx-btn{min-height:44px!important;flex:none}
+.f12-date{display:grid;gap:8px}
 .f12-back{display:flex;align-items:center;gap:8px;padding:4px 4px 8px!important;font-size:15px}
 .f12-back strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:560}
 #commandOverlay kbd,.f12-help kbd,.f12-hint kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px!important;margin:0 3px 0 0!important;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:500 12px var(--instrument)}
@@ -104,6 +118,8 @@ body #mast #utilities #studyCommands:hover{border-color:var(--rim)!important;col
 .f12-help i{margin:0 5px!important;font-style:normal;font-size:12px;color:var(--muted)}
 .f12-reminders{width:min(320px,calc(100vw - 16px))!important;box-sizing:border-box}
 .f12-reminders h3{margin:0 0 4px!important;font-size:15px!important;font-weight:600!important;color:var(--ink)!important}
+.f12-lines dd{max-width:68%}
+.f12-lines code{padding:3px 7px!important;margin:3px 0 3px 4px!important;border-radius:6px;background:var(--well);color:var(--ink);font:500 13px/1.4 var(--instrument);overflow-wrap:anywhere}
 .f12-reminders .fx-actions+h3{margin-top:16px!important}
 .f12-reminders p{margin:0 0 10px!important;font-size:14px!important;line-height:1.45!important;color:var(--muted)!important}
 
@@ -126,7 +142,7 @@ body #mast #utilities #studyCommands:hover{border-color:var(--rim)!important;col
  .f12-kinds button{min-height:44px;padding:0 14px!important}
  .f12-more{width:44px;height:44px}
  #commandOverlay .f12-row{grid-template-columns:34px minmax(0,1fr) auto 44px}
- .f12-chips .st-chip button{min-height:44px!important}
+ .f12-chips :is(.st-chip button,.st-offer){min-height:44px!important}
  #v8NavTools li .fx-btn{padding:0 10px!important}
  #v8NavTools .f12-grip{width:32px}
 }

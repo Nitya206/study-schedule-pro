@@ -7,7 +7,7 @@ const TYPES=[['theory','Theory'],['theoryNoMte','Theory, no MTE'],['theory_pract
 const TYPE_NAMES={theory:'Theory',theory_practical:'Theory + practical',practical:'Practical only'}
 const ROLES=[['attendance','Attendance'],['ca','CA'],['mte','MTE'],['ete','ETE, theory'],['practical','End-term practical']]
 const DIFFICULTY=[[1,'Easy'],[2,'Light'],[3,'Normal'],[4,'Hard'],[5,'Very hard']]
-const UNCONFIRMED='Not confirmed by LPU rules'
+const UNCONFIRMED='Not confirmed by LPU rules',WEIGHT='A weight is how many of the 100 course marks a component carries.'
 /** @type {[string,string,any[]][]} */
 const RULES=[
  ['combinedMethod','ETE + MTE combined for the 30% rule',[['weightage','By weightage'],['raw','By raw marks']]],
@@ -17,7 +17,11 @@ const RULES=[
  ['gpaDisplay','TGPA and CGPA display',[['round','Rounded to 2 decimals'],['truncate','Cut at 2 decimals']]],
  ['practicalRetakeMte','MTE weight on a theory + practical retake',[['spread','Shared by both papers'],['exclude','Moves to the ETE']]]
 ]
+const SHORT={combinedMethod:'ETE + MTE method',boundary:'total boundary',retake30:'30% rule on retakes',attemptsAllowed:'attempts before F',gpaDisplay:'GPA display'}
 const METHOD={weightage:'by weightage',raw:'by raw marks'}
+// The owner confirmed every default except the MTE split on a practical retake.
+const settled=k=>k!=='practicalRetakeMte',own=k=>!same(rules()[k],R.DEFAULTS[k])
+const standingOf=k=>own(k)?'Your choice'+(settled(k)?', the confirmed rule is '+RULES.find(x=>x[0]===k)[2].find(o=>same(o[0],R.DEFAULTS[k]))[1].toLowerCase():', '+UNCONFIRMED.toLowerCase().replace('lpu','LPU')):settled(k)?'Confirmed':UNCONFIRMED
 const host=S.host('F07')
 const num=v=>{const n=R.num(v);return Number.isFinite(n)?n:null}
 const same=(a,b)=>String(a)===String(b)
@@ -42,9 +46,16 @@ const locatePart=id=>everyCourse().flatMap(x=>x.course.components.map(part=>({..
 const locateAttempt=id=>everyCourse().flatMap(x=>(x.course.attempts||[]).map(attempt=>({...x,attempt}))).find(x=>same(x.attempt.id,id))||null
 const termOf=id=>marksState.semesters.find(t=>same(t.id,id))||null
 
+const titleOf=c=>short(c)+(longName(c)?' ('+longName(c)+')':'')
+// Names such as "Reappear 2", counted within each kind.
+function tryNames(res){const n={reappear:0,improvement:0};return Object.fromEntries(res.attempts.map(t=>[t.id,(t.kind==='reappear'?'Reappear ':'Improvement ')+(++n[t.kind])]))}
+const resultOf=c=>R.courseResult(c,cuts(),marksState.rules),stageOf=c=>R.standing(c,cuts(),marksState.rules)
+const listed=list=>list.length>1?list.slice(0,-1).join(', ')+' and '+list.at(-1):list[0]||''
+
 // Older readers use these fields, so they follow the attempts.
 function project(c){
  const r=R.courseResult(c,cuts(),marksState.rules)
+ for(const a of c.attempts||[])a.kind=r.attempts.find(t=>t.id===a.id).kind
  c.chancesUsed=(c.attemptsReview?c.attemptsBefore||0:0)+r.used
  c.reappear=R.FAILS.includes(r.counted)
 }
@@ -127,7 +138,7 @@ const nextTermName=()=>{
 function model(){
  const r=rules(),all=everyCourse().map(({term,course})=>{
   const res=R.courseResult(course,cuts(),r),attempt=R.openAttempt(course)
-  return{term,course,id:String(course.id),res,credits:course.credits,grade:res.counted,label:res.label,attempt,open:!!attempt||!res.counted}
+  return{term,course,id:String(course.id),res,st:R.standing(course,cuts(),r,res),credits:course.credits,grade:res.counted,label:res.label,attempt,open:!!attempt||!res.counted}
  })
  const terms=marksState.semesters
  const term=[...terms].reverse().find(t=>all.some(x=>x.term===t&&x.open))||terms.at(-1)||null
@@ -165,7 +176,7 @@ const aimNeeds=(x,target)=>needsOf(x,target).map(n=>{
  return['needed','secured'].includes(full.status)?{paper:n.paper,...full,full:n.waiting.map(w=>w.replace(/ is .*$/,'')).join(' and ')}:n
 })
 const needMarks=n=>n.status==='needed'?fmt(n.marks)+'/'+fmt(n.max):n.status==='secured'?'secured':n.status==='not-reachable-as-assumed'?'not reachable if '+n.waiting.join(' and '):n.status==='blocked'?'blocked':'not reachable'
-const targetName=g=>g==='D'?'Pass':g
+const gradeName=g=>g==='D'?'Pass':g
 function ruleText(n){
  if(n.full)return'only with full '+n.full+', '+ruleText({...n,full:''})
  if(n.status==='blocked')return R.checkText(n.blockedBy)
@@ -229,7 +240,7 @@ function suggestAttendance(courseId){
 function suggestions(m){
  const out=[],fresh=key=>!S.links.dismissed(key)
  if(m.term){
-  const have=new Set(m.all.flatMap(x=>[x.course.subjectId,subjectOf(x.course)?.id]).filter(Boolean))
+  const have=new Set(m.all.flatMap(x=>[x.course.subjectId,x.course.unlinkedFrom,subjectOf(x.course)?.id]).filter(Boolean))
   for(const s of S.subjects.list())if(!have.has(s.id)&&fresh('marks-subject:'+s.id))out.push({key:'marks-subject:'+s.id,kind:'subject',id:s.id,text:s.code+(s.name?' · '+s.name:''),why:'In your subjects, not in '+m.term.name,accept:'Add'})
  }
  for(const x of m.mine){
@@ -259,7 +270,9 @@ const accept={
  enter:id=>openEntry(id),
  link(id){const e=S.record('exam',id),hit=e&&matchOf(e);if(hit)linkExam(id,{kind:hit.kind,id:hit.id})}
 }
-const linkExam=(examId,target)=>{const r=S.links.add(LINK,{kind:'exam',id:examId},target,{message:'Exam linked'});draw();return r}
+const examName=id=>{const e=S.record('exam',id);return e?S.records.exam.title(e):'Exam'}
+const targetName=t=>{const hit=t.kind==='attempt'?locateAttempt(t.id):locatePart(t.id);return hit?short(hit.course)+' '+(t.kind==='attempt'?'retake':hit.part.label)+' marks':'Marks'}
+const linkExam=(examId,target)=>{const r=S.links.add(LINK,{kind:'exam',id:examId},target,{message:examName(examId)+' linked to '+targetName(target)});draw();return r}
 const adjust={
  subject:id=>{const s=S.subjects.get(id),t=model().term;if(!s||!t)return;drafts[t.id]={name:s.code+(s.name?': '+s.name:''),credits:s.credits??'',type:typeOfSubject(s)};openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')},
  attendance:id=>focusScore('comp:'+suggestAttendance(id)?.componentId),
@@ -330,7 +343,7 @@ function standHtml(m){
   '<div class="f07-next">'+nextHtml(m)+
   '<div class="f07-figures"><div class="fx-stat"><small>'+esc(m.term?.name||'')+' TGPA</small><strong>'+esc(tgpa.display)+'</strong><span>'+(tgpa.graded||tgpa.credits?badge(tgpa.label)+' '+esc(credited(tgpa)):'No credits yet')+'</span>'+(tgpa.unknown?'<span class="fx-warn">'+plural(tgpa.unknown,'course')+' without credits left out</span>':'')+'</div>'+
   (cg?'<div class="fx-stat"><small>CGPA</small><strong>'+esc(cgpa.display)+'</strong><span>'+badge(cgpa.label)+' '+esc(credited(cgpa))+'</span></div>':'')+'</div></div>'+
-  '<div class="f07-goal"><div class="f07-goalrow"><span>Goal</span>'+K.seg('goal',[{id:'tgpa',label:'TGPA'},{id:'cgpa',label:'CGPA'}],plan.kind,'Goal type')+'<input class="fx-input" data-goalvalue inputmode="decimal" autocomplete="off" aria-label="'+(plan.kind==='cgpa'?'CGPA':'TGPA')+' goal out of 10" placeholder="None" value="'+esc(goal??'')+'"></div>'+
+  '<div class="f07-goal"><div class="f07-goalrow"><span>Goal</span>'+K.seg('goal',[{id:'tgpa',label:'TGPA'},{id:'cgpa',label:'CGPA'}],plan.kind,'Goal type')+'<input class="fx-input" data-goalvalue inputmode="decimal" autocomplete="off" aria-label="'+(plan.kind==='cgpa'?'CGPA':'TGPA')+' goal out of 10" placeholder="None" value="'+esc(errors.goal?.text??goal??'')+'"'+(errors.goal?' aria-invalid="true" aria-describedby="f07-goal-why"':'')+'></div>'+(errors.goal?'<small class="st-error" role="alert" id="f07-goal-why">'+esc(errors.goal.why)+'</small>':'')+
   (range.low!==null?'<div class="f07-range">'+K.meter({value:range.low,planned:range.high-range.low,target:plan.kind==='tgpa'&&goal!==null?goal:0,max:10,label:'TGPA for this term can end between '+range.low.toFixed(2)+' and '+range.high.toFixed(2)})+'<p class="fx-note">'+(range.high-range.low<.005?'TGPA for this term is settled at '+R.showGpa(range.low,m.r):'This term can end between <b>'+R.showGpa(range.low,m.r)+'</b> and <b>'+R.showGpa(range.high,m.r)+'</b>')+'</p></div>':'')+'</div></div>',{cls:'f07-stand'})
 }
 
@@ -373,8 +386,8 @@ function planHtml(m){
  const{plan}=m,unit=plan.kind==='cgpa'?'CGPA':'TGPA'
  if(!m.all.length)return''
  if(!plan.on)return K.panel('<p class="fx-note">The plan is off. Need chips stay in the ledger.</p>',{title:'Plan',actionsHtml:doButton('Turn plan on','planOn',null,{small:true}),cls:'f07-plan off'})
- const lines=[...plan.lines].sort(examOrder),options=retakes(m)
- if(!lines.length&&!options.length&&!(marksState.scenarios||[]).length)return''
+ const lines=[...plan.lines].sort(examOrder),options=retakes(m),held=heldBack(m,options)
+ if(!lines.length&&!options.length&&!held.length&&!(marksState.scenarios||[]).length)return''
  const floor=n=>Math.floor(n*100+1e-7)/100
  const reach=plan.goal===null?'':plan.top!==null&&plan.goal>plan.top+1e-9?'<p class="f07-reach fx-warn">Highest possible is '+floor(plan.top).toFixed(2)+' '+doButton('Use '+floor(plan.top).toFixed(2),'useTop',String(floor(plan.top)),{small:true})+'</p>'
   :!plan.feasible?'<p class="f07-reach fx-warn">The aims you hold stop the plan at '+R.showGpa(plan.met,m.r)+'. Reset them to reach '+fmt(plan.goal)+'.</p>':''
@@ -382,21 +395,31 @@ function planHtml(m){
   reach+
   (lines.length?'<ul class="f07-lines">'+lines.map(x=>lineHtml(m,x)).join('')+'</ul>':'<p class="fx-note">Every course has a grade.</p>')+
   (moved.length?'<p class="f07-moved" role="status">'+moved.map(x=>esc(x.code)+' aim '+esc(x.from)+' → '+esc(x.to)).join(' · ')+'</p>':'')+
-  '<div class="f07-foot"><p>'+(plan.met!==null?'If every aim is met, '+unit+' is <b>'+R.showGpa(plan.met,m.r)+'</b>':lines.length?'Set a goal above to give each course an aim.':'')+'</p><div class="fx-actions">'+
+  '<div class="f07-foot"><p>'+(plan.met!==null?'If every aim is met, '+unit+' is <b>'+R.showGpa(plan.met,m.r)+'</b> '+badge('Est.'):lines.length?'Set a goal above to give each course an aim.':'')+'</p><div class="fx-actions">'+
   (plan.pinned?doButton('Reset aims','aim:reset',null,{small:true}):'')+doButton('Set all aims','aimAll',null,{small:true,kind:'quiet'})+doButton('Save plan','savePlan',null,{small:true,kind:'quiet'})+doButton('Turn plan off','planOff',null,{small:true,kind:'quiet'})+'</div></div>'+
-  retakeHtml(m,options)+savedHtml(m),{title:'Plan',actionsHtml:'<p class="f07-news" role="status"'+(news?' title="'+esc(news)+'"':'')+'>'+esc(news)+'</p>',cls:'f07-plan'})
+  '<p class="fx-note">Save plan keeps these aims and planned retakes to compare later. It never changes actual grades.</p>'+
+  retakeHtml(m,options,held)+savedHtml(m),{title:'Plan',actionsHtml:'<p class="f07-news" role="status"'+(news?' title="'+esc(news)+'"':'')+'>'+esc(news)+'</p>',cls:'f07-plan'})
 }
+const lowGrades=m=>{const min=num(marksState.improveThreshold)??7;return m.all.filter(x=>!x.open&&x.grade!=='S'&&(R.POINTS[x.grade]??10)<min)}
 function retakes(m){
- const min=num(marksState.improveThreshold)??7
- const rows=m.all.map(x=>({courseId:x.id,credits:x.credits,grade:x.grade,course:x.course,x,eligible:!x.open&&!x.course.locked&&(R.POINTS[x.grade]??10)<min&&x.res.used<x.res.allowed}))
+ const low=new Set(lowGrades(m))
+ const rows=m.all.map(x=>({courseId:x.id,credits:x.credits,grade:x.grade,course:x.course,x,eligible:low.has(x)&&!x.course.locked&&!!x.st.kind}))
  return R.retakeOptions(rows,num(marksState.targetCGPA),cuts(),marksState.rules)
 }
-function retakeHtml(m,options){
- if(!options.length)return''
- return'<details data-key="retakes"'+(opened.has('retakes')?' open':'')+'><summary>Improve an old grade <span class="fx-note">'+plural(options.length,'course')+'</span></summary><ul class="fx-list">'+options.map(o=>{
-  const{course}=locate(o.courseId)
-  return'<li class="fx-row" data-id="'+esc(o.courseId)+'"><div class="grow"><span class="title">'+esc(short(course))+' '+esc(o.from)+' → '+esc(o.to)+'</span><span class="fx-note">CGPA +'+o.gain.toFixed(2)+(o.reaches?', reaches your CGPA goal alone':'')+'</span></div><label class="f07-inline"><span>Plan a retake for</span><select class="fx-input" data-retake="'+esc(o.courseId)+'"><option value="">None</option>'+o.steps.map(s=>'<option value="'+esc(s.grade)+'"'+(course.plannedRetake===s.grade?' selected':'')+'>'+esc(s.grade)+' (+'+s.gain.toFixed(2)+')</option>').join('')+'</select></label></li>'
- }).join('')+'</ul><label class="f07-check"><input type="checkbox" data-retakesOn'+(marksState.planWithRetakes!==false?' checked':'')+'><span>Count planned retakes in the plan</span></label></details>'
+// Low grades that get no suggestion, with the reason and the way out.
+const heldBack=(m,options)=>lowGrades(m).filter(x=>!options.some(o=>o.courseId===x.id)).map(x=>({x,
+ ...(x.course.locked?{why:'Locked in planning details, so no retake is suggested',act:['Unlock','unlock']}
+  :!x.st.kind?{why:'All '+plural(x.st.allowed,'reappear attempt')+' are used',act:['Change limit','limit']}
+  :!(num(x.credits)>0)?{why:'Its credits are missing, so the gain is unknown',act:['Open course','goto']}
+  :{why:'Full marks on a retake would not raise this grade',act:null})}))
+const fromGrade=x=>(x.label==='Actual'?'':'≈ ')+x.grade
+function retakeHtml(m,options,held){
+ if(!options.length&&!held.length)return''
+ return'<details data-key="retakes"'+(opened.has('retakes')?' open':'')+'><summary>Improve an old grade <span class="fx-note">'+[options.length&&plural(options.length,'course'),held.length&&held.length+' not suggested'].filter(Boolean).join(', ')+'</span></summary><p class="fx-note">A planned retake only changes the CGPA in this plan. Your grade stays until you add an attempt or enter the new grade.</p><ul class="fx-list">'+options.map(o=>{
+  const{course}=locate(o.courseId),x=m.all.find(y=>y.id===o.courseId)
+  return'<li class="fx-row" data-id="'+esc(o.courseId)+'"><div class="grow"><span class="title">'+esc(short(course))+' '+esc(fromGrade(x))+' → '+esc(o.to)+' '+badge(x.label)+'</span><span class="fx-note">CGPA +'+o.gain.toFixed(2)+(o.reaches?', reaches your CGPA goal alone':'')+'</span></div><label class="f07-inline"><span>Plan a retake for</span><select class="fx-input" data-retake="'+esc(o.courseId)+'"><option value="">None</option>'+o.steps.map(s=>'<option value="'+esc(s.grade)+'"'+(course.plannedRetake===s.grade?' selected':'')+'>'+esc(s.grade)+' (+'+s.gain.toFixed(2)+')</option>').join('')+'</select></label></li>'
+ }).join('')+held.map(({x,why,act})=>'<li class="fx-row f07-held" data-id="'+esc(x.id)+'"><div class="grow"><span class="title">'+esc(short(x.course))+' '+esc(fromGrade(x))+' '+badge(x.label)+'</span><span class="fx-note">'+esc(why)+'</span></div>'+(act?doButton(act[0],act[1],x.id,{small:true,attrs:{'aria-label':act[0]+' for '+short(x.course)}}):'')+'</li>').join('')+'</ul>'+
+  (options.length?'<label class="f07-check"><input type="checkbox" data-retakesOn'+(marksState.planWithRetakes!==false?' checked':'')+'><span>Count planned retakes in the plan</span></label>':'')+'</details>'
 }
 function savedValue(m,plan){
  const rows=m.all.map(x=>({credits:x.credits,grade:plan.grades?.[x.id]||x.grade,label:'Est.'}))
@@ -406,10 +429,13 @@ function savedHtml(m){
  const list=marksState.scenarios||[]
  if(!list.length)return''
  return'<details data-key="saved"'+(opened.has('saved')?' open':'')+'><summary>Saved plans <span class="fx-note">'+list.length+'</span></summary><ul class="fx-list">'+list.map(p=>{
-  const ids=Object.keys(p.grades||{}),gone=ids.filter(id=>!locate(id)),diff=ids.filter(id=>{const x=m.all.find(y=>y.id===id);return x&&x.grade!==p.grades[id]}).length
+  const ids=Object.keys(p.grades||{}),gone=ids.filter(id=>!locate(id)),diff=ids.map(id=>m.all.find(y=>y.id===id)).filter(x=>x&&x.grade!==p.grades[x.id])
+  // A course with a grade needs a retake to reach the plan. One without a grade is still open.
+  const part=(list,label)=>list.length?plural(list.length,label)+' ('+list.map(x=>short(x.course)+' '+p.grades[x.id]).join(', ')+')':''
+  const text=[part(diff.filter(x=>x.grade),'retake'),part(diff.filter(x=>!x.grade),'open course')].filter(Boolean).join(', ')
   const names=gone.map(id=>p.names?.[id]).filter(Boolean)
-  return'<li class="fx-row" data-id="'+esc(p.id)+'"><div class="grow"><button type="button" class="f07-link title" data-edit="markplan:'+esc(p.id)+':name">'+esc(p.name)+'</button><span class="fx-note">CGPA '+savedValue(m,p).display+' with '+plural(diff,'changed grade')+(gone.length?'. '+(names.length?esc(names.join(', ')):plural(gone.length,'course'))+' was deleted':'')+'</span></div><div class="fx-actions">'+doButton('Use as aims','plan:use',p.id,{small:true})+doButton('Delete','plan:remove',p.id,{small:true,kind:'quiet'})+'</div></li>'
- }).join('')+'</ul></details>'
+  return'<li class="fx-row" data-id="'+esc(p.id)+'"><div class="grow"><button type="button" class="f07-link title" data-edit="markplan:'+esc(p.id)+':name">'+esc(p.name)+'</button><span class="fx-note">'+badge('Est.')+' CGPA '+savedValue(m,p).display+(text?' with '+esc(text):', the same as your grades now')+(gone.length?'. '+(names.length?esc(names.join(', ')):plural(gone.length,'course'))+' was deleted':'')+'</span></div><div class="fx-actions">'+doButton('Use as aims','plan:use',p.id,{small:true})+doButton('Delete','plan:remove',p.id,{small:true,kind:'quiet',attrs:{'aria-label':'Delete '+p.name}})+'</div></li>'
+ }).join('')+'</ul><p class="fx-note">Use as aims copies a plan into the aims and planned retakes above. A saved plan never changes actual grades.</p></details>'
 }
 
 // ---------- Ledger ----------
@@ -418,7 +444,7 @@ function savedHtml(m){
 const maxGuess=paper=>!(num(paper.total)>0)||!!paper.totalAssumed
 const maxSuffix=(paper,max)=>!max?'':maxGuess(paper)?'<span class="f07-max guess" title="Assumed from the weight. If the paper is out of another number, type it like 15/40">/'+fmt(max)+'</span>':'<span class="f07-max">/'+fmt(max)+'</span>'
 const scoreLabel=(text,paper,max)=>text+(max&&maxGuess(paper)?', out of '+fmt(max)+' assumed':'')
-const scoreField=(key,paper,label,places)=>'<span class="f07-score"><input class="fx-input" data-score="'+esc(key)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(label)+'" placeholder="–" value="'+esc(errors[key]?.text??(R.entered(paper)?fmt(num(paper.scored)):paper.scored??''))+'"'+(errors[key]?' aria-invalid="true"':'')+'>'+places+'</span>'+(errors[key]?'<small class="st-error" role="alert">'+esc(errors[key].why)+'</small>':'')
+const scoreField=(key,paper,label,places)=>'<span class="f07-score"><input class="fx-input" data-score="'+esc(key)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(label)+'" placeholder="–" value="'+esc(errors[key]?.text??(R.entered(paper)?fmt(num(paper.scored)):paper.scored??''))+'"'+(errors[key]?' aria-invalid="true" aria-describedby="why-'+esc(key)+'"':'')+'>'+places+'</span>'+(errors[key]?'<small class="st-error" role="alert" id="why-'+esc(key)+'">'+esc(errors[key].why)+'</small>':'')
 function partHtml(x,c,fixing){
  const role=R.roleIn(c),legacy=x.course.firstAttempt==='not-stored'&&ROLE_ORDER.includes(role)
  const shown=legacy?{...c,scored:null,total:null}:c,exam=linkedExam('component',c.id),max=num(shown.total)??num(c.weight)
@@ -430,6 +456,7 @@ function partHtml(x,c,fixing){
   (assumed?'<button type="button" class="f07-mini warn" data-do="max" data-id="'+esc(c.id)+'">max assumed</button>':'')+
   (c.source==='attendance'?'<span>From attendance</span>':'')+
   (legacy?'<span>First sitting not stored</span>':'')+
+  (shown.scored!=null&&shown.scored!==''&&!R.entered(shown)&&!errors['comp:'+c.id]?'<span class="fx-warn">Not counted, because it is not from 0 to '+fmt(max||0)+'</span>':'')+
   (a?(num(marksState.attendanceTable?.length)?'<span>'+fmt(a.percent)+'% attended</span>':'<button type="button" class="f07-mini" data-do="table" aria-label="'+fmt(a.percent)+'% attended. Set your attendance marks table">'+fmt(a.percent)+'% attended · Set table</button>'):'')+
   (exam?'<span class="f07-exam"><button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button><button type="button" class="f07-mini" data-unlink="'+esc(S.links.for('component',c.id,LINK)[0]?.id)+'" aria-label="Unlink the '+esc(c.label)+' exam">Unlink</button></span>':'')+'</div></div>'
 }
@@ -441,7 +468,7 @@ function chipsHtml(x){
   const done=list.filter(n=>n.status==='secured').at(-1),need=list.filter(n=>n.status==='needed'),out=list.filter(n=>!['secured','needed'].includes(n.status))
   const chip=(n,label,sub)=>'<button type="button" class="fx-chip tall f07-chip'+(x.course.goal===n.g&&x.course.pinnedGoal?' on':'')+'" data-do="chip:'+paper+':'+esc(n.g)+'" data-id="'+esc(x.id)+'"><b>'+label+'</b><small>'+esc(sub)+'</small></button>'
   return'<div class="f07-chips" role="group" aria-label="'+paperName(paper)+' marks needed for '+esc(short(x.course))+'"><span class="f07-paper">'+paperName(paper)+'</span>'+
-   (done?chip(done,targetName(done.g)+' secured','already met'):'')+need.map(n=>chip(n,targetName(n.g)+' '+needMarks(n),n.binding==='cutoff'?'total '+fmt(n.floor):ruleText(n))).join('')+
+   (done?chip(done,gradeName(done.g)+' secured','already met'):'')+need.map(n=>chip(n,gradeName(n.g)+' '+needMarks(n),n.binding==='cutoff'?'total '+fmt(n.floor):ruleText(n))).join('')+
    (out.length?out.length===list.length&&out[0].status==='blocked'?chip(out[0],'Cannot pass',ruleText(out[0])):chip(out[0],need.length||done?'+'+out.length+' out of reach':'Pass not reachable',out[0].status==='not-reachable-as-assumed'?'if '+out[0].waiting.join(' and '):'even with full marks'):'')+'</div>'
  }).join('')
 }
@@ -454,36 +481,61 @@ function issueHtml(x){
   if(i.code==='role-unclear')return i.ids.map(id=>{const p=c.components.find(y=>same(y.id,id));return row('Which paper is "'+p.label+'"?',[['practical','End-term practical'],['ete','End-term theory'],['ca','Continuous marks']].map(([r,l])=>doButton(l,'role:'+r,p.id,{small:true})).join(''))}).join('')
   if(i.code==='no-end-paper')return row('Which component is the end-term paper?',c.components.map(p=>doButton(p.label,'role:'+(c.type==='practical'?'practical':'ete'),p.id,{small:true})).join('')+pick('Add one','parts'))
   if(i.code==='type-mismatch')return row('This is saved as '+(TYPE_NAMES[c.type]||c.type)+', but its papers differ.',(i.have?pick('Make it '+TYPE_NAMES[i.have],'retype:'+i.have):'')+pick('Edit components','parts'))
-  if(i.code==='weights-not-100')return row((i.blank?'Type '+(i.blank===1?'the blank weight':'the '+i.blank+' blank weights')+'. ':'')+'Weights add to '+fmt(i.total)+' of 100.',(i.blank?'':pick('Fix','weights'))+(copyFrom(c).length?pick('Copy weights from','copy'):''))
+  if(i.code==='weights-not-100')return row((i.blank?'Type '+(i.blank===1?'the blank weight':'the '+i.blank+' blank weights')+'. ':'')+'Weights add to '+fmt(i.total)+' of 100. '+WEIGHT,(i.blank?'':pick('Fix','weights'))+(copyFrom(c).length?pick('Copy weights from','copy'):''))
   return row('Grade bands are out of order at '+i.grades.join(' and ')+', so estimates are paused.',pick('Fix bands','bands'))
  }).join('')
 }
 const copyFrom=c=>everyCourse().filter(x=>x.course!==c&&!R.courseIssues(x.course,cuts()).some(i=>i.code!=='cutoffs-invalid')&&(!R.courseType(c)||R.courseType(x.course)===R.courseType(c)))
+const checksHtml=e=>'<ul class="f07-checks">'+e.checks.map(k=>'<li class="'+(k.ok===false?'no':'yes')+'">'+K.icon(k.ok===false?'x':'check')+'<span>'+esc(k.ok===false?R.checkText(k):R.passText(k))+'</span></li>').join('')+(e.retake&&rules().retake30==='waive'?'<li class="yes">'+K.icon('check')+'<span>The 30% rule is not applied to this retake, by your choice</span></li>':'')+'</ul>'
+// The sitting that counts explains itself: every rule, the route that met it and its value.
 function verdictHtml(x){
  const{res,course:c}=x,stuck=failText(x),parts=[]
- const by=id=>id==='first'?res.first:res.attempts.find(a=>a.id===id)
- if(res.from&&!c.grade){
-  const e=by(res.from),bad=e.checks.filter(k=>k.ok===false)
-  parts.push(...(bad.some(k=>k.id==='total-40')?[]:['Total '+fmt(res.total)]),...bad.map(R.checkText))
-  if(res.estimate==='F')parts.push('F is based on your limit of '+plural(res.allowed,'attempt'))
+ const e=!res.from?null:res.from==='first'?res.first:{...res.attempts.find(a=>a.id===res.from),retake:true}
+ if(c.grade&&res.estimate!==c.grade){
+  if(!res.estimate)parts.push('You entered '+c.grade+'. It counts in the TGPA in place of an estimate'+(x.open?'':', so this course is not in the plan'))
+  else if(ZERO.includes(c.grade)&&!ZERO.includes(res.estimate)&&res.from!=='first')parts.push('Est. '+res.estimate+' after '+(e.kind||'retake')+'. Enter the published grade to count it')
+  else parts.push('Marks suggest '+res.estimate+', and your actual '+c.grade+' counts instead')
  }
  if(stuck&&x.open)parts.push('Will be E. '+stuck)
- if(c.grade&&res.estimate&&res.estimate!==c.grade)parts.push(ZERO.includes(c.grade)&&!ZERO.includes(res.estimate)&&res.from!=='first'?'Est. '+res.estimate+' after '+(c.attempts.find(a=>a.id===res.from)?.kind||'retake')+'. Enter the published grade to count it':'Marks suggest '+res.estimate)
  if(num(c.credits)===null)parts.push('Credits are missing, so it is left out of TGPA')
- return parts.length?'<p class="fx-note f07-verdict">'+esc(parts.join('. '))+'</p>':''
+ return parts.length||e?'<div class="f07-verdict">'+(parts.length?'<p class="fx-note">'+esc(parts.join('. '))+'</p>':'')+(e?checksHtml(e):'')+'</div>':''
+}
+// What is already earned, what can still change, and the most this course can reach.
+function bankHtml(x){
+ if(!x.open||x.res.issues.some(i=>i.code!=='cutoffs-invalid'))return''
+ const e=x.attempt?x.res.attempts.find(a=>a.id===x.attempt.id):x.res.first,top=R.bounds(x.course,x.attempt,cuts(),marksState.rules).high
+ return'<p class="fx-note f07-bank">'+(x.attempt?'With this retake: ':'')+'Banked <b>'+fmt(e.total)+'</b> of 100, still open <b>'+fmt(e.best-e.total)+'</b>, highest possible <b>'+fmt(e.best)+'</b>'+(x.res.issues.length?'':' ('+esc(top)+')')+'</p>'
+}
+// The stages of a failed course, and what can be done from this one.
+function stageHtml(x){
+ const{st,course:c}=x,name=short(c)
+ if(!st.fail)return''
+ const steps=[['E','reappear'],['F','attempts used up'],['G','backlog']]
+ const say=st.stage==='I'?'Incomplete until the missing result is in.':st.stage==='G'?'A backlog, as you entered it.':st.stage==='F'?'It becomes G when LPU moves it to the backlog. The app never does that by itself, so enter G when your portal shows it.':'It stays E while attempts are left, turns F after the last failed one, and becomes G when you enter the backlog.'
+ return'<div class="f07-stage">'+(st.stage==='I'?'':'<ol class="f07-steps" aria-label="Stages of a failed course">'+steps.map(([g,t])=>'<li'+(g===st.stage?' aria-current="step"':'')+'><b>'+g+'</b> '+t+'</li>').join('')+'</ol>')+
+  '<p><b>'+esc(st.text)+'</b>'+(x.attempt&&x.res.attempts.find(a=>a.id===x.attempt.id).kind==='reappear'?', 1 waiting for marks':'')+'</p><p class="fx-note">'+say+(st.left?'':' All '+plural(st.allowed,'reappear attempt')+' are used, so another one is not added. If LPU allows more, change the limit.')+'</p>'+
+  (st.left&&st.stage!=='F'?'':'<div class="fx-actions">'+(st.stage==='F'?doButton('Enter G','grade:G',c.id,{small:true,attrs:{'aria-label':'Enter G, backlog, for '+name}}):'')+(st.left?'':doButton('Change limit','limit',c.id,{small:true,kind:'quiet',attrs:{'aria-label':'Change the attempt limit for '+name}}))+'</div>')+'</div>'
+}
+// The weight a retake paper carries, and where it comes from.
+function carriesText(c,p){
+ const own=role=>c.components.filter(y=>R.roleIn(y)===role).reduce((n,y)=>n+(num(y.weight)||0),0),extra=p.weight-own(p.role)
+ return R.entered(p)?R.pc(R.share(p))+' of '+fmt(p.weight)+' = '+R.floor2(R.share(p)*p.weight):'Carries '+fmt(p.weight)+(extra>.005?', '+fmt(own(p.role))+' + '+fmt(extra)+' from the MTE':'')
 }
 function attemptsHtml(x){
  const c=x.course,list=c.attempts||[],counts=x.res.from
  if(!list.length)return''
- const n={reappear:0,improvement:0},multi=list.length>0
- const row=(id,title,e,fields,tail)=>'<li class="f07-attempt" '+(id==='first'?'':'data-ref="attempt:'+esc(id)+'"')+'><div class="f07-atname"><b>'+title+'</b>'+(multi&&counts===id?K.badge('Counts','good'):'')+'<span class="fx-note">'+(e.grade?'≈ '+esc(e.grade)+', total '+fmt(e.total):'Pending')+'</span></div>'+fields+tail+'</li>'
+ const names=tryNames(x.res),failed=e=>e.status!=='fail'?'':(e.checks.some(k=>k.id==='total-40'&&k.ok===false)?', needs 40':'')+e.checks.filter(k=>k.id!=='total-40'&&k.ok===false).map(k=>'. '+R.checkText(k)).join('')
+ const row=(id,title,e,fields,tail)=>'<li class="f07-attempt" '+(id==='first'?'':'data-ref="attempt:'+esc(id)+'"')+'><div class="f07-atname"><b>'+title+'</b>'+(counts===id?K.badge('Counts','good'):'')+'<span class="fx-note">'+(e.grade?'≈ '+esc(e.grade)+', total '+R.floor2(e.total)+esc(failed(e)):'Pending')+'</span></div>'+fields+tail+'</li>'
  return'<ol class="f07-attempts">'+row('first','First sitting',x.res.first,'','')+list.map(a=>{
-  const e=x.res.attempts.find(y=>y.id===a.id),title=(a.kind==='reappear'?'Reappear ':'Improvement ')+(++n[a.kind]),exam=linkedExam('attempt',a.id)
-  const parts=R.sitting(c,a,marksState.rules).filter(p=>p.retake)
-  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+' <small>'+fmt(p.weight)+'%</small></span>'+scoreField('att:'+a.id+':'+p.role,p,scoreLabel(short(c)+' '+title+' '+paperName(p.role)+' score',p,R.maxOf(p)),maxSuffix(p,R.maxOf(p)))+
-    (R.entered(p)&&p.totalAssumed?'<small class="fx-warn">Max assumed. Type it like 40/100</small>':'')+(parts.length>1&&!R.entered(p)&&firstPaper(c,p.role)?'<button type="button" class="f07-mini" data-do="samePaper:'+p.role+'" data-id="'+esc(a.id)+'">Same as first sitting</button>':'')+'</div>').join('')+'</div>',
-   '<div class="fx-actions">'+(exam?'<button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button>':'')+doButton('Delete','dropAttempt',a.id,{small:true,kind:'quiet',attrs:{'aria-label':'Delete '+title+' for '+short(c)}})+'</div>')
- }).join('')+'</ol>'
+  const e=x.res.attempts.find(y=>y.id===a.id),title=names[a.id],exam=linkedExam('attempt',a.id)
+  const parts=R.sitting(c,a,marksState.rules).filter(p=>p.retake),split=parts.length>1&&c.components.some(p=>R.roleIn(p)==='mte'&&num(p.weight)>0)
+  return row(a.id,title,e,'<div class="f07-papers">'+parts.map(p=>'<div class="f07-part"><span class="f07-partname">'+paperName(p.role)+'</span>'+scoreField('att:'+a.id+':'+p.role,p,scoreLabel(short(c)+' '+title+' '+paperName(p.role)+' score',p,R.maxOf(p)),maxSuffix(p,R.maxOf(p)))+
+    '<small class="f07-carries">'+carriesText(c,p)+'</small>'+
+    (R.entered(p)&&p.totalAssumed?'<small class="fx-warn">Max assumed. Type it like 40/100</small>':'')+(parts.length>1&&!R.entered(p)&&firstPaper(c,p.role)?'<button type="button" class="f07-mini" data-do="samePaper:'+p.role+'" data-id="'+esc(a.id)+'">Same as first sitting</button>':'')+'</div>').join('')+
+    (split?'<p class="fx-note f07-split">'+(rules().practicalRetakeMte==='spread'?'The MTE weight is shared by both papers. ':'The MTE weight moves to the ETE. ')+esc(standingOf('practicalRetakeMte'))+'</p>':'')+
+    (e.kind!==e.fits?'<p class="fx-note f07-split">'+(e.fits==='improvement'?'The course had passed before this attempt, so it may be an improvement.':'The course had not passed before this attempt, so it may be a reappear.')+' <button type="button" class="f07-mini" data-do="kindTo:'+e.fits+'" data-id="'+esc(a.id)+'">Make it '+(e.fits==='improvement'?'an improvement':'a reappear')+'</button></p>':'')+'</div>',
+   '<div class="fx-actions">'+(exam?'<button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button>':'')+doButton('Kind','kind',a.id,{small:true,kind:'quiet',attrs:{'aria-label':'Change the kind of '+title+' for '+short(c)}})+doButton('Delete','dropAttempt',a.id,{small:true,kind:'quiet',attrs:{'aria-label':'Delete '+title+' for '+short(c)}})+'</div>')
+ }).join('')+'</ol>'+(x.st.fail?'':'<p class="fx-note">'+x.st.used+' of '+plural(x.st.allowed,'reappear attempt')+' used. Improvement attempts are not counted.</p>')
 }
 const firstPaper=(c,role)=>{if(c.firstAttempt==='not-stored')return null;const p=c.components.find(y=>R.roleIn(y)===role);return p&&R.entered(p)?p:null}
 function gradeHtml(x){
@@ -492,29 +544,42 @@ function gradeHtml(x){
 }
 function courseHtml(x){
  const c=x.course,fixing=x.res.issues.some(i=>i.code==='weights-not-100'),name=short(c),long=longName(c)
- const fails=ZERO.includes(x.grade)||!!failText(x)
+ const{fail,kind}=x.st,was=c.unlinkedFrom&&S.subjects.get(c.unlinkedFrom)
  return'<article class="f07-course" data-ref="mark:'+esc(c.id)+'" data-id="'+esc(c.id)+'" tabindex="-1" aria-label="'+esc(name)+'"><header><button type="button" class="f07-grip" data-handle aria-label="Move '+esc(name)+'. Alt and arrow keys also move it">⠿</button><div class="f07-name"><button type="button" class="f07-link" data-edit="mark:'+esc(c.id)+':name" title="Rename">'+esc(name)+(long?' <span>'+esc(long)+'</span>':'')+'</button></div>'+
   '<div class="f07-credits"><button type="button" class="f07-mini'+(num(c.credits)===null?' warn':'')+'" data-edit="mark:'+esc(c.id)+':credits" aria-label="Credits for '+esc(name)+'">'+(num(c.credits)===null?'Add credits':plural(num(c.credits),'credit'))+'</button></div>'+gradeHtml(x)+
   K.button('More',{small:true,kind:'quiet',attrs:{'data-more':'mark:'+c.id,'aria-label':'More for '+name}})+'</header>'+
-  issueHtml(x)+(c.attemptsReview?'<div class="f07-issue"><p>'+esc(name)+' had '+plural(c.attemptsBefore,'attempt')+' recorded before. Is that right?</p><div class="fx-actions">'+doButton('Confirm','before:yes',c.id,{small:true})+doButton('Change','details',c.id,{small:true})+'</div></div>':'')+
+  issueHtml(x)+(was?'<div class="f07-issue"><p>'+esc(name)+' is no longer linked to the subject '+esc(was.code)+', so its exams, attendance and tasks do not match this course.</p><div class="fx-actions">'+doButton('Keep the link','relink',c.id,{small:true})+(S.subjects.problem(code(c.name),was.id)?'':doButton('Rename '+was.code+' everywhere','renameSubject',c.id,{small:true,kind:'quiet'}))+doButton('Leave it unlinked','unlinked',c.id,{small:true,kind:'quiet'})+'</div></div>':'')+(c.attemptsReview?'<div class="f07-issue"><p>'+esc(name)+' had '+plural(c.attemptsBefore,'attempt')+' recorded before. Is that right?</p><div class="fx-actions">'+doButton('Confirm','before:yes',c.id,{small:true})+doButton('Change','details',c.id,{small:true})+'</div></div>':'')+
   (c.components.length?'<div class="f07-parts">'+c.components.map(p=>partHtml(x,p,fixing)).join('')+'</div>':'')+
-  verdictHtml(x)+(x.open?chipsHtml(x):'')+attemptsHtml(x)+
-  (!x.attempt&&(x.grade||fails)&&x.grade!=='S'&&c.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))?'<div class="fx-actions">'+doButton('Add attempt','attempt',c.id,{small:true,kind:'quiet flush',iconName:'plus'})+(fails&&S.replaced.has('F05')?doButton('Add reappear exam','reexam',c.id,{small:true,kind:'quiet'}):'')+'</div>':'')+'</article>'
+  bankHtml(x)+verdictHtml(x)+stageHtml(x)+(x.open?chipsHtml(x):'')+attemptsHtml(x)+
+  (!x.attempt&&kind&&c.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))?'<div class="fx-actions">'+doButton(kind==='reappear'?'Add reappear attempt':'Add improvement attempt','attempt',c.id,{small:true,kind:'quiet flush',iconName:'plus'})+(fail&&S.replaced.has('F05')?doButton('Add reappear exam','reexam',c.id,{small:true,kind:'quiet'}):'')+'</div>':'')+'</article>'
+}
+// Courses of one subject inside one term, which a subject merge can leave behind.
+function twinsOf(rows){
+ const groups=new Map()
+ for(const x of rows){const key=subjectOf(x.course)?.id||'code:'+code(x.course.name).toLowerCase();groups.set(key,[...(groups.get(key)||[]),x])}
+ return[...groups.values()].filter(list=>list.length>1&&!S.links.dismissed(twinKey(list)))
+}
+const twinKey=list=>'marks-twin:'+list.map(x=>x.id).sort().join('+')
+function twinHtml(list){
+ const names=list.map((x,i)=>{const n=longName(x.course)||short(x.course);return list.filter(y=>(longName(y.course)||short(y.course))===n).length>1?n+' '+(i+1):n}),what=short(list[0].course)
+ return'<div class="f07-issue f07-twin" data-twin="'+esc(twinKey(list))+'"><p>'+esc(list[0].term.name)+' has '+list.length+' '+esc(what)+' courses: '+esc(listed(names.map((n,i)=>n+' ('+(list[i].grade?fromGrade(list[i]):'pending')+')')))+'. Each one counts in the TGPA with its own credits.</p><div class="fx-actions">'+
+  list.map((x,i)=>doButton('Open '+names[i],'goto',x.id,{small:true})+doButton('Delete '+names[i],'drop',x.id,{small:true,kind:'quiet'})).join('')+doButton('Keep all','keepTwins',twinKey(list),{small:true,kind:'quiet'})+'</div></div>'
 }
 function termHtml(m,t){
  const rows=m.all.filter(x=>x.term===t),g=R.gpa(rows,m.r),current=t===m.term,open=current?!opened.has('shut-'+t.id):opened.has('term-'+t.id),d=drafts[t.id]||{}
- const missing=S.subjects.list().filter(s=>!m.all.some(x=>x.course.subjectId===s.id||subjectOf(x.course)?.id===s.id)&&!S.links.dismissed('marks-subject:'+s.id))
+ const missing=S.subjects.list().filter(s=>!m.all.some(x=>[x.course.subjectId,x.course.unlinkedFrom,subjectOf(x.course)?.id].includes(s.id))&&!S.links.dismissed('marks-subject:'+s.id))
  return'<details class="f07-term" data-ref="term:'+esc(t.id)+'" data-term="'+esc(t.id)+'"'+(open?' open':'')+'><summary><span class="f07-termname">'+esc(t.name)+'</span><span class="fx-note">'+(rows.length?'TGPA '+g.display+' · '+esc(g.label)+' · '+esc(credited(g)):'No courses yet')+'</span></summary>'+
   '<div class="f07-termbar">'+K.button('Rename term',{small:true,kind:'quiet flush',attrs:{'data-edit':'term:'+t.id+':name'}})+K.button('More',{small:true,kind:'quiet',attrs:{'data-more':'term:'+t.id,'aria-label':'More for '+t.name}})+'</div>'+
+  twinsOf(rows).map(twinHtml).join('')+
   '<div class="f07-courses" data-list="'+esc(t.id)+'">'+rows.map(courseHtml).join('')+'</div>'+
   '<form class="f07-add" data-add="'+esc(t.id)+'"><input class="fx-input" name="name" autocomplete="off" maxlength="120" aria-label="New course name" placeholder="CSE205: Data Structures" value="'+esc(d.name||'')+'"><input class="fx-input" name="credits" inputmode="decimal" autocomplete="off" aria-label="Credits" placeholder="Credits" value="'+esc(d.credits??'')+'">'+typeSelect(d.type||'theory','Course type')+'<button class="fx-btn" type="submit"><span>Add course</span></button><small class="st-error" role="alert">'+esc(d.error||'')+'</small></form>'+
   (current&&missing.length?'<div class="f07-quick"><span class="fx-note">From your subjects</span>'+missing.map(s=>doButton(s.code,'quick',s.id,{small:true,kind:'quiet',iconName:'plus'})).join('')+'</div>':'')+'</details>'
 }
 function ledgerHtml(m){
- const r=m.r,name=(k,v)=>RULES.find(x=>x[0]===k)[2].find(o=>same(o[0],v))[1].toLowerCase()
+ const r=m.r,name=(k,v)=>RULES.find(x=>x[0]===k)[2].find(o=>same(o[0],v))[1].toLowerCase(),changed=RULES.map(x=>x[0]).filter(k=>settled(k)&&own(k)).map(k=>SHORT[k])
  return'<details class="f07-ledger" data-ledger'+(opened.has('ledger')?' open':'')+'><summary><h3>Ledger</h3><span class="fx-note">'+plural(m.all.length,'course')+' in '+plural(marksState.semesters.length,'term')+'</span></summary>'+
   [...marksState.semesters].reverse().map(t=>termHtml(m,t)).join('')+
-  '<p class="fx-note f07-rulesline">Estimates use ETE + MTE '+METHOD[r.combinedMethod]+', '+(r.boundary==='exact'?'exact totals':'rounded totals')+', '+(r.retake30==='apply'?'the 30% rule on retakes':'no 30% rule on retakes')+(m.all.some(x=>R.courseType(x.course)==='theory_practical')?', MTE weight on a practical retake '+(r.practicalRetakeMte==='spread'?'shared by both papers':'moved to the ETE'):'')+', F after '+plural(r.attemptsAllowed,'attempt')+', and GPA '+name('gpaDisplay',r.gpaDisplay)+'. '+UNCONFIRMED+'. <button type="button" class="f07-mini" data-do="rules">Change</button></p></details>'
+  '<p class="fx-note f07-rulesline">Estimates use ETE + MTE '+METHOD[r.combinedMethod]+', '+(r.boundary==='exact'?'exact totals':'rounded totals')+', '+(r.retake30==='apply'?'the 30% rule on retakes':'no 30% rule on retakes')+', F after '+plural(r.attemptsAllowed,'attempt')+', and GPA '+name('gpaDisplay',r.gpaDisplay)+'. '+(changed.length?'Your choice: '+esc(listed(changed))+'. The rest is confirmed.':'Confirmed.')+(m.all.some(x=>R.courseType(x.course)==='theory_practical')?' On a practical retake the MTE weight is '+(r.practicalRetakeMte==='spread'?'shared by both papers':'moved to the ETE')+'. '+standingOf('practicalRetakeMte')+'.':'')+' <button type="button" class="f07-mini" data-do="rules">Change</button></p></details>'
 }
 
 // ---------- Rules and bands ----------
@@ -527,15 +592,16 @@ function bandsHtml(){
  }).join('')+'<tr><th scope="row">D</th><td><span class="f07-fig">40</span></td><td><span class="f07-fig">40</span></td><td><span class="fx-note">Fixed by the pass rule</span></td></tr></tbody></table></div>'+
  '<div class="fx-actions">'+(R.TARGETS.some(g=>g!=='D'&&num(c[g])!==R.BANDS[g])?doButton('Use all LPU bands','lpuAll',null,{small:true}):'')+'</div>'
 }
+const importDay=e=>ui.date(localDate(new Date(e.at)),{day:'numeric',month:'short',year:'numeric'})
 function rulesHtml(){
  const r=rules(),log=marksState.importLog||[]
  return'<details class="fx-panel f07-rules" data-rules'+(opened.has('rules')?' open':'')+'><summary><h3>Rules and grade bands</h3></summary><div class="f07-ruleslist">'+
-  RULES.map(([k,label,options])=>'<label class="f07-rule"><span>'+esc(label)+'<small>'+UNCONFIRMED+'</small></span><select class="fx-input" data-rule="'+k+'">'+options.map(([v,l])=>'<option value="'+v+'"'+(same(v,r[k])?' selected':'')+'>'+l+'</option>').join('')+'</select></label>').join('')+
+  RULES.map(([k,label,options])=>'<label class="f07-rule"><span>'+esc(label)+'<small'+(settled(k)&&!own(k)?' class="ok"':'')+'>'+esc(standingOf(k))+'</small></span><select class="fx-input" data-rule="'+k+'">'+options.map(([v,l])=>'<option value="'+v+'"'+(same(v,r[k])?' selected':'')+'>'+l+'</option>').join('')+'</select></label>').join('')+
   '<label class="f07-rule"><span>Suggest retakes for grades below<small>Your choice</small></span><select class="fx-input" data-threshold>'+[4,5,6,7,8,9,10].map(n=>'<option value="'+n+'"'+(num(marksState.improveThreshold)===n?' selected':'')+'>'+n+' points</option>').join('')+'</select></label></div>'+
   '<h3 class="f07-sub">Grade bands</h3>'+bandsHtml()+
   '<h3 class="f07-sub">Attendance marks</h3><div class="f07-goalrow"><p class="fx-note">'+(marksState.attendanceTable?.length?'Your table has '+plural(marksState.attendanceTable.length,'row')+'.':'Type how attendance turns into marks, and the app will suggest them.')+'</p>'+doButton(marksState.attendanceTable?.length?'Edit table':'Set your marks table','table',null,{small:true})+'</div>'+
   (marksState.migration?.seen?'<div class="f07-goalrow"><p class="fx-note">The grade rules were updated on this copy of your marks.</p>'+doButton('See what changed','unsee',null,{small:true})+'</div>':'')+
-  (log.length?'<h3 class="f07-sub">Portal imports</h3><ul class="fx-list">'+[...log].reverse().map(e=>'<li class="fx-row"><span class="grow">'+esc(ui.date(localDate(new Date(e.at)),{day:'numeric',month:'short',year:'numeric'}))+'</span><span class="fx-note">'+plural(e.courses,'course')+', '+plural(e.fields,'change')+'</span></li>').join('')+'</ul>':'')+'</details>'
+  (log.length?'<h3 class="f07-sub">Portal imports</h3><ul class="fx-list">'+[...log].reverse().map(e=>'<li class="fx-row f07-import" data-id="'+esc(e.id)+'"><div class="grow"><span class="title">'+esc(importDay(e))+'</span><span class="fx-note">'+esc(e.names?.length?e.names.join(', '):plural(e.courses,'course'))+', '+plural(e.fields,'change')+(e.restoredAt?'. Restored '+esc(importDay({at:e.restoredAt})):'')+'</span></div>'+(!e.restoredAt&&(e.previous?.length||e.added?.length)?doButton('Restore','restore',e.id,{small:true,attrs:{'aria-label':'Restore the marks from before the import of '+importDay(e)}}):'')+'</li>').join('')+'</ul>':'')+'</details>'
 }
 
 function render(){
@@ -583,21 +649,24 @@ host.addEventListener('toggle',e=>{
 
 // ---------- Scores ----------
 
-const readScore=text=>{const m=/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?$/.exec(text.trim());return m?{scored:+m[1],total:m[2]===undefined?null:+m[2]}:null}
+const{readScore}=R
 const reject=(key,text,why)=>{errors[key]={text,why};draw();return false}
 // The line says what a new score did to the need of the same course.
 function withNews(id,text,run){
  const look=()=>{const m=model(),x=m.all.find(y=>y.id===String(id));return{m,x,aim:m.plan.aims[id]}}
- const a=look(),target=a.aim||'D',before=a.x?needsOf(a.x,target):[]
+ const a=look(),blankKinds=x=>Object.fromEntries((x?.res.attempts||[]).filter(t=>R.isBlankTry(x.course.attempts.find(y=>y.id===t.id))).map(t=>[t.id,t.kind])),kinds=blankKinds(a.x),target=a.aim||'D',before=a.x?needsOf(a.x,target):[]
  const out=run()
  if(!out?.ok)return out
  const b=look(),after=b.x?needsOf(b.x,target):[],n=after[0],was=before.find(p=>p.paper===n?.paper)
  moved=[]
- const say=n&&was?(n.status==='needed'&&was.status==='needed'?n.marks===was.marks?paperName(n.paper)+' need stays at '+needMarks(n):paperName(n.paper)+' need '+(n.marks<was.marks?'falls':'rises')+' from '+fmt(was.marks)+' to '+fmt(n.marks):paperName(n.paper)+' for '+targetName(target)+' is '+(n.status==='needed'?'now '+needMarks(n):needMarks(n))):b.x?.grade?(b.x.label==='Actual'?'Actual ':'Est. ')+b.x.grade:''
- news=text+(say?'. '+say:'')
+ const say=n&&was?(n.status==='needed'&&was.status==='needed'?n.marks===was.marks?paperName(n.paper)+' need stays at '+needMarks(n):paperName(n.paper)+' need '+(n.marks<was.marks?'falls':'rises')+' from '+fmt(was.marks)+' to '+fmt(n.marks):paperName(n.paper)+' for '+gradeName(target)+' is '+(n.status==='needed'?'now '+needMarks(n):needMarks(n))):b.x?.grade?(b.x.label==='Actual'?'Actual ':'Est. ')+b.x.grade:''
+ const turned=Object.entries(blankKinds(b.x)).find(([id,kind])=>kinds[id]&&kinds[id]!==kind)
+ news=text+(turned?'. The blank attempt is now '+(turned[1]==='reappear'?'a reappear':'an improvement'):'')+(say?'. '+say:'')
  draw()
  return out
 }
+// The first mark of an attempt settles the kind it had while it was blank.
+const fixKind=(c,id)=>{const a=c.attempts.find(y=>same(y.id,id));a.kind=resultOf(c).attempts.find(t=>t.id===a.id).kind}
 function saveScore(key,text){
  const[kind,id,role]=key.split(':'),hit=kind==='comp'?locatePart(id):locateAttempt(id)
  if(!hit)return false
@@ -624,6 +693,7 @@ function saveScore(key,text){
    for(const p of c.components)if(ROLE_ORDER.includes(R.roleIn(p)))Object.assign(p,{scored:null,total:null})
    delete c.firstAttempt;c.reappearMode=false
   }
+  if(kind==='att')fixKind(c,id)
   const at=kind==='comp'?paper:c.attempts.find(a=>same(a.id,id)).papers[role]??={}
   Object.assign(at,{scored:v.scored,total});delete at.source
   if(assumed)at.totalAssumed=true;else delete at.totalAssumed
@@ -652,7 +722,7 @@ function saveBand(g,value){
 }
 const useBands=(label,cutoffs,source)=>{for(const k of Object.keys(errors))if(k.startsWith('cut:'))delete errors[k];change(label,s=>{s.cutoffs={...cutoffs};s.cutoffsSource=source;delete s.cutoffsReview})}
 
-const moveNext=(input,selector)=>{const list=[...host.querySelectorAll(selector)],next=list[list.indexOf(input)+1];if(next instanceof HTMLInputElement&&next.offsetParent){next.focus();next.select()}else input.blur()}
+const moveNext=(input,selector)=>{const list=[...host.querySelectorAll(selector)],next=list[list.indexOf(input)+1];if(next instanceof HTMLInputElement&&next.offsetParent){next.focus();next.select()}}
 // The first click into a filled field selects it, so typing replaces the old value.
 let entering=null
 K.on(host,'input',FIELDS,el=>{typing=el})
@@ -668,38 +738,52 @@ K.on(host,'keydown',FIELDS,(el,e)=>{
  if(e.key==='Escape'){
   if(d.score)delete errors[d.score]
   if(d.cut)delete errors['cut:'+d.cut]
+  if(d.goalvalue!==undefined)delete errors.goal
   el.value=el.defaultValue;el.blur();draw();return
  }
  if(e.key!=='Enter')return
  e.preventDefault()
  if(d.score!==undefined){if(saveScore(d.score,el.value))moveNext(el,'[data-score]')}
  else if(d.weight!==undefined){if(saveWeight(d.weight,el.value))moveNext(el,'[data-weight]')}
- else el.blur()
+ else if(d.cut!==undefined)saveBand(d.cut,el.value)
+ else saveGoal(el.value)
 })
-K.on(host,'change','[data-goalvalue]',el=>{
- const kind=goalKind(),v=el.value.trim()===''?null:Number(el.value)
- if(v!==null&&!(v>0&&v<=10)){showToast('Use a goal from 0 to 10','warning');el.setAttribute('aria-invalid','true');return}
- setGoal(kind,v)
-})
+const goalProblem=v=>v===null||v>0&&v<=10?'':'Use a goal above 0, up to 10'
+function saveGoal(text){
+ const v=text.trim()===''?null:Number(text),why=goalProblem(v)
+ if(why)return reject('goal',text,why)
+ delete errors.goal
+ const kind=goalKind(),now=num(kind==='cgpa'?marksState.targetCGPA:model().term?.targetSGPA)
+ if(now===v)draw();else setGoal(kind,v)
+ return true
+}
+K.on(host,'change','[data-goalvalue]',el=>saveGoal(el.value))
 function setGoal(kind,v){
  const m=model()
  if(!m.term)return
+ if(goalProblem(v)){showToast(goalProblem(v),'warning');return}
+ delete errors.goal
  moved=[];news=''
  change((kind==='cgpa'?'CGPA':'TGPA')+' goal '+(v===null?'cleared':fmt(v)),s=>{s.goalKind=kind;if(kind==='cgpa')s.targetCGPA=v;else m.term.targetSGPA=v})
 }
-K.on(host,'click','[data-goal]',el=>{if(el.dataset.goal!==goalKind())change('Goal is now '+el.dataset.goal.toUpperCase(),s=>{s.goalKind=el.dataset.goal},{toast:false})})
+K.on(host,'click','[data-goal]',el=>{delete errors.goal;if(el.dataset.goal!==goalKind())change('Goal is now '+el.dataset.goal.toUpperCase(),s=>{s.goalKind=el.dataset.goal},{toast:false})})
 K.on(host,'change','[data-grade]',el=>setGrade(el.dataset.grade,el.value))
 function setGrade(id,grade){
  const hit=locate(id)
  if(!hit||(hit.course.grade||'')===(grade||''))return
  moved=[];news=''
+ const before=tgpaOf(hit.term),wasOpen=!!R.openAttempt(hit.course)||!resultOf(hit.course).counted
  edit(id,grade?'actual grade '+grade:'actual grade cleared',c=>{
   if(c.grade)c.gradeHistory=[...(c.gradeHistory||[]),{id:S.uid('gh-'),grade:c.grade,at:Date.now()}]
   c.grade=grade||''
+  const after=tgpaOf(hit.term),name=short(c),open=!!R.openAttempt(c)||!resultOf(c).counted
+  showToast(grade?name+' actual grade '+grade+'. It replaces the estimate. '+hit.term.name+' TGPA '+(after===before?'stays '+after:before+' to '+after)+(wasOpen&&!open?', and the plan for '+name+' ends':'')
+   :name+' actual grade cleared. '+(open?'It is back in the plan':'It follows its marks again')+'. '+hit.term.name+' TGPA '+(after===before?'stays '+after:before+' to '+after),'success')
  })
 }
-K.on(host,'change','[data-rule]',el=>{const k=el.dataset.rule,v=k==='attemptsAllowed'?+el.value:el.value;change('Marks rule changed',s=>{s.rules={...rules(),[k]:v}})})
-K.on(host,'change','[data-threshold]',el=>change('Retake suggestions changed',s=>{s.improveThreshold=+el.value}))
+const tgpaOf=t=>R.gpa(gradeRows(t.subjects),rules()).display
+K.on(host,'change','[data-rule]',el=>{const k=el.dataset.rule,v=k==='attemptsAllowed'?+el.value:el.value;change(RULES.find(x=>x[0]===k)[1]+': '+RULES.find(x=>x[0]===k)[2].find(o=>same(o[0],v))[1].toLowerCase(),s=>{s.rules={...rules(),[k]:v}})})
+K.on(host,'change','[data-threshold]',el=>change('Retakes suggested below '+el.value+' points',s=>{s.improveThreshold=+el.value}))
 K.on(host,'change','[data-retake]',el=>edit(el.dataset.retake,el.value?'retake planned for '+el.value:'retake plan cleared',c=>{c.plannedRetake=el.value||null}))
 K.on(host,'change','[data-retakesOn]',el=>change(el.checked?'Planned retakes count':'Planned retakes do not count',s=>{s.planWithRetakes=el.checked}))
 
@@ -729,7 +813,7 @@ host.addEventListener('submit',e=>{
   const course=newCourse({name:own&&!name.includes(':')&&own.name?own.code+': '+own.name:name,credits:credits===''?own?.credits:credits,type,subjectId:own?.id})
   change(short(course)+' added',()=>{t.subjects.push(course)})
   const twin=everyCourse().find(x=>x.term!==t&&short(x.course).toLowerCase()===short(course).toLowerCase())
-  if(twin)showToast(short(course)+' is also in '+twin.term.name+'. A retake belongs there, under Add attempt.','info')
+  if(twin)showToast(short(course)+' is also in '+twin.term.name+'. A retake belongs there, as an attempt.','info')
   // The next row starts empty, whatever the last draw kept.
   form.reset()
   setTimeout(()=>{const f=host.querySelector('[data-add="'+CSS.escape(id)+'"]');if(!f)return;for(const i of f.querySelectorAll('input'))i.value='';f.querySelector('[name=name]').focus()})
@@ -742,7 +826,16 @@ async function addTerm(){
  if(!v)return
  const t=newTerm(v.name);change(t.name+' added',s=>{s.semesters.push(t)});openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')
 }
-const plannerFields={name:{label:'Course name',required:true,maxlength:120,get:id=>locate(id)?.course.name,set:(id,v)=>{const x=locate(id);x.course.name=v;const s=S.subjects.resolve(code(v));if(s.subject&&!s.subject.reserved&&s.match!=='near')x.course.subjectId=s.id;else delete x.course.subjectId;saveMarksState()}},
+const plannerFields={name:{label:'Course name',required:true,maxlength:120,get:id=>locate(id)?.course.name,set:(id,v)=>{
+ const c=locate(id).course,was=subjectOf(c)||c.unlinkedFrom&&S.subjects.get(c.unlinkedFrom),from=short(c)
+ c.name=v
+ const s=S.subjects.resolve(code(v)),fits=s.subject&&!s.subject.reserved&&s.match!=='near'
+ delete c.unlinkedFrom
+ if(fits)c.subjectId=s.id
+ else{delete c.subjectId;if(was)c.unlinkedFrom=was.id}
+ saveMarksState()
+ showToast(from+' renamed to '+v+(!was||fits&&was.id===s.id?'':fits?'. It now follows '+s.subject.code+', not '+was.code:'. It is no longer linked to the subject '+was.code),'success')
+}},
  credits:{label:'Credits',type:'number',min:0,max:40,step:.5,get:id=>locate(id)?.course.credits,set:(id,v)=>{locate(id).course.credits=v;saveMarksState()}}}
 ui.editable('mark',plannerFields)
 ui.editable('term',{name:{label:'Term name',required:true,maxlength:60,get:id=>termOf(id)?.name,set:(id,v)=>{termOf(id).name=v;saveMarksState()}}})
@@ -752,10 +845,11 @@ const setCourseField=(id,field,v)=>S.undo.run(plannerFields[field].label+' chang
 function addAttempt(id){
  const x=model().all.find(y=>y.id===String(id))
  if(!x)return
- const kind=ZERO.includes(x.grade)||!x.grade?'reappear':'improvement'
+ const kind=x.st.kind||(x.st.fail?null:'reappear'),name=short(x.course)
+ if(!kind){showToast('All '+plural(x.st.allowed,'reappear attempt')+' of '+name+' are used, so no other one was added','warning',{label:'Change limit',fn:()=>limitForm(id)});return}
  const papers=Object.fromEntries(ROLE_ORDER.filter(r=>x.course.components.some(c=>R.roleIn(c)===r)).map(r=>[r,{scored:null,total:null}]))
  const attempt={id:S.uid('at-'),kind,papers,source:'entered',createdAt:Date.now()}
- edit(id,kind+' added',c=>{c.attempts=[...(c.attempts||[]),attempt]})
+ edit(id,kind+' attempt added. The first sitting stays as it is.',c=>{c.attempts=[...(c.attempts||[]),attempt]})
  focusSoon('[data-score^="att:'+CSS.escape(attempt.id)+':"]')
  return attempt
 }
@@ -771,12 +865,26 @@ function copyWeights(id,fromId){
   if(from.type)c.type=from.type
  })
 }
+// Clears the links of papers that leave. The exams themselves stay.
+const paperIds=c=>[...c.components.map(p=>p.id),...(c.attempts||[]).map(a=>a.id)]
+function examsAt(ids){
+ const at=new Set(ids.map(String)),hit=e=>['component','attempt'].includes(e.kind)&&at.has(String(e.id))
+ return S.links.all().filter(l=>!l.off&&l.type===LINK&&(hit(l.from)||hit(l.to))).map(l=>({link:l,exam:S.record('exam',(l.from.kind==='exam'?l.from:l.to).id)}))
+}
+const unlinkExams=ids=>{for(const{link}of examsAt(ids))S.links.remove(link.id)}
+const scoresOf=c=>[...c.components,...(c.attempts||[]).flatMap(a=>Object.values(a.papers))].filter(R.entered).length
+const contents=list=>{
+ const n=fn=>list.reduce((sum,c)=>sum+fn(c),0),scores=n(scoresOf),tries=n(c=>(c.attempts||[]).length),grades=list.filter(c=>c.grade).length
+ return listed([scores&&plural(scores,'score'),tries&&plural(tries,'attempt'),grades&&plural(grades,'actual grade')].filter(Boolean))
+}
+const examsStay=ids=>{const names=[...new Set(examsAt(ids).filter(x=>x.exam).map(x=>S.records.exam.title(x.exam)))];return names.length?' '+(names.length>3?plural(names.length,'linked exam'):listed(names))+(names.length>1?' stay':' stays')+' in Exams, without a link to these marks.':''}
+const limitForm=id=>{detailsForm(id);const field=document.querySelector('dialog[open] [name=limit]');if(field instanceof HTMLInputElement){field.focus();field.select()}}
 async function detailsForm(id){
  const c=locate(id)?.course;if(!c)return
  const v=await ui.form({title:short(c)+' planning details',fields:[
   {name:'difficulty',label:'Difficulty',type:'select',options:DIFFICULTY,value:c.difficulty,hint:'The plan raises easier, heavier courses first'},
   {name:'before',label:'Reappear attempts before this app',type:'number',min:0,max:20,value:c.attemptsBefore||0},
-  {name:'limit',label:'Reappear attempts allowed',type:'number',min:1,max:10,value:R.limitOf(c,marksState.rules),hint:UNCONFIRMED},
+  {name:'limit',label:'Reappear attempts allowed',type:'number',min:1,max:10,value:R.limitOf(c,marksState.rules),hint:'For this course only. '+(own('attemptsAllowed')?'Your rule for the others is '+rules().attemptsAllowed+'.':'5 is the confirmed limit.')},
   {name:'locked',label:'Keep this grade and never suggest a retake',type:'checkbox',value:c.locked}]})
  if(!v)return
  edit(id,'details saved',x=>{
@@ -791,7 +899,7 @@ function partsSheet(id){
   const paint=()=>{
    const c=locate(id)?.course;if(!c)return
    const total=c.components.reduce((n,p)=>n+(num(p.weight)||0),0)
-   K.draw(body,'<div data-feature="F07x" class="f07-sheet"><div class="f07-goalrow"><label class="f07-inline"><span>Course type</span><select class="fx-input" data-type><option value="">Not set</option>'+Object.entries(TYPE_NAMES).map(([v,l])=>'<option value="'+v+'"'+(R.courseType(c)===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label><p class="fx-note'+(Math.abs(total-100)>.01?' fx-warn':'')+'">Weights add to '+fmt(total)+' of 100</p></div>'+
+   K.draw(body,'<div data-feature="F07x" class="f07-sheet"><div class="f07-goalrow"><label class="f07-inline"><span>Course type</span><select class="fx-input" data-type><option value="">Not set</option>'+Object.entries(TYPE_NAMES).map(([v,l])=>'<option value="'+v+'"'+(R.courseType(c)===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label><p class="fx-note'+(Math.abs(total-100)>.01?' fx-warn':'')+'">Weights add to '+fmt(total)+' of 100</p></div><p class="fx-note">'+WEIGHT+' "Out of" is the most marks the paper itself has.</p>'+
     '<div class="f07-edits">'+c.components.map(p=>'<div class="f07-edit" data-id="'+esc(p.id)+'"><button type="button" class="f07-grip" data-handle aria-label="Move '+esc(p.label)+'. Alt and arrow keys also move it">⠿</button><input class="fx-input" data-f="label" maxlength="60" aria-label="Component name" value="'+esc(p.label)+'"><select class="fx-input" data-f="role" aria-label="Kind of '+esc(p.label)+'">'+(R.roleIn(p)?'':'<option value="" selected>Choose</option>')+ROLES.map(([v,l])=>'<option value="'+v+'"'+(R.roleIn(p)===v?' selected':'')+'>'+l+(R.roleIn(p)===v&&!p.role?', assumed':'')+'</option>').join('')+'</select><label class="f07-weight"><input class="fx-input" data-f="weight" inputmode="decimal" aria-label="'+esc(p.label)+' weight" value="'+esc(p.weight??'')+'"><span>%</span></label><label class="f07-weight"><span>out of</span><input class="fx-input" data-f="total" inputmode="decimal" aria-label="'+esc(p.label)+' maximum" value="'+esc(p.total??'')+'"></label>'+K.button('Delete',{small:true,kind:'quiet',attrs:{'data-f':'delete','aria-label':'Delete '+p.label}})+'</div>').join('')+'</div>'+
     '<div class="fx-actions">'+K.button('Add component',{small:true,iconName:'plus',attrs:{'data-f':'add'}})+(c.components.some(R.entered)?'':TYPES.map(([v,l])=>K.button(l+' set',{small:true,kind:'quiet',attrs:{'data-preset':v}})).join(''))+'</div></div>')
    ui.reorder(body.querySelector('.f07-edits'),{onMove:(pid,to)=>{edit(id,'components reordered',x=>{const i=x.components.findIndex(p=>same(p.id,pid)),[p]=x.components.splice(i,1);x.components.splice(to,0,p)});paint()}})
@@ -803,10 +911,14 @@ function partsSheet(id){
    if(f==='label'?!raw:f!=='role'&&raw!==''&&(!(Number(raw)>=0)||f==='weight'&&+raw>100||f==='total'&&(+raw<=0||num(p.scored)!==null&&+raw<num(p.scored)))){showToast(f==='label'?'Type a component name':f==='weight'?'Use a weight from 0 to 100':'The maximum has to be at least the mark','warning');el.value=p[f]??'';return}
    edit(id,'component changed',()=>{if(f==='label'||f==='role'){if(raw)p[f]=raw}else p[f]=raw===''?null:+raw;if(f==='total')delete p.totalAssumed},{toast:false});paint()
   })
-  K.on(body,'click','button[data-f=delete]',el=>{const pid=el.closest('[data-id]').dataset.id;edit(id,'component deleted',c=>{c.components=c.components.filter(p=>!same(p.id,pid))});paint()})
+  K.on(body,'click','button[data-f=delete]',el=>{const pid=el.closest('[data-id]').dataset.id;dropPart(id,pid);paint()})
   K.on(body,'click','button[data-f=add]',()=>{const p=newPart('New component','ca',null);edit(id,'component added',c=>{c.components.push(p)});paint();const i=body.querySelector('[data-id="'+p.id+'"] input');i?.focus();i?.select()})
   K.on(body,'click','[data-preset]',el=>{setType(id,el.dataset.preset);paint()})
  }})
+}
+const dropPart=(id,pid)=>{
+ const p=locatePart(pid)?.part;if(!p)return
+ edit(id,p.label+' deleted'+(R.entered(p)?', with its '+fmt(num(p.scored))+'/'+fmt(num(p.total)):'')+'.'+examsStay([pid]),c=>{unlinkExams([pid]);c.components=c.components.filter(y=>y!==p)})
 }
 const setType=(id,type)=>edit(id,'components set',c=>{c.type=type==='theoryNoMte'?'theory':type;c.components=presetParts(type)})
 
@@ -816,17 +928,35 @@ S.actions.register('mark',(record,id)=>{
  return[{label:'Edit components',run:()=>partsSheet(id)},{label:'Planning details',detail:'Difficulty, attempts and lock',run:()=>detailsForm(id)},
   copyFrom(c).length&&{label:'Copy weights from',run:()=>chooseCopy(id)},
   ...others.slice(-6).map(t=>({label:'Move to '+t.name,run:()=>edit(id,'moved to '+t.name,(x,from)=>{from.subjects=from.subjects.filter(y=>y!==x);t.subjects.push(x)})})),
-  {label:'Delete course',danger:true,run:()=>removeCourse(id)}]
+  {label:'Delete course',detail:contents([c])&&'With its '+contents([c]),danger:true,run:()=>askCourse(id)}]
 })
 const rowMenu=id=>host.querySelector('[data-more="mark:'+CSS.escape(id)+'"]')||host
 const chooseCopy=id=>ui.menu(rowMenu(id),copyFrom(locate(id).course).map(x=>({label:short(x.course),detail:x.course.components.map(p=>p.label+' '+fmt(num(p.weight)||0)).join(', '),run:()=>copyWeights(id,x.course.id)})),'Copy weights from')
-const removeCourse=id=>edit(id,'deleted',(c,t)=>{t.subjects=t.subjects.filter(x=>x!==c)})
-const removeTerm=id=>{const t=termOf(id);return t&&change(t.name+' deleted',s=>{s.semesters=s.semesters.filter(x=>x!==t)})}
-const shiftTerm=(id,by)=>{const list=marksState.semesters,i=list.findIndex(t=>same(t.id,id));change('Term moved',s=>{const[t]=s.semesters.splice(i,1);s.semesters.splice(i+by,0,t)})}
+const removeCourse=id=>{
+ const hit=locate(id);if(!hit)return
+ const{course:c,term}=hit
+ return edit(id,'deleted from '+term.name+(contents([c])&&', with its '+contents([c]))+'.'+examsStay(paperIds(c)),(x,t)=>{unlinkExams(paperIds(c));t.subjects=t.subjects.filter(y=>y!==x)})
+}
+async function askCourse(id){
+ const hit=locate(id);if(!hit)return
+ const{course:c,term}=hit
+ if(await ui.confirm({title:'Delete '+titleOf(c)+' from '+term.name+'?',body:(contents([c])?'This deletes its '+contents([c]):'It has no marks yet')+', and it no longer counts in the TGPA of '+term.name+'.'+examsStay(paperIds(c)),action:'Delete course',danger:true}))removeCourse(id)
+}
+const removeTerm=id=>{
+ const t=termOf(id);if(!t)return
+ const ids=t.subjects.flatMap(paperIds)
+ return change(t.name+' deleted'+(t.subjects.length?', with '+plural(t.subjects.length,'course')+(contents(t.subjects)&&' and '+contents(t.subjects)):'')+'.'+examsStay(ids),s=>{unlinkExams(ids);s.semesters=s.semesters.filter(x=>x!==t)})
+}
+async function askTerm(id){
+ const t=termOf(id);if(!t)return
+ const ids=t.subjects.flatMap(paperIds)
+ if(!t.subjects.length||await ui.confirm({title:'Delete '+t.name+'?',body:listed(t.subjects.map(short))+(t.subjects.length>1?' go':' goes')+' with it'+(contents(t.subjects)&&', with '+contents(t.subjects))+'.'+examsStay(ids),action:'Delete term',danger:true}))removeTerm(id)
+}
+const shiftTerm=(id,by)=>{const list=marksState.semesters,i=list.findIndex(t=>same(t.id,id));change(list[i].name+' moved '+(by<0?'earlier':'later'),s=>{const[t]=s.semesters.splice(i,1);s.semesters.splice(i+by,0,t)})}
 S.actions.register('term',(record,id)=>{
  const i=marksState.semesters.findIndex(t=>same(t.id,id)),t=marksState.semesters[i]
  return t?[{label:'Move earlier',disabled:!i,run:()=>shiftTerm(id,-1)},{label:'Move later',disabled:i===marksState.semesters.length-1,run:()=>shiftTerm(id,1)},
-  {label:'Delete term',detail:t.subjects.length?plural(t.subjects.length,'course')+' go with it':'',danger:true,run:()=>removeTerm(id)}]:[]
+  {label:'Delete term',detail:t.subjects.length?plural(t.subjects.length,'course')+(t.subjects.length>1?' go':' goes')+' with it':'',danger:true,run:()=>askTerm(id)}]:[]
 })
 
 // ---------- Aims ----------
@@ -855,11 +985,11 @@ function sumHtml(x,n){
   (n.assumes.length?'<p class="fx-note">Assumes '+esc(n.assumes.join(', '))+'.</p>':'')
 }
 function openRules(x,n){
- const r=rules(),out=[]
- if(n.method&&n.paper==='ete')out.push('ETE + MTE combined '+METHOD[r.combinedMethod])
- if(n.target!=='D')out.push(r.boundary==='exact'?'Exact totals against each band':'Totals rounded before each band')
- if(x.attempt)out.push('30% rule '+(r.retake30==='apply'?'applies':'does not apply')+' to a retake')
- if(x.attempt&&R.courseType(x.course)==='theory_practical')out.push('MTE weight '+(r.practicalRetakeMte==='spread'?'shared by both papers':'moves to the ETE'))
+ const r=rules(),out=[],add=(text,k)=>out.push(text+'. '+standingOf(k))
+ if(n.method&&n.paper==='ete')add('ETE + MTE combined '+METHOD[r.combinedMethod],'combinedMethod')
+ if(n.target!=='D')add(r.boundary==='exact'?'Exact totals against each band':'Totals rounded before each band','boundary')
+ if(x.attempt)add('30% rule '+(r.retake30==='apply'?'applies':'does not apply')+' to a retake','retake30')
+ if(x.attempt&&R.courseType(x.course)==='theory_practical')add('MTE weight '+(r.practicalRetakeMte==='spread'?'shared by both papers':'moves to the ETE'),'practicalRetakeMte')
  return out
 }
 /** @param {{paper?:string,target?:string,plan?:boolean}} [options] */
@@ -874,20 +1004,21 @@ function whyPopover(anchor,id,options={}){
   el.innerHTML='<h3>'+esc(short(x.course))+' '+(aim==='D'?'pass':'aim '+esc(aim))+'</h3>'+
    (plan?'<p class="fx-note">'+(num(x.credits)===null?'Credits missing':plural(num(x.credits),'credit'))+', '+String(DIFFICULTY.find(d=>d[0]===(num(x.course.difficulty)||3))[1]).toLowerCase()+' difficulty. '+(x.course.pinnedGoal?'You hold this aim.':m.plan.goal===null?'Without a goal, the plan shows the pass.':aim==='D'?'Every course passes before any grade is raised.':row&&aim===row.floor?'Your marks already secure this.':'Raised by credits ÷ difficulty to reach your goal.')+'</p>':'')+
    (needs.length?needs.map(n=>(needs.length>1?'<h4>'+paperName(n.paper)+'</h4>':'')+sumHtml(x,n)).join(''):'<p class="fx-note">'+esc(x.res.issues.map(R.issueText).join('. ')||'Waiting for '+waitingFor(x).join(', '))+'</p>')+
-   (plan&&needs.length?'<table class="f07-all"><caption class="fx-note">All grades</caption>'+R.TARGETS.map(g=>'<tr><th scope="row">'+targetName(g)+'</th>'+needsOf(x,g).map(n=>'<td class="fx-num">'+esc(needMarks(n))+'</td>').join('')+'</tr>').join('')+'</table>':'')+
-   (open.length?'<p class="fx-note f07-open"><b>'+UNCONFIRMED+'</b><br>'+open.map(esc).join('<br>')+'</p>':'')+
+   (plan&&needs.length?'<table class="f07-all"><caption class="fx-note">All grades</caption>'+R.TARGETS.map(g=>'<tr><th scope="row">'+gradeName(g)+'</th>'+needsOf(x,g).map(n=>'<td class="fx-num">'+esc(needMarks(n))+'</td>').join('')+'</tr>').join('')+'</table>':'')+
+   (open.length?'<p class="fx-note f07-open"><b>Rules used here</b><br>'+open.map(esc).join('<br>')+'</p>':'')+
    '<div class="fx-actions">'+(target&&!(x.course.pinnedGoal&&x.course.goal===target)?K.button('Set as aim',{small:true,kind:'primary',attrs:{'data-p':'aim'}}):'')+(open.length?K.button('Change rules',{small:true,kind:'quiet',attrs:{'data-p':'rules'}}):'')+K.button('Close',{small:true,kind:'quiet',attrs:{'data-p':'close'}})+'</div>'
   K.on(el,'click','[data-p]',b=>{close();if(b.dataset.p==='aim')setAim(id,target);if(b.dataset.p==='rules')showRules()})
  },{label:'How this need is worked out'})
 }
 const showRules=()=>{opened.add('rules');draw();focusSoon('[data-rules] select')}
 
+const dropPlan=id=>{const p=(marksState.scenarios||[]).find(y=>same(y.id,id));if(p)change('"'+p.name+'" deleted. Your grades and aims did not change.',s=>{s.scenarios=s.scenarios.filter(y=>y!==p)})}
 async function savePlan(){
  const m=model(),grades={...Object.fromEntries(m.plan.lines.map(x=>[x.id,m.plan.aims[x.id]||'D'])),...Object.fromEntries(m.all.filter(planned).map(x=>[x.id,planned(x)]))}
  if(!Object.keys(grades).length){showToast('No open course to save a plan for','info');return}
- const v=await ui.form({title:'Save this plan',action:'Save plan',fields:[{name:'name',label:'Plan name',value:'Plan '+((marksState.scenarios||[]).length+1),required:true,maxlength:60}]})
+ const v=await ui.form({title:'Save this plan',body:'It keeps the aims and planned retakes. It never changes actual grades.',action:'Save plan',fields:[{name:'name',label:'Plan name',value:'Plan '+((marksState.scenarios||[]).length+1),required:true,maxlength:60}]})
  if(!v)return
- change('Plan saved',s=>{
+ change('"'+v.name+'" saved',s=>{
   const row={id:S.uid('sp-'),name:v.name,grades,names:Object.fromEntries(Object.keys(grades).map(id=>[id,short(locate(id).course)])),changed:Object.keys(grades).length}
   s.scenarios=[...(s.scenarios||[]),{...row,cgpa:savedValue(m,row).value}]
  })
@@ -905,92 +1036,180 @@ function usePlan(id){
 // ---------- Portal import ----------
 
 const tight=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,'')
-// Compares pasted courses with one term, field by field. Nothing is saved here.
-function comparePaste(text,termId){
- const term=termOf(termId)
- return parseUMSMarks(text).map(p=>{
+// Compares pasted courses with one term, field by field. Nothing is saved here. `fixes` holds marks the student corrected.
+function comparePaste(text,termId,fixes={}){
+ const term=termOf(termId),{courses,unread}=R.readPortal(text),same_=(a,b)=>JSON.stringify(a.components)===JSON.stringify(b.components)
+ const rows=courses.map((p,i)=>{
+  const bad=[],parts=p.components.map((c,j)=>{
+   if(!c.problem)return{...c,j}
+   const key=i+':'+j,typed=fixes[key],v=typed===undefined?null:R.readScore(typed),max=v?.total??c.total??c.weight
+   const why=typed===undefined?c.problem:!v?'Type a mark such as 22/25':v.scored>max?'Above its maximum of '+fmt(max):''
+   bad.push({key,label:c.label,value:typed??c.text,why})
+   return why?null:{...c,j,problem:'',scored:v.scored,total:v.total??c.total}
+  }).filter(Boolean)
   const inTerm=term?.subjects.find(c=>[short(c),code(c.name)].some(n=>tight(n)===tight(p.code))),away=!inTerm&&everyCourse().find(x=>tight(short(x.course))===tight(p.code))
   const course=inTerm||away?.course||null,subject=S.subjects.byCode(p.code),roles=p.components.map(c=>R.roleOf(c.label))
-  const credits=course?course.credits:subject?.credits??null
-  const base={code:p.code,name:p.name,course,where:away?away.term.name:'',subject,credits:num(credits)}
-  const ends=p.components.filter(c=>R.roleOf(c.label)==='ete'||R.roleOf(c.label)==='practical'),own=role=>course?.components.filter(c=>R.roleIn(c)===role).reduce((n,c)=>n+(num(c.weight)||0),0)||0
+  const twins=courses.map((q,k)=>q.code===p.code?k:-1).filter(k=>k>=0),first=twins.find(k=>same_(courses[k],p))
+  const base={code:p.code,name:p.name,course,where:(inTerm?term:away?.term)?.name||'',away:!!away,subject,credits:num(course?course.credits:subject?.credits??null),bad,
+   copyOf:first<i?first:null,twins:twins.filter(k=>courses.findIndex(q=>q.code===p.code&&same_(q,courses[k]))===k)}
+  const isEndPart=c=>['ete','practical'].includes(R.roleOf(c.label)),ends=p.components.filter(isEndPart),own=role=>course?.components.filter(c=>R.roleIn(c)===role).reduce((n,c)=>n+(num(c.weight)||0),0)||0
   const merged=course&&!roles.includes('mte')&&own('mte')>0&&ends.length&&Math.abs(ends.reduce((n,c)=>n+c.weight,0)-own('mte')-own('ete')-own('practical'))<.01
   const left=[...(course?.components||[])]
-  const fields=p.components.filter(c=>!merged||!ends.includes(c)).map(c=>{
-   const role=R.roleOf(c.label),i=left.findIndex(o=>tight(o.label)===tight(c.label)),j=i>=0?i:left.filter(o=>R.roleIn(o)===role).length===1&&p.components.filter(o=>R.roleOf(o.label)===role).length===1?left.findIndex(o=>R.roleIn(o)===role):-1
-   const old=j>=0?left.splice(j,1)[0]:null,total=c.total??(c.scored!==null?c.weight:null),had=old&&R.entered(old),has=c.scored!==null
+  const fields=parts.filter(c=>!merged||!isEndPart(c)).map(c=>{
+   const role=R.roleOf(c.label),i=left.findIndex(o=>tight(o.label)===tight(c.label)),k=i>=0?i:left.filter(o=>R.roleIn(o)===role).length===1&&p.components.filter(o=>R.roleOf(o.label)===role).length===1?left.findIndex(o=>R.roleIn(o)===role):-1
+   const old=k>=0?left.splice(k,1)[0]:null,total=c.total??(c.scored!==null?c.weight:null),had=old&&R.entered(old),has=c.scored!==null
    const scoreDiff=has&&(!had||num(old.scored)!==c.scored||num(old.total)!==total),weightDiff=!old||num(old.weight)!==c.weight
-   return{label:c.label,role,old,scored:c.scored,total,assumed:c.total===null&&has,weight:c.weight,scoreDiff,weightDiff,diff:!old||scoreDiff||weightDiff,tick:!(had&&scoreDiff)}
+   return{j:c.j,label:c.label,role,old,had,scored:c.scored,total,assumed:c.total===null&&has,weight:c.weight,scoreDiff,weightDiff,diff:!old||scoreDiff||weightDiff,tick:!(had&&scoreDiff)}
   })
-  const attempt=merged&&ends.some(c=>c.scored!==null)?{tick:true,papers:Object.fromEntries(ends.map(c=>[R.roleOf(c.label),{scored:c.scored,total:c.total??c.weight}]))}:null
-  const twin=attempt&&(course.attempts||[]).some(a=>Object.entries(attempt.papers).every(([r,v])=>num(a.papers[r]?.scored)===v.scored&&num(a.papers[r]?.total)===v.total))
-  return{...base,fields,attempt:twin?null:attempt,merged}
+  const marked=parts.filter(isEndPart),whole=marked.length===ends.length
+  const attempt=merged&&whole&&marked.some(c=>c.scored!==null)?{papers:Object.fromEntries(marked.map(c=>[R.roleOf(c.label),{scored:c.scored,total:c.total??c.weight}]))}:null
+  const known=attempt&&(course.attempts||[]).some(a=>Object.entries(attempt.papers).every(([r,v])=>num(a.papers[r]?.scored)===v.scored&&num(a.papers[r]?.total)===v.total)),st=course&&stageOf(course)
+  return{...base,fields,attempt:known?null:attempt,merged,full:!!st?.fail&&!st.left&&st.allowed}
  })
+ return{rows,unread}
 }
 function openPaste(text=''){
  const last=marksState.semesters.at(-1),current=model().term
- const st={text,term:String((current||last)?.id??'new'),rows:[],credits:{},off:new Set(),on:new Set()}
+ const st={text,term:String((current||last)?.id??'new'),rows:[],unread:[],credits:{},fixes:{},copy:{},off:new Set(),on:new Set()}
+ // A course that is in the text twice counts only through the copy the student picks.
+ const inUse=(r,i)=>r.copyOf===null&&(r.twins.length<2||st.copy[r.code]===String(i))
+ const picksOf=(r,i)=>r.fields.filter(f=>f.diff&&ticked(st,i+':'+f.j,f.tick)),tryOf=(r,i)=>r.attempt&&!r.full&&ticked(st,i+':a',true)?r.attempt:null
  ui.sheet({title:'Paste portal marks',kind:'wide',actions:[{label:'Cancel'},{label:'Apply',primary:true,run:s=>{if(apply())s.close()}}],content(body){
-  body.innerHTML='<div data-feature="F07x" class="f07-sheet"><div class="f07-goalrow"><label class="f07-inline"><span>Add to</span><select class="fx-input" data-i="term">'+[...marksState.semesters].reverse().map(t=>'<option value="'+esc(t.id)+'"'+(same(t.id,st.term)?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'<option value="new"'+(st.term==='new'?' selected':'')+'>New term, '+esc(nextTermName())+'</option></select></label></div><textarea class="fx-input" data-i="text" rows="5" autofocus aria-label="Portal marks" placeholder="On the portal open Marks, then Marks Distribution. Copy the whole block and paste it here.">'+esc(text)+'</textarea><div class="f07-preview" aria-live="polite"></div></div>'
-  const view=body.querySelector('.f07-preview')
+  body.innerHTML='<div data-feature="F07x" class="f07-sheet"><div class="f07-goalrow"><label class="f07-inline"><span>Add new courses to</span><select class="fx-input" data-i="term">'+[...marksState.semesters].reverse().map(t=>'<option value="'+esc(t.id)+'"'+(same(t.id,st.term)?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'<option value="new"'+(st.term==='new'?' selected':'')+'>New term, '+esc(nextTermName())+'</option></select></label></div><textarea class="fx-input" data-i="text" rows="5" autofocus aria-label="Portal marks" placeholder="On the portal open Marks, then Marks Distribution. Copy the whole block and paste it here.">'+esc(text)+'</textarea><div class="f07-preview" aria-live="polite"></div></div>'
+  const view=body.querySelector('.f07-preview'),show=(s,t)=>s==null?'blank':fmt(num(s))+'/'+fmt(num(t)??0)
+  const line=(key,on,html,off=false)=>'<label class="f07-diff"><input type="checkbox" data-t="'+key+'"'+(on?' checked':'')+(off?' disabled':'')+'><span>'+html+'</span></label>'
+  // Says which record changes and how, from what is ticked now.
+  function plan(r,i){
+   const picks=picksOf(r,i),extra=!!tryOf(r,i),into=st.term==='new'?nextTermName():termOf(st.term)?.name
+   if(!r.course)return picks.length?'New course in '+into:'Nothing ticked, so it is not added'
+   const fills=picks.filter(f=>f.scoreDiff&&!f.had).length,swaps=picks.filter(f=>f.scoreDiff&&f.had).length,sets=picks.filter(f=>f.old&&f.weightDiff).length,adds=picks.filter(f=>!f.old).length
+   const does=[fills&&'fills '+plural(fills,'mark'),swaps&&'replaces '+plural(swaps,'mark'),sets&&'changes '+plural(sets,'weight'),adds&&'adds '+plural(adds,'component'),extra&&'adds an attempt'].filter(Boolean)
+   return(!r.away?'Already in '+r.where:does.length?'Already in '+r.where+', so '+r.where+' changes and not '+into:'Already in '+r.where+', not in '+into)+(does.length?': '+listed(does):'. Nothing ticked, so nothing changes')
+  }
   const paint=()=>{
-   st.rows=comparePaste(st.text,st.term)
-   K.draw(view,!st.text.trim()?'<p class="fx-note">Awaited marks stay blank. You check every change before it is saved.</p>':!st.rows.length?'<p class="fx-warn" role="alert">No course found in this text</p>':st.rows.map((r,i)=>{
-    const changes=r.fields.map((f,j)=>({f,key:i+':'+j})).filter(x=>x.f.diff)
-    const line=(key,on,html)=>'<label class="f07-diff"><input type="checkbox" data-t="'+key+'"'+(on?' checked':'')+'><span>'+html+'</span></label>'
-    const show=(s,t)=>s==null?'blank':fmt(num(s))+'/'+fmt(num(t)??0)
-    return'<section class="f07-found"><header><b>'+esc(r.name)+'</b><span class="fx-note">'+(r.course?r.where?'Already in '+esc(r.where):'Updates this course':'New course')+'</span>'+(r.credits===null?'<label class="f07-weight"><input class="fx-input" data-c="'+esc(r.code)+'" inputmode="decimal" aria-label="Credits for '+esc(r.code)+'" value="'+esc(st.credits[r.code]??'')+'"><span>credits</span></label>':'')+'</header>'+
-     changes.map(({f,key})=>line(key,ticked(st,key,f.tick),esc(f.label)+' '+(f.scoreDiff?(f.old&&R.entered(f.old)?'<del>'+show(f.old.scored,f.old.total)+'</del> → ':'')+'<b>'+show(f.scored,f.total)+'</b>':f.old?'':'awaited')+(f.weightDiff?' <small>weight '+(f.old&&num(f.old.weight)!==null?fmt(num(f.old.weight))+' → ':'')+fmt(f.weight)+'%</small>':'')+(f.tick?'':' <small class="fx-warn">replaces a mark you typed</small>'))).join('')+
-     (r.attempt?line(i+':a',ticked(st,i+':a',true),'New attempt, '+Object.entries(r.attempt.papers).map(([k,v])=>paperName(k)+' <b>'+show(v.scored,v.total)+'</b>').join(', ')+' <small>The portal merged MTE into the end term. Your first sitting stays.</small>'):'')+
-     (!changes.length&&!r.attempt?'<p class="fx-note">Nothing new here</p>':'')+'</section>'
-   }).join(''))
+   Object.assign(st,comparePaste(st.text,st.term,st.fixes))
+   const twice=[...new Set(st.rows.filter(r=>r.copyOf===null&&r.twins.length>1).map(r=>r.code))]
+   K.draw(view,!st.text.trim()?'<p class="fx-note">Awaited marks stay blank. You check every change before it is saved.</p>':(!st.rows.length?'<p class="fx-warn" role="alert">No course found in this text</p>':'')+
+    twice.map(c=>'<div class="f07-issue f07-copies" role="radiogroup" aria-label="Copy of '+esc(c)+' to use" data-copies="'+esc(c)+'"><p>'+esc(c)+' is in this text '+(st.rows.find(r=>r.code===c).twins.length)+' times with different marks. Choose the one to use.</p><div class="fx-actions">'+[...st.rows.find(r=>r.code===c).twins.map((k,n)=>[String(k),'Copy '+(n+1)]),['none','Neither']].map(([v,l])=>'<label class="f07-check"><input type="radio" name="copy-'+esc(c)+'" data-copy="'+esc(c)+'" value="'+v+'"'+(st.copy[c]===v?' checked':'')+'><span>'+l+'</span></label>').join('')+'</div></div>').join('')+
+    st.rows.map((r,i)=>{
+    const changes=r.fields.filter(f=>f.diff),used=inUse(r,i),nth=r.twins.indexOf(i)
+    if(r.copyOf!==null)return'<section class="f07-found off"><header><b>'+esc(r.name)+'</b><span class="fx-note">The same marks again, so this copy is skipped</span></header></section>'
+    return'<section class="f07-found'+(used?'':' off')+'"><header><b>'+esc(r.name)+(r.twins.length>1?', copy '+(nth+1):'')+'</b><span class="fx-note" data-plan="'+i+'">'+esc(used?plan(r,i):st.copy[r.code]?'Not used':'Waits for your choice')+'</span>'+(r.credits===null&&used?'<label class="f07-weight"><input class="fx-input" data-c="'+esc(r.code)+'" inputmode="decimal" aria-label="Credits for '+esc(r.code)+'" value="'+esc(st.credits[r.code]??'')+'"><span>credits</span></label>':'')+'</header>'+
+     r.bad.map(b=>'<div class="f07-bad"><label class="f07-weight"><span>'+esc(b.label)+'</span><input class="fx-input" data-fix="'+b.key+'" autocomplete="off" aria-label="'+esc(r.code+' '+b.label)+' mark" value="'+esc(b.value)+'"'+(b.why?' aria-invalid="true" aria-describedby="fix-'+b.key+'"':'')+'></label><small'+(b.why?' class="st-error" id="fix-'+b.key+'"':'')+'>'+esc(b.why?b.why+'. It is left out until you correct it.':'Corrected')+'</small></div>').join('')+
+     changes.map(f=>line(i+':'+f.j,used&&ticked(st,i+':'+f.j,f.tick),esc(f.label)+' '+(f.scoreDiff?(f.had?'<del>'+show(f.old.scored,f.old.total)+'</del> → ':'')+'<b>'+show(f.scored,f.total)+'</b>':f.old?'':'awaited')+(f.weightDiff?' <small>weight '+(f.old&&num(f.old.weight)!==null?fmt(num(f.old.weight))+' → ':'')+fmt(f.weight)+'%</small>':'')+(f.tick?'':' <small class="fx-warn">replaces a mark you typed</small>'),!used)).join('')+
+     (r.attempt?line(i+':a',used&&!!tryOf(r,i),'New attempt, '+Object.entries(r.attempt.papers).map(([k,v])=>paperName(k)+' <b>'+show(v.scored,v.total)+'</b>').join(', ')+' <small>'+(r.full?'All '+plural(r.full,'reappear attempt')+' are used. Change the limit in planning details to add it.':'The portal merged MTE into the end term. Your first sitting stays.')+'</small>',!used||!!r.full):'')+
+     (!changes.length&&!r.attempt&&!r.bad.length?'<p class="fx-note">Nothing new here</p>':'')+'</section>'
+   }).join('')+
+   (st.unread.length?'<section class="f07-found f07-unread" aria-label="Lines that were not used"><header><b>'+plural(st.unread.length,'line')+' not used</b><span class="fx-note">Complete the text above, or type these marks in the ledger later</span></header><ul>'+st.unread.map(u=>'<li>'+esc((u.code?u.code+' ':'')+'"'+u.text+'"')+' <small>'+esc(u.why)+'</small></li>').join('')+'</ul></section>':'')+
+   (st.rows.length?'<p class="fx-note">Unticked changes, and marks missing from the text, stay as they are in your ledger.</p>':''))
   }
   paint()
-  K.on(body,'input','[data-i]',el=>{st[el.dataset.i]=el.value;st.off.clear();st.on.clear();paint()})
-  K.on(body,'change','[data-t]',el=>{const k=el.dataset.t;(el.checked?st.on:st.off).add(k);(el.checked?st.off:st.on).delete(k)})
+  K.on(body,'input','[data-i]',el=>{st[el.dataset.i]=el.value;st.off.clear();st.on.clear();if(el.dataset.i==='text'){st.fixes={};st.copy={}}paint()})
+  K.on(body,'change','[data-t]',el=>{const k=el.dataset.t;(el.checked?st.on:st.off).add(k);(el.checked?st.off:st.on).delete(k);paint()})
+  K.on(body,'change','[data-copy]',el=>{st.copy[el.dataset.copy]=el.value;paint()})
+  K.on(body,'change','[data-fix]',el=>{st.fixes[el.dataset.fix]=el.value;paint()})
+  K.on(body,'keydown','[data-fix]',(el,e)=>{if(e.key==='Enter'){e.preventDefault();st.fixes[el.dataset.fix]=el.value;paint()}})
   K.on(body,'input','[data-c]',el=>{st.credits[el.dataset.c]=el.value})
  }})
  function apply(){
   if(!st.rows.length){showToast('No course found in this text','warning');return false}
+  const undecided=st.rows.find(r=>r.copyOf===null&&r.twins.length>1&&!st.copy[r.code])
+  if(undecided){
+   showToast('Choose which copy of '+undecided.code+' to use first','warning')
+   const radio=document.querySelector('dialog[open] [data-copy="'+CSS.escape(undecided.code)+'"]');if(radio instanceof HTMLElement)radio.focus()
+   return false
+  }
   if(Object.values(st.credits).some(v=>creditProblem(v.trim()))){showToast('Use credits from 0 to 40, or leave them blank','warning');return false}
-  const touched=new Set();let fields=0
-  const previous=[]
+  const touched=new Set(),previous=[],added=[];let fields=0
+  const left=st.rows.filter(inUse).reduce((n,r)=>n+r.bad.filter(b=>b.why).length,0)
   moved=[];news=''
-  const done=change('Portal marks added',s=>{
+  const done=change('Portal marks',s=>{
    let term=termOf(st.term)
-   if(!term&&st.rows.some(r=>!r.course)){term=newTerm(nextTermName());s.semesters.push(term)}
    st.rows.forEach((r,i)=>{
-    const picks=r.fields.filter((f,j)=>f.diff&&ticked(st,i+':'+j,f.tick)),attempt=r.attempt&&ticked(st,i+':a',true)?r.attempt:null
-    let c=r.course
-    if(!c){if(!picks.length)return;c=newCourse({name:r.name,credits:r.credits,subjectId:r.subject?.id});term.subjects.push(c)}
-    else if(picks.length||attempt)previous.push({id:S.uid('ip-'),courseId:c.id,components:structuredClone(c.components)})
+    if(!inUse(r,i))return
+    const picks=picksOf(r,i),attempt=tryOf(r,i)
+    let c=r.course,log=null
+    if(!c){
+     if(!picks.length)return
+     if(!term){term=newTerm(nextTermName());s.semesters.push(term)}
+     c=newCourse({name:r.name,credits:r.credits,subjectId:r.subject?.id});term.subjects.push(c);added.push(c.id)
+    }else if(picks.length||attempt||num(c.credits)===null&&(st.credits[r.code]||'').trim()!==''){
+     // The record keeps the marks as they were, and what this import set, so it can be taken back later.
+     log={id:S.uid('ip-'),courseId:c.id,components:structuredClone(c.components),credits:c.credits??null,set:{},made:[]};previous.push(log)
+    }
     const typed=(st.credits[r.code]||'').trim()
-    if(num(c.credits)===null&&typed!==''){c.credits=+typed;touched.add(c)}
+    if(num(c.credits)===null&&typed!==''){c.credits=+typed;touched.add(c);if(log)log.creditsSet=c.credits}
     for(const f of picks){
      fields++;touched.add(c)
      let p=f.old
-     if(!p){p=newPart(f.label,f.role,f.weight);if(!f.role)delete p.role;c.components.push(p)}
+     if(!p){p=newPart(f.label,f.role,f.weight);if(!f.role)delete p.role;c.components.push(p);log?.made.push(p.id)}
      p.weight=f.weight
      if(f.scoreDiff){
       Object.assign(p,{scored:f.scored,total:f.total});delete p.source
       if(f.assumed)p.totalAssumed=true;else delete p.totalAssumed
      }else if(num(p.total)===null&&f.total!==null)p.total=f.total
+     if(log&&f.old)log.set[p.id]={scored:p.scored,total:p.total,weight:p.weight}
     }
     if(!r.course){const type=R.typeFromRoles(c);if(type)c.type=type}
     if(attempt){
      fields++;touched.add(c)
-     const bad=ZERO.includes(R.courseResult(c,cuts(),marksState.rules).counted||'')
-     c.attempts=[...(c.attempts||[]),{id:S.uid('at-'),kind:bad?'reappear':'improvement',papers:structuredClone(attempt.papers),source:'import',createdAt:Date.now()}]
+     const a={id:S.uid('at-'),kind:stageOf(c).fail?'reappear':'improvement',papers:structuredClone(attempt.papers),source:'import',createdAt:Date.now()}
+     c.attempts=[...(c.attempts||[]),a];log.attempt=a.id
     }
    })
    if(!touched.size)return false
-   s.importLog=[...(s.importLog||[]),{id:S.uid('im-'),at:Date.now(),courses:touched.size,fields,previous}]
-  },{message:'Portal marks added'})
+   const at=marksState.semesters.map(t=>[t.name,t.subjects.filter(c=>touched.has(c)).map(short)]).filter(x=>x[1].length)
+   s.importLog=[...(s.importLog||[]),{id:S.uid('im-'),at:Date.now(),courses:touched.size,fields,previous,added,names:[...touched].map(short)}]
+   showToast('Portal marks added to '+at.map(([name,list])=>listed(list)+' in '+name).join(', and ')+(left?'. '+plural(left,'mark')+' left out, because '+(left===1?'it needs':'they need')+' a correction':''),'success')
+  })
   if(!done.ok)showToast('Nothing was ticked, so nothing changed','info')
   else opened.add('ledger')
   draw()
   return true
  }
+}
+
+// ---------- Restoring an import ----------
+
+const PART_FIELDS=['scored','total','weight']
+// What the import changed and what each value goes back to. Values changed again later start unticked.
+function restoreLines(row){
+ const lines=[],add=line=>lines.push({key:String(lines.length),on:!line.later,...line}),mark=p=>R.entered(p)?fmt(num(p.scored))+'/'+fmt(num(p.total)):'blank'
+ for(const was of row.previous||[]){
+  const hit=locate(was.courseId);if(!hit)continue
+  const c=hit.course,at=short(c)+' in '+hit.term.name
+  for(const old of was.components){
+   const now=c.components.find(p=>same(p.id,old.id)),set=was.set?.[old.id]
+   if(!now||was.set&&!set||PART_FIELDS.every(k=>num(now[k])===num(old[k])))continue
+   add({at,text:old.label+' '+mark(now)+' → '+mark(old)+(num(now.weight)===num(old.weight)?'':', weight '+fmt(num(now.weight)||0)+' → '+(num(old.weight)===null?'blank':fmt(num(old.weight)))+'%'),later:!!set&&PART_FIELDS.some(k=>num(now[k])!==num(set[k])),
+    run(){for(const k of [...PART_FIELDS,'source','totalAssumed'])if(old[k]===undefined)delete now[k];else now[k]=old[k]}})
+  }
+  for(const p of c.components.filter(p=>was.made?.includes(p.id)))add({at,text:p.label+' '+mark(p)+', added by the import, is deleted',run(){unlinkExams([p.id]);c.components=c.components.filter(y=>y!==p)}})
+  const a=(c.attempts||[]).find(y=>y.id===was.attempt)
+  if(a)add({at,text:tryNames(resultOf(c))[a.id]+', added by the import, is deleted',run(){unlinkExams([a.id]);c.attempts=c.attempts.filter(y=>y!==a)}})
+  if(was.creditsSet!==undefined&&num(c.credits)!==null)add({at,text:plural(num(c.credits),'credit')+' → blank',later:num(c.credits)!==was.creditsSet,run(){c.credits=was.credits}})
+ }
+ for(const id of row.added||[]){
+  const hit=locate(id);if(!hit)continue
+  const c=hit.course
+  add({at:short(c)+' in '+hit.term.name,text:'The course, added by the import, is deleted'+(contents([c])&&', with its '+contents([c])),later:!!c.grade||!!c.attempts?.length,run(){unlinkExams(paperIds(c));hit.term.subjects=hit.term.subjects.filter(y=>y!==c)}})
+ }
+ return lines
+}
+function openRestore(id){
+ const row=(marksState.importLog||[]).find(e=>same(e.id,id));if(!row)return
+ const lines=restoreLines(row),gone=(row.previous||[]).filter(p=>!locate(p.courseId)).length+(row.added||[]).filter(x=>!locate(x)).length,day=importDay(row)
+ const groups=[...new Set(lines.map(l=>l.at))]
+ const html='<div data-feature="F07x" class="f07-sheet"><p class="fx-note">'+(lines.length?'Ticked marks go back to what they were before this import. Everything else stays.':'Nothing is left to put back. These marks already match what was there before.')+(gone?' '+plural(gone,'course')+' of this import '+(gone===1?'was':'were')+' deleted since, and '+(gone===1?'stays':'stay')+' deleted.':'')+'</p>'+
+  groups.map(g=>'<section class="f07-found"><header><b>'+esc(g)+'</b></header>'+lines.filter(l=>l.at===g).map(l=>'<label class="f07-diff"><input type="checkbox" data-r="'+l.key+'"'+(l.on?' checked':'')+'><span>'+esc(l.text)+(l.later?' <small class="fx-warn">changed again after the import</small>':'')+'</span></label>').join('')+'</section>').join('')+'</div>'
+ ui.sheet({title:'Restore marks from before '+day,kind:'wide',content:html,actions:lines.length?[{label:'Cancel'},{label:'Restore',primary:true,run(s){
+  const picked=lines.filter(l=>s.body.querySelector('[data-r="'+l.key+'"]').checked)
+  if(!picked.length){showToast('Nothing was ticked, so nothing changed','info');return}
+  s.close()
+  moved=[];news=''
+  change('Marks from before the '+day+' import are back in '+listed([...new Set(picked.map(l=>l.at))]),state=>{for(const l of picked)l.run();state.importLog.find(e=>same(e.id,id)).restoredAt=Date.now()})
+  opened.add('rules');focusSoon('[data-rules] > summary')
+ }}]:[{label:'Close'}]})
 }
 const ticked=(st,key,base)=>st.on.has(key)||base&&!st.off.has(key)
 // A sheet that is still fading out after Escape or Close no longer counts as open, so a paste right after it still opens the preview.
@@ -1051,9 +1270,24 @@ function openCalculator(){
 
 // ---------- Buttons ----------
 
+const setKind=(id,kind)=>{const hit=locateAttempt(id),was=tryNames(resultOf(hit.course))[id];edit(hit.course.id,was+(kind?' is now '+(kind==='reappear'?'a reappear':'an improvement'):' follows the marks again'),c=>{const a=hit.attempt;if(kind){a.kind=kind;a.kindSet=true}else delete a.kindSet});focusSoon('[data-do=kind][data-id="'+CSS.escape(id)+'"]')}
+const toName=id=>focusSoon('[data-edit="mark:'+CSS.escape(id)+':name"]')
 const tipFor=key=>suggestions(model()).find(t=>t.key===key)
 const DO={
  paste:()=>openPaste(),newTerm:()=>addTerm(),table:()=>openAttendanceTable(),rules:showRules,bands:()=>{opened.add('rules');draw();focusSoon('[data-cut]')},
+ goto:id=>{const x=locate(id);if(!x)return;openTerm(x.term);focusSoon('article[data-ref="mark:'+CSS.escape(id)+'"]')},
+ drop:id=>askCourse(id),
+ keepTwins:key=>{S.undo.run('Both courses kept',()=>S.links.dismiss(key));draw()},
+ unlock:id=>edit(id,'unlocked. Retakes can be suggested again.',c=>{c.locked=false}),
+ limit:id=>limitForm(id),
+ grade:(id,el,g)=>{setGrade(id,g);focusSoon('[data-grade="'+CSS.escape(id)+'"]')},
+ relink:id=>{const hit=locate(id),s=S.subjects.get(hit.course.unlinkedFrom);edit(id,'linked to '+s.code+' again, and shows that code',c=>{const t=longName(c);c.name=s.code+(t?': '+t:'');c.subjectId=s.id;delete c.unlinkedFrom});toName(id)},
+ renameSubject:id=>{
+  const c=locate(id).course,s=S.subjects.get(c.unlinkedFrom),to=code(c.name)
+  S.undo.run(s.code+' is now '+to+' everywhere',()=>{S.subjects.rename(s.id,to);const x=locate(id).course;x.subjectId=s.id;delete x.unlinkedFrom;saveMarksState()});toName(id)
+ },
+ unlinked:id=>{const s=S.subjects.get(locate(id).course.unlinkedFrom);edit(id,'stays without a link to '+s.code,c=>{delete c.unlinkedFrom});toName(id)},
+ restore:id=>openRestore(id),
  page:(id,el)=>ui.menu(el,[{label:'Try a goal without courses',run:openCalculator},{label:'Attendance marks table',run:openAttendanceTable},{label:'Rules and grade bands',run:showRules}]),
  seen:()=>change('Review closed',s=>{s.migration={...s.migration,seen:true};delete s.cutoffsReview},{toast:false}),
  unsee:()=>{change('Review opened',s=>{s.migration={...s.migration,seen:false}},{toast:false});focusSoon('.f07-review button')},
@@ -1061,7 +1295,7 @@ const DO={
  oldBands:()=>useBands('Old bands restored',{...R.BANDS,...marksState.cutoffsBefore.cutoffs},'custom'),
  lpu:g=>saveBand(g,R.BANDS[g]),
  band:(value,el,g)=>saveBand(g,value),
- tip:(key,el,act)=>{const t=tipFor(key);if(!t)return;if(act==='accept')accept[t.kind](t.id);else if(act==='edit')adjust[t.kind](t.id,el);else S.undo.run('Suggestion dismissed',()=>S.links.dismiss(key));if(act==='dismiss')draw()},
+ tip:(key,el,act)=>{const t=tipFor(key);if(!t)return;if(act==='accept')accept[t.kind](t.id);else if(act==='edit')adjust[t.kind](t.id,el);else S.undo.run(t.text+' suggestion dismissed',()=>S.links.dismiss(key));if(act==='dismiss')draw()},
  tipAll:()=>{const m=model(),list=suggestions(m).filter(t=>t.kind==='subject').map(t=>S.subjects.get(t.id));change(plural(list.length,'course')+' added',()=>{m.term.subjects.push(...list.map(fromSubject))})},
  tipMore:()=>{allTips=!allTips;draw()},
  quick:id=>accept.subject(id),
@@ -1075,7 +1309,7 @@ const DO={
  why:(id,el)=>whyPopover(el,id,{plan:true}),
  chip:(id,el,paper,g)=>whyPopover(el,id,{paper,target:g}),
  savePlan:()=>savePlan(),
- plan:(id,el,act)=>{if(act==='use')usePlan(id);else change('Plan deleted',s=>{s.scenarios=s.scenarios.filter(p=>!same(p.id,id))})},
+ plan:(id,el,act)=>{if(act==='use')usePlan(id);else dropPlan(id)},
  planOff:()=>change('Plan is off',()=>{model().term.planOn=false}),
  planOn:()=>change('Plan is on',()=>{model().term.planOn=true},{toast:false}),
  useTop:v=>setGoal(goalKind(),+v),
@@ -1097,8 +1331,14 @@ const DO={
   },{label:'Confirm the maximum'})
  },
  attempt:id=>addAttempt(id),
- dropAttempt:id=>{const hit=locateAttempt(id);if(hit)edit(hit.course.id,hit.attempt.kind+' deleted',c=>{c.attempts=c.attempts.filter(a=>a!==hit.attempt);if(!c.attempts.length&&c.firstAttempt)delete c.firstAttempt})},
- samePaper:(id,el,role)=>{const hit=locateAttempt(id),p=firstPaper(hit.course,role);edit(hit.course.id,paperName(role)+' copied',()=>{hit.attempt.papers[role]={scored:p.scored,total:p.total,...(p.totalAssumed&&{totalAssumed:true})}})},
+ kind:(id,el)=>{
+  const hit=locateAttempt(id),c=hit.course,a=hit.attempt,st=stageOf(c),now=resultOf(c).attempts.find(t=>t.id===a.id),full=now.kind!=='reappear'&&now.complete&&!st.left
+  ui.menu(el,[{label:(now.kind==='reappear'?'✓ ':'')+'Reappear',detail:full?'All '+st.allowed+' are used':'Counts as 1 of '+st.allowed+' attempts',disabled:full,run:()=>setKind(id,'reappear')},{label:(now.kind==='improvement'?'✓ ':'')+'Improvement',detail:'Does not count towards F',run:()=>setKind(id,'improvement')},
+   a.kindSet&&R.isBlankTry(a)&&{label:'Follow the marks',detail:'Changes with the result before it, until it has a mark',run:()=>setKind(id,null)}],'Kind of attempt')
+ },
+ kindTo:(id,el,kind)=>setKind(id,kind),
+ dropAttempt:id=>{const hit=locateAttempt(id);if(!hit)return;const marks=Object.entries(hit.attempt.papers).filter(([,p])=>R.entered(p)).map(([k,p])=>paperName(k)+' '+fmt(num(p.scored))+'/'+fmt(num(p.total)));edit(hit.course.id,tryNames(resultOf(hit.course))[id]+(marks.length?' ('+marks.join(', ')+')':'')+' deleted. The first sitting stays.'+examsStay([id]),c=>{unlinkExams([id]);c.attempts=c.attempts.filter(a=>a!==hit.attempt);if(!c.attempts.length&&c.firstAttempt)delete c.firstAttempt})},
+ samePaper:(id,el,role)=>{const hit=locateAttempt(id),p=firstPaper(hit.course,role);edit(hit.course.id,paperName(role)+' copied',c=>{fixKind(c,id);hit.attempt.papers[role]={scored:p.scored,total:p.total,...(p.totalAssumed&&{totalAssumed:true})}})},
  before:id=>edit(id,'attempts confirmed',c=>{delete c.attemptsReview}),
  reexam:id=>{const c=locate(id).course;S.open({feature:'exams',action:'add',fields:{subject:short(c),cat:'reappear',kind:'end',mode:R.courseType(c)==='practical'?'practical':'theory'}})}
 }
@@ -1134,7 +1374,10 @@ function needFor(examId,target='D'){
 }
 S.marks={needFor,openEntry,openAttendanceTable,suggestAttendance,link:linkExam,linkFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?{kind:h.kind,id:h.id,courseId:h.course.id,linkId:h.linkId}:null},
  aimFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?model().plan.aims[h.course.id]||null:null},
- standing(){const m=model();return{term:m.term?.name||null,tgpa:m.tgpa,cgpa:m.cgpa,range:m.range}},openPaste}
+ // With a course or subject id: its grade, stage and the attempt it can take. Without one: the current term.
+ standing(id){
+  if(id!=null){const hit=locate(id)||everyCourse().findLast(x=>x.course.subjectId===id||subjectOf(x.course)?.id===id);return hit?{...stageOf(hit.course),courseId:hit.course.id}:null}
+  const m=model();return{term:m.term?.name||null,tgpa:m.tgpa,cgpa:m.cgpa,range:m.range}},openPaste}
 S.facts.register('exam','need',exam=>{const n=needFor(exam.id);return n?[{text:n.text,tone:n.need.status==='needed'||n.need.status==='secured'?'':'warn',open:'mark:'+n.courseId}]:[]})
 S.commands.register({id:'marks-paste',title:'Paste portal marks',words:'import ums grades result',run:()=>{S.open({feature:'marks'});openPaste()}})
 S.commands.register({id:'marks-goal',title:'Set a TGPA or CGPA goal',words:'marks target gpa aim',run:()=>{S.open({feature:'marks'});focusSoon('[data-goalvalue]')}})
@@ -1152,8 +1395,7 @@ function progress(c){
  return{earned,enteredWeight,pendingWeight,totalWeight,hasComponents:c.components?.length>0,complete:c.components?.length>0&&!pendingWeight&&Math.abs(totalWeight-100)<=.01,maxPossible:earned+pendingWeight}
 }
 const gradeRows=list=>(list||[]).map(c=>{const r=counted(c);return{credits:c.credits,grade:r.counted,label:r.label}})
-const attemptsLeft=c=>{const r=counted(c);return Math.max(0,r.allowed-r.used)}
-const isImprovable=c=>{const g=counted(c).counted;return!c.locked&&!!g&&g!=='S'&&R.POINTS[g]<(num(marksState.improveThreshold)??7)&&attemptsLeft(c)>0}
+const isImprovable=c=>{const st=stageOf(c);return!c.locked&&!!st.grade&&st.grade!=='S'&&R.POINTS[st.grade]<(num(marksState.improveThreshold)??7)&&!!st.kind}
 const partChange=(id,field,value)=>{
  const hit=locatePart(id);if(!hit)return
  if(field==='label'){edit(hit.course.id,'component renamed',()=>{hit.part.label=value});return true}
@@ -1176,12 +1418,13 @@ Object.assign(window,{
  marksEffectiveWeight:(c,p)=>sittingOf(c).find(x=>x.id===p.id)?.weight??0,marksComponentContribution:(c,p)=>R.share(p)*(sittingOf(c).find(x=>x.id===p.id)?.weight??0),marksComponentEntered:R.entered,
  marksSubjectProgress:progress,deriveGradeFromMarks:total=>total<40-1e-9?'E':R.gradeBand(total,cuts(),marksState.rules),marksNeededForGrade:g=>g==='D'?40:num(cuts()[g]),marksEffectiveGrade:c=>counted(c).counted,
  marksPassFailVerdict(c){
-  const r=counted(c),e=r.attempts.findLast(a=>a.complete)||r.first,ete=e.checks.find(k=>k.id==='theory-30')||e.checks.find(k=>k.id==='practical-30')
-  if(!ete?.entered)return null
-  return{pass:e.status==='pass',total:e.total,req1:e.checks[0].ok===true,optionA:ete.alone>=.3-1e-9,optionB:(ete.combined??0)>=.3-1e-9,etePct:ete.alone*100,combinedPct:(ete.combined??ete.alone)*100,complete:e.complete,reappear:R.FAILS.includes(r.counted)}
+  const r=counted(c),st=stageOf(c),e=r.attempts.find(a=>a.id===r.from)||r.first,ete=e.checks.find(k=>k.id==='theory-30')||e.checks.find(k=>k.id==='practical-30')
+  if(!ete?.entered&&!st.actual)return null
+  const alone=ete?.alone??0,both=ete?.combined??null
+  return{pass:!st.fail&&(!!st.grade||e.status==='pass'),total:e.total,req1:e.checks[0].ok===true,optionA:alone>=.3-1e-9,optionB:(both??0)>=.3-1e-9,etePct:alone*100,combinedPct:(both??alone)*100,complete:st.actual||e.complete,reappear:R.FAILS.includes(st.grade)}
  },
  marksGradeOptions:selected=>'<option value="">Auto</option>'+GRADES.map(g=>'<option value="'+esc(g)+'"'+(g===selected?' selected':'')+'>'+esc(g)+'</option>').join(''),
- marksChancesLeft:attemptsLeft,marksAttemptKind:c=>R.FAILS.includes(counted(c).counted)?'reappear':'improvement',marksAttemptWord:(c,caps)=>{const w=R.FAILS.includes(counted(c).counted)?'reappear':'improve';return caps?w[0].toUpperCase()+w.slice(1):w},
+ marksChancesLeft:c=>stageOf(c).left,marksAttemptKind:c=>stageOf(c).fail?'reappear':'improvement',marksAttemptWord:(c,caps)=>{const w=stageOf(c).fail?'reappear':'improve';return caps?w[0].toUpperCase()+w.slice(1):w},
  marksIsImprovable:isImprovable,marksIsSettled:c=>!!counted(c).counted&&!isImprovable(c),marksRetakeLadder:c=>{const o=R.retakeOptions(model().all.map(x=>({courseId:x.id,credits:x.credits,grade:x.grade,eligible:x.course.id===c.id})),null,cuts(),marksState.rules)[0];return(o?.steps||[]).map(s=>({grade:s.grade,gp:R.POINTS[s.grade],gain:s.gain,note:s.grade==='D'?'just pass':''}))},
  setPlannedRetake:(t,id,g)=>edit(id,'retake plan changed',c=>{c.plannedRetake=g||null}),setSubjectDifficulty:(t,id,v)=>edit(id,'difficulty changed',c=>{c.difficulty=Number(v)}),marksPlannedGrade:c=>R.step(c.plannedRetake)>R.step(counted(c).counted)?c.plannedRetake:counted(c).counted,
  marksCalibrateCutoffs:()=>R.calibrate(everyCourse().map(x=>x.course),cuts(),marksState.rules),showCalibrateModal:()=>DO.bands(),
@@ -1193,10 +1436,10 @@ Object.assign(window,{
  toggleScenarioMode:()=>{const t=model().term;if(t)DO[t.planOn===false?'planOn':'planOff']()},marksScenarioSet:(id,g)=>setAim(id,g||null),marksScenarioReset:clearAims,marksScenarioPreset:(kind,g)=>R.step(g)>0?fillAims(g):clearAims(),marksScenarioSave:savePlan,marksScenarioLoad:usePlan,marksScenarioDelete:id=>DO.plan(id,null,'remove'),marksScenarioApply:savePlan,renderScenarioPanel:draw,
  marksCode:short,marksNextAction:()=>{const o=nextNeed(model());return o?short(o.x.course)+' '+paperName(o.needs[0].paper)+' '+needMarks(o.needs[0]):''},toggleMarksSimpleMode:()=>{opened.add('ledger');draw()},
  setOverallTarget:v=>setGoal('cgpa',num(v)),togglePlanWithRetakes:on=>change('Planned retakes changed',s=>{s.planWithRetakes=!!on}),showAddSemesterModal:addTerm,renameSemester:(id,name)=>{const t=termOf(id);if(t&&name?.trim())change('Term name changed',()=>{t.name=name.trim()})},deleteSemester:removeTerm,
- setSemesterTarget:(id,v)=>{const t=termOf(id);if(t)change('TGPA goal changed',s=>{t.targetSGPA=num(v);s.goalKind='tgpa'})},addSubject:id=>{const t=termOf(id);if(t){openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')}},deleteMarksSubject:(t,id)=>removeCourse(id),
+ setSemesterTarget:(id,v)=>{const t=termOf(id),why=goalProblem(num(v));if(why)showToast(why,'warning');else if(t)change(t.name+' TGPA goal changed',s=>{t.targetSGPA=num(v);s.goalKind='tgpa'})},addSubject:id=>{const t=termOf(id);if(t){openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')}},deleteMarksSubject:(t,id)=>removeCourse(id),
  toggleSubjectLocked:(t,id)=>edit(id,'lock changed',c=>{c.locked=!c.locked}),updateChancesUsed:(t,id,v)=>edit(id,'attempts changed',c=>{c.attemptsBefore=Math.max(0,(num(v)||0)-(c.attempts||[]).filter(a=>a.kind==='reappear'&&Object.values(a.papers).every(R.entered)).length);delete c.attemptsReview}),
  updateSubjectCredits:(t,id,v)=>setCourseField(id,'credits',num(v)),setManualGrade:(t,id,g)=>setGrade(id,g),toggleReappear:(t,id)=>addAttempt(id),toggleReappearMode:(t,id)=>addAttempt(id),toggleSubjectExpand:id=>S.open({kind:'mark',id}),
- updateComponent:(t,c,id,field,value)=>partChange(id,field,value),addComponent:(t,id)=>edit(id,'component added',c=>{c.components.push(newPart('New component','ca',0))}),deleteComponent:(t,cid,id)=>edit(cid,'component deleted',c=>{c.components=c.components.filter(p=>!same(p.id,id))}),
+ updateComponent:(t,c,id,field,value)=>partChange(id,field,value),addComponent:(t,id)=>edit(id,'component added',c=>{c.components.push(newPart('New component','ca',0))}),deleteComponent:(t,cid,id)=>dropPart(cid,id),
  applyComponentPreset:(t,id,key)=>{const type={theoryMte:'theory',theoryNoMte:'theoryNoMte',practical:'practical'}[key];if(type)setType(id,type)},changeMarksThreshold:showRules,editCutoffs:()=>DO.bands(),showImportMarksModal:paste,previewImportMarks:paste,applyImportMarks:paste,
  statusBadgeForSubject:c=>badge(counted(c).label),renderComponentEditor:(t,c)=>{const x=model().all.find(y=>y.id===String(c.id));return x?courseHtml(x):''}
 })

@@ -10,9 +10,14 @@ function editDeskGoal(){
  input?.scrollIntoView({block:'center'})
  input?.focus({preventScroll:true})
 }
+// The help under the capture field. Without an argument it opens or closes.
+function captureHelp(open=byId('captureTips').hidden){
+ byId('captureTips').hidden=!open
+ document.querySelector('[aria-controls="captureTips"]')?.setAttribute('aria-expanded',String(open))
+}
 function runDeskCapture(){
  if(document.getElementById('v8CaptureInput').value.trim())v8RunCapture()
- else{byId('captureTips').hidden=false;document.getElementById('v8CaptureInput').focus()}
+ else{captureHelp(true);document.getElementById('v8CaptureInput').focus()}
 }
 function openDeskTasks(){
  jump('todos')
@@ -83,13 +88,6 @@ function deskInit(){
   btn.textContent=key==='Other'?'Free study':key
   btn.onclick=()=>{window.manualSubject=key;byId('pickSubject').close();v8Render()}
   items.append(btn)
- }
- const sample=firstSubject()
- for(const value of ['todo: Read chapter 2 due tue','logged 45m '+sample,'card '+sample+' | Question | Answer',sample+' 30']){
-  const btn=document.createElement('button')
-  btn.textContent=value
-  btn.onclick=()=>{const input=document.getElementById('v8CaptureInput');input.value=value;input.dispatchEvent(new Event('input'));input.focus();byId('captureTips').hidden=true}
-  byId('captureTips').append(btn)
  }
 }
 deskInit()

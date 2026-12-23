@@ -23,6 +23,13 @@ p.f08-next{display:grid;gap:2px;width:100%;padding:10px 14px!important;border-le
 .f08-strip strong{color:var(--ink);font-weight:600}
 .f08-strip p{margin:4px 0 0!important;font-size:14px!important;color:var(--muted)!important}
 
+.f08-last{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 8px 8px 20px!important;border:1px solid var(--line);border-radius:14px;background:var(--well)}
+.f08-last p{flex:1 1 200px;min-width:0;margin:0!important;font-size:14px!important;color:var(--muted)!important;overflow-wrap:anywhere}
+.f08-last strong{color:var(--ink);font-weight:560}
+.f08-explain{display:grid;gap:6px;margin:4px 0 14px;padding:10px 14px;border-left:3px solid var(--rim);border-radius:0 12px 12px 0;background:var(--well)}
+.f08-explain p{margin:0!important;font-size:13px!important;line-height:1.5!important;color:var(--muted)!important}
+.f08-explain strong{color:var(--ink);font-weight:560}
+
 .f08-composer{display:grid;gap:12px;margin:0}
 .f08-chips{display:flex;flex-wrap:wrap;gap:8px}
 .f08-pick{display:flex!important;align-items:center;gap:8px;min-height:44px;max-width:100%;margin:0!important;padding:0 6px 0 14px!important;border:1px solid var(--line);border-radius:22px;background:var(--well)}
@@ -79,13 +86,18 @@ p.f08-next{display:grid;gap:2px;width:100%;padding:10px 14px!important;border-le
 .f08-item.off .f08-texts{opacity:.55}
 .f08-check{display:grid;place-content:center;width:32px;min-height:44px;margin:0!important}
 .f08-check input{width:20px!important;height:20px!important;accent-color:var(--action)}
-.f08-texts{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;min-width:0}
+.f08-texts{flex:1;display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;min-width:0}
 .f08-side{min-height:40px;padding:8px 6px!important;margin:0!important;border:0!important;background:transparent!important;text-align:left;font:400 14px/1.45 InterPro,system-ui,sans-serif!important;color:var(--ink)!important;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:none!important}
 .f08-front{font-weight:560!important}
+/* The dotted line shows at rest that the text can be edited in place. */
+.f08-side{text-decoration:underline dotted color-mix(in srgb,var(--muted) 60%,transparent)!important;text-underline-offset:4px!important}
+.f08-side:is(:hover,:focus-visible){text-decoration-color:var(--blue)!important}
 .f08-texts .st-inline{width:100%!important}
 .f08-tags{display:flex;flex:0 0 38%;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;min-width:0;min-height:40px}
 .f08-tags .st-inline{min-width:130px!important}
 .f08-more{width:36px;min-height:36px;padding:0!important;margin:0!important;border:0!important;border-radius:10px!important;background:transparent!important;color:var(--muted)!important;font:700 14px InterPro,system-ui,sans-serif!important;cursor:pointer}
+.f08-more:has(svg){display:inline-grid;place-content:center}
+.f08-more svg{width:16px;height:16px}
 .f08-more:hover{background:var(--well)!important;color:var(--ink)!important}
 
 /* Run */
@@ -154,6 +166,8 @@ p.f08-next{display:grid;gap:2px;width:100%;padding:10px 14px!important;border-le
  .f08-pick{width:100%}
  .f08-pick select{flex:1;max-width:none}
 }
+/* A key hint helps only where there is a keyboard. */
+@media(pointer:coarse) and (not (any-pointer:fine)){.f08-key{display:none}}
 @media(max-width:560px){
  .st-dialog.st-f08-run{width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;margin:0!important}
  .f08-card{padding:clamp(20px,9vh,72px) 20px 20px!important}

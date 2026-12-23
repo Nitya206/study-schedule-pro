@@ -34,7 +34,7 @@
 .f11-row.wide .f11-control{justify-content:flex-start;width:100%}
 .f11-control:empty{display:none}
 .f11-row small.f11-warnHint{color:var(--warm)}
-.f11-control>select{width:auto!important;min-width:170px}
+:is(.f11-control,.f11-actionsLine)>select{width:auto!important;min-width:170px}
 .f11-row.focal{grid-template-columns:minmax(0,1fr) auto}
 .f11-big{font-size:34px;font-weight:600;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
 .f11-found{box-shadow:inset 3px 0 0 var(--blue);padding-left:12px!important}
@@ -142,10 +142,27 @@
 [data-row=points] details{width:100%}
 
 .f11-compare{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:10px 0}
-.f11-compare th,.f11-compare td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
-.f11-compare th:first-child{text-align:left}
-.f11-compare thead th{font-size:12px;color:var(--muted)}
-.f11-compare tr.changes td:last-child{font-weight:700;color:var(--blue)}
+.f11-compare th,.f11-compare td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;font-weight:400;overflow-wrap:anywhere}
+.f11-compare th:first-child{text-align:left;padding-left:0;overflow-wrap:break-word}
+.f11-compare thead th{font-size:12px;color:var(--muted);vertical-align:bottom}
+.f11-compare td small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.f11-compare tr.changes td:nth-child(3){font-weight:600;color:var(--blue)}
+.f11-from{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 12px;color:var(--ink)}
+.f11-from dt{color:var(--muted)}
+.f11-from dd{margin:0;overflow-wrap:anywhere}
+.f11-names{margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.f11-names summary{min-height:44px;display:flex;align-items:center;font-weight:560;color:var(--ink);cursor:pointer}
+.f11-names summary::before{content:'';flex:none;width:7px;height:7px;margin:0 12px 2px 2px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform var(--settle)}
+.f11-names[open] summary::before{transform:rotate(45deg)}
+.f11-names ul,.f11-clash ul{margin:0 0 12px;padding-left:18px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.f11-names li+li,.f11-clash li+li{margin-top:4px}
+.f11-names strong{color:var(--ink);font-weight:560}
+.f11-running,.f11-clash{margin:12px 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--warm) 45%,var(--line));border-radius:12px}
+.f11-running p,.f11-clash p{margin:0 0 8px!important}
+.f11-clash ul{margin-bottom:0}
+.f11-held{color:var(--ink);overflow-wrap:anywhere}
+.f11-intro{margin:0 0 8px!important;max-width:68ch}
+.f11-big.none{font-size:20px;letter-spacing:0}
 
 .f11-page{display:grid;gap:16px}
 .f11-page h3{font-size:15px!important;margin:0!important}

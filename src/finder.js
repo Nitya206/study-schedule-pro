@@ -7,8 +7,10 @@ const W=window
 const P=S.planner,ui=S.ui,esc=ui.esc,C=S.capture
 const RECENT='study_recent_v1',DRAFT='f12-draft'
 const $=id=>/** @type {any} */(document.getElementById(id))
-const tight=t=>String(t??'').toLowerCase().replace(/[^a-z0-9]/g,'')
-const plain=t=>String(t??'').trim().replace(/\s+/g,' ').toLowerCase()
+// Case and accents never decide a match.
+const tight=t=>ui.fold(t).replace(/[^a-z0-9]/g,'')
+const plain=t=>ui.fold(t).trim().replace(/\s+/g,' ')
+const short=t=>{const x=String(t??'').trim().replace(/\s+/g,' ');return'"'+(x.length>42?x.slice(0,40)+'…':x)+'"'}
 const mac=/Mac|iPhone|iPad/.test(navigator.platform)
 const length=m=>m%60||m<60?(m>=60?Math.floor(m/60)+' h ':'')+m%60+' min':m/60+' h'
 const activeSub=()=>document.body.dataset.activeSub||'today'
@@ -27,7 +29,7 @@ const SECTIONS=[
  {id:'srs',key:'c',icon:'layers',about:'Cards and reviews',names:['srs','cards','flashcard']},
  {id:'analytics',key:'n',icon:'activity',about:'Progress, pace and deadlines',names:['insights','stats','progress']},
  {id:'logs',key:'l',icon:'notebook-pen',about:'Study sessions, notes and reviews',names:['history']},
- {id:'settings',key:'o',icon:'settings',about:'Subjects, goals, reminders and backup',names:['preferences','options']}
+ {id:'settings',key:'o',icon:'settings',about:'Subjects, goals, reminders and backup',names:['preferences','options','more']}
 ]
 const sectionOf=id=>SECTIONS.find(x=>x.id===id)
 const nameOf=id=>S.featureName(id)
@@ -49,8 +51,8 @@ function touch(kind,ref){
  S.quietly(()=>S.write(RECENT,list.sort((a,b)=>b.lastUsed-a.lastUsed).slice(0,60)))
 }
 const weight=id=>{const x=learning()&&recent().get(id);return x?x.count/(1+(Date.now()-x.lastUsed)/864e5/14):0}
-const forget=id=>S.undo.run('Place forgotten',()=>S.write(RECENT,S.read(RECENT,[]).filter(x=>x.id!==id)))
-const forgetAll=()=>S.undo.run('Learned places cleared',()=>S.write(RECENT,[]))
+const forget=(id,name)=>S.undo.run((name?short(name):'One place')+' left the recent places',()=>S.write(RECENT,S.read(RECENT,[]).filter(x=>x.id!==id)))
+const forgetAll=()=>S.undo.run(ui.plural(recent().size,'learned place')+' cleared',()=>S.write(RECENT,[]))
 
 // ---------- Reading a line ----------
 
@@ -92,16 +94,25 @@ function taskReading(raw){
  const text=raw.replace(TASK_WORDS,''),r=C.read(text,{context:'task'})[0]
  return r&&(!r.title||/^\d+$/.test(r.title))?{...r,title:text,problem:r.chips.find(c=>c.state==='unclear')?.why||''}:r
 }
+// A line without "|" is the question, so the answer is the part still to ask for.
+function cardReading(raw,bare){
+ if(/^card(\s|$)/i.test(raw)||(bare.match(/\|/g)||[]).length>1)return C.read('card '+bare.replace(/^card$/i,''))[0]
+ const pair=C.read(bare,{context:'card'})[0];if(pair)return pair
+ const r=C.read(bare,{context:'task'})[0]
+ return r&&{...r,kind:'card',front:r.title,back:'',missing:r.title?'answer':'question',problem:r.title?'Add an answer':'Add a question'}
+}
 /** @param {string} raw @param {string} kind @returns {any} */
 function readAs(raw,kind){
  if(kind==='attendance')return attendanceReading(raw,true)
  if(kind==='note')return noteReading(raw)
  const bare=raw.replace(PREFIX,'')
  if(kind==='exam')return examReading(bare)
- if(kind==='card')return/^card\s/i.test(raw)||(bare.match(/\|/g)||[]).length>1?C.read('card '+bare)[0]:C.read(bare,{context:'card'})[0]||{...C.read(bare,{context:'task'})[0],kind:'card',problem:'Use question | answer'}
+ if(kind==='card')return cardReading(raw,bare)
  if(kind==='task')return taskReading(bare)
  return C.read(bare,{context:kind})[0]
 }
+// In "cse205 ete add task notes" the last words name the exam, because a command starts its line.
+const NAMED_TASK=/\b(?:add|new|create)\s+(?:a\s+)?(?:task|todo)\b/i
 // Every natural reading of a line. The first one marked "sure" may lead the list.
 function readings(raw){
  const out=[],put=(r,sure)=>{if(r&&!out.some(x=>x.kind===r.kind))out.push({...r,sure:!!sure})}
@@ -113,7 +124,7 @@ function readings(raw){
  if(start)put(start,start.minutes!=null||start.problem)
  if(C.savers.exam){
   const r=examReading(raw)
-  if(r&&(r.named||has(r,'type')||/\b(exam|test|quiz|viva)\b/i.test(r.title))&&(has(r,'subject')||has(r,'date')))put(r,!r.problem&&C.value(r,'subject')&&has(r,'type')&&!r.title&&!has(r,'priority')&&!has(r,'repeat'))
+  if(r&&(r.named||has(r,'type')||/\b(exam|test|quiz|viva)\b/i.test(r.title))&&(has(r,'subject')||has(r,'date')))put(r,C.value(r,'subject')&&has(r,'type')&&(NAMED_TASK.test(r.title)&&!TASK_WORDS.test(raw)||!r.problem&&!r.title&&!has(r,'priority')&&!has(r,'repeat')))
  }
  const block=C.read(raw,{context:'block'})[0]
  if(block&&C.value(block,'time')?.end&&(has(block,'subject')||has(block,'type')))put(block,!block.problem&&C.value(block,'subject')&&(!block.title||has(block,'type'))&&!has(block,'priority'))
@@ -124,7 +135,7 @@ function readings(raw){
 // F12 saves notes and attendance marks. Other kinds go to the feature that owns them.
 C.savers.note??=r=>{
  let id
- const subject=S.subjects.get(C.value(r,'subject')),u=S.undo.run('Note saved',()=>{
+ const subject=S.subjects.get(C.value(r,'subject')),u=S.undo.run(short(r.title)+' saved as a note',()=>{
   id=Math.max(Date.now(),...quickNotes.map(n=>+n.id+1||0))
   quickNotes.unshift({id,text:r.title.slice(0,2000),subject:subject?.code||'General',createdAt:new Date().toISOString(),...(subject&&{subjectId:subject.id})})
   saveQuickNotes()
@@ -138,9 +149,42 @@ C.savers.attendance??=r=>{
  return{ok:true,result:{kind:'course',ids:[r.courseId]}}
 }
 
+// ---------- What a line saves by default ----------
+
+const LISTS=[['study','Study'],['other','Other']],PRIORITIES=['Low','Medium','High','Urgent']
+const TYPE_WORDS=[['Class','class'],['Lab','lab'],['Tutorial','tutorial'],['Study','study'],['Revision','revision'],['Break','break']]
+const longDate=k=>ui.date(k,{weekday:'short',day:'numeric',month:'short',...(k.slice(0,4)!==localDate().slice(0,4)&&{year:'numeric'})})
+// Parts the line leaves out, with the value each one gets on saving.
+function defaults(r){
+ const out=[],put=(type,text,more={})=>out.push({type,text,value:null,from:-1,to:-1,state:'assumed',def:true,...more}),subject=C.value(r,'subject'),repeat=C.value(r,'repeat')
+ if(r.kind==='task'){
+  const next=repeat&&Array.from({length:7},(_,i)=>P.addDays(localDate(),i)).find(k=>repeat.days.includes(S.parseDay(k).getDay())),due=next||has(r,'time')&&localDate()
+  if(!has(r,'date'))put('date',due?longDate(due):'No date',{value:due||''})
+  if(!has(r,'priority'))put('priority','Medium priority',{value:'medium'})
+  if(!has(r,'subject'))put('subject','No subject')
+  const list=state.list||(subject?'study':'other');put('list',LISTS.find(x=>x[0]===list)[1]+' list',{value:list,def:!state.list})
+ }
+ if(r.kind==='exam'){if(!has(r,'date'))put('date','Add a date',{need:true});if(!has(r,'subject'))put('subject','Add a subject',{need:true})}
+ if(r.kind==='block'){if(!has(r,'date')&&!repeat)put('date','Today',{value:localDate()});if(!has(r,'type'))put('type','Class')}
+ if(r.kind==='log'&&!has(r,'date'))put('date','Today',{value:localDate()})
+ if(['log','note','block'].includes(r.kind)&&!has(r,'subject'))put('subject','No subject')
+ if(r.kind==='card'&&!r.missing&&!has(r,'subject'))put('subject','No subject')
+ return out
+}
+// A repeat needs a first date, so "no date" beside it still gets one.
+const honest=r=>r.kind==='task'&&C.value(r,'repeat')&&C.value(r,'date')===''?{...r,chips:r.chips.filter(c=>c.type!=='date'),title:r.title}:r
+// Known subjects nearest to an unknown name.
+function nearest(text,n=3){
+ const t=tight(text),far=(a,b)=>{let row=[...b].map((_,i)=>i+1);row.unshift(0);[...a].forEach((x,i)=>{const next=[i+1];[...b].forEach((y,j)=>next.push(Math.min(next[j]+1,row[j+1]+1,row[j]+(x===y?0:1))));row=next});return row[b.length]}
+ return S.subjects.list().map(x=>({x,at:Math.min(...[x.code,x.name,...(x.aliases||[])].filter(Boolean).map(v=>{const k=tight(v);return k.startsWith(t)||t.startsWith(k)?0:far(t,k)/Math.max(t.length,k.length)}))})).sort((a,b)=>a.at-b.at).slice(0,n).map(o=>o.x)
+}
+
 // ---------- Commands ----------
 
-const wordsOf=c=>Array.isArray(c.words)?c.words.map(plain):plain(c.words).split(' ').filter(Boolean)
+// Whole phrases that name a command whose own words lack them.
+const ALSO={'f03-archive':['archive','archive hub','old tasks'],'setting-import':['restore','restore a backup'],'setting-points':['restore points','undo a restore'],'marks-paste':['import marks']}
+const wordsOf=c=>[...(Array.isArray(c.words)?c.words.map(plain):plain(c.words).split(' ').filter(Boolean)),...(ALSO[c.id]||[])]
+const phrases=c=>[plain(c.title),...(Array.isArray(c.words)?c.words.map(plain):[]),...(ALSO[c.id]||[])]
 const hoursIn=t=>{const m=/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|m|min|mins)?$/i.exec(String(t).trim());return m?+m[1]/(/^m/i.test(m[2]||'')?60:1):NaN}
 const goalProblem=t=>!t?'':Number.isFinite(hoursIn(t))&&hoursIn(t)>=.25&&hoursIn(t)<=16?'':'Use 15 min to 16 h, such as 5h'
 function setGoal(text){
@@ -166,6 +210,10 @@ const OWN=[
  {id:'goal',title:'Set today’s goal',words:['goal','daily goal'],args:'5h',icon:'target',problem:goalProblem,preview:t=>t?length(Math.round(hoursIn(t)*60))+' for today':'Type a length, such as goal 5h',run:setGoal},
  {id:'theme',title:'Change the theme',words:['theme','appearance'],args:'light, dark or system',icon:'moon',problem:t=>t&&!modeOf(t)?'Use light, dark or system':'',preview:t=>t?MODES.find(m=>m[0]===modeOf(t))[1]:'Now '+MODES.find(m=>m[0]===preferredMode())?.[1],run:t=>t?setMode(modeOf(t)):themeMenu(visibleAnchor('colorSwitch'))},
  {id:'arrange',title:'Arrange sections',words:['hide section','show section','reorder sections'],icon:'settings-2',preview:()=>'Order, hide or show sections',run:()=>arrange()},
+ {id:'lines',title:'What you can type',words:['typing help','examples','syntax','quick capture','capture help'],icon:'notebook-pen',preview:()=>'Words for subjects, dates, priority and more',run:()=>lineHelp()},
+ {id:'notes',title:'Notes',words:['notes','quick notes','my notes'],icon:'notebook-pen',preview:()=>ui.plural(quickNotes.length,'note')+' in Logs',run:()=>openLogs('notes')},
+ {id:'distractions',title:'Distractions',words:['distractions','distraction log'],icon:'activity',preview:()=>'Opens in Logs',run:()=>openLogs('distractions')},
+ {id:'apps',title:'Open another app',words:['apps','hub','trackers','trackers hub'],icon:'layout-grid',problem:()=>appsButton()?'':'The other apps are not on this page',preview:()=>'Opens the Apps menu',run:()=>appsButton()?.click()},
  {id:'help',title:'Keyboard shortcuts',words:['shortcuts','help','keys'],icon:'keyboard',preview:()=>'Every key that works now',run:()=>help()},
  {id:'suggest',title:'Start the top suggestion',words:['suggested','what next'],icon:'zap',preview:()=>window.v8?._currentTop||'',run:()=>v8StartNow()},
  {id:'deck',title:'Open a flashcard deck',words:['deck'],args:'subject',icon:'layers',problem:t=>t&&!deckOf(t)?'No subject matches '+t:'',preview:t=>t?deckOf(t).code:'Type a subject, such as deck cse205',run:t=>t?v7OpenDeck(deckOf(t).code):goTo('srs')},
@@ -174,13 +222,18 @@ const OWN=[
  {id:'subject',title:'Add a subject',words:['new subject','new course'],args:'code',icon:'plus',preview:t=>t?t.toUpperCase():'Name, code and weekly hours',run:t=>ui.addSubject(t?t.toUpperCase():'')},
  {id:'past',title:'Show or hide past blocks',words:['completed blocks','hide past'],icon:'check',preview:()=>pastHidden()?'Hidden now':'Shown now',run:()=>{goTo('schedule');toggleCompletedBlocks()}},
  {id:'day',title:'Show today in Schedule',words:['reset day','jump to today'],icon:'calendar-days',preview:()=>ui.date(localDate()),run:()=>{S.schedule?S.open({feature:'schedule',date:localDate()}):(goTo('schedule'),switchDay(getCurrentDayKey()))}},
- {id:'reminders',title:'Reminders',words:['notifications','alerts'],icon:'bell',preview:()=>reminderState().short,run:()=>reminders(visibleAnchor('studyCommands'))},
+ {id:'reminders',title:'Reminders',words:['notifications','alerts','bell','notification bell'],icon:'bell',preview:()=>reminderState().short,run:()=>reminders(visibleAnchor('studyCommands'))},
  {id:'backup',title:'Download a backup',words:['export data','backup','export'],icon:'folder-open',preview:()=>'Saves one file with everything',run:()=>(window.studyExportData||window.exportData)()},
  {id:'undo',title:'Undo the last change',words:['undo'],icon:'arrow-right',problem:()=>S.undo.list().length?'':'Nothing to undo',preview:()=>S.undo.list()[0]?.label||'',run:()=>S.undo.last()},
  {id:'learn',title:'Learned places',words:['learn places','recent places'],icon:'sparkles',preview:()=>learning()?'On. Turn off to stop reordering':'Off. Turn on to list recent places',run:()=>S.settings.set('learnPlaces',!learning(),learning()?'Learned places off':'Learned places on')},
  {id:'forget',title:'Forget all learned places',words:['clear recent'],icon:'x',problem:()=>recent().size?'':'Nothing is learned yet',preview:()=>ui.plural(recent().size,'place'),run:forgetAll}
 ]
 for(const c of OWN)S.commands.register({...c,id:'f12-'+c.id})
+const appsButton=()=>/** @type {HTMLElement|undefined} */([...document.querySelectorAll('#utilities .hn-injected')].find(b=>/^Apps/.test(b.getAttribute('aria-label')||'')&&b.getClientRects().length))
+function openLogs(kind){
+ S.open({feature:'logs'})
+ setTimeout(()=>{const b=/** @type {HTMLElement|null} */(document.querySelector('[data-feature=F10] [data-kind="'+kind+'"]'));b?.click();/** @type {HTMLElement|null} */(document.querySelector('[data-feature=F10] [data-kind="'+kind+'"]'))?.focus()},80)
+}
 
 // An older command shows only while nothing newer does its job.
 const NEWER={dailyreview:'daily-review',shortcuts:'f12-help',subjects:'setting-subjects',focus:'focus-open',addtodo:'f12-help',starttimer:'focus-start',lobdell:'focus-start',export:'f12-backup',hideCompleted:'f12-past',resetDay:'f12-day'}
@@ -198,37 +251,42 @@ const isSetting=c=>c.id.startsWith('setting-')
 /** @type {any[]} */
 const ICONS=[[/^setting-/,'settings-2'],[/^focus-|^start/,'play'],[/card|review|srs/,'layers'],[/exam/,'graduation-cap'],[/^f06/,'calendar-check'],[/^f03/,'list-checks'],[/log|daily|weekly/,'notebook-pen'],[/marks/,'chart-column'],[/plan|block|calendar/,'calendar-days']]
 const commandIcon=c=>c.icon&&/^[a-z0-9-]+$/.test(c.icon)?c.icon:(ICONS.find(([re])=>re.test(c.id))||[0,'command'])[1]
+// Where a command acts, for those that do not say it themselves.
+const PLACE=[[/^focus-(pause|finish)/,'The running session'],[/^focus-open/,'Fills the screen'],[/^focus-distract/,'Adds to the log in Logs'],[/^focus-/,'Opens in Timer'],...[['f01','today'],['f02','schedule'],['f03','todos'],['f05','exams'],['f06','attendance'],['marks','marks'],['f08','srs'],['f09','analytics'],['f10','logs'],['f11','settings'],['setting','settings']].map(([id,sub])=>[new RegExp('^'+id+'-'),'Opens in '+nameOf(sub)])]
+const placeOf=c=>/** @type {any} */(PLACE.find(([re])=>/** @type {RegExp} */(re).test(c.id)))?.[1]||''
 // "goal 5h" is the goal command with "5h" as its argument.
 function argument(c,q,raw){
  if(!c.args)return null
  const name=[plain(c.title),...wordsOf(c)].sort((a,b)=>b.length-a.length).find(n=>q.startsWith(n+' '))
- return name?raw.trim().replace(/\s+/g,' ').slice(name.length+1).trim():null
+ return name?raw.normalize('NFC').trim().replace(/\s+/g,' ').slice(name.length+1).trim():null
 }
 
 // ---------- Rows ----------
 
 /** @param {any} r */
 function captureRow(r,raw){
+ r=honest(r)
  const[,verb,iconName]=KINDS[r.kind],code=S.subjects.get(C.value(r,'subject'))?.code
- const at=raw.indexOf(r.text),missing=!code&&!has(r,'subject')&&codeLike.exec(r.kind==='card'?r.text:r.title||'')?.[1]
+ const at=raw.indexOf(r.text),missing=r.missing==='unknown-subject'?r.unknown:!code&&!has(r,'subject')&&codeLike.exec(r.kind==='card'?r.text:r.title||'')?.[1]
+ const defs=defaults(r).filter(c=>!(missing&&c.type==='subject')),ask=['answer','question','subject'].includes(r.missing)?r.missing:''
  const title=r.kind==='start'?code||'Session':r.kind==='log'?(r.title||code||'Study time'):r.kind==='card'?r.front||'New card':r.kind==='attendance'?r.detail||code||'Attendance':r.kind==='exam'?[code,r.chips.find(c=>c.type==='type')?.text,r.title].filter(Boolean).join(' ')||'New exam':r.title||code||'New '+KINDS[r.kind][0].toLowerCase()
- const problem=r.problem||(r.kind==='exam'&&!C.value(r,'subject')?'Add a subject':'')
+ const problem=ask==='answer'?'Add an answer':ask==='question'?'Add a question':ask==='subject'?'Pick a subject for the card':r.problem||(r.kind==='exam'&&!C.value(r,'subject')?'Add a subject':'')
  return{id:'add:'+r.kind,group:'Add',kind:'capture',reading:r,icon:iconName,title,problem:problem.startsWith('Unknown subject')&&missing?'':problem,blocked:!!problem,
-  detail:r.kind==='card'?r.back||'':'',missing,
+  detail:r.kind==='card'?r.back||'':'',missing,ask,defs,sum:defs.filter(c=>!c.need).map(c=>c.text).join(', '),
   verb:r.kind==='start'&&r.minutes?'Start '+length(r.minutes):r.kind==='log'&&r.minutes?'Log '+length(r.minutes):r.kind==='attendance'?r.day===localDate()?'Mark '+MARKED[r.type]:'Open day':verb,
   chips:r.kind==='attendance'?r.chips.filter(c=>c.type==='subject'):r.chips,
-  setText:next=>setText(raw.slice(0,Math.max(0,at))+next+raw.slice(Math.max(0,at)+r.text.length)),
+  setText:next=>setText((raw.slice(0,Math.max(0,at))+next+raw.slice(Math.max(0,at)+r.text.length)).replace(/ {2,}/g,' ').trim()),
   run:()=>save(r)}
 }
 const recordRow=h=>{
  const def=S.records[h.kind]
- return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'graduation-cap',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'chart-column',term:'chart-column',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label,detail:h.detail===def.label?'':h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
+ return{id:h.kind+':'+h.id,group:'Records',kind:'record',ref:{kind:h.kind,id:h.id},icon:{subject:'book-open',task:'circle-check',exam:'graduation-cap',deadline:'alarm-clock',note:'notebook-pen',card:'layers',course:'calendar-check',mark:'chart-column',term:'chart-column',topic:'list-checks',session:'clock-3',block:'calendar-days'}[h.kind]||'book-open',title:h.title,tag:def.label+(plain(nameOf(def.feature)).startsWith(plain(def.label))?'':' in '+nameOf(def.feature)),detail:h.detail===def.label?'':h.detail,more:true,verb:'Open',run:()=>S.open({kind:h.kind,id:h.id})}
 }
 const hitOf=(kind,x)=>{const d=S.records[kind];return{kind,id:x.id,title:String(d.title(x)??''),detail:d.detail(x),date:d.date?.(x)||''}}
-const sectionRow=x=>({id:'section:'+x.id,group:'Sections',kind:'section',icon:x.icon,title:nameOf(x.id),detail:isHidden(x.id)?'Hidden. Opens for this visit':x.about,verb:'Open',keys:'g '+x.key,more:recent().has('section:'+x.id),run:()=>{touch('section',x.id);goTo(x.id)}})
+const sectionRow=x=>({id:'section:'+x.id,group:'Sections',kind:'section',icon:x.icon,title:nameOf(x.id),detail:isHidden(x.id)?'Hidden. Opens for this visit':x.about,verb:'Open',keys:'g '+x.key,hidden:isHidden(x.id)&&x.id,more:isHidden(x.id)||recent().has('section:'+x.id),run:()=>{touch('section',x.id);goTo(x.id)}})
 function commandRow(c,args=''){
  const problem=attempt(()=>c.problem?.(args),'This cannot run now')||''
- return{id:'command:'+c.id,group:isSetting(c)?'Settings':'Actions',kind:'command',icon:commandIcon(c),title:c.title,problem,blocked:!!problem,detail:problem?'':attempt(()=>c.preview?.(args),'')||'',verb:isSetting(c)?'Open':'Run',more:recent().has('command:'+c.id),
+ return{id:'command:'+c.id,group:isSetting(c)?'Settings':'Actions',kind:'command',icon:commandIcon(c),title:c.title,problem,blocked:!!problem,detail:problem?'':attempt(()=>c.preview?.(args),'')||placeOf(c),verb:isSetting(c)?'Open':'Run',more:recent().has('command:'+c.id),
   run:()=>{touch('command',c.id);return c.run(args)}}
 }
 const recordKinds=()=>Object.keys(S.records).filter(k=>S.records[k].search!==false)
@@ -275,7 +333,7 @@ function rowsFor(text,forced=''){
   const short=q.replace(/^(?:go to|open) /,''),exactSection=SECTIONS.find(x=>sectionNames(x).includes(short))
   if(exactSection)return sectionRows.find(r=>r.id==='section:'+exactSection.id)||sectionRow(exactSection)
   const withArgs=found.find(f=>f.args&&f.c.problem&&!f.row.blocked);if(withArgs)return withArgs.row
-  const exact=found.filter(f=>!f.args&&(plain(f.c.title)===q||Array.isArray(f.c.words)&&wordsOf(f.c).includes(q))),only=exact.length?exact:found.filter(f=>!f.args&&!isSetting(f.c)&&wordsOf(f.c).includes(q))
+  const exact=found.filter(f=>!f.args&&phrases(f.c).includes(q)),only=exact.length?exact:found.filter(f=>!f.args&&!isSetting(f.c)&&wordsOf(f.c).includes(q))
   if(exact.length)return(exact.find(f=>!isSetting(f.c))||exact[0]).row
   if(subject)return recordAt('subject',subjectId)
   const same=hits.filter(h=>tight(h.title)&&tight(h.title)===tight(raw)).sort((a,b)=>near(a)-near(b));if(same.length)return recordAt(same[0].kind,same[0].id)
@@ -306,9 +364,10 @@ function rowsFor(text,forced=''){
 // ---------- The input ----------
 
 const dialog=/** @type {HTMLDialogElement} */($('commandOverlay')),input=/** @type {HTMLInputElement} */($('commandInput')),results=$('commandResults')
-const panel=dialog.querySelector('.command-palette'),state=/** @type {any} */({rows:[],at:0,all:false,forced:'',actions:null,note:''})
+const panel=dialog.querySelector('.command-palette'),state=/** @type {any} */({rows:[],at:0,all:false,forced:'',actions:null,note:'',list:''})
 const isOpen=()=>dialog.open
 panel.querySelector('.command-input-wrapper').insertAdjacentHTML('afterbegin',icon('search'))
+panel.insertAdjacentHTML('beforeend','<span class="st-say f12-live" role="status"></span>')
 panel.querySelector('.command-input-wrapper').insertAdjacentHTML('beforeend','<button type="button" class="f12-close" data-f12="close">Close</button>')
 results.insertAdjacentHTML('beforebegin','<div class="f12-kinds" role="group" aria-label="Add as" hidden></div>')
 const kindBar=/** @type {HTMLElement} */(panel.querySelector('.f12-kinds'))
@@ -316,23 +375,76 @@ results.setAttribute('role','grid');results.setAttribute('aria-label','Results')
 for(const[k,v]of Object.entries({role:'combobox','aria-label':'Search study','aria-expanded':'true','aria-haspopup':'grid','aria-controls':'commandResults','aria-autocomplete':'list'}))input.setAttribute(k,v)
 const say=text=>{state.note=text;const el=panel.querySelector('.f12-note');if(el)el.textContent=text}
 
+// Reads a change aloud from inside the dialog, where the rest of the page is silent.
+const tell=text=>{const el=panel.querySelector('.f12-live');if(el){el.textContent='';setTimeout(()=>{el.textContent=text},60)}}
 const caps=key=>key.split(/[+ ]/).filter(Boolean).map(k=>'<kbd>'+esc(k==='Mod'?mac?'⌘':'Ctrl':k==='Alt'?mac?'⌥':'Alt':{ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Escape:'Esc'}[k]||(k.length===1?k.toUpperCase():k))+'</kbd>').join('')
 const capsOf=key=>key===' '?'<kbd>Space</kbd>':caps(key)
 function rowHtml(r,i){
- const on=i===state.at,chips=r.kind==='capture'&&(r.chips.length||r.missing||r.reading.offer)
- return'<div class="command-item f12-row'+(on?' selected':'')+(r.blocked?' blocked':'')+(r.last?' last':'')+(r.danger?' danger':'')+'" role="row" id="studyCommand'+i+'" data-index="'+i+'" data-row="'+esc(r.id)+'" aria-selected="'+on+'"'+(r.blocked||r.disabled?' aria-disabled="true"':'')+'>'+
+ const on=i===state.at,own=r.kind==='capture'&&(r.chips.length||r.missing||r.ask||r.reading.offer||r.defs.some(c=>c.need)),chips=own||r.defs?.length
+ return'<div class="command-item f12-row'+(on?' selected':'')+(r.blocked?' blocked':'')+(r.last?' last':'')+(r.danger?' danger':'')+'" role="row" id="studyCommand'+i+'" data-index="'+i+'" data-row="'+esc(r.id)+'" aria-selected="'+on+'"'+((r.blocked||r.disabled)&&!own?' aria-disabled="true"':'')+'>'+
   '<span class="f12-icon" role="gridcell">'+(r.letter?'<kbd>'+esc(r.letter)+'</kbd>':icon(r.icon||'arrow-right'))+'</span>'+
-  '<span class="f12-text" role="gridcell"><span class="command-item-title">'+esc(r.title)+'</span>'+(r.problem?'<span class="f12-why">'+esc(r.problem)+'</span>':r.detail||r.tag?'<span class="command-item-desc">'+esc([r.tag,r.detail].filter(Boolean).join(' · '))+'</span>':'')+'</span>'+
-  (chips?'<span class="f12-chips" role="gridcell" data-chips="'+i+'"></span>':'')+
-  '<span class="f12-verb" role="gridcell">'+(r.keys?'<span class="f12-keys">'+caps(r.keys)+'</span>':'')+esc(r.verb||'')+'</span>'+
+  '<span class="f12-text" role="gridcell"><span class="command-item-title">'+esc(r.title)+'</span>'+(r.problem?'<span class="f12-why">'+esc(r.problem)+'</span>':r.detail||r.tag?'<span class="command-item-desc">'+esc([r.tag,r.detail].filter(Boolean).join(' · '))+'</span>':'')+(r.sum?'<span class="command-item-desc f12-sum">'+esc(r.sum)+'</span>':'')+'</span>'+
+  (chips?'<span class="f12-chips'+(own?'':' f12-onlyDefs')+'" role="gridcell" data-chips="'+i+'"></span>':'')+
+  '<span class="f12-verb" role="gridcell"'+(r.blocked&&own?' aria-disabled="true"':'')+'>'+(r.keys?'<span class="f12-keys">'+caps(r.keys)+'</span>':'')+esc(r.verb||'')+'</span>'+
   (r.more?'<span role="gridcell" class="f12-moreCell"><button type="button" class="f12-more" data-f12="more" tabindex="-1" aria-label="Actions for '+esc(r.title)+'">'+icon('chevron-right')+'</button></span>':'')+'</div>'
 }
+const PART={subject:'Subject',date:'Date',time:'Time',length:'Length',repeat:'Repeat',priority:'Priority',type:'Type',room:'Room',list:'List'}
 function drawChips(host,r){
- const list=r.chips,reading={...r.reading,chips:list}
- ui.chips(host,reading,{onChange:text=>{r.setText(text);input.focus()}})
- if(!r.missing)return
- host.insertAdjacentHTML('beforeend','<span class="st-chip st-read unclear"><button type="button" data-f12="pick">No subject</button></span><button type="button" class="st-chip st-offer" data-f12="create">Create '+esc(r.missing.toUpperCase())+'</button>')
+ const list=[...r.chips,...r.defs],done=(text,said)=>{r.setText(text);input.focus();if(said)tell(said)}
+ ui.chips(host,{...r.reading,chips:list},{onChange:text=>done(text)})
+ for(const b of host.querySelectorAll('[data-chip]')){
+  const c=list[b.dataset.chip];if(!c.def&&c.type!=='list')continue
+  b.parentElement.classList.add('f12-def');b.parentElement.classList.toggle('need',!!c.need)
+  b.setAttribute('aria-label',PART[c.type]+': '+c.text+(c.need?'':c.def?', set by default':'')+'. Change')
+ }
+ // Dates, subjects, priorities, types and lists open a menu that also holds the empty choice.
+ const shared=host.onclick
+ host.onclick=e=>{const b=e.target.closest('[data-chip]'),c=b&&list[b.dataset.chip];if(c&&['date','subject','priority','type','list'].includes(c.type)&&!c.options&&!(c.type==='type'&&r.reading.kind!=='block'))chipMenu(b,c,r,done);else shared(e)}
+ if(r.missing){
+  const known=r.reading.missing==='unknown-subject'
+  host.insertAdjacentHTML('beforeend',(known?nearest(r.missing).map(x=>'<button type="button" class="st-chip st-offer" data-f12="use" data-code="'+esc(x.code)+'">Use '+esc(x.code)+'</button>').join(''):'')+
+   '<span class="st-chip st-read unclear"><button type="button" data-f12="pick">'+(known?'Other subject':'No subject')+'</button></span><button type="button" class="st-chip st-offer" data-f12="create">Create '+esc(r.missing.toUpperCase())+'</button>'+
+   (r.reading.kind==='start'?'<button type="button" class="st-chip st-offer" data-f12="free">Start free study</button>':''))
+ }
+ if(r.ask==='subject')host.insertAdjacentHTML('beforeend','<button type="button" class="st-chip st-offer" data-f12="pick">Pick a subject</button>')
+ else if(r.ask)host.insertAdjacentHTML('beforeend','<span class="f12-ask"><input type="text" class="fx-input" data-ask="'+r.ask+'" autocomplete="off" placeholder="'+(r.ask==='answer'?'Answer':'Question')+'" aria-label="'+(r.ask==='answer'?'Answer to '+esc(short(r.reading.front)):'Question')+'"><button type="button" class="fx-btn small" data-f12="ask">'+(r.ask==='answer'?'Add card':'Next')+'</button></span>')
 }
+// The words of a choice take the place of the old ones, or join the end of the line.
+function chipMenu(anchor,c,r,done){
+ const t=r.reading.text,old=c.from<0?'':t.slice(c.from,c.to),part=PART[c.type],kind=r.reading.kind
+ // The text of a line that held only this word stays, as a title.
+ const put=(words,said)=>done(c.from<0?t+' '+words:(t.slice(0,c.from)+words+t.slice(c.to)).trim()||'"'+old+'"',part+': '+said)
+ const now=on=>on?'Current':'',menu=list=>ui.menu(anchor,list,part)
+ if(c.type==='list')return menu(LISTS.map(([id,label])=>({label:label+' list',detail:now(c.value===id),run:()=>{state.list=id;draw();input.focus();tell('List: '+label)}})))
+ if(c.type==='priority')return menu(PRIORITIES.map(p=>({label:p,detail:now(plain(c.value)===plain(p)),run:()=>put('!'+p.toLowerCase(),p)})))
+ if(c.type==='type')return menu(TYPE_WORDS.map(([l,w])=>({label:l,detail:now(plain(c.text)===w),run:()=>put(w,l)})))
+ if(c.type==='subject')return menu([kind!=='exam'&&{label:'No subject',detail:now(c.def),run:()=>c.from<0?input.focus():kind==='card'?fillCard(r,'subject','Other'):put('','No subject')},
+  ...S.subjects.list().map(x=>({label:x.code+(x.name?' · '+x.name:''),detail:now(c.value===x.id),run:()=>kind==='card'?fillCard(r,'subject',x.code):put(x.code,x.code)}))])
+ const past=kind==='log',day=n=>P.addDays(localDate(),n),at=c.value===undefined?null:c.value
+ menu([kind==='task'&&!has(r.reading,'repeat')&&{label:'No date',detail:now(at===''),run:()=>put('no date','No date')},
+  ...[0,1,2,3,4,5,6].map(n=>{const k=day(past?-n:n),word=n?n===1?past?'yesterday':'tomorrow':past?k:ui.fold(S.parseDay(k).toLocaleDateString('en-GB',{weekday:'short'})):'today';return{label:n>1?longDate(k):word[0].toUpperCase()+word.slice(1),detail:now(at===k)||(n>1?'':longDate(k)),run:()=>put(word,longDate(k))}}),
+  {label:'Pick a date…',run:()=>ui.popover(anchor,(el,close)=>{
+   const field=document.createElement('input');field.type='date';field.className='fx-input';field.setAttribute('aria-label','Date');if(at)field.value=at
+   if(past)field.max=localDate();else field.min=localDate()
+   const go=()=>{if(field.value&&field.validity.valid){close(false);put(field.value,longDate(field.value))}}
+   const b=document.createElement('button');b.type='button';b.className='fx-btn small';b.textContent='Use this date';b.onclick=go
+   el.classList.add('f12-date');el.append(field,b);field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}
+  },{label:'Date'})}])
+}
+// A card line is written again in full, so the next missing part is clear.
+function fillCard(r,what,text){
+ const x=r.reading,parts={subject:S.subjects.get(C.value(x,'subject'))?.code||x.unknown||'Other',question:x.front||'',answer:x.back||'',[what]:text.replace(/\|/g,'/').trim()}
+ setText('card '+parts.subject+' | '+parts.question+(parts.question?' | '+parts.answer:''))
+ input.focus()
+}
+const askField=()=>/** @type {HTMLInputElement|null} */(results.querySelector('.selected [data-ask]'))
+function answerAsk(field,r){
+ const what=field.dataset.ask,text=field.value.trim()
+ if(!text){say(what==='answer'?'Type the answer':'Type the question');field.focus();return}
+ fillCard(r,what,text)
+ const next=askField();if(next)next.focus();else run(state.rows[0])
+}
+const chipButtons=()=>/** @type {HTMLElement[]} */([...results.querySelectorAll('.selected .f12-chips :is(button,input)')].filter(b=>b.getClientRects().length))
 function draw(){
  if(!isOpen())return
  if(state.actions)state.rows=state.actions.rows
@@ -363,9 +475,9 @@ function mark(i){
  if(state.at===0)results.scrollTop=0;else el?.scrollIntoView({block:'nearest'})
  say('')
 }
-function setText(text){input.value=text;keepDraft();state.at=0;state.actions=null;draw()}
+function setText(text){input.value=text;if(!text.trim())state.list='';keepDraft();state.at=0;state.actions=null;draw()}
 const keepDraft=()=>attempt(()=>input.value.trim()?sessionStorage.setItem(DRAFT,input.value):sessionStorage.removeItem(DRAFT))
-function setKind(kind){state.forced=kind;state.at=0;state.actions=null;draw();results.scrollTop=0}
+function setKind(kind){state.forced=kind;state.list='';state.at=0;state.actions=null;draw();results.scrollTop=0}
 function nextKind(step){
  const list=kindList(),first=state.rows[0],now=state.forced||(first?.kind==='capture'?first.reading.kind:'')
  setKind(list[(list.indexOf(now)+step+list.length)%list.length])
@@ -384,7 +496,7 @@ function open(text){
   if(toasts)dialog.append(toasts)
  }
  input.value=typeof text==='string'?text:draft
- Object.assign(state,{at:0,all:false,forced:'',actions:null})
+ Object.assign(state,{at:0,all:false,forced:'',actions:null,list:''})
  fit();draw();results.scrollTop=0
  input.focus({preventScroll:true})
  if(typeof text==='string')input.setSelectionRange(text.length,text.length);else input.select()
@@ -405,6 +517,8 @@ function run(r){
  if(r.blocked||r.disabled){
   const chip=results.querySelector('.selected .st-read.unclear button[data-chip]')
   if(chip&&r.reading?.chips.some(c=>c.state==='unclear'&&c.options))chip.click()
+  // The part that is missing takes the focus.
+  else if(r.ask||r.missing||r.defs?.some(c=>c.need))(askField()||/** @type {HTMLElement|null} */(results.querySelector('.selected :is(.need button,.st-offer,[data-f12=pick])')))?.focus()
   say(r.problem||(r.missing?'Pick a subject or create '+r.missing.toUpperCase():'This cannot run now'))
   return false
  }
@@ -417,11 +531,11 @@ function run(r){
  if(from!==activeSub()&&!document.querySelector('dialog[open],.st-popover')&&(document.activeElement===document.body||document.activeElement?.closest('#mast')))/** @type {HTMLElement|null} */($('v8Nav').querySelector('.active'))?.focus({preventScroll:true})
  return true
 }
-const clear=()=>{input.value='';state.forced='';keepDraft()}
+const clear=()=>{input.value='';state.forced=state.list='';keepDraft()}
 
 // A saved line closes the input. Its notice offers Undo and Open.
 function save(reading,quiet){
- const out=attempt(()=>C.commit(reading),{ok:false,problem:'Not saved. Try again'})||{ok:true}
+ const out=attempt(()=>C.commit(reading,isOpen()&&reading.kind==='task'&&state.list?{kind:state.list}:{}),{ok:false,problem:'Not saved. Try again'})||{ok:true}
  if(!out.ok){const why=out.problem||'Not saved. Check the line';if(isOpen())say(why);else showToast(why,'warning');return false}
  if(!quiet){close();clear()}
  const made=out.result,kind=made?.kind,id=made?.ids?.[0]
@@ -442,8 +556,9 @@ function offerOpen(kind,id){
 function openActions(r){
  if(!r?.more)return
  const list=[{label:r.verb||'Open',run:r.run},...(r.ref?attempt(()=>S.actions.for(r.ref.kind,r.ref.id),[]):[])]
+ if(r.hidden)list.push({label:'Turn '+r.title+' back on',detail:'Shows it in '+tabName(r.hidden)+' again',run:()=>window.v8NavEnable(r.hidden)})
  const placeId=recent().has(r.id)&&r.id
- if(placeId)list.push({label:'Forget this place',detail:'Remove it from recent places',stay:true,run:()=>{forget(placeId);state.actions=null;state.at=0;draw()}})
+ if(placeId)list.push({label:'Forget this place',detail:'Remove it from recent places',stay:true,run:()=>{forget(placeId,r.title);state.actions=null;state.at=0;draw()}})
  const used=new Set(list.map(a=>a.letter?.toUpperCase()).filter(Boolean))
  const rows=list.map((a,i)=>{
   let letter=a.letter?.toUpperCase()
@@ -458,12 +573,16 @@ S.actions.register('subject',x=>[{id:'f12-start',label:'Start a session',letter:
 async function createSubject(r){
  const made=await ui.addSubject(r.missing.toUpperCase());if(!isOpen())return
  const toasts=$('toastContainer');if(toasts)dialog.append(toasts)
+ if(made&&tight(made.code)!==tight(r.missing))input.value=input.value.replace(r.missing,made.code)
  draw();input.focus()
  return made
 }
 function pickSubject(anchor,r){
- ui.menu(anchor,S.subjects.list().map(x=>({label:x.code+(x.name?' · '+x.name:''),run:()=>{setText(input.value.replace(r.missing,x.code));input.focus()}})),'Subject')
+ ui.menu(anchor,S.subjects.list().map(x=>({label:x.code+(x.name?' · '+x.name:''),run:()=>r.ask?fillCard(r,'subject',x.code):useSubject(r,x.code)})),'Subject')
 }
+function useSubject(r,code){setText(input.value.replace(r.missing,code));input.focus();tell('Subject: '+code)}
+// Free study keeps the length of the line and names no subject.
+const startFree=r=>save({...r.reading,missing:'',problem:'',chips:[{type:'subject',value:'s-other',text:'Free study',state:'sure'}]})
 dialog.addEventListener('click',e=>{
  const target=/** @type {Element} */(e.target),kind=target.closest('[data-kind]'),act=/** @type {HTMLElement} */(target.closest('[data-f12]'))?.dataset.f12,row=target.closest('.command-item'),r=row&&state.rows[/** @type {HTMLElement} */(row).dataset.index]
  if(kind){setKind(/** @type {HTMLElement} */(kind).dataset.kind);return input.focus()}
@@ -472,10 +591,13 @@ dialog.addEventListener('click',e=>{
  if(act==='more')return openActions(r)
  if(act==='create')return void createSubject(r)
  if(act==='pick')return pickSubject(target,r)
- if(!r||target.closest('.f12-chips button'))return
+ if(act==='use')return useSubject(r,/** @type {HTMLElement} */(target.closest('[data-code]')).dataset.code)
+ if(act==='free')return void startFree(r)
+ if(act==='ask')return answerAsk(target.closest('.f12-ask').querySelector('input'),r)
+ if(!r||target.closest('.f12-chips :is(button,input,.f12-ask)'))return
  mark(+/** @type {HTMLElement} */(row).dataset.index);run(r)
 })
-input.addEventListener('input',()=>{if(state.actions)state.actions=null;if(!input.value.trim())state.forced='';state.at=0;state.all=false;keepDraft();draw();results.scrollTop=0})
+input.addEventListener('input',()=>{if(state.actions)state.actions=null;if(!input.value.trim())state.forced=state.list='';state.at=0;state.all=false;keepDraft();draw();results.scrollTop=0})
 
 // ---------- Keys inside the input ----------
 
@@ -487,7 +609,7 @@ const INNER=[
  {key:'Enter',label:'Run the highlighted row',run:()=>run(state.rows[state.at])},
  {key:'Mod+Enter',label:'Add the line as a task',when:()=>input.value.trim()&&!state.actions,run:()=>{const t=attempt(()=>readAs(input.value.trim(),'task'),null);if(!t||t.problem)say(t?.problem||'Type a task');else save(t)}},
  {key:'Tab',label:'Change what the line adds',when:()=>input.value.trim()&&!state.actions,run:()=>nextKind(1)},
- {key:'ArrowRight',label:'Show the actions of a row',when:()=>!state.actions&&atEnd()&&state.rows[state.at]?.more,run:()=>openActions(state.rows[state.at])},
+ {key:'ArrowRight',label:'Show the actions of a row, or go to its details',when:()=>!state.actions&&atEnd()&&(state.rows[state.at]?.more||chipButtons().length),run:()=>state.rows[state.at].more?openActions(state.rows[state.at]):chipButtons()[0].focus()},
  {key:'ArrowLeft',label:'Leave the actions',when:()=>state.actions,run:closeActions},
  {key:'Escape',label:'Clear the text, then close',run:()=>state.actions?closeActions():input.value?setText(''):close()}
 ]
@@ -500,7 +622,14 @@ addEventListener('keydown',e=>{
  if(chord(e)==='Mod+k'){stop();return isOpen()?close():open()}
  const host=e.target instanceof Element&&e.target.closest('dialog')
  if(!isOpen()||host&&host!==dialog||document.querySelector('.st-popover'))return
- if(e.target!==input){if(e.key==='Escape'){stop();input.focus();if(state.actions)closeActions()}return}
+ if(e.target!==input){
+  const el=/** @type {any} */(e.target),list=chipButtons(),i=list.indexOf(el),field=el.matches?.('[data-ask]')
+  if(e.key==='Escape'){stop();input.focus();if(state.actions)closeActions()}
+  else if(field&&e.key==='Enter'){stop();if(!e.repeat)answerAsk(el,state.rows[state.at])}
+  else if(i>=0&&!field&&['ArrowLeft','ArrowRight'].includes(e.key)){stop();(list[i+(e.key==='ArrowRight'?1:-1)]||(e.key==='ArrowLeft'?input:list[i])).focus()}
+  else if(i>=0&&['ArrowUp','ArrowDown'].includes(e.key)){stop();input.focus();mark(state.at+(e.key==='ArrowDown'?1:-1))}
+  return
+ }
  const action=state.actions&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.length===1&&state.rows.find(r=>r.letter===e.key.toUpperCase())
  if(action){stop();run(action);return}
  if(state.actions&&e.key==='Backspace'){stop();closeActions();return}
@@ -523,14 +652,15 @@ function strip(tab){
  note.hidden=!off
  note.innerHTML=off?'<span>'+esc(nameOf(now))+' is hidden. It shows for this visit.</span><button type="button" class="fx-btn small" data-show="'+now+'">Turn back on</button>':''
 }
-document.addEventListener('click',e=>{const b=e.target instanceof Element&&/** @type {HTMLElement} */(e.target.closest('#f12Visit [data-show]'));if(b)window.v8NavEnable(b.dataset.show)})
+document.addEventListener('click',e=>{const b=e.target instanceof Element&&/** @type {HTMLElement} */(e.target.closest('#f12Visit [data-show]'));if(!b)return;const id=b.dataset.show;window.v8NavEnable(id);/** @type {HTMLElement|null} */(document.querySelector('#v8SubNav [data-sub="'+id+'"]'))?.focus({preventScroll:true})})
+const tabName=id=>({plan:'Plan',review:'Review'})[W.v8Nav.tabOf(id)]||'the menu'
 const redrawStrip=()=>{strip(v8._currentTab);if(v8._currentTab!=='today')W.v8Nav.ordered(v8._currentTab).length&&document.querySelectorAll('#v8SubNav button').forEach(b=>b.classList.contains('active')&&b.setAttribute('aria-current','page'));drawArrange()}
 function changeNav(label,fn){
  return S.undo.run(label,()=>{fn(W.v8Nav.prefs);W.v8Nav.save();window.applyLayoutState?.();S.quietly(redrawStrip)})
 }
 window.v8NavDisable=id=>{
  const nav=W.v8Nav,tab=nav.tabOf(id)
- if(nav.ordered(tab).filter(x=>!isHidden(x.id)).length<2&&!isHidden(id))return void showToast('Keep at least one section in this tab','warning')
+ if(nav.ordered(tab).filter(x=>!isHidden(x.id)).length<2&&!isHidden(id))return void showToast(nameOf(id)+' is the last section in '+tabName(id)+', so it stays','warning')
  changeNav(nameOf(id)+' hidden',p=>{p.off={...p.off,[id]:true}})
  if(v8.visit===id)v8.visit=''
  if(activeSub()===id)v8GoTo(tab)
@@ -544,7 +674,10 @@ function moveTo(id,to){
  const nav=W.v8Nav,tab=nav.tabOf(id),list=nav.ordered(tab).map(x=>x.id),from=list.indexOf(id)
  if(from<0||to<0||to>=list.length||to===from)return
  list.splice(to,0,list.splice(from,1)[0])
- changeNav(nameOf(id)+' moved',p=>{p.order={...p.order,[tab]:list}})
+ const at=nameOf(id)+' moved to position '+(to+1)+' of '+list.length
+ changeNav(at,p=>{p.order={...p.order,[tab]:list}})
+ // Follows the position that the shared reorder control reads out.
+ setTimeout(()=>ui.say(at))
 }
 window.v8GoSub=id=>{
  const tab=v8._currentTab;if(!W.v8Nav.config[tab])return
@@ -735,24 +868,36 @@ labelSync()
 
 function reminderState(){
  const p='Notification'in window?Notification.permission:'none'
- return{p,short:{granted:'On while the app is open',denied:'Blocked in the browser',default:'Not allowed yet',none:'Not supported here'}[p],
-  text:{granted:'Reminders arrive while this app is open. Nothing else is needed.',denied:'The browser blocks notifications for this page. Change it in the browser’s site settings.',default:'Allow notifications to get block and break reminders while the app is open.',none:'This browser has no notifications.'}[p]}
+ const on=[settings.notifyBlockStart&&'block starts',settings.reminderBefore>0&&settings.reminderBefore+' min before a block',settings.notifyBreaks&&'breaks',smartFeatures.breakReminders&&'class warnings'].filter(Boolean)
+ const now=new Date(),m=now.getHours()*60+now.getMinutes(),plan=(day,after)=>attempt(()=>S.schedule?.reminderPlan?.(day),null)?.find(x=>x.min>after),next=on.length&&plan(localDate(),m),later=on.length&&!next&&plan(P.addDays(localDate(),1),-1)
+ const list='Turned on: '+on.join(', ')+'.',off='Every reminder is off in Settings.'
+ const text={granted:on.length?['Reminders arrive while this app is open.',list,next?'Next: '+next.at+', '+next.body+'.':later?'No more today. Next: tomorrow '+later.at+', '+later.body+'.':'No reminder is due today or tomorrow.']:['This browser allows notifications, but every reminder is off. Nothing will be sent.'],
+  denied:['This browser blocks notifications for this page, so no reminder can arrive. Allow them in the browser’s site settings.',on.length?list:off],
+  default:['Nothing is sent yet. Allow notifications to get reminders while this app is open.',on.length?list:off],
+  none:['This browser has no notifications, so no reminder can arrive.']}[p]
+ return{p,on,text,short:{granted:on.length?'On while the app is open':'Allowed, but every reminder is off',denied:'Blocked in the browser',default:'Not allowed yet',none:'Not supported here'}[p]}
 }
 let reminderBox=/** @type {any} */(null)
 function drawReminders(){
  if(!reminderBox?.isConnected)return
- const s=reminderState()
- reminderBox.innerHTML='<h3>While the app is open</h3><p>'+s.text+'</p><div class="fx-actions">'+(s.p==='default'?'<button type="button" class="fx-btn primary" data-do="allow">Allow</button>':'')+(s.p==='granted'?'<button type="button" class="fx-btn" data-do="test">Send test</button>':'')+'<button type="button" class="fx-btn" data-do="choose">Choose reminders</button></div>'+
-  (W.TrackersPush?.openSettings?'<h3>When the app is closed</h3><p>This needs a paired device.</p><div class="fx-actions"><button type="button" class="fx-btn" data-do="push">Set up</button></div>':'')
+ const r=reminderState(),b=(act,label,cls='')=>'<button type="button" class="fx-btn'+cls+'" data-do="'+act+'">'+label+'</button>',held=reminderBox.contains(document.activeElement)&&(/** @type {any} */(document.activeElement).dataset.do||'choose')
+ const html='<h3>While the app is open</h3><div class="f12-state" role="status">'+r.text.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div><div class="fx-actions">'+(r.p==='default'?b('allow','Allow',' primary'):'')+(r.p==='granted'&&r.on.length?b('test','Send test'):'')+b('choose','Reminders in Settings',r.p==='granted'&&!r.on.length?' primary':'')+'</div>'+
+  (W.TrackersPush?.openSettings?'<h3>When the app is closed</h3><p>This needs a paired device.</p><div class="fx-actions">'+b('push','Set up')+'</div>':'')
+ if(reminderBox.dataset.html===html)return
+ reminderBox.dataset.html=html;reminderBox.innerHTML=html
+ // A button that goes away hands its focus to the next useful one.
+ if(held)(reminderBox.querySelector('[data-do="'+held+'"]')||reminderBox.querySelector('[data-do]'))?.focus({preventScroll:true})
 }
 function reminders(anchor){
  ui.popover(anchor,(el,done)=>{
   el.classList.add('f12-reminders');reminderBox=el;drawReminders()
   el.addEventListener('click',e=>{
+   // Older code closes this panel on any click that reaches the page.
+   e.stopPropagation()
    const act=e.target.closest('[data-do]')?.dataset.do
    if(act==='allow')requestNotificationPermission()
    if(act==='test')sendTestNotification()
-   if(act==='choose'){done(false);S.commands.get('setting-notifyBlockStart')?S.commands.get('setting-notifyBlockStart').run():goTo('settings')}
+   if(act==='choose'){done(false);const c=S.commands.get('setting-notifyBlockStart')||S.commands.get('setting-permission');c?c.run():goTo('settings')}
    if(act==='push'){done(false);W.TrackersPush.openSettings()}
   })
  },{label:'Reminders'})
@@ -778,6 +923,17 @@ function help(){
   return'<section><h3>'+esc(SCOPES[scope]||'In '+nameOf(scope))+'</h3><dl>'+[...jobs].map(([label,list])=>'<div><dt>'+esc(label)+'</dt><dd>'+list.map(capsOf).join('<i>or</i>')+'</dd></div>').join('')+'</dl></section>'
  }
  helpSheet=ui.sheet({title:'Keyboard shortcuts',kind:'wide',content:'<div class="f12-help">'+scopes.map(group).join('')+'</div>',onClose:()=>{helpSheet=null}})
+ readable(helpSheet,'Keyboard shortcuts')
+}
+// A sheet of text scrolls by keyboard at every size.
+function readable(sheet,name){const b=sheet.body;b.tabIndex=0;b.setAttribute('role','region');b.setAttribute('aria-label',name);b.removeAttribute('aria-labelledby')}
+function lineHelp(){
+ close()
+ const all=S.subjects.list(),code=(all.find(x=>/\d{3}/.test(x.code))||all[0])?.code||'CSE205',tail=(/\d{3}/.exec(code)||[])[0]
+ /** @type {any[]} */
+ const rows=[['Lines',[['Task',[code+' problem set fri !high 45m']],['Session',['start '+code+' 30']],['Past study',['log '+code+' 45m heaps']],['Card',['card '+code+' | question | answer']],['Exam',[code+' mte 12 feb 10:00']],['Class',[code+' class tue 10-11']],['Note',['note bring the lab file']],...(S.attendance?[['Attendance',['absent '+code]]]:[])]],
+  ['Parts of a line',[['Subject',[code,'its name',...(tail?[tail+', the number alone']:[])]],['Weekday',['fri','friday','thurs','next mon']],['Date',['today','tomorrow','in 3 days','25/12','25 dec']],['Without a date',['no date']],['Repeat',['every mon wed','every weekday']],['Time',['at 5pm','17:00','2-3pm']],['Length',['45m','1h 30m']],['Priority',['!low','!medium','!high','!urgent']],['Words to keep as they are',['"read friday notes"']]]]]
+ readable(ui.sheet({title:'What you can type',kind:'wide',content:'<p>Every part shows as a chip before you save. Press a chip to change it.</p><div class="f12-help f12-lines">'+rows.map(([h,list])=>'<section><h3>'+h+'</h3><dl>'+list.map(([label,words])=>'<div><dt>'+label+'</dt><dd>'+words.map(w=>'<code>'+esc(w)+'</code>').join('')+'</dd></div>').join('')+'</dl></section>').join('')+'</div>',actions:[{label:'Try it',primary:true,run:s=>{s.close();open()}}]}),'What you can type')
 }
 
 // ---------- Global keys ----------
@@ -826,7 +982,7 @@ globalKeys()
 function preview(){
  const box=$('v8CapturePreview'),field=$('v8CaptureInput');if(!box||!field)return
  const r=field.value.trim()&&rowsFor(field.value)[0]
- box.innerHTML=r?'<span class="'+(r.blocked?'err':'ok')+'">'+esc(r.verb+' · '+r.title+(r.problem?'. '+r.problem:''))+'</span>':''
+ box.innerHTML=r?'<span class="'+(r.blocked?'err':'ok')+'">'+esc(r.verb+' · '+r.title+(r.problem?'. '+r.problem:r.sum?'. '+r.sum:''))+'</span>':''
 }
 // The field runs the first row, so Today and the header give the same result.
 function runField(){

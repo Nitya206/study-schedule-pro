@@ -15,6 +15,18 @@
 .f06-strip .fx-input{width:auto!important}
 .f06-chip b{color:var(--warm);font-weight:560}
 .f06-strip .f06-chip{--chip-bg:var(--panel)}
+.f06-courses .f06-choice{margin:12px 0 0!important}
+.f06-strip.f06-choice>span:first-child{flex-basis:220px}
+.f06-choice small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--muted)}
+.f06-help>span:first-child{flex-basis:260px!important;color:var(--muted);text-wrap:pretty}
+/* An error under an inline field floats, so the fields around it stay where they are. */
+[data-feature=F06] .st-inline{position:relative}
+[data-feature=F06] .st-inline .st-error{position:absolute;top:calc(100% + 4px);left:0;z-index:6;width:max-content;max-width:220px;padding:5px 9px!important;border:1px solid var(--warm);border-radius:8px;background:var(--panel);box-shadow:var(--lift);line-height:17px!important;text-align:left;white-space:normal}
+[data-feature=F06] .f06-pct .st-inline .st-error{right:0;left:auto}
+/* Holds the line of a message that is not there yet. */
+.f06-hold{min-height:20px;line-height:20px!important}
+.f06-goes{margin:6px 0 10px!important;padding-left:20px!important;list-style:disc!important}
+.f06-goes li{margin:2px 0!important}
 .f06-edit{display:inline-flex!important;align-items:center;min-height:28px!important;width:auto!important;margin:0!important;padding:0 2px!important;border:0!important;background:none!important;color:var(--ink)!important;font:inherit!important;text-align:left;overflow-wrap:anywhere}
 .f06-edit:hover{color:var(--blue)!important}
 
@@ -64,6 +76,7 @@
 .f06-pct .st-inline{min-width:0!important;width:4.5em!important}
 .f06-pct .st-inline input{text-align:right}
 .f06-pct strong{font-size:22px!important;font-weight:600!important;letter-spacing:-.03em;color:var(--ink)!important;font-variant-numeric:tabular-nums}
+.f06-pct strong.none{font-size:15px!important;letter-spacing:0;color:var(--muted)!important}
 .f06-budget{grid-area:budget;margin:0!important;font-size:14px!important;color:var(--ink)!important}
 .f06-effect{display:block;font-size:13px;color:var(--muted)}
 .risk :is(.f06-budget,.f06-pct strong){color:var(--warm)!important}
@@ -117,10 +130,13 @@
 :is(.f06-plan,.f06-sync,.st-body) h4{margin:14px 0 4px!important;font-size:14px!important;font-weight:600!important;color:var(--ink)!important}
 .f06-plan .fx-row{min-height:48px;padding:4px 0!important}
 .f06-plan .fx-warn,.f06-sync .fx-warn{display:block;margin:4px 0 0!important;font-size:14px!important}
-.f06-sync{margin:0 0 14px!important;padding:12px 14px 14px!important;border:1px solid var(--line)!important;border-radius:14px!important;min-width:0}
+.st-body .f06-sync{margin:0 0 14px!important;padding:12px 14px 14px!important;border:1px solid var(--line)!important;border-radius:14px!important;min-width:0}
 .f06-sync legend{padding:0 6px!important;font-weight:600;font-size:15px;color:var(--ink)}
 .f06-sync p{margin:10px 0 0!important;font-size:14px!important;color:var(--ink)!important}
 .f06-sync p.fx-note{color:var(--muted)!important}
+.f06-sync p.fx-warn{color:var(--warm)!important}
+.f06-sync [data-out]{display:flow-root;min-height:60px;padding-top:6px}
+.st-body .fx-note+.f06-sync{margin-top:12px!important}
 
 .st-dialog .f06-checkin{padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
 .st-dialog .f06-confirm{bottom:0}
@@ -138,11 +154,15 @@ dialog.st-dialog:has(.f06-plan,.f06-sync,.f06-track) #toastContainer{bottom:92px
  .f06-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .f06-tools .fx-btn[data-more]{display:none!important}
  .f06-course.open .f06-tools .fx-btn[data-more]{display:inline-flex!important}
- .f06-pct strong{font-size:20px!important}
+ .f06-pct strong:not(.none){font-size:20px!important}
+ .f06-strip.f06-choice>span:first-child{flex-basis:100%}
  .f06-set button{min-height:44px!important}
  .f06-more{margin-inline:-4px!important;padding:14px 12px!important}
  .f06-confirm{bottom:calc(82px + env(safe-area-inset-bottom))}
  .f06-edit{min-height:44px!important}
+ .f06-sync [data-out]{min-height:76px}
+ /* The sheet hangs from the bottom edge, so a fixed height keeps its fields still while the lists change. */
+ dialog.st-dialog.st-panel:has(.f06-plan){height:88dvh!important}
  .f06-track .fx-row{flex-wrap:wrap}
  .f06-track .f06-tick{flex-basis:100%}
  .f06-track .f06-mini{flex:1}

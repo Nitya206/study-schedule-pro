@@ -71,6 +71,25 @@ DATA = r"""
             default: return true;
         }
     }
+    // Fills the parts that a saved weekly review needs to be shown. A complete list comes back unchanged.
+    /** @param {string} key @param {any} raw @returns {any} */
+    function mend(key, raw) {
+        if (key !== 'study_week_reviews_v1' || typeof raw !== 'string') return raw;
+        /** @type {any} */
+        let rows;
+        try { rows = JSON.parse(raw); } catch (_) { return raw; }
+        if (!records(rows)) return raw;
+        const list = /** @param {any} value */ value => Array.isArray(value) ? value.filter(object) : [];
+        const next = rows.map(/** @param {any} row */ row => {
+            // Totals that were never saved stay out, so Logs can say so.
+            const facts = object(row.facts) ? {...row.facts,...Array.isArray(row.facts.subjects) && {
+                subjects:list(row.facts.subjects).map(/** @param {any} item */ item => ({...item,subject:String(item.subject ?? 'Other'),
+                    doneSec:Number.isFinite(item.doneSec) ? item.doneSec : 0,targetSec:Number.isFinite(item.targetSec) ? item.targetSec : 0}))}} : {};
+            return {...row,...(string(row.id) && !string(row.from) && {from:row.id}),facts,answers:object(row.answers) ? row.answers : {},versions:list(row.versions)};
+        });
+        const text = JSON.stringify(next);
+        return text === JSON.stringify(rows) ? raw : text;
+    }
     function snapshot() {
         return Object.fromEntries(keys.map(key => [key,localStorage.getItem(key)]));
     }
@@ -81,6 +100,10 @@ DATA = r"""
         } catch (_) { return []; }
     }
     function validateStored(changed = keys) {
+        for (const key of changed) {
+            const raw = localStorage.getItem(key), whole = mend(key,raw);
+            if (whole !== raw) localStorage.setItem(key,whole);
+        }
         const invalid = changed.filter(key => keys.includes(key)).flatMap(key => {
             const raw = localStorage.getItem(key);
             return raw !== null && !valid(key,raw) ? [{key,raw,at:new Date().toISOString()}] : [];
@@ -122,7 +145,7 @@ DATA = r"""
         const result = {};
         const put = (key,value) => { if (value !== undefined) result[key] = JSON.stringify(value); };
         const existing = key => { try { return JSON.parse(localStorage.getItem(key)||'{}'); } catch (_) { return {}; } };
-        if (data.settings !== undefined) put('settings_v4',data.settings);
+        if (data.settings !== undefined) put('settings_v4',object(data.settings) ? {...existing('settings_v4'),...data.settings} : data.settings);
         const todoFields = ['todos','allocation','todayStats','studyStreak'];
         if (todoFields.some(field => data[field] !== undefined)) {
             const state = {...existing('todosState_v4')};
@@ -165,7 +188,8 @@ DATA = r"""
         } else {
             throw new Error('Unsupported backup version');
         }
-        for (const [key,raw] of Object.entries(values)) {
+        for (const [key,stored] of Object.entries(values)) {
+            const raw = values[key] = mend(key,stored);
             if (raw !== null && !valid(key,raw)) throw new Error('Invalid saved record: ' + key);
         }
         return values;
@@ -181,17 +205,26 @@ DATA = r"""
                 changed.push(key);
             }
         } catch(error) {
-            for (const key of changed.reverse()) {
-                before[key] === null ? localStorage.removeItem(key) : localStorage.setItem(key,before[key]);
+            // The first round puts each value back. The second frees the space of what is left, then tries again.
+            const differs = () => changed.filter(key => localStorage.getItem(key) !== before[key]);
+            for (const free of [false,true]) {
+                const left = differs().reverse();
+                if (free) for (const key of left) try { localStorage.removeItem(key); } catch (_) {}
+                for (const key of left) try {
+                    const old = before[key];
+                    old === null ? localStorage.removeItem(key) : localStorage.setItem(key,old);
+                } catch (_) {}
             }
-            throw error;
+            // Names the records that could not be put back, so nobody has to trust that all of them were.
+            throw Object.assign(new Error(error instanceof Error ? error.message : String(error)),{differs:differs()});
         }
     }
     window.studyBackup = Object.freeze({payload,prepare,apply});
     window.studyExportData = function () {
         try {
-            download(payload(),'study-app-backup-' + localDate() + '.json');
-            showToast('All study data exported','success');
+            const name = 'study-app-backup-' + localDate() + '.json';
+            download(payload(),name);
+            showToast('Download started: ' + name + ". Check your browser's downloads.",'info');
         } catch (error) { showToast('Export failed: ' + error.message,'error'); }
     };
     window.studyImportData = function () {

@@ -20,7 +20,13 @@ ui.due=key=>{const n=ui.daysTo(key);return n===0?'today':n===1?'tomorrow':n===-1
 
 // Speaks a short message to a screen reader without showing it.
 const voice=make('div','st-say');voice.setAttribute('role','status');voice.setAttribute('aria-live','polite');document.body.append(voice)
-ui.say=text=>{voice.textContent='';setTimeout(()=>{voice.textContent=text},60)}
+// An open dialog makes the page behind it silent, so the message speaks from the dialog.
+const topmost=()=>[...document.querySelectorAll('dialog[open]')].pop()||document.body
+ui.say=text=>{
+ const at=topmost()
+ if(voice.parentNode!==at)at.append(voice)
+ voice.textContent='';setTimeout(()=>{voice.textContent=text},60)
+}
 
 // ---------- Dialog and sheet ----------
 
@@ -56,9 +62,10 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
  let closed=false
  const close=value=>{
   if(closed)return
+  if(editing&&el.contains(editing.input))editing.commit()
   closed=true
-  const toasts=el.querySelector('#toastContainer')
-  if(toasts)document.body.append(toasts)
+  const toasts=el.querySelector('#toastContainer'),under=[...document.querySelectorAll('dialog[open]')].filter(d=>d!==el).pop()||document.body
+  if(toasts)under.append(toasts)
   ghost(el,el.className.split(/\s+/).filter(c=>/^st-(dialog|sheet|wide|panel|confirm|ask)$/.test(c)).join(' '),true)
   el.close();el.remove()
   onClose?.(value)
@@ -173,6 +180,8 @@ ui.popover=(anchor,content,{label='Options'}={})=>{
  const close=(refocus=true)=>{
   if(popover?.el!==el)return
   popover=null
+  // What was typed in the popover is kept, as it is when focus moves on.
+  if(editing&&el.contains(editing.input))editing.commit()
   removeEventListener('pointerdown',away,true);removeEventListener('keydown',keys,true)
   removeEventListener('scroll',place,true);removeEventListener('resize',place)
   ghost(el,el.className.replace(/\bst-popover\b/,'st-pop-ghost'))
@@ -253,8 +262,9 @@ ui.edit=(target,draft)=>{
   if(String(next)===String(value??'')){finish(refocus);return true}
   const problem=spec.required&&!next?'Enter '+spec.label.toLowerCase():next!==''&&spec.type==='number'&&(!Number.isFinite(+next)||spec.min!=null&&+next<spec.min||spec.max!=null&&+next>spec.max)?'Use '+(spec.min??'any number')+(spec.max!=null?' to '+spec.max:' or more'):spec.validate?.(next,id)
   if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');if(refocus)input.focus();return false}
+  const rec=Study.records?.[kind],row=rec?.title&&rec.list?.().find(x=>String(x.id)===id),named=row?rec.title(row):''
   finish(false)
-  Study.undo.run(spec.label+' changed',()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
+  Study.undo.run(spec.label+' changed'+(named?' for '+named:''),()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
   if(refocus)setTimeout(()=>{const el=document.querySelector('[data-edit="'+CSS.escape(key)+'"]');if(el instanceof HTMLElement)el.focus({preventScroll:true})})
   return true
  }

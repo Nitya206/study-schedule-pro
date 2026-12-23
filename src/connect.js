@@ -201,6 +201,11 @@ function revert(before,after,now,derived=false,field=''){
   }
   return out
  }
+ // A list of names, such as the hidden sections: the names this action added go, and the ones it removed return.
+ if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>typeof x==='string')&&new Set(v).size===v.length)){
+  const added=after.filter(x=>!before.includes(x)),removed=before.filter(x=>!after.includes(x))
+  if(added.length||removed.length)return[...now.filter(x=>!added.includes(x)),...removed.filter(x=>!now.includes(x))]
+ }
  if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null)))){
   const shared=!derived&&[before,after,now].some(repeated),b=rowKeys(before,derived,shared),a=rowKeys(after,derived,shared),n=rowKeys(now,derived,shared),merged=new Map()
   for(const id of new Set([...b.keys(),...n.keys()])){
@@ -236,7 +241,8 @@ function undoEntry(entry){
  for(const key of entry.keys){
   const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
   if(n===a){next[key]=b;continue}
-  const value=n===null||b===null||a===null?CLASH:revert(parse(b,b),parse(a,a),parse(n,n),entry.keys.includes(LEDGER)&&key!==LEDGER)
+  // A list made by this action keeps the rows added since.
+  const value=n===null||a===null||b===null&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?[]:parse(b,b),parse(a,a),parse(n,n),entry.keys.includes(LEDGER)&&key!==LEDGER)
   if(value===CLASH){plainToast(entry.label+' was not undone, because it was edited again.','warning');return false}
   next[key]=typeof value==='string'?value:JSON.stringify(value)
  }

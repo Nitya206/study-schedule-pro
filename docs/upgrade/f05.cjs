@@ -35,7 +35,7 @@ async function suite(browser, width, theme) {
     };
     const saved = () => run(() => JSON.parse(localStorage.exams_v1));
     const list = () => run(() => exams.map(x => JSON.parse(JSON.stringify(x))));
-    const row = id => page.locator(`.f05-exam[data-id="${id}"]`);
+    const row = id => page.locator(`:is(.f05-exam,.f05-past)[data-id="${id}"]`);
     const primary = () => page.locator('dialog[open] footer .primary');
     const topicsOpen = async id => { await row(id).locator('[data-topics]').last().click(); await tick(200); };
     const closeSheet = async () => { if (await page.locator('dialog[open]').count()) await page.locator('dialog[open] .st-close').click(); await tick(100); };
@@ -127,7 +127,7 @@ async function suite(browser, width, theme) {
         await row(1).locator('[data-edit$=":date"]').click();
         await page.locator('.f05-bump button', { hasText: '+1 week' }).click(); await tick();
         assert.equal((await saved())[0].date, '2027-01-25');
-        assert.match(await page.locator('#toastContainer').innerText(), /Exam date changed/);
+        assert.match(await page.locator('#toastContainer').innerText(), /CSE205 Mid Term moved to Mon, Jan 25/);
         await run(() => { exams[1].room = 'B2'; saveExams(); Study.undo.last(); }); await tick();
         const all = await saved();
         assert.equal(all[0].date, '2027-01-18'); assert.equal(all[1].room, 'B2');
@@ -137,7 +137,9 @@ async function suite(browser, width, theme) {
         await topicsOpen(1);
         await page.locator('[data-newtopic="1"]').evaluate(el => { const d = new DataTransfer(); d.setData('text', '1. Trees\n2. Graphs\n- Hashing\nTrees\nSorting'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }); await tick();
         let t = (await saved())[0].topics;
-        assert.deepEqual(t.map(x => x.name), ['Trees', 'Graphs', 'Hashing', 'Sorting']); assert.equal(new Set(t.map(x => x.id)).size, 4);
+        assert.deepEqual(t.map(x => x.name), ['Trees', 'Graphs', 'Hashing', 'Trees', 'Sorting']); assert.equal(new Set(t.map(x => x.id)).size, 5);
+        assert.match(await page.locator('#toastContainer').innerText(), /Trees is on the list twice/);
+        await run(() => removeExamTopic(1, 3)); await tick(100); t = (await saved())[0].topics;
         await page.locator(`[data-done="${t[0].id}"]`).click(); await tick(100); await page.locator(`[data-done="${t[1].id}"]`).click(); await tick(100);
         await page.locator(`[data-conf="${t[2].id}"]`).click(); await page.getByRole('menuitem', { name: /Low/ }).click(); await tick(100);
         await page.locator(`[data-edit="topic:${t[3].id}:name"]`).click(); await page.locator('.st-inline input').fill('Sorting and searching'); await page.keyboard.press('Enter'); await tick(200);
@@ -189,7 +191,7 @@ async function suite(browser, width, theme) {
         await page.locator('[data-change="topic:t1"]').click(); await page.locator('dialog[open]').last().getByLabel('Minutes', { exact: true }).fill('30'); await page.locator('dialog[open]').last().getByLabel('When', { exact: true }).selectOption('due'); await page.locator('dialog[open]').last().getByLabel('Due date').fill('2027-01-15');
         await primary().last().click(); await tick(100); await primary().click(); await tick();
         const t = await run(() => todos.map(t => [t.task, t.dueDate, t.estimatedMinutes]));
-        assert.equal(t.length, 3); assert.deepEqual(t.find(x => x[0] === 'Trees'), ['Trees', '2027-01-15', 30]);
+        assert.equal(t.length, 3); assert.deepEqual(t.find(x => x[0].startsWith('Trees')), ['Trees for CSE205 Mid Term', '2027-01-15', 30]);
         assert.equal(await run(() => Object.values(Study.read('study_schedule_dates_v1', {}).days || {}).flatMap(d => d.blocks || []).length), 2);
     });
     await check('classic steps keep the old four, and a student task joins only when ticked', async () => {
@@ -197,7 +199,7 @@ async function suite(browser, width, theme) {
         await row(1).locator('[data-plan]').click(); await page.locator('[data-mode=classic]').click(); await tick(100);
         await primary().click(); await tick();
         const t = await run(() => todos.filter(t => t.examPlanId === 1).sort((a, b) => a.examPlanStep - b.examPlanStep).map(t => [t.task, t.dueDate]));
-        assert.deepEqual(t, [['Review all CSE205 notes', '2027-01-23'], ['Practice problems - CSE205', '2027-01-25'], ['Past papers - CSE205', '2027-01-27'], ['Final revision - CSE205', '2027-01-29']]);
+        assert.deepEqual(t, [['Review all notes for CSE205 Mid Term', '2027-01-23'], ['Practice problems for CSE205 Mid Term', '2027-01-25'], ['Past papers for CSE205 Mid Term', '2027-01-27'], ['Final revision for CSE205 Mid Term', '2027-01-29']]);
         assert.equal(await run(() => todos.find(t => t.id === 7).examPlanId), undefined);
     });
     await check('a moved exam repairs only what the app placed', async () => {
@@ -231,11 +233,11 @@ async function suite(browser, width, theme) {
     });
     await check('a new class over a planned block asks for a change', async () => {
         await planned(); await primary().click(); await tick();
-        const title = await run(() => { const [date, d] = Object.entries(Study.read('study_schedule_dates_v1', {}).days).find(([, d]) => d.blocks?.some(b => b.title === 'Trees')), b = d.blocks.find(b => b.title === 'Trees'), day = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][Study.parseDay(date).getDay()]; Study.planner.saveBlock({ weekday: Study.parseDay(date).getDay() }, { time: b.time, activity: 'MTH166', type: 'class', kind: 'class' }); return b.time; });
+        const title = await run(() => { const [date, d] = Object.entries(Study.read('study_schedule_dates_v1', {}).days).find(([, d]) => d.blocks?.some(b => b.title.startsWith('Trees'))), b = d.blocks.find(b => b.title.startsWith('Trees')), day = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][Study.parseDay(date).getDay()]; Study.planner.saveBlock({ weekday: Study.parseDay(date).getDay() }, { time: b.time, activity: 'MTH166', type: 'class', kind: 'class' }); return b.time; });
         await tick();
         assert.match(await row(1).locator('.f05-notice').innerText(), /1 block clashes with your schedule/);
         await row(1).locator('[data-repair]').click(); await primary().click(); await tick();
-        const now = await run(() => Object.entries(Study.read('study_schedule_dates_v1', {}).days).flatMap(([d, v]) => (v.blocks || []).filter(b => b.title === 'Trees').map(b => b.time)));
+        const now = await run(() => Object.entries(Study.read('study_schedule_dates_v1', {}).days).flatMap(([d, v]) => (v.blocks || []).filter(b => b.title.startsWith('Trees')).map(b => b.time)));
         assert.equal(now.length, 1); assert.notEqual(now[0], title); assert.equal(await row(1).locator('.f05-notice').count(), 0);
     });
     await check('a full disk leaves the exam as it was and says so', async () => {
@@ -279,7 +281,7 @@ async function suite(browser, width, theme) {
         await run(() => { window.opened = null; Study.marks = { needFor: id => id === 1 ? { need: {}, text: 'ETE 18/50 to pass', courseId: 11, componentId: 102 } : null, openEntry: id => { window.opened = id; } }; renderExamCountdown(); }); await tick();
         assert.equal(await row(1).locator('.f05-need').innerText(), await run(() => Study.marks.needFor(1).text));
         await row(2).locator('[data-marks]').click(); assert.equal(await run(() => window.opened), 2);
-        await row(2).locator('[data-link]').click(); await page.getByRole('menuitem', { name: /Mid Term/ }).click(); await tick();
+        await row(2).locator('[data-more^="exam:"]').click(); await page.getByRole('menuitem', { name: 'Link to Marks' }).click(); await tick(100); await page.getByRole('menuitem', { name: /Mid Term/ }).click(); await tick();
         assert.match(await row(2).locator('.f05-need').innerText(), /Counts for 20 of 100. No separate pass rule/);
     });
     await check('weak topics reach the next exam', async () => {

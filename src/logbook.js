@@ -2,11 +2,18 @@
 ;(()=>{
 const S=Study,ui=S.ui,kit=S.kit,P=S.planner,esc=ui.esc,host=S.host('F10')
 if(!host)return
-const NOTES='quickNotes_v1',DAILY='dailyReviews_v1',WEEKS='study_week_reviews_v1',CHECKS='study_log_checks_v1',DIST='distractions_v1'
+// Counts, runs, names and restore of sessions.
+/** @type {any} */
+const ledger=S.sessions
+const DRAFTS='study_log_drafts_v1',DAILY='dailyReviews_v1',WEEKS='study_week_reviews_v1',CHECKS='study_log_checks_v1',DIST='distractions_v1'
 const ASK=[['workedWell','What worked well this week?'],['improve','What can be improved?'],['focus','Next week’s focus']]
 const DAILY_ASK=[['wentWell','reviewWentWell','What went well today?'],['toImprove','reviewToImprove','What to improve tomorrow?']]
-const state={kind:'all',query:'',subject:'',date:'',days:14,open:null,edit:null,logIt:null,note:'',noteSubject:null,noteFor:null,week:null,drafts:{},editWeek:null,flash:null,flashing:0}
+const state={kind:'all',query:'',subject:'',date:'',days:14,open:null,edit:null,logIt:null,note:'',noteSubject:null,noteFor:null,week:null,drafts:{},daily:{},editWeek:null,flash:null,flashing:0}
 const list=key=>{const v=S.read(key,[]);return Array.isArray(v)?v:[]}
+// Every word has to be there, in any order. Case and accents do not matter.
+const finds=(text,query)=>{const low=ui.fold(text);return ui.fold(query).split(/\s+/).every(w=>low.includes(w))}
+const clip=(text,n=40)=>{const t=String(text??'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1).trimEnd()+'…':t}
+const quote=text=>'"'+clip(text)+'"'
 const narrow=()=>matchMedia('(max-width:819px)').matches
 
 // ---------- Dates and labels ----------
@@ -17,17 +24,32 @@ const hm=ms=>new Date(ms).toTimeString().slice(0,5)
 const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 const startOf=(date,clock)=>S.parseDay(date).getTime()+P.mins(clock)*6e4
 const dur=sec=>ui.hours(sec)
+const exact=sec=>ui.hours(+sec||0)
 const dayLabel=key=>key===today()?'Today, '+ui.date(key):key===P.addDays(today(),-1)?'Yesterday, '+ui.date(key):ui.date(key,{weekday:'short',day:'numeric',month:'short',...(key.slice(0,4)!==today().slice(0,4)&&{year:'numeric'})})
 const weekOf=date=>S.week(S.parseDay(date))
 const weekName=from=>ui.date(from,{day:'numeric',month:'short'})+' to '+ui.date(P.addDays(from,6),{day:'numeric',month:'short'})
 const nameOf=b=>b.subjectId&&S.subjects.get(b.subjectId)?.code||b.title||b.activity||'Study block'
 const dot=code=>'<i class="f10-dot" style="background:'+esc(S.subjects.color(code))+'" aria-hidden="true"></i>'
 const source=s=>s.fromPlan?'Confirmed from plan':({log:'Logged',backfill:'Earlier record',cards:'Flashcards',srs:'Flashcards'})[s.source]||'Timer'
-const taskOf=s=>todos.find(t=>String(t.id)===String(s.taskId))?.task||s.taskText||''
+// The start names its own date when the session ended on the next day.
+const startOn=s=>(dayKey(s.start)===S.sessions.day(s)?'':ui.date(dayKey(s.start))+', ')+time(s.start)
+const rangeOf=s=>startOn(s)+' to '+time(S.sessions.end(s))
+// The timer also writes each row to an older history, with the title the task had then.
+function timerRow(s,rows){
+ const end=S.sessions.end(s),last=Math.max(end,s.createdAt||0)
+ const near=rows.filter(h=>h.subject===s.subject&&Math.abs(h.duration-s.durationSec)<=1).map(h=>({h,at:new Date(h.timestamp).getTime()})).filter(x=>x.at>=end-5000&&x.at<=last+5000)
+ return near.sort((a,b)=>a.at-b.at)[0]?.h
+}
+const taskOf=s=>{
+ const t=s.taskId!=null&&todos.find(t=>String(t.id)===String(s.taskId))
+ if(t)return t.task
+ const old=s.taskText||(s.taskId!=null&&timerRow(s,list('timerHistory_v1'))?.task)||''
+ return s.taskId==null?old:old&&old!=='Focus session'?'Removed task: '+old:'Removed task'
+}
 const examName=x=>[x.subject,x.name].filter(Boolean).join(' ')
 const examText=s=>{
  const x=exams.find(e=>String(e.id)===String(s.examId)),t=x?.topics?.find(t=>t.id===s.topicId)
- return x?examName(x)+(t?', '+t.name:''):''
+ return x?examName(x)+(t?', '+t.name:''):s.examId!=null?'Removed exam':''
 }
 const field=(label,html,cls='')=>'<label class="f10-field '+cls+'"><span>'+esc(label)+'</span>'+html+'</label>'
 const input=(name,type,value,attrs='')=>'<input class="fx-input" name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'>'
@@ -79,7 +101,8 @@ function checks(){
  return out
 }
 function mark(key,action){S.write(CHECKS,[...list(CHECKS).filter(c=>c.id!==key),{id:key,action,at:Date.now()}])}
-const short=s=>s.subject+', '+ui.date(S.sessions.day(s))+' at '+time(s.start)
+const short=s=>s.subject+', '+ui.date(dayKey(s.start))+' at '+time(s.start)
+const checkName=c=>c.type==='missed'?nameOf(c.block)+' planned '+ui.date(c.date)+' at '+time(c.from):c.type==='overlap'?c.a.subject+' and '+c.b.subject+' overlap on '+ui.date(S.sessions.day(c.a)):ledger.name(c.a)
 function checkRow(c){
  const btn=(label,act,id,kind='')=>kit.button(label,{kind,small:true,attrs:{'data-act':act,'data-key':c.key,...(id&&{'data-sid':id})}})
  let text,actions,extra=''
@@ -91,10 +114,10 @@ function checkRow(c){
     '<div class="fx-actions"><button type="submit" class="fx-btn primary" data-save>Save</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'logit-cancel'}})+'</div><p class="st-error" role="alert">'+esc(state.logIt.error||'')+'</p></form>'
   }else actions=btn('Log it','logit',null,'primary')+btn('Didn’t study','missed')+btn('Ignore','ignore',null,'quiet')
  }else if(c.type==='overlap'){
-  text='<strong>'+esc(c.a.subject)+'</strong> and <strong>'+esc(c.b.subject)+'</strong> overlap by '+esc(dur(c.sec))+'<span class="fx-meta">'+esc(dayLabel(S.sessions.day(c.a)))+', '+esc(time(c.a.start))+' and '+esc(time(c.b.start))+'</span>'
+  text='<strong>'+esc(c.a.subject)+'</strong> and <strong>'+esc(c.b.subject)+'</strong> overlap by '+esc(dur(c.sec))+'<span class="fx-meta">'+esc(dayLabel(S.sessions.day(c.a)))+', '+esc(startOn(c.a))+' and '+esc(startOn(c.b))+'</span>'
   actions=btn('Correct '+time(c.a.start),'correct',c.a.id)+btn('Correct '+time(c.b.start),'correct',c.b.id)+btn('Ignore','ignore',null,'quiet')
  }else{
-  text='<strong>'+esc(c.a.subject)+'</strong> ran '+esc(dur(c.a.durationSec))+', and it is usually '+esc(dur(c.median))+'<span class="fx-meta">'+esc(dayLabel(S.sessions.day(c.a)))+' at '+esc(time(c.a.start))+'</span>'
+  text='<strong>'+esc(c.a.subject)+'</strong> ran '+esc(dur(c.a.durationSec))+', and it is usually '+esc(dur(c.median))+'<span class="fx-meta">'+esc(dayLabel(S.sessions.day(c.a)))+' at '+esc(startOn(c.a))+'</span>'
   actions=btn('Correct','correct',c.a.id)+btn('It is right','ignore',null,'quiet')
  }
  return'<li class="f10-check" data-id="'+esc(c.key)+'"><div class="grow">'+text+'</div>'+(actions?'<div class="fx-actions">'+actions+'</div>':'')+extra+'</li>'
@@ -122,6 +145,27 @@ function saveLogIt(form){
   mark(c.key,'logged')
  })
 }
+
+// ---------- Notices and focus ----------
+
+// A second button on the newest notice leads to the record it names.
+function offerOn(label,run){
+ const notice=[...document.querySelectorAll('#toastContainer .toast')].at(-1),undo=notice?.querySelector('.toast-action')
+ if(!undo)return
+ const b=document.createElement('button')
+ b.type='button';b.className=undo.className;b.textContent=label
+ b.onclick=e=>{e.stopPropagation();notice.remove();run()}
+ undo.before(b)
+}
+const rowsShown=()=>/** @type {HTMLElement[]} */([...host.querySelectorAll('.f10-timeline .f10-item[data-ref]')])
+const nextTo=ref=>{const refs=rowsShown().map(x=>x.dataset.ref),i=refs.indexOf(ref);return i<0?[]:[refs[i+1],refs[i-1]].filter(Boolean)}
+// Focus goes to the first of these rows that is there, else to the search or note field.
+function land(refs){
+ if(!visible())return
+ const el=refs.map(x=>host.querySelector('.f10-timeline [data-ref="'+CSS.escape(x)+'"]')).find(Boolean)||host.querySelector('[name=query]')||host.querySelector('[name=f10note]')
+ if(el instanceof HTMLElement)el.focus()
+}
+const lost=()=>!document.activeElement||document.activeElement===document.body
 
 // ---------- Log time sheet ----------
 
@@ -173,15 +217,8 @@ function openLog(prefill={}){
   Object.assign(state,{kind:'all',query:'',subject:'',date:''})
   state.days=Math.max(state.days,ui.daysTo(d)*-1+2)
   draw()
-  // A second button on the notice leads to the saved row or to that week's review.
-  const notice=[...document.querySelectorAll('#toastContainer .toast')].at(-1)
   const next=d<today()?{label:'Weekly review',run:()=>showReview(weekOf(d).from)}:from!=='logs'?{label:'Open',run:()=>S.open({kind:'session',id:row.id})}:null
-  if(notice&&next){
-   const b=document.createElement('button')
-   b.type='button';b.className=notice.querySelector('.toast-action')?.className||'toast-action';b.textContent=next.label
-   b.onclick=()=>{notice.remove();next.run()}
-   notice.querySelector('.toast-action')?.before(b)
-  }
+  if(next)offerOn(next.label,next.run)
  }
  sheet=ui.sheet({title:'Log time',content:html,actions:[{label:'Cancel'},{label:'Save',primary:true,run:save}]})
  const f=form()
@@ -201,14 +238,16 @@ function openLog(prefill={}){
 
 // ---------- Correcting a session ----------
 
-const valuesOf=s=>({subject:s.subject,date:dayKey(s.start),start:hm(s.start),minutes:String(Math.round(s.durationSec/60)),task:s.taskId??'',exam:s.examId?String(s.examId)+(s.topicId?'|'+s.topicId:''):'',rating:s.rating??'',note:s.note??''})
+const valuesOf=s=>({subject:s.subject,date:dayKey(s.start),start:hm(s.start),minutes:String(Math.round(s.durationSec/60)||''),task:s.taskId??'',exam:s.examId?String(s.examId)+(s.topicId?'|'+s.topicId:''):'',rating:s.rating??'',note:s.note??''})
 function correctForm(s,v){
+ // A link to a removed record stays until another choice is saved.
+ const keep=(rows,value,label)=>{if(value&&!rows.some(([id])=>String(id)===String(value)))rows.push([value,label]);return rows}
  const tasks=[['','No task'],...todos.filter(t=>!t.archived||String(t.id)===String(s.taskId)).map(t=>[t.id,t.task+(t.subject?' · '+t.subject:'')])]
  const topics=[['','No exam'],...exams.flatMap(x=>[[x.id,examName(x)],...(x.topics||[]).filter(t=>t.id).map(t=>[x.id+'|'+t.id,examName(x)+': '+t.name])])]
  return'<form class="f10-form" data-form="correct" data-sid="'+esc(s.id)+'" novalidate>'+
-  field('Minutes',input('minutes','number',v.minutes,'min="1" max="1440" data-first'))+field('Subject',select('subject',ui.subjectOptions(v.subject,{add:false})))+
+  field('Minutes',input('minutes','number',v.minutes,'min="1" max="1440" data-first'+(v.minutes?'':' placeholder="Under 1"')))+field('Subject',select('subject',ui.subjectOptions(v.subject,{add:false})))+
   field('Day',input('date','date',v.date,'max="'+today()+'"'))+field('Start',input('start','time',v.start))+
-  field('Task',select('task',options(tasks,v.task)))+field('Exam or topic',select('exam',options(topics,v.exam)))+
+  field('Task',select('task',options(keep(tasks,String(s.taskId??''),taskOf(s)),v.task)))+field('Exam or topic',select('exam',options(keep(topics,valuesOf(s).exam,'Removed exam or topic'),v.exam)))+
   field('Rating',select('rating',options([['','Not rated'],...[1,2,3,4,5].map(n=>[n,n+' of 5'])],v.rating)))+
   field('Note',input('note','text',v.note,'maxlength="500"'),'f10-wide')+
   '<p class="f10-wide st-error" role="alert" data-error></p>'+
@@ -218,7 +257,7 @@ function saveCorrection(form){
  const s=S.sessions.get(form.dataset.sid);if(!s)return{ok:false,problem:'This item was removed'}
  const v=Object.fromEntries(Object.keys(valuesOf(s)).map(k=>[k,form.elements[k].value])),was=valuesOf(s),changed=k=>String(v[k])!==String(was[k])
  const fields={},min=+v.minutes
- if(!(min>0&&min<=1440))return{ok:false,problem:'Use 1 to 1440 minutes'}
+ if(changed('minutes')&&!(min>0&&min<=1440))return{ok:false,problem:'Use 1 to 1440 minutes'}
  if(!v.date||!v.start)return{ok:false,problem:'Enter the day and start time'}
  if(changed('minutes'))fields.durationSec=Math.round(min*60)
  if(changed('date')||changed('start'))fields.start=startOf(v.date,v.start)
@@ -236,7 +275,7 @@ let sheetFor=null
 function startCorrect(id){
  const s=S.sessions.get(id);if(!s)return showToast('This item was removed','info')
  if(narrow()){
-  sheetFor=ui.sheet({title:'Correct session',content:correctForm(s,valuesOf(s)),onClose:()=>sheetFor=null})
+  sheetFor=ui.sheet({title:'Correct session',content:correctForm(s,valuesOf(s)),onClose:()=>sheetFor=null,actions:[{label:'Remove session',danger:true,run:()=>{sheetFor.close();removeSession(id)}}]})
   const form=sheetFor.body.querySelector('form')
   form.addEventListener('submit',e=>{e.preventDefault();const r=saveCorrection(form);if(r.ok){sheetFor.close();draw()}else form.querySelector('[data-error]').textContent=r.problem})
   form.querySelector('[data-act]').onclick=()=>sheetFor.close()
@@ -250,11 +289,15 @@ function startCorrect(id){
  if(el){el.focus({preventScroll:true});el.select();el.closest('.f10-item').scrollIntoView({block:'nearest'})}
 }
 function removeSession(id){
- const rows=[...host.querySelectorAll('[data-session]')],i=rows.findIndex(x=>x.dataset.session===id),next=rows[i+1]?.dataset.session||rows[i-1]?.dataset.session
+ const near=nextTo('session:'+id)
  S.sessions.remove(id)
  state.open=null;state.edit=null
- draw()
- if(next)host.querySelector('[data-session="'+CSS.escape(next)+'"]')?.focus()
+ draw();land(near)
+}
+function restoreSession(id){
+ if(!ledger.restore(id).ok)return showToast('This session already counts','info')
+ state.flash='session:'+id
+ draw();land(['session:'+id])
 }
 // Filters that would hide a record are cleared before it is shown.
 function reveal(s){
@@ -266,6 +309,23 @@ function reveal(s){
 // ---------- Notes ----------
 
 const saveNotes=()=>saveQuickNotes()
+const noteDay=n=>localDate(new Date(n.createdAt))
+// The filters that keep a note off the page, as {key, name, clear}.
+const hiding=n=>[
+ state.kind!=='all'&&state.kind!=='notes'&&{key:'kind',name:KINDS[state.kind][2]+' view',clear:'all'},
+ state.subject&&n.subject!==state.subject&&{key:'subject',name:state.subject+' filter',clear:''},
+ state.date&&noteDay(n)!==state.date&&{key:'date',name:ui.date(state.date)+' filter',clear:''},
+ state.query.trim()&&!finds(n.text+' '+n.subject,state.query)&&{key:'query',name:'search '+quote(state.query),clear:''}].filter(Boolean)
+const hidText=by=>by.length?'. The '+by.map(x=>x.name).join(' and the ')+(by.length>1?' hide it':' hides it'):''
+function showNote(id){
+ const n=quickNotes.find(n=>String(n.id)===String(id));if(!n)return showToast('This note was removed','info')
+ if(!visible())return S.open({kind:'note',id})
+ for(const x of hiding(n))state[x.key]=x.clear
+ if(!n.pinned)state.days=Math.max(state.days,buildDays().findIndex(d=>d.key===noteDay(n))+1)
+ state.flash='note:'+id
+ draw();land(['note:'+id])
+ host.querySelector('[data-ref="'+CSS.escape('note:'+id)+'"]')?.scrollIntoView({block:'center',behavior:studyReduced()?'auto':'smooth'})
+}
 const subjectIdOf=code=>{const r=S.subjects.resolve(code);return r.match==='exact'?r.id:undefined}
 const noteSubject=()=>state.noteSubject??quickNotes.slice().sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0]?.subject??'General'
 const noteSubjects=value=>'<option value="General"'+(value==='General'?' selected':'')+'>General</option>'+ui.subjectOptions(value==='General'?'':value,{add:false})
@@ -280,10 +340,12 @@ function saveNote(){
  const box=/** @type {HTMLTextAreaElement} */(host.querySelector('[name="f10note"]'))
  if(box)box.value=''
  if(legacy)legacy.value=''
+ const by=hiding(note)
  S.undo.run('Note saved',()=>{
   quickNotes.unshift(note);saveNotes()
   if(session)S.links.add('note-link',{kind:'note',id},{kind:'session',id:session.id})
- })
+ },{message:'Note saved'+hidText(by)})
+ if(by.length)offerOn('Show',()=>showNote(id))
  draw()
 }
 const patchNote=(id,fields,label)=>S.undo.run(label,()=>{
@@ -291,14 +353,26 @@ const patchNote=(id,fields,label)=>S.undo.run(label,()=>{
  Object.assign(note,fields,{editedAt:Date.now()})
  saveNotes()
 })
+// An edit made in place can move a note out of the filters. The notice says so and leads back to it.
+function editNote(id,fields,message){
+ const near=nextTo('note:'+id)
+ patchNote(id,fields,message)
+ const n=quickNotes.find(n=>String(n.id)===String(id)),by=n&&visible()?hiding(n):[]
+ showToast(message+hidText(by),'success')
+ if(!by.length)return
+ setTimeout(()=>{offerOn('Show',()=>showNote(id));if(stale)draw();if(lost())land(near)})
+}
 function removeNote(id){
  const i=quickNotes.findIndex(n=>String(n.id)===String(id));if(i<0)return
- S.undo.run('Note removed',()=>{quickNotes.splice(i,1);saveNotes()})
+ const near=nextTo('note:'+id)
+ S.undo.run('Note '+quote(quickNotes[i].text)+' removed',()=>{quickNotes.splice(i,1);saveNotes()})
+ if(visible()){draw();land(near)}
 }
+const startEdit=(id,part)=>{const el=host.querySelector('[data-edit="'+CSS.escape('note:'+id+':'+part)+'"]');if(el)ui.edit(el)}
 S.ui.editable('note',{
- text:{label:'Note',type:'textarea',maxlength:2000,required:true,get:id=>quickNotes.find(n=>String(n.id)===id)?.text,set:(id,v)=>patchNote(id,{text:v},'Note changed')},
+ text:{label:'Note',type:'textarea',maxlength:2000,required:true,get:id=>quickNotes.find(n=>String(n.id)===id)?.text,set:(id,v)=>editNote(id,{text:v},'Note '+quote(v)+' changed')},
  subject:{label:'Note subject',type:'select',get options(){return[['General','General'],...S.subjects.list().map(x=>[x.code,x.code]),['Other','Other']]},get:id=>quickNotes.find(n=>String(n.id)===id)?.subject,
-  set:(id,v)=>patchNote(id,{subject:v,subjectId:subjectIdOf(v)},'Note subject changed')}
+  set:(id,v)=>editNote(id,{subject:v,subjectId:subjectIdOf(v)},'Note '+quote(quickNotes.find(n=>String(n.id)===id)?.text)+' moved to '+v)}
 })
 const linkedSession=id=>S.links.for('note',id).some(l=>l.other.kind==='session')
 // A note written during a session, or within 10 minutes after it, offers that link.
@@ -321,7 +395,7 @@ function linkSheet(noteId){
  const sheet=ui.sheet({title:'Link note',content:'<input type="search" class="fx-input" aria-label="Find a session, task, topic or card" placeholder="Find a session, task, topic or card"><ul class="fx-list f10-pick"></ul>'})
  const box=sheet.body.querySelector('input'),ul=sheet.body.querySelector('ul')
  const show=()=>{
-  const q=box.value.trim().toLowerCase(),hits=all.filter(x=>(x.label+' '+x.title).toLowerCase().includes(q))
+  const q=box.value.trim(),hits=all.filter(x=>finds(x.label+' '+x.title,q))
   const shown=q?hits.slice(0,40):['session','task','topic','card'].flatMap(k=>hits.filter(x=>x.kind===k).slice(0,6))
   ul.innerHTML=shown.map(x=>'<li><button type="button" class="f10-option" data-pick="'+esc(x.kind+':'+x.id)+'"><small>'+esc(x.label)+'</small><span>'+esc(x.title)+'</span></button></li>').join('')||'<li class="fx-note">Nothing to link matches</li>'
  }
@@ -336,37 +410,93 @@ function linkSheet(noteId){
  show();box.focus()
 }
 
+// ---------- Review drafts ----------
+
+// Typed answers that are not saved yet, by date and by week. They stay on this device.
+const differs=(a,b,keys)=>keys.some(([k])=>String(a?.[k]||'').trim()!==String(b?.[k]||'').trim())
+const unsaved=from=>!!state.drafts[from]&&differs(state.drafts[from],weekRow(from)?.answers,ASK)
+function storeDrafts(){
+ const week=Object.fromEntries(Object.entries(state.drafts).filter(([from])=>unsaved(from)))
+ try{
+  if(!Object.keys(week).length&&!Object.keys(state.daily).length)return localStorage.removeItem(DRAFTS)
+  // Clearing all data removes the reviews, which marks these drafts as gone too.
+  if(localStorage.getItem(DAILY)===null)S.write(DAILY,[])
+  localStorage.setItem(DRAFTS,JSON.stringify({week,daily:state.daily}))
+ }catch{}
+}
+function loadDrafts(){
+ if(localStorage.getItem(DAILY)===null)return localStorage.removeItem(DRAFTS)
+ const v=S.read(DRAFTS,null)
+ if(v?.week)state.drafts={...v.week}
+ if(v?.daily)state.daily={...v.daily}
+}
+
 // ---------- Daily reviews ----------
 
 const dailyFor=date=>list(DAILY).filter(r=>r.date===date).at(-1)
 const dayFacts=date=>{
  const rows=S.sessions.list({from:date,to:date})
  const sec=Math.max(rows.reduce((n,s)=>n+s.durationSec,0),(+dailyHistory.find(d=>d.date===date)?.hours||0)*3600)
- return dur(sec)+' studied, '+ui.plural(todos.filter(t=>t.completed&&t.completedAt&&localDate(new Date(t.completedAt))===date).length,'task')+' done, '+ui.plural(rows.length,'session')
+ return dur(sec)+' studied, '+ui.plural(todos.filter(t=>t.completed&&t.completedAt&&localDate(new Date(t.completedAt))===date).length,'task')+' done, '+ui.plural(ledger.count({from:date,to:date}),'session')
 }
 let daily=null
+const dailyName=date=>'Daily review for '+ui.date(date)
+const draftText=at=>'Draft'+(at?' from '+ui.date(dayKey(at))+' at '+time(at):'')+', not saved yet.'
+let keptNotice
 function openDaily(date=today()){
  if(daily)return
- const origin=document.activeElement,review=dailyFor(date)
- const sheet=ui.sheet({title:'Daily review',onClose:()=>{daily=null;if(origin instanceof HTMLElement&&origin.isConnected)origin.focus()},
-  content:'<p class="f10-facts">'+esc(dayLabel(date)+' · '+dayFacts(date))+'</p><form class="f10-form">'+DAILY_ASK.map(([key,id,label])=>field(label,'<textarea class="fx-input" id="'+id+'" rows="3" maxlength="2000">'+esc(review?.[key]||'')+'</textarea>','f10-wide')).join('')+'</form>',
+ keptNotice?.remove()
+ const origin=document.activeElement,review=dailyFor(date),draft=state.daily[date],from=draft||review
+ const sheet=ui.sheet({title:'Daily review',onClose:()=>{
+   const kept=daily.typed&&!daily.saved&&state.daily[date]
+   daily=null
+   if(origin instanceof HTMLElement&&origin.isConnected&&origin!==document.body)origin.focus()
+   else{
+    const back=visible()?host.querySelector('.fx-head [data-act=daily]'):document.querySelector('.v8-show h2')
+    if(back instanceof HTMLElement){if(!back.matches('button'))back.tabIndex=-1;back.focus({preventScroll:true})}
+   }
+   if(kept){showToast(dailyName(date)+' is kept as a draft','info',{label:'Continue',fn:()=>openDaily(date)});keptNotice=[...document.querySelectorAll('#toastContainer .toast')].at(-1)}
+   schedule()
+  },
+  content:'<p class="f10-facts">'+esc(dayLabel(date)+' · '+dayFacts(date))+'</p><p class="fx-note f10-draft" data-draft-note'+(draft?'':' hidden')+'><span>'+esc(draftText(draft?.at))+'</span> <button type="button" class="f10-link" data-discard>Discard draft</button></p>'+
+   '<form class="f10-form">'+DAILY_ASK.map(([key,id,label])=>field(label,'<textarea class="fx-input" id="'+id+'" rows="3" maxlength="2000">'+esc(from?.[key]||'')+'</textarea>','f10-wide')).join('')+'</form>',
   actions:[review?{label:'Cancel'}:{label:date===today()?'Skip':'Cancel',run:()=>date===today()?window.skipDailyReview():daily.sheet.close()},{label:'Save review',primary:true,run:()=>window.saveDailyReview()}]})
- daily={sheet,date,id:review?.id}
+ daily={sheet,date,id:review?.id,typed:false,saved:false}
+ const first=sheet.body.querySelector('textarea'),note=/** @type {HTMLElement} */(sheet.body.querySelector('[data-draft-note]'))
+ const fill=v=>{for(const[key,id]of DAILY_ASK)sheet.body.querySelector('#'+id).value=v?.[key]||''}
+ sheet.body.addEventListener('input',()=>{
+  const now=Object.fromEntries(DAILY_ASK.map(([key,id])=>[key,sheet.body.querySelector('#'+id).value]))
+  daily.typed=true
+  if(differs(now,review,DAILY_ASK))state.daily[date]={...now,at:Date.now()}
+  else{delete state.daily[date];note.hidden=true}
+  storeDrafts()
+ })
+ note.querySelector('button').onclick=()=>{
+  const was=state.daily[date]
+  delete state.daily[date];storeDrafts()
+  fill(review);note.hidden=true;first.focus()
+  showToast('Draft for '+ui.date(date)+' discarded','info',{label:'Undo',fn:()=>{
+   state.daily[date]=was;storeDrafts()
+   if(sheet.el.isConnected){fill(was);note.hidden=false;first.focus()}else schedule()
+  }})
+ }
  sheet.body.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();window.saveDailyReview()}})
- sheet.body.querySelector('textarea').focus()
+ first.focus()
 }
 function saveDaily(){
  const value=id=>/** @type {any} */(document.getElementById(id))?.value.trim()||''
  const date=daily?.date||today(),id=daily?.id,fields={wentWell:value('reviewWentWell'),toImprove:value('reviewToImprove')}
- daily?.sheet.close()
+ if(daily){daily.saved=true;daily.sheet.close()}
  if(date===today())localStorage.setItem('lastDailyReview',date)
- S.undo.run('Daily review saved',()=>{
+ delete state.daily[date];storeDrafts()
+ S.undo.run(dailyName(date)+' saved',()=>{
   const rows=list(DAILY),old=id&&rows.find(r=>r.id===id)
   if(old){S.write(DAILY,rows.map(r=>r===old?{...r,...fields,editedAt:Date.now()}:r));return}
   const row={id:S.uid('dr-'),date,...fields,timestamp:date+'T'+new Date().toTimeString().slice(0,8)}
   state.flash='daily:'+row.id
   S.write(DAILY,[...rows,row])
- })
+  // Undo gives the text back as a draft.
+ },{also:()=>{if(fields.wentWell||fields.toImprove){state.daily[date]={...fields,at:Date.now()};storeDrafts()}}})
  draw()
 }
 let prompted=''
@@ -381,7 +511,8 @@ function promptDaily(){
 
 // ---------- Weekly review ----------
 
-const weekRows=()=>list(WEEKS)
+const NONE={workedWell:'',improve:'',focus:''}
+const weekRows=()=>list(WEEKS).filter(r=>r?.id).map(r=>r.answers?r:{...r,answers:{}})
 const weekRow=from=>weekRows().find(r=>r.id===from)
 const hasText=a=>!!a&&ASK.some(([k])=>a[k]?.trim())
 function facts(from){
@@ -395,23 +526,30 @@ function facts(from){
   if(hit)followed++
   else if(hit===false)missed++
  }
- return{totalSec:rows.reduce((n,s)=>n+s.durationSec,0),targetSec:Math.round(S.targets.week(from).hours*3600),sessions:rows.length,days:new Set(rows.map(S.sessions.day)).size,
+ return{totalSec:rows.reduce((n,s)=>n+s.durationSec,0),targetSec:Math.round(S.targets.week(from).hours*3600),sessions:ledger.count({from,to}),days:new Set(rows.map(S.sessions.day)).size,
   tasksDone:todos.filter(t=>t.completed&&t.completedAt&&within(localDate(new Date(t.completedAt)))).length,
   subjects,planned,followed,missed,unlogged:planned-followed-missed,
   notes:quickNotes.filter(n=>within(localDate(new Date(n.createdAt)))).length,
   distractions:(S.read(DIST,{}).log||[]).filter(d=>within(localDate(new Date(d.time)))).length}
 }
+// An imported review can lack some saved totals. Today's records stand in for those.
+const lacks=f=>!Number.isFinite(f?.totalSec)||!Number.isFinite(f.sessions)||!Array.isArray(f.subjects)
+const savedFacts=r=>{
+ if(!lacks(r.facts))return r.facts
+ const now=facts(r.id)
+ return{...now,...r.facts,totalSec:Number.isFinite(r.facts.totalSec)?r.facts.totalSec:now.totalSec,subjects:Array.isArray(r.facts.subjects)?r.facts.subjects:now.subjects}
+}
+const lackLine=r=>lacks(r.facts)?'<p class="fx-note">Some saved totals are missing here, so they come from your records today.</p>':''
 function factsHtml(f){
  const behind=f.subjects.filter(x=>x.targetSec-x.doneSec>=1800).sort((a,b)=>(b.targetSec-b.doneSec)-(a.targetSec-a.doneSec))
- return'<div class="f10-stats">'+kit.stat('Studied',dur(f.totalSec),f.targetSec?'of '+dur(f.targetSec):'')+kit.stat('Days studied',String(f.days),ui.plural(f.sessions,'session'))+kit.stat('Tasks done',String(f.tasksDone))+
+ return'<div class="f10-stats">'+kit.stat('Studied',dur(f.totalSec),f.targetSec?'of '+dur(f.targetSec):'')+kit.stat('Days studied',String(f.days||0),'in '+ui.plural(f.sessions||0,'session'))+kit.stat('Tasks done',String(f.tasksDone||0))+
   (f.planned?kit.stat('Planned blocks',f.followed+' of '+f.planned,[f.missed&&f.missed+' missed',f.unlogged&&f.unlogged+' unlogged'].filter(Boolean).join(', ')||'followed'):'')+'</div>'+
   (behind.length?'<ul class="f10-short" aria-label="Short of target">'+behind.map(x=>'<li>'+dot(x.subject)+'<span>'+esc(x.subject)+'</span><span class="fx-num">'+esc(dur(x.targetSec-x.doneSec))+' short</span></li>').join('')+'</ul>':'')+
   (f.notes||f.distractions?'<p class="fx-note">'+esc([f.notes&&ui.plural(f.notes,'note'),f.distractions&&ui.plural(f.distractions,'distraction')].filter(Boolean).join(' and '))+' this week.</p>':'')
 }
-const exact=sec=>dur(Math.round(sec/60)*60)||'0m'
 function sinceLine(row){
- if(!row.facts)return''
- const now=S.sessions.total({from:row.from,to:row.to})
+ if(!Number.isFinite(row.facts?.totalSec))return''
+ const now=S.sessions.total({from:row.id,to:P.addDays(row.id,6)})
  return Math.abs(now-row.facts.totalSec)<60?'':'<p class="f10-since fx-warn">'+esc(exact(row.facts.totalSec))+' when saved, '+esc(exact(now))+' now</p>'
 }
 function proposals(from){
@@ -427,6 +565,7 @@ function proposals(from){
 }
 const answerFields=(from,values)=>ASK.map(([k,label])=>field(label,'<textarea class="fx-input" name="'+k+'" data-draft="week" data-week="'+from+'" rows="2" maxlength="4000">'+esc(values?.[k]||'')+'</textarea>','f10-wide')).join('')
 const draftOf=from=>state.drafts[from]||weekRow(from)?.answers||{}
+const draftNote=(from,saved)=>'<p class="fx-note f10-wide f10-draft" data-draft-note'+((saved?unsaved(from):hasText(draftOf(from)))?'':' hidden')+'><span>Not saved yet. Your answers are kept as a draft.</span>'+(saved?' <button type="button" class="f10-link" data-act="week-discard" data-week="'+from+'">Discard draft</button>':'')+'</p>'
 const lastWeek=()=>P.addDays(S.week().from,-7)
 function reviewWeek(){
  if(state.week)return state.week
@@ -437,11 +576,11 @@ function reviewPanel(){
  const from=reviewWeek(),now=S.week().from,row=weekRow(from),saved=!!row?.facts
  const weeks=[{id:now,label:'This week'},{id:lastWeek(),label:'Last week'}]
  if(!weeks.some(w=>w.id===from))weeks.push({id:from,label:ui.date(from,{day:'numeric',month:'short'})})
- const f=saved?row.facts:facts(from)
- let html=kit.seg('week',weeks,from,'Week to review')+'<p class="fx-note">'+esc(weekName(from))+(saved?' · saved '+esc(ui.date(dayKey(row.savedAt))):'')+'</p>'+factsHtml(f)+(saved?sinceLine(row):'')+proposals(from)
+ const f=saved?savedFacts(row):facts(from)
+ let html=kit.seg('week',weeks,from,'Week to review')+'<p class="fx-note">'+esc(weekName(from))+(saved?' · saved'+(row.savedAt?' '+esc(ui.date(dayKey(row.savedAt))):''):'')+'</p>'+factsHtml(f)+(saved?sinceLine(row)+lackLine(row):'')+proposals(from)
  if(S.backup?.due())html+='<p class="fx-note fx-warn">No recent backup. <button type="button" class="f10-link" data-open="feature:settings">Open settings</button></p>'
- html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">'+(saved?'Save changes':'Save review')+'</button>'+
-  (saved&&S.replaced.has('F02')?kit.button('Plan next week',{attrs:{'data-act':'plan','data-week':P.addDays(from,7)}}):'')+'</div></form>'
+ html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+draftNote(from,saved)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">'+(saved?'Save changes':'Save review')+'</button>'+
+  (saved&&S.replaced.has('F02')?kit.button('Plan next week',{attrs:{'data-act':'plan','data-week':P.addDays(from,7)}}):'')+kit.button('Clear answers',{kind:'quiet',attrs:{'data-act':'week-clear','data-week':from,hidden:!hasText(draftOf(from))}})+'</div></form>'
  return kit.panel(html,{title:'Weekly review',cls:'f10-review',attrs:{'data-review':from}})
 }
 const answersIn=form=>Object.fromEntries(ASK.map(([k])=>[k,form.elements[k].value.trim()]))
@@ -451,22 +590,45 @@ function mirror(from,answers){
  weeklyReview={workedWell:answers.workedWell||'',improve:answers.improve||'',focus:answers.focus||''}
  saveAnalyticsState()
 }
-const putWeek=row=>S.write(WEEKS,[...weekRows().filter(r=>r.id!==row.id),row].sort((a,b)=>a.id<b.id?-1:1))
+const putWeek=row=>S.write(WEEKS,[...list(WEEKS).filter(r=>r.id!==row.id),row].sort((a,b)=>a.id<b.id?-1:1))
 function saveWeek(from=reviewWeek(),answers=draftOf(from)){
  const row=weekRow(from),at=Date.now()
  answers=Object.fromEntries(ASK.map(([k])=>[k,String(answers[k]||'').trim()]))
- if(row?.facts&&ASK.every(([k])=>(row.answers[k]||'')===answers[k]))return showToast('No answer has changed','info')
+ if(row?.facts&&!differs(answers,row.answers,ASK)){delete state.drafts[from];storeDrafts();return showToast('No answer has changed','info')}
  delete state.drafts[from]
- S.undo.run('Weekly review saved',()=>{
+ S.undo.run(!hasText(answers)&&hasText(row?.answers)?'Answers cleared for '+weekName(from):'Weekly review for '+weekName(from)+' saved',()=>{
   putWeek({id:from,from,to:P.addDays(from,6),facts:row?.facts||facts(from),answers,savedAt:row?.facts?row.savedAt:at,versions:[...(row?.facts?row.versions||[]:[]),{at,answers}]})
   mirror(from,answers)
- })
+  // Undo gives the text back as a draft.
+ },{also:()=>{if(hasText(answers)){state.drafts[from]=answers;storeDrafts()}}})
+ storeDrafts()
  state.week=from;state.editWeek=null
  draw()
+}
+// Earlier versions of a saved review keep their text.
+function clearWeek(from){
+ const row=weekRow(from),typed=state.drafts[from]&&{...state.drafts[from]},label='Answers cleared for '+weekName(from),at=Date.now()
+ const back=()=>{if(typed){state.drafts[from]=typed;storeDrafts()}}
+ clearTimeout(draftTimer)
+ delete state.drafts[from]
+ const done=S.undo.run(label,()=>{
+  if(row?.facts){if(hasText(row.answers))putWeek({...row,answers:{...NONE},versions:[...(row.versions||[]),{at,answers:{...NONE}}]})}
+  else if(row)S.write(WEEKS,list(WEEKS).filter(r=>r.id!==from))
+  if(row)mirror(from,NONE)
+ },{also:back})
+ storeDrafts();draw()
+ if(!done.ok)showToast(label,'success',{label:'Undo',fn:()=>{back();draw()}})
+ host.querySelector('[data-review] textarea')?.focus({preventScroll:true})
+}
+function discardWeek(from){
+ const was=state.drafts[from],changed=unsaved(from)
+ delete state.drafts[from];storeDrafts();draw()
+ if(changed)showToast('Changes to the review for '+weekName(from)+' discarded','info',{label:'Undo',fn:()=>{state.drafts[from]=was;storeDrafts();draw()}})
 }
 // Typing is kept as a draft row for its week until Save stores the facts.
 let draftTimer
 function keepDraft(){
+ storeDrafts()
  clearTimeout(draftTimer)
  draftTimer=setTimeout(()=>{
   for(const[from,answers]of Object.entries(state.drafts)){
@@ -475,6 +637,7 @@ function keepDraft(){
    putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:[]})
    mirror(from,answers)
   }
+  storeDrafts()
  },800)
 }
 function showReview(from){
@@ -487,18 +650,19 @@ function showReview(from){
 }
 function pastPanel(){
  const rows=weekRows().filter(r=>r.facts||r.id<S.week().from&&hasText(r.answers)).sort((a,b)=>a.id<b.id?1:-1)
- const days=list(DAILY).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+ const saved=list(DAILY),waiting=Object.keys(state.daily).filter(date=>!saved.some(r=>r.date===date))
+ const days=[...saved,...waiting.map(date=>({date,...state.daily[date]}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)))
  if(!rows.length&&!days.length)return''
  const answer=(label,text)=>text?'<dt>'+esc(label)+'</dt><dd>'+esc(text)+'</dd>':''
  const weeks=rows.map(r=>{
-  const editing=state.editWeek===r.id,earlier=(r.versions||[]).slice(0,-1).reverse()
-  return'<details class="f10-past" data-key="w-'+r.id+'"'+(editing?' open':'')+'><summary><span>'+esc(weekName(r.id))+'</span><small class="fx-num">'+esc(r.facts?dur(r.facts.totalSec):'no saved totals')+'</small></summary>'+
-   (r.facts?factsHtml(r.facts)+sinceLine(r):'')+
-   (editing?'<form class="f10-form" data-form="week" data-week="'+r.id+'">'+answerFields(r.id,draftOf(r.id))+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">Save changes</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'week-cancel','data-week':r.id}})+'</div></form>'
-    :'<dl>'+(ASK.map(([k,label])=>answer(label,r.answers?.[k])).join('')||'<dt>No answers written</dt>')+'</dl>'+kit.button('Edit answers',{small:true,attrs:{'data-act':'week-edit','data-week':r.id}}))+
-   (earlier.length?'<details data-key="v-'+r.id+'"><summary>'+esc(ui.plural(earlier.length,'earlier version'))+'</summary>'+earlier.map(v=>'<dl><dt class="fx-num">'+esc(ui.date(dayKey(v.at))+' at '+time(v.at))+'</dt></dl><dl>'+ASK.map(([k,label])=>answer(label,v.answers[k])).join('')+'</dl>').join('')+'</details>':'')+'</details>'
+  const editing=state.editWeek===r.id,earlier=(Array.isArray(r.versions)?r.versions:[]).slice(0,-1).reverse(),f=r.facts&&savedFacts(r)
+  return'<details class="f10-past" data-key="w-'+r.id+'"'+(editing?' open':'')+'><summary><span>'+esc(weekName(r.id))+'</span><small class="fx-num">'+esc(f?exact(f.totalSec):'no saved totals')+'</small></summary>'+
+   (f?factsHtml(f)+sinceLine(r)+lackLine(r):'')+
+   (editing?'<form class="f10-form" data-form="week" data-week="'+r.id+'">'+answerFields(r.id,draftOf(r.id))+draftNote(r.id,true)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">Save changes</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'week-cancel','data-week':r.id}})+'</div></form>'
+    :'<dl>'+(ASK.map(([k,label])=>answer(label,r.answers?.[k])).join('')||'<dt>No answers written</dt>')+'</dl>'+(unsaved(r.id)?'<p class="fx-note">Unsaved changes are kept as a draft.</p>':'')+kit.button('Edit answers',{small:true,attrs:{'data-act':'week-edit','data-week':r.id,'aria-label':'Edit answers for '+weekName(r.id)}}))+
+   (earlier.length?'<details data-key="v-'+r.id+'"><summary>'+esc(ui.plural(earlier.length,'earlier version'))+'</summary>'+earlier.map(v=>'<dl><dt class="fx-num">'+esc(ui.date(dayKey(v.at))+' at '+time(v.at))+'</dt></dl><dl>'+ASK.map(([k,label])=>answer(label,v.answers?.[k])).join('')+'</dl>').join('')+'</details>':'')+'</details>'
  }).join('')
- const dailies=days.map(r=>'<li class="fx-row"><button type="button" class="f10-option" data-act="daily" data-date="'+esc(r.date)+'"><small>'+esc(ui.date(r.date))+'</small><span>'+esc([r.wentWell,r.toImprove].filter(Boolean).join(' · ')||'No answers written')+'</span></button></li>').join('')
+ const dailies=days.map(r=>'<li class="fx-row"><button type="button" class="f10-option" data-act="daily" data-date="'+esc(r.date)+'"><small>'+esc(ui.date(r.date)+(state.daily[r.date]?' · draft, not saved':''))+'</small><span>'+esc([r.wentWell,r.toImprove].filter(Boolean).join(' · ')||'No answers written')+'</span></button></li>').join('')
  return kit.panel(weeks+(days.length?'<details class="f10-past" data-key="dailies"><summary><span>Daily reviews</span><small class="fx-num">'+days.length+'</small></summary><ul class="fx-list">'+dailies+'</ul></details>':''),{title:'Past reviews'})
 }
 
@@ -537,11 +701,13 @@ function hourView(rows){
 
 // ---------- Timeline ----------
 
+// Singular, plural and tab name of each kind.
+const KINDS={all:['record','records','All'],sessions:['session','sessions','Sessions'],notes:['note','notes','Notes'],reviews:['review','reviews','Reviews'],distractions:['distraction','distractions','Distractions']}
 // One entry per day that holds anything, newest first.
 function buildDays(){
- const q=state.query.trim().toLowerCase(),days={},want=kind=>state.kind==='all'||state.kind===kind
+ const q=state.query.trim(),days={},want=kind=>state.kind==='all'||state.kind===kind
  const add=(key,item)=>{if(state.date&&key!==state.date)return;(days[key]??={key,items:[],sec:0}).items.push(item)}
- const match=text=>!q||String(text).toLowerCase().includes(q)
+ const match=text=>!q||finds(text,q)
  const code=state.subject
  if(want('sessions'))for(const s of S.sessions.list()){
   if(code&&s.subject!==code||!match([s.subject,taskOf(s),examText(s),s.note,source(s),s.subjectText].join(' ')))continue
@@ -555,7 +721,7 @@ function buildDays(){
  if(want('reviews')&&!code)for(const r of list(DAILY)){
   if(match('daily review '+r.wentWell+' '+r.toImprove))add(r.date,{type:'daily',at:new Date(r.timestamp||r.date).getTime(),r})
  }
- if(state.kind==='reviews'&&!code)for(const r of weekRows())if(hasText(r.answers)&&match('weekly review '+ASK.map(([k])=>r.answers[k]).join(' ')))add(r.to,{type:'weekly',at:S.parseDay(r.to).getTime()+86e6,r})
+ if(state.kind==='reviews'&&!code)for(const r of weekRows())if(hasText(r.answers)&&match('weekly review '+ASK.map(([k])=>r.answers[k]).join(' '))){const to=P.addDays(r.id,6);add(to,{type:'weekly',at:S.parseDay(to).getTime()+86e6,r})}
  if(want('distractions')&&!code)for(const d of distLog())if(match('distraction '+(d.reason||'')))add(localDate(new Date(d.time)),{type:'distraction',at:new Date(d.time).getTime(),d})
  if(want('sessions')){
   for(const day of Object.values(days))day.sec=day.items.reduce((n,x)=>n+(x.type==='session'?x.s.durationSec:0),0)
@@ -572,18 +738,24 @@ const rating=n=>n?'Rated '+n+' of 5':''
 function history(s){
  if(!s.corrections?.length)return''
  const first={};for(const c of s.corrections)for(const[k,v]of Object.entries(c.was))if(!(k in first))first[k]=v
- const names={subject:['Subject',v=>v],start:['Start',v=>ui.date(dayKey(v))+' at '+time(v)],durationSec:['Length',v=>dur(v)],taskId:['Task',v=>todos.find(t=>t.id===v)?.task||(v==null?'none':'removed task')],
-  examId:['Exam',v=>{const x=exams.find(e=>e.id===v);return x?examName(x):v==null?'none':'removed exam'}]}
+ const names={subject:['Subject',v=>v],start:['Start',v=>ui.date(dayKey(v))+' at '+time(v)],durationSec:['Length',v=>dur(v)],taskId:['Task',v=>todos.find(t=>t.id===v)?.task||(v==null?'None':'Removed task')],
+  examId:['Exam',v=>{const x=exams.find(e=>e.id===v);return x?examName(x):v==null?'None':'Removed exam'}]}
  return'<div class="f10-history"><h5>First recorded</h5><dl>'+Object.entries(first).filter(([k])=>names[k]).map(([k,v])=>'<dt>'+names[k][0]+'</dt><dd>'+esc(names[k][1](v))+'</dd>').join('')+'</dl>'+
   '<p class="fx-note">Corrected '+esc(s.corrections.map(c=>ui.date(dayKey(c.at))+' at '+time(c.at)).join(', '))+'.</p></div>'
 }
+// The rows of one session, after a change of subject or across midnight, say which part they are.
+let parts=new Map()
+function readParts(){
+ parts=new Map()
+ for(const run of ledger.runs())if(run.rows.length>1)run.rows.slice().sort((a,b)=>a.start-b.start).forEach((s,i)=>parts.set(s.id,'Part '+(i+1)+' of '+run.rows.length+' of one session'))
+}
 function sessionItem(s){
  const open=state.open===s.id,editing=state.edit?.id===s.id,task=taskOf(s),exam=examText(s),dist=s.distractions?.length||0
- const range=time(s.start)+' to '+time(S.sessions.end(s))
+ const range=rangeOf(s),part=parts.get(s.id)
  const chips=S.links.chips('session',s.id)
  return'<li class="f10-item f10-session'+(open?' open':'')+'" data-ref="session:'+esc(s.id)+'" data-session="'+esc(s.id)+'" tabindex="0" aria-label="'+esc(s.subject+', '+dur(s.durationSec)+', '+range+'. Enter opens, C corrects, Delete removes')+'">'+
   '<div class="f10-line">'+dot(s.subject)+'<div class="grow"><div class="f10-title"><strong>'+esc(s.subject)+'</strong><span class="fx-num">'+esc(dur(s.durationSec))+'</span>'+(s.corrections?.length?kit.badge('Corrected'):'')+'</div>'+
-  '<div class="fx-meta"><span class="f10-range">'+esc(range)+'</span><span>'+esc(source(s))+'</span>'+[task,exam,rating(s.rating),dist&&ui.plural(dist,'distraction')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
+  '<div class="fx-meta"><span class="f10-range">'+esc(range)+'</span><span>'+esc(source(s))+'</span>'+[part,task,exam,rating(s.rating),dist&&ui.plural(dist,'distraction')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+
   (s.note?'<p class="f10-text">'+esc(s.note)+'</p>':'')+(chips?'<div class="f10-chips">'+chips+'</div>':'')+'</div>'+
   '<div class="f10-acts">'+kit.button('Correct',{kind:'quiet',small:true,attrs:{'data-act':'correct','data-sid':s.id,'aria-label':'Correct '+s.subject+' session'}})+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'remove','data-sid':s.id,'aria-label':'Remove '+s.subject+' session'}})+'</div></div>'+
   (editing?correctForm(s,state.edit.values):open?'<div class="f10-more">'+history(s)+(s.segments?.length?'<p class="fx-note">'+esc(s.segments.map(g=>g.step+' '+dur(((typeof g.end==='number'?g.end:new Date(g.end).getTime())-new Date(g.start).getTime())/1000)).join(', '))+'</p>':'')+
@@ -591,11 +763,11 @@ function sessionItem(s){
 }
 function noteItem(n,sessions){
  const hit=offer(n,sessions),key=esc('note:'+n.id)
- return'<li class="f10-item f10-note" data-ref="'+key+'"><div class="f10-line"><i class="f10-mark note" aria-hidden="true"></i><div class="grow"><button type="button" class="f10-body" data-edit="'+key+':text">'+esc(n.text)+'</button>'+
-  '<div class="fx-meta"><button type="button" class="f10-link" data-edit="'+key+':subject" aria-label="Note subject '+esc(n.subject)+'">'+esc(n.subject)+'</button><span>Note, '+esc(n.pinned?ui.date(localDate(new Date(n.createdAt))):time(new Date(n.createdAt).getTime()))+'</span>'+(n.editedAt?'<span>Edited</span>':'')+'</div>'+
+ return'<li class="f10-item f10-note" data-ref="'+key+'" tabindex="-1"><div class="f10-line"><i class="f10-mark note" aria-hidden="true"></i><div class="grow"><button type="button" class="f10-body" data-edit="'+key+':text" aria-label="'+esc('Edit note: '+n.text)+'">'+esc(n.text)+'<span class="f10-pen" aria-hidden="true">'+kit.icon('pencil-line')+'</span></button>'+
+  '<div class="fx-meta"><button type="button" class="f10-link" data-edit="'+key+':subject" aria-label="'+esc('Change note subject, now '+n.subject)+'">'+esc(n.subject)+'</button><span>Note, '+esc(n.pinned?ui.date(localDate(new Date(n.createdAt))):time(new Date(n.createdAt).getTime()))+'</span>'+(n.editedAt?'<span>Edited</span>':'')+'</div>'+
   '<div class="f10-chips">'+S.links.chips('note',n.id)+'</div>'+
   (hit?'<div class="f10-offer fx-proposed"><span>Written during or just after '+esc(short(hit))+'</span>'+kit.button('Link',{small:true,attrs:{'data-act':'offer','data-note':n.id,'data-sid':hit.id}})+kit.button('No',{kind:'quiet',small:true,attrs:{'data-act':'offer-no','data-note':n.id,'data-sid':hit.id,'aria-label':'Do not link'}})+'</div>':'')+'</div>'+
-  // Phones put Remove and a ⋯ menu (Pin, Link) on the meta line, so a note gains no row.
+  // Phones put Remove and the ⋯ menu on the meta line, so a note gains no row.
   '<div class="f10-acts">'+kit.button(n.pinned?'Unpin':'Pin',{kind:'quiet',small:true,attrs:{'data-act':'pin','data-note':n.id}})+kit.button('Link',{kind:'quiet',small:true,attrs:{'data-act':'link','data-note':n.id,'aria-label':'Link note'}})+
   kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'delete-note','data-note':n.id,'aria-label':'Remove note'}})+
   kit.button('',{kind:'quiet',small:true,iconName:'ellipsis',attrs:{'data-act':'note-menu','data-note':n.id,'aria-label':'More note actions','aria-haspopup':'menu'}})+'</div></div></li>'
@@ -603,31 +775,49 @@ function noteItem(n,sessions){
 function item(x,sessions){
  if(x.type==='session')return sessionItem(x.s)
  if(x.type==='note')return noteItem(x.n,sessions)
- if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
+ if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review'+(state.daily[x.r.date]?kit.badge('Unsaved draft'):'')+'</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
  if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
  const d=x.d
- return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
-  (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
+ return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
+  (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason" aria-label="'+(d.reason?esc('Change reason, now '+d.reason):'Add a reason')+'">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
 }
 function dayBlock(day,sessions){
  let items=day.items
  const removed=items.filter(x=>x.type==='removed'),dist=items.filter(x=>x.type==='distraction')
  items=items.filter(x=>x.type!=='removed'&&(state.kind!=='all'||x.type!=='distraction'))
- const total=day.sec?exact(day.sec)+(day.totalOnly?' · day total only':''):''
+ const runs=new Set(items.filter(x=>x.type==='session').map(x=>x.s.groupId||x.s.id)).size
+ const total=day.sec?exact(day.sec)+(day.totalOnly?' · day total only':runs?' in '+ui.plural(runs,'session'):''):''
  return'<section class="f10-day"><header><h4>'+esc(dayLabel(day.key))+'</h4><span class="fx-num">'+esc(total)+'</span></header><ul>'+items.map(x=>item(x,sessions)).join('')+'</ul>'+
   (state.kind==='all'&&dist.length?'<button type="button" class="f10-link f10-quiet" data-act="dist-day" data-date="'+day.key+'">'+esc(ui.plural(dist.length,'distraction'))+'</button>':'')+
-  (removed.length?'<details data-key="r-'+day.key+'" class="f10-removed"><summary>'+esc(ui.plural(removed.length,'removed session'))+'</summary><ul>'+removed.map(x=>'<li class="fx-meta"><span>'+esc(x.s.subject)+'</span><span>'+esc(dur(x.s.durationSec))+'</span><span>'+esc(time(x.s.start))+'</span></li>').join('')+'</ul></details>':'')+'</section>'
+  (removed.length?'<details data-key="r-'+day.key+'" class="f10-removed"><summary>'+esc(ui.plural(removed.length,'removed session'))+'</summary><ul>'+removed.map(x=>'<li class="fx-row" data-ref="removed:'+esc(x.s.id)+'" tabindex="-1"><div class="grow"><s>'+esc(x.s.subject+', '+dur(x.s.durationSec))+'</s><span class="fx-meta"><span>'+esc(rangeOf(x.s))+'</span>'+(taskOf(x.s)?'<span>'+esc(taskOf(x.s))+'</span>':'')+'<span>Not in your totals</span></span></div>'+kit.button('Restore',{small:true,attrs:{'data-act':'restore','data-sid':x.s.id,'aria-label':'Restore '+ledger.name(x.s)}})+'</li>').join('')+'</ul></details>':'')+'</section>'
+}
+const pinnedNotes=()=>state.kind==='all'||state.kind==='notes'?quickNotes.filter(n=>n.pinned&&!hiding(n).length):[]
+// How many records show once these filters change.
+function countWith(change){
+ const was={};for(const k in change){was[k]=state[k];state[k]=change[k]}
+ try{return pinnedNotes().length+buildDays().reduce((n,d)=>n+d.items.filter(x=>x.type!=='removed').length+(d.totalOnly?1:0),0)}finally{Object.assign(state,was)}
+}
+// Names every filter in use, and clears each one alone.
+function noMatch(){
+ const q=state.query.trim(),{subject,date,kind}=state,[one,many,tab]=KINDS[kind]
+ const where=date?' on '+ui.date(date):''
+ const text=subject&&(kind==='reviews'||kind==='distractions')?tab+' have no subject, so the '+subject+' filter hides them':
+  q?'No '+(subject?subject+' ':'')+one+' matches "'+clip(q,60)+'"'+where:'No '+(subject?subject+' ':'')+many+where
+ const count=label=>n=>label+(n?' ('+n+')':'')
+ const only=(key,label,to='')=>({key,n:countWith({[key]:to}),label:count(label)})
+ const ways=[q&&only('query','Clear search'),subject&&only('subject','Search all subjects'),date&&only('date','Any date')].filter(Boolean)
+ const wider=kind!=='all'&&only('kind','Search all records','all')
+ return kit.empty(text,[...ways,...(wider&&wider.n?[wider]:[])].sort((a,b)=>+!!b.n-+!!a.n).map(w=>kit.button(w.label(w.n),{attrs:{'data-act':'clear-one','data-filter':w.key}})).join('')+(ways.length>1?kit.button('Clear all',{kind:'quiet',attrs:{'data-act':'clear'}}):''))
 }
 function timelineBody(){
- const days=buildDays(),sessions=S.sessions.list(),filtered=state.query.trim()||state.subject||state.date
- const pinned=state.kind==='all'||state.kind==='notes'?quickNotes.filter(n=>n.pinned&&(!state.subject||n.subject===state.subject)&&(!state.date||localDate(new Date(n.createdAt))===state.date)&&(n.text+' '+n.subject).toLowerCase().includes(state.query.trim().toLowerCase())):[]
+ readParts()
+ const days=buildDays(),sessions=S.sessions.list(),filtered=state.query.trim()||state.subject||state.date,pinned=pinnedNotes()
  let out=pinned.length?'<section class="f10-day f10-pinned"><header><h4>Pinned notes</h4></header><ul>'+pinned.map(n=>noteItem(n,sessions)).join('')+'</ul></section>':''
  if(state.kind==='distractions')out+='<div class="f10-distBar">'+kit.button('Log distraction',{small:true,attrs:{'data-act':'dist-add'}})+'</div>'+hourView(distLog())
  out+=days.slice(0,state.days).map(d=>dayBlock(d,sessions)).join('')
  if(days.length>state.days)out+=kit.button('Show earlier days',{attrs:{'data-act':'more'}})
  if(!days.length&&!pinned.length){
-  const noun={all:'record',sessions:'session',notes:'note',reviews:'review',distractions:'distraction'}[state.kind]
-  if(filtered)out+=kit.empty('No '+noun+' matches '+(state.query.trim()||state.subject||ui.date(state.date)),kit.button('Clear',{attrs:{'data-act':'clear'}}))
+  if(filtered)out+=noMatch()
   else if(state.kind==='all'||state.kind==='sessions')out+=kit.empty('Finished sessions appear here',kit.button('Start a session',{attrs:{'data-act':'start'}}),'clock-3')
   else out+=kit.empty({notes:'Notes you write appear here',reviews:'Saved reviews appear here',distractions:'Distractions you log appear here'}[state.kind])
  }
@@ -641,7 +831,7 @@ function timeline(){
  const codes=[...new Set([...S.subjects.list().map(x=>x.code),...S.sessions.list().map(s=>s.subject),...quickNotes.map(n=>n.subject)])]
  return kit.panel((bar?'<div class="f10-filters"><input class="fx-input f10-search" type="search" name="query" value="'+esc(state.query)+'" aria-label="Search sessions, notes and reviews" placeholder="Search sessions, notes and reviews">'+
   select('fsubject',options([['','All subjects'],...codes.map(c=>[c,c])],state.subject),'aria-label="Subject"')+input('fdate','date',state.date,'aria-label="Show one date"')+'</div>'+
-  kit.seg('kind',[{id:'all',label:'All'},{id:'sessions',label:'Sessions'},{id:'notes',label:'Notes'},{id:'reviews',label:'Reviews'},{id:'distractions',label:'Distractions'}],state.kind,'Show')+
+  kit.seg('kind',Object.entries(KINDS).map(([id,x])=>({id,label:x[2]})),state.kind,'Show')+
   (state.date||state.subject?kit.button('Clear filters',{kind:'quiet',small:true,attrs:{'data-act':'clear'}}):''):'')+
   '<div class="f10-days'+(bar?'':' bare')+'">'+timelineBody()+'</div>',{cls:'f10-timeline',attrs:{'aria-label':'Timeline'}})
 }
@@ -654,21 +844,29 @@ function recordsPanel(){
  const rows=S.sessions.list(),byDay={}
  for(const s of rows)byDay[S.sessions.day(s)]=(byDay[S.sessions.day(s)]||0)+s.durationSec/3600
  for(const d of dailyHistory)byDay[d.date]=Math.max(byDay[d.date]||0,+d.hours||0)
- const hours=Object.values(byDay).reduce((a,b)=>a+b,0),streak=S.streak(),done=todos.filter(t=>t.completed).length
+ const hours=Object.values(byDay).reduce((a,b)=>a+b,0),streak=S.streak(),done=todos.filter(t=>t.completed).length,rule=settings.streakMinMinutes>0?streak.rule+',':'Daily goal met'
  const marks=MILESTONES.map(([type,target,name])=>{
   const current=type==='hours'?hours:type==='tasks'?done:streak.current,best=type==='streak'?streak.longest:current,met=best>=target
-  const what=type==='hours'?target+(target===1?' hour':' hours')+' studied':type==='tasks'?target+' tasks done':'daily goal met '+target+' days in a row'
-  return{met,type,target,html:'<li class="f10-milestone'+(met?' met':'')+'"><div><strong>'+esc(name)+'</strong><small>'+esc(what)+'</small></div><span class="fx-num">'+(met?'Reached':esc((type==='hours'?Math.floor(current*10)/10:current)+' / '+target))+'</span>'+kit.meter({value:met?target:current,max:target,label:name+', '+(met?'reached':'not reached')})+'</li>'}
+  const what=type==='hours'?target+(target===1?' hour':' hours')+' studied':type==='tasks'?target+' tasks done':rule+' '+target+' days in a row'
+  const at=type==='hours'?Math.floor(current*10)/10:current
+  return{met,type,target,share:current/+target,line:name+', '+at+' of '+target+(type==='hours'?' h':type==='tasks'?' tasks':' days'),html:'<li class="f10-milestone'+(met?' met':'')+'"><div><strong>'+esc(name)+'</strong><small>'+esc(what)+'</small></div><span class="fx-num">'+(met?'Reached':esc(at+' / '+target))+'</span>'+kit.meter({value:met?target:current,max:target,label:name+', '+(met?'reached':'not reached')})+'</li>'}
  })
- const next=['hours','streak','tasks'].map(t=>marks.find(m=>m.type===t&&!m.met)).filter(Boolean),reached=marks.filter(m=>m.met)
- const since=P.addDays(today(),-6),rated=rows.filter(s=>s.rating),cycles=list('lobdellSessions_v1'),cr=cycles.filter(c=>c.rating)
+ const next=['hours','streak','tasks'].map(t=>marks.find(m=>m.type===t&&!m.met)).filter(Boolean),reached=marks.filter(m=>m.met),nearest=next.slice().sort((a,b)=>b.share-a.share)[0]
+ const since=P.addDays(today(),-6),runs=ledger.runs(),rated=runs.map(r=>({rating:r.rows.find(s=>s.rating)?.rating})).filter(r=>r.rating),cycles=list('lobdellSessions_v1'),cr=cycles.filter(c=>c.rating)
  const average=a=>a.length?(a.reduce((n,x)=>n+ +x.rating,0)/a.length).toFixed(1):'none'
- const timers=list('timerHistory_v1').slice().reverse()
- return kit.panel('<details data-key="milestones"><summary><span>Milestones</span><small class="fx-num">'+reached.length+' of '+marks.length+'</small></summary><ul class="f10-milestones">'+next.map(m=>m.html).join('')+'</ul>'+
+ // The older history keeps a copy of each timed row. Copies of removed sessions are left out.
+ const all=list('timerHistory_v1'),gone=new Set()
+ for(const s of S.sessions.list({removed:true}))if(s.removed){
+  const first=Object.assign({...s},...(s.corrections||[]).map(c=>c.was).reverse()),copy=timerRow(first,all.filter(h=>!gone.has(h)&&!rows.some(x=>x.subject===h.subject&&x.durationSec===h.duration&&Math.abs(S.sessions.end(x)-new Date(h.timestamp).getTime())<5000)))
+  if(copy)gone.add(copy)
+ }
+ const timers=all.filter(h=>!gone.has(h)).reverse()
+ return kit.panel('<details data-key="milestones"><summary><span><span>Milestones</span><small class="f10-next">'+esc(nearest?'Next: '+nearest.line:'All reached')+'</small></span><small class="fx-num">'+reached.length+' of '+marks.length+'</small></summary><ul class="f10-milestones">'+next.map(m=>m.html).join('')+'</ul>'+
    '<details data-key="all-milestones"><summary>All milestones</summary><ul class="f10-milestones">'+marks.map(m=>m.html).join('')+'</ul></details></details>'+
-  '<details data-key="stats"><summary>Timer stats</summary><div class="f10-stats">'+kit.stat('Sessions',String(rows.length))+kit.stat('Today',String(rows.filter(s=>S.sessions.day(s)===today()).length))+kit.stat('Last 7 days',String(rows.filter(s=>S.sessions.day(s)>=since).length))+kit.stat('Average rating',(rated.length?average(rated):'Not rated'))+'</div>'+
+  '<details data-key="stats"><summary>Timer stats</summary><div class="f10-stats">'+kit.stat('Sessions, all time',String(runs.length))+kit.stat('Sessions today',String(ledger.count({from:today(),to:today()})))+kit.stat('Sessions, last 7 days',String(ledger.count({from:since,to:today()})))+kit.stat('Average rating, all time',rated.length?average(rated):'Not rated',rated.length?'from '+ui.plural(rated.length,'rated session'):'')+'</div>'+
+   '<p class="fx-note">One session runs from start to finish, also when the subject changes or midnight passes. Logged time and card reviews count. Days follow the clock of this device.</p>'+
    (cycles.length?'<p class="fx-note">30/12/5 cycles: '+cycles.length+' in all, '+cycles.filter(c=>c.date===today()).length+' today, '+cycles.filter(c=>new Date(c.date)>=S.parseDay(since)).length+' in the last 7 days, average rating '+average(cr)+'.</p>':'')+'</details>'+
-  (timers.length?'<details data-key="timers"><summary><span>Older timer history</span><small class="fx-num">'+timers.length+'</small></summary><ul class="fx-list" data-scroll="timers">'+timers.map(h=>'<li class="fx-row"><div class="grow"><span class="title">'+esc(h.subject)+'</span><span class="fx-meta">'+esc([h.task,ui.date(String(h.timestamp).slice(0,10))+' at '+time(new Date(h.timestamp).getTime())].filter(Boolean).join(' · '))+'</span></div><span class="fx-num">'+esc(exact(h.duration))+'</span></li>').join('')+'</ul></details>':'')+
+  (timers.length?'<details data-key="timers"><summary><span>Older timer history</span><small class="fx-num">'+timers.length+'</small></summary><p class="fx-note">A copy of each timed row as it was first recorded. It does not count toward your totals, and removed sessions are left out.</p><ul class="fx-list" data-scroll="timers">'+timers.map(h=>'<li class="fx-row"><div class="grow"><span class="title">'+esc(h.subject)+'</span><span class="fx-meta">'+esc([h.task,ui.date(String(h.timestamp).slice(0,10))+' at '+time(new Date(h.timestamp).getTime())].filter(Boolean).join(' · '))+'</span></div><span class="fx-num">'+esc(exact(h.duration))+'</span></li>').join('')+'</ul></details>':'')+
   '<details data-key="switches"><summary>Record checks</summary>'+switchList()+'</details>',{title:'Records'})
 }
 
@@ -684,7 +882,7 @@ function schedule(){
 }
 function draw(){
  stale=false
- const week=S.week(),sec=S.sessions.total({from:week.from,to:week.to}),count=S.sessions.list({from:week.from,to:week.to}).length
+ const week=S.week(),sec=S.sessions.total({from:week.from,to:week.to}),count=ledger.count({from:week.from,to:week.to})
  const top=ui.daysTo(week.to)<=1,review=reviewPanel()
  kit.draw(host,kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
    actionsHtml:kit.button('Weekly review',{kind:'quiet',attrs:{'data-act':'review'}})+kit.button('Daily review',{kind:'quiet',attrs:{'data-act':'daily'}})+kit.button('Log time',{kind:'primary',attrs:{'data-act':'log'}})})+
@@ -698,6 +896,13 @@ function draw(){
  }
 }
 function redrawTimeline(){const box=host.querySelector('.f10-days');if(box)box.innerHTML=timelineBody()}
+// Says how many records the search left, once typing rests.
+let sayTimer
+function sayFound(){
+ clearTimeout(sayTimer)
+ sayTimer=setTimeout(()=>{if(state.query.trim()&&visible())ui.say(host.querySelector('.f10-days .fx-empty p')?.textContent||ui.plural(countWith({}),'record')+' found')},700)
+}
+const toSearch=()=>host.querySelector('[name=query]')?.focus()
 
 // ---------- Events ----------
 
@@ -709,14 +914,16 @@ const acts={
  review:()=>showReview(state.week),
  'week-open':el=>showReview(el.dataset.week),
  'week-edit':el=>{state.editWeek=el.dataset.week;draw();host.querySelector('.f10-past textarea')?.focus()},
- 'week-cancel':el=>{delete state.drafts[el.dataset.week];state.editWeek=null;draw()},
+ 'week-cancel':el=>{state.editWeek=null;discardWeek(el.dataset.week);host.querySelector('[data-act="week-edit"][data-week="'+el.dataset.week+'"]')?.focus()},
+ 'week-discard':el=>{discardWeek(el.dataset.week);const box=el.closest('.f10-past')?'.f10-past form':'[data-review]';host.querySelector(box+' textarea')?.focus({preventScroll:true})},
+ 'week-clear':el=>clearWeek(el.dataset.week),
  plan:el=>S.open({feature:'schedule',date:el.dataset.week,action:'plan'}),
  accept:el=>{
   const x=S.targets.suggest(el.dataset.week).find(s=>s.key===el.dataset.key);if(!x)return draw()
   S.undo.run(S.subjects.get(x.subjectId).code+' target accepted',()=>{S.targets.accept(x,el.dataset.week);S.links.dismiss(x.key)})
   draw()
  },
- later:el=>{S.undo.run('Suggestion hidden for today',()=>S.links.dismiss(el.dataset.key,{until:today()}));draw()},
+ later:el=>{const x=S.targets.suggest(el.dataset.week).find(s=>s.key===el.dataset.key);S.undo.run((x?S.subjects.get(x.subjectId).code+' target suggestion':'Suggestion')+' hidden for today',()=>S.links.dismiss(el.dataset.key,{until:today()}));draw()},
  'all-checks':()=>{allChecks=true;draw()},
  'choose-checks':el=>ui.popover(el,box=>{box.innerHTML=switchList();box.addEventListener('change',e=>flip(e.target))},{label:'Record checks'}),
  logit:el=>{
@@ -730,31 +937,34 @@ const acts={
   S.undo.run(nameOf(c.block)+' marked as missed',()=>{P.change(c.date,c.block.id,{outcome:false});mark(c.key,'missed')})
   draw()
  },
- ignore:el=>{S.undo.run('Check ignored',()=>mark(el.dataset.key,'ignored'));draw()},
+ ignore:el=>{const c=checks().find(x=>x.key===el.dataset.key);S.undo.run('Check ignored'+(c?': '+checkName(c):''),()=>mark(el.dataset.key,'ignored'));draw()},
  correct:el=>startCorrect(el.dataset.sid),
  'correct-cancel':()=>{const id=state.edit?.id;state.edit=null;draw();host.querySelector('[data-session="'+CSS.escape(id||'')+'"]')?.focus()},
  remove:el=>removeSession(el.dataset.sid),
+ restore:el=>restoreSession(el.dataset.sid),
  'note-for':el=>{state.noteFor=el.dataset.sid;draw();const box=host.querySelector('[name="f10note"]');box.scrollIntoView({block:'center'});box.focus({preventScroll:true})},
  unfor:()=>{state.noteFor=null;draw()},
- pin:el=>{const n=quickNotes.find(x=>String(x.id)===el.dataset.note);patchNote(n.id,{pinned:!n.pinned},n.pinned?'Note unpinned':'Note pinned')},
+ pin:el=>{const n=quickNotes.find(x=>String(x.id)===el.dataset.note);patchNote(n.id,{pinned:!n.pinned},'Note '+quote(n.text)+(n.pinned?' unpinned':' pinned'))},
  link:el=>linkSheet(el.dataset.note),
  offer:el=>{S.links.add('note-link',{kind:'note',id:noteId(el)},{kind:'session',id:el.dataset.sid});draw()},
  'offer-no':el=>{S.undo.run('Suggestion hidden',()=>S.links.dismiss('note-link:'+el.dataset.note+':'+el.dataset.sid));draw()},
  'delete-note':el=>removeNote(el.dataset.note),
  'note-menu':el=>{
   const n=quickNotes.find(x=>String(x.id)===el.dataset.note);if(!n)return draw()
-  ui.menu(el,[{label:n.pinned?'Unpin':'Pin',run:()=>acts.pin(el)},{label:'Link',run:()=>linkSheet(el.dataset.note)}],'Note actions')
+  ui.menu(el,[{label:'Edit',run:()=>startEdit(n.id,'text')},{label:'Change subject',detail:n.subject,run:()=>startEdit(n.id,'subject')},{label:n.pinned?'Unpin':'Pin',run:()=>acts.pin(el)},{label:'Link',run:()=>linkSheet(el.dataset.note)},{label:'Remove',danger:true,run:()=>removeNote(n.id)}],'Note actions')
  },
  'dist-add':()=>addDistraction(),
  'dist-day':el=>{state.kind='distractions';state.date=el.dataset.date;draw()},
  'dist-remove':el=>{
-  const id=el.dataset.id
-  if(id&&S.session?.undistract)S.session.undistract(id)
-  else patchDistraction(id,log=>log.filter(d=>id?d.id!==id:d.time!==el.dataset.time),'Distraction removed')
-  draw()
+  const id=el.dataset.id,at=el.dataset.time,reason=distLog().find(d=>id?d.id===id:d.time===at)?.reason,near=nextTo('distraction:'+(id||at))
+  const label='Distraction '+(reason?quote(reason)+' ':'')+'at '+time(new Date(at).getTime())+', '+ui.date(localDate(new Date(at)))+' removed'
+  if(id&&S.session?.undistract)S.undo.run(label,()=>S.session.undistract(id))
+  else patchDistraction(id,log=>log.filter(d=>id?d.id!==id:d.time!==at),label)
+  draw();land(near)
  },
- more:()=>{state.days+=14;redrawTimeline()},
- clear:()=>{Object.assign(state,{query:'',subject:'',date:'',kind:'all'});draw()}
+ more:()=>{const n=rowsShown().length;state.days+=14;redrawTimeline();(rowsShown()[n]||host.querySelector('.f10-days [data-act=more]'))?.focus({preventScroll:true})},
+ clear:()=>{Object.assign(state,{query:'',subject:'',date:''});draw();toSearch()},
+ 'clear-one':el=>{const key=el.dataset.filter;state[key]=key==='kind'?'all':'';draw();toSearch()}
 }
 const flip=box=>{if(box.dataset?.switch)S.settings.set('logChecks.'+box.dataset.switch,box.checked,'Record check '+(box.checked?'on':'off'))}
 kit.on(host,'click','[data-act]',el=>acts[el.dataset.act]?.(el))
@@ -783,11 +993,17 @@ host.addEventListener('keydown',e=>{
 const onRow=e=>!!(e.target instanceof HTMLElement&&e.target.dataset.session)
 S.keys.register({key:'c',scope:'logs',label:'Correct the focused session',when:onRow,run:e=>startCorrect(e.target.dataset.session)})
 for(const key of['Delete','Backspace'])S.keys.register({key,scope:'logs',label:'Remove the focused session',when:onRow,run:e=>removeSession(e.target.dataset.session)})
+// Typing shows at once that the answers are a draft, without a redraw.
+function draftSigns(form,from){
+ const note=form.querySelector('[data-draft-note]'),clear=form.querySelector('[data-act=week-clear]')
+ if(note)note.hidden=!(weekRow(from)?.facts?unsaved(from):hasText(draftOf(from)))
+ if(clear)clear.hidden=!hasText(draftOf(from))
+}
 host.addEventListener('input',e=>{
  const t=/** @type {HTMLInputElement} */(e.target),form=t.closest('form')
- if(t.name==='query'){state.query=t.value;state.days=14;return redrawTimeline()}
+ if(t.name==='query'){state.query=t.value;state.days=14;redrawTimeline();return sayFound()}
  if(t.dataset.draft==='note'){state.note=t.value;form.querySelector('[data-count]').textContent=t.value.length+' / 2000'}
- else if(t.dataset.draft==='week'){const from=t.dataset.week;state.drafts[from]={...draftOf(from),[t.name]:t.value};keepDraft()}
+ else if(t.dataset.draft==='week'){const from=t.dataset.week;state.drafts[from]={...draftOf(from),[t.name]:t.value};keepDraft();draftSigns(form,from)}
  else if(form?.dataset.form==='correct'&&state.edit)state.edit.values[t.name]=t.value
  else if(form?.dataset.form==='logit'&&state.logIt)state.logIt[t.name]=t.value
 })
@@ -822,8 +1038,11 @@ S.onOpen('logs',target=>{
  if(target.kind==='note'&&target.record&&!target.record.pinned){const key=localDate(new Date(target.record.createdAt));state.days=Math.max(state.days,buildDays().findIndex(d=>d.key===key)+1)}
  draw()
 })
-S.actions.register('session',s=>[{id:'correct',label:'Correct',letter:'C',run:()=>{S.open({kind:'session',id:s.id});startCorrect(s.id)}},{id:'remove',label:'Remove',letter:'R',danger:true,run:()=>S.sessions.remove(s.id)}])
-S.actions.register('note',n=>[{id:'link',label:'Link',letter:'L',run:()=>linkSheet(n.id)},{id:'delete',label:'Delete',letter:'D',danger:true,run:()=>removeNote(n.id)}])
+// Opening a record moves focus to its row first.
+const openThen=(target,fn)=>{S.open(target);requestAnimationFrame(()=>requestAnimationFrame(fn))}
+S.actions.register('session',s=>[{id:'correct',label:'Correct',letter:'C',run:()=>openThen({kind:'session',id:s.id},()=>startCorrect(s.id))},{id:'remove',label:'Remove',letter:'R',danger:true,run:()=>S.sessions.remove(s.id)}])
+S.actions.register('note',n=>[{id:'edit',label:'Edit',letter:'E',run:()=>openThen({kind:'note',id:n.id},()=>startEdit(n.id,'text'))},{id:'subject',label:'Change subject',letter:'S',detail:n.subject,run:()=>openThen({kind:'note',id:n.id},()=>startEdit(n.id,'subject'))},
+ {id:'link',label:'Link',letter:'L',run:()=>linkSheet(n.id)},{id:'delete',label:'Remove',letter:'D',danger:true,run:()=>removeNote(n.id)}])
 S.actions.register('subject',x=>({id:'log',label:'Log time',letter:'L',run:()=>openLog({subjectId:x.id})}))
 S.commands.register({id:'log-time',title:'Log time',words:['log','study time','add session'],preview:()=>'Add a past study session',run:()=>openLog()})
 S.commands.register({id:'daily-review',title:'Daily review',words:['reflect','review today'],preview:()=>'Write today’s review',run:()=>openDaily()})
@@ -874,6 +1093,7 @@ if(localStorage.getItem(WEEKS)===null){
   S.write(WEEKS,[{id:from,from,to:P.addDays(from,6),facts:null,answers:{workedWell:old.workedWell||'',improve:old.improve||'',focus:old.focus||''},savedAt:0,versions:[]}])
  }
 }
+loadDrafts()
 S.on(null,schedule)
 
 // The settings loader merges, so an undone switch would otherwise stay in memory.

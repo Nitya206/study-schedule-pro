@@ -6,9 +6,19 @@ const today=()=>localDate(),minute=()=>{const d=new Date();return d.getHours()*6
 const subjects=()=>S.subjects.list().filter(x=>x.id!=='s-other')
 const codeOf=id=>S.subjects.get(id)?.code||'Free study'
 const blockName=b=>b.title||b.activity||S.subjects.get(b.subjectId)?.code||'Block'
+// The name with the word for its kind, so a class or a break doesn't read as study.
+const nowName=b=>{const name=blockName(b),kind=P.typeLabel(b);return P.studies(b)?name:b.kind==='class'?name+' class':kind.toLowerCase().includes(name.toLowerCase())?kind:name+' ('+kind.toLowerCase()+')'}
+const and=list=>list.length<2?list.join(''):list.slice(0,-1).join(', ')+' and '+list.at(-1)
+// Until when the running blocks go on together, and which of them began yesterday.
+const untilText=list=>{
+ const old=list.filter(b=>b.date<today()),many=list.length>1
+ return' until '+P.clock(minute()+Math.min(...list.map(b=>b.left)))+(many?', they overlap':'')+(!old.length?'':many?'. '+and(old.map(nowName))+' started yesterday':', started yesterday')
+}
+const keyOfBlock=b=>'block:'+b.date+'~'+b.id
 const TIERS=[['now','Now','Study blocks and classes happening now'],['due','Due','Overdue tasks and tasks due today'],['exam','Exams','Exams in the next 7 days'],['cards','Flashcards','Cards that are due'],['pace','Targets','Subjects behind this week’s target']]
 const tiers=()=>({now:true,due:true,exam:true,cards:true,pace:true,...settings.todayTiers})
 const usualMin=()=>Math.round((LOBDELL_STEPS?.[1]?.duration||1800)/60)
+const counted=filter=>/** @type {any} */(S.sessions).count(filter)
 const live=()=>S.session?.current?.()||null
 const guard=(fn,fallback)=>{try{return fn()}catch(error){console.warn('[Today] left out',error);return fallback}}
 
@@ -28,8 +38,11 @@ function joinClasses(rows,hidden){
  return rows.filter(r=>r.kind!=='class'||r===first).map(r=>r===first?joined:r)
 }
 function ranked(){
- const state=S.today.get(),date=today(),hidden=new Set(state.notNow.map(x=>x.id)),list=S.recommend({limit:Infinity})
- let rows=joinClasses(list.map(r=>r.kind==='task'?{...r,title:taskTitle(todos.find(t=>String(t.id)===String(r.id))||{task:r.title})}:r),hidden)
+ const state=S.today.get(),date=today(),hidden=new Set(state.notNow.map(x=>x.id)),list=S.recommend({limit:Infinity}),run=P.active()
+ // Two running blocks fill the first tier, so a class to mark joins them here.
+ const waiting=tiers().now&&!list.some(r=>r.kind==='class')&&guard(()=>P.unmarkedClasses(date).find(c=>!hidden.has('class:'+date+'~'+c.id)),null)
+ if(waiting)list.splice(list.findLastIndex(r=>r.tier===1)+1,0,{key:'class:'+date+'~'+waiting.id,kind:'class',id:date+'~'+waiting.id,tier:1,subjectId:waiting.subjectId,title:blockName(waiting),verb:'Check in',reasons:[{text:'Class'+(waiting.start==null?'':' at '+P.clock(waiting.start)),open:'feature:attendance'}]})
+ let rows=joinClasses(list.map(r=>r.kind==='task'?{...r,title:taskTitle(todos.find(t=>String(t.id)===String(r.id))||{task:r.title})}:r.kind==='block'?{...r,old:r.id.slice(0,10)<date,beside:and(run.filter(b=>keyOfBlock(b)!==r.key).map(nowName))}:r),hidden)
  const pick=state.pick&&state.pick.kind+':'+state.pick.id
  if(pick==='subject:s-other')rows.unshift({...freeRow(),key:pick,pinned:true})
  const first=[pick,...state.pins.map(p=>p.id)].map(k=>rows.find(r=>r.key===k)).filter(Boolean)
@@ -66,6 +79,14 @@ function fallback(){
  const low=list.map(x=>({x,p:S.targets.pace(today(),x.id)})).filter(({p})=>p.targetSec&&p.doneSec<p.targetSec).sort((a,b)=>a.p.doneSec/a.p.targetSec-b.p.doneSec/b.p.targetSec)[0]
  return low?subjectRow(low.x.id,[{text:ui.hours(low.p.doneSec)+' of '+ui.hours(low.p.targetSec)+' this week',open:'subject:'+low.x.id}]):freeRow()
 }
+// Due and pinned tasks that no row shows, split the way the Tasks lists are.
+function dueLeft(rows,l,state){
+ if(!tiers().due)return{late:0,due:0,pinned:0}
+ const date=today(),off=new Set([...rows.map(r=>r.key),...state.notNow.map(x=>x.id),...(l?.taskId!=null?['task:'+l.taskId]:[])])
+ const open=todos.filter(t=>!t.completed&&!t.archived&&!t.notDone&&(t.pinned||t.dueDate&&t.dueDate<=date)&&!off.has('task:'+t.id)&&!P.waitsFor(t))
+ const late=open.filter(t=>t.dueDate&&t.dueDate<date).length,due=open.filter(t=>t.dueDate===date).length
+ return{late,due,pinned:open.length-late-due}
+}
 const goalSec=()=>S.targets.day(today())*3600
 const doneSec=()=>S.sessions.total({from:today(),to:today()})
 function model(){
@@ -79,7 +100,7 @@ function model(){
  const l=live()
  // The running record is already on screen, so its row leaves the queue.
  const spare=all.filter(r=>r!==lead||l).filter(r=>r.kind!=='over'&&!(l&&(l.taskId!=null?r.kind==='task'&&String(r.id)===String(l.taskId):['subject','block'].includes(r.kind)&&r.subjectId===l.subjectId)))
- const queue=spare.slice(0,4),left={...more}
+ const queue=spare.slice(0,4),left=/** @type {any} */({...more,tasks:dueLeft([lead,...spare.slice(0,4)],l,state)})
  for(const r of spare.slice(4))if(r.tier)left[r.tier]=(left[r.tier]||0)+1
  return{lead,queue,all,left,failed,state,pick,live:l}
 }
@@ -118,7 +139,7 @@ const chip=r=>K.chip(r.text,{tone:(FACT.test(r.text)&&!judged(r.text)?'':'auto '
 // The hero's one action and its partner use the large button.
 const big=(name,label,options={})=>act(name,label,{...options,kind:((options.kind||'')+' large').trim()})
 const taskOf=r=>r.kind==='task'?todos.find(t=>String(t.id)===String(r.id)):null
-const overdue=t=>!t.completed&&!t.archived&&!t.notDone&&!t.ritual&&!!t.dueDate&&t.dueDate<today()
+const overdue=t=>S.tasks?.isOverdue?S.tasks.isOverdue(t)&&!t.ritual:!t.completed&&!t.archived&&!t.notDone&&!t.ritual&&!!t.dueDate&&t.dueDate<today()
 // Ritual and shopping names are stored with escaped characters.
 const taskTitle=t=>t.ritual||t.shopping?String(t.task??'').replace(/&(amp|lt|gt);/g,(_,k)=>({amp:'&',lt:'<',gt:'>'}[k])):String(t.task??'')
 const isStudy=t=>!!t&&!t.ritual&&!t.shopping&&!t.budget&&t.kind!=='other'
@@ -144,26 +165,33 @@ function heroRow(m){
  if(r.kind==='cards')buttons.push(big('review','Review',{kind:'primary',iconName:'layers'}))
  if(startable&&!t&&r.minutes>25)buttons.push(big('quick','Quick 25',{iconName:'zap'}))
  if(r.soon&&!r.start)buttons.push(K.button('View '+(P.block(...r.id.split('~'))?.kind==='class'?'class':'block'),{kind:'large',attrs:{'data-open':r.key}}))
- const b=P.current(),now=b&&P.studies(b)&&r.key!=='block:'+today()+'~'+b.id&&r.subjectId!==b.subjectId?b:null
  const links=[]
  if(subjects().length)links.push(act('change','Change subject',{kind:'quiet',small:true}))
  if(r.picked)links.push(act('unpick','Back to suggestion',{kind:'quiet',small:true}))
  else if(PINNABLE.test(r.key)&&r.tier)links.push(act('later','Not now',{kind:'quiet',small:true}))
  if(r.off)links.push(act('why','Turn on suggestions',{kind:'quiet',small:true}))
- const about=[lengthOf(r),r.kind!=='subject'&&r.subjectId&&codeOf(r.subjectId)!==r.title&&(r.subjectId!=='s-other'||r.kind!=='free')&&r.subjectId!=='s-other'?codeOf(r.subjectId):'',r.place].filter(Boolean)
+ const about=[lengthOf(r),r.kind!=='subject'&&r.subjectId&&codeOf(r.subjectId)!==r.title&&(r.subjectId!=='s-other'||r.kind!=='free')&&r.subjectId!=='s-other'?codeOf(r.subjectId):'',r.place,r.old&&'started yesterday'].filter(Boolean)
  const reasons=heroReasons(r),place=placeOf(r)
  return'<p class="f01-kicker">'+esc(kicker(r))+'</p><h3 id="f01-title"'+(r.title.length>34?' class="long"':'')+'>'+(place?'<button type="button" data-open="'+esc(place)+'">'+esc(r.title)+'</button>':esc(r.title))+'</h3>'+
   (about.length?'<p class="f01-about">'+about.map(esc).join(' · ')+'</p>':'')+
   (reasons.length?'<div class="f01-chips">'+reasons.map(chip).join('')+'</div>':'')+
-  (now?'<p class="f01-booked">'+esc(blockName(now))+' is scheduled until '+esc(P.clock(now.end))+act('use','Use',{small:true})+'</p>':'')+
+  booked(r)+
   '<div class="fx-actions f01-go">'+buttons.join('')+'</div>'+(links.length?'<div class="fx-actions f01-links">'+links.join('')+'</div>':'')
 }
+// What else runs now. A study block can take the place of the suggestion.
+function booked(r){
+ const run=P.active(),lead=r.kind==='block'&&run.find(b=>keyOfBlock(b)===r.key)
+ const other=run.filter(b=>b!==lead&&(lead||!P.studies(b)||b.subjectId!==r.subjectId)&&!(r.kind==='class'&&b.kind==='class'))
+ if(!other.length)return''
+ const study=other.filter(P.studies),text=and(other.map(nowName))+(other.length>1?' are ':' is ')+(lead?'also ':'')+'scheduled'+untilText(other)+(lead&&other.length<2?', they overlap':'')
+ return'<p class="f01-booked"><span>'+esc(text)+'</span>'+study.map(b=>act('use',study.length>1?'Use '+blockName(b):'Use',{small:true,attrs:{'data-block':keyOfBlock(b),...(study.length>1?{}:{'aria-label':'Use '+blockName(b)})}})).join('')+'</p>'
+}
 const newStudent=()=>'<p class="f01-kicker">Start here</p><h3 id="f01-title">Study for 25 min</h3><p class="f01-about">No setup needed. The time is saved as free study.</p><div class="fx-actions f01-go">'+big('start','Start 25 min',{kind:'primary',iconName:'play'})+'</div>'
-const restDay=()=>'<p class="f01-kicker">Rest day</p><h3 id="f01-title">Nothing is due today</h3><p class="f01-about">A rest day keeps your streak.</p><div class="fx-actions f01-go">'+big('free','Free study',{iconName:'play'})+'</div><div class="fx-actions f01-links">'+act('change','Choose a subject',{kind:'quiet',small:true})+'</div>'
+const restDay=()=>'<p class="f01-kicker">Rest day</p><h3 id="f01-title">Nothing is due today</h3><p class="f01-about">A rest day keeps your streak.</p>'+booked({key:'rest'})+'<div class="fx-actions f01-go">'+big('free','Free study',{iconName:'play'})+'</div><div class="fx-actions f01-links">'+act('change','Choose a subject',{kind:'quiet',small:true})+'</div>'
 function dayOver(){
  const goal=goalSec(),done=doneSec(),date=P.addDays(today(),1),first=P.on(date).blocks.find(b=>P.busy(b)&&b.start!=null)
  return'<p class="f01-kicker">Day is over</p><h3 id="f01-title">'+(done?esc(ui.hours(done))+' studied today':'That’s it for today')+'</h3><p class="f01-about">'+(goal&&done>=goal?'You reached your goal. ':goal&&done?esc(ui.hours(goal-done))+' under your goal. ':'')+
-  (first?'Tomorrow starts with '+esc(blockName(first))+' at '+esc(P.clock(first.start))+'.':'Nothing is scheduled tomorrow.')+'</p><div class="fx-actions f01-go">'+(S.logbook?.daily?big('daily','Review the day',{kind:'primary',iconName:'notebook-pen'}):'')+
+  (first?'Tomorrow starts with '+esc(blockName(first))+' at '+esc(P.clock(first.start))+'.':'Nothing is scheduled tomorrow.')+'</p>'+booked({key:'over'})+'<div class="fx-actions f01-go">'+(S.logbook?.daily?big('daily','Review the day',{kind:'primary',iconName:'notebook-pen'}):'')+
   K.button('See tomorrow',{kind:'large',iconName:'calendar-days',attrs:{'data-do':'tomorrow'}})+'</div><div class="fx-actions f01-links">'+act('change','Keep studying',{kind:'quiet',small:true})+'</div>'
 }
 function liveLead(l){
@@ -199,15 +227,15 @@ function queueRow(r,m){
  const place=placeOf(r),reason=r.reasons[0],length=lengthOf(r),code=!['subject','class','cards'].includes(r.kind)&&r.subjectId&&r.subjectId!=='s-other'&&codeOf(r.subjectId)!==r.title?codeOf(r.subjectId):''
  return'<li class="fx-row f01-row'+(r.gone?' gone':'')+'" tabindex="-1" data-id="'+esc(r.key)+'"><button type="button" class="f01-grip" data-handle tabindex="-1" aria-hidden="true"></button><div class="grow">'+
   (place?'<button type="button" class="title" data-open="'+esc(place)+'">'+esc(r.title)+'</button>':'<span class="title">'+esc(r.title)+'</span>')+
-  '<span class="fx-meta">'+(code?'<span>'+esc(code)+'</span>':'')+(r.gone?'<span class="f01-gone">'+esc(goneWord(r))+'</span>':reason?'<span'+(/^Overdue|behind/.test(reason.text)?' class="fx-warn"':'')+'>'+esc(reason.text)+'</span>':'')+(length?'<span>'+esc(length)+'</span>':'')+'</span></div>'+
+  '<span class="fx-meta">'+(code?'<span>'+esc(code)+'</span>':'')+(r.gone?'<span class="f01-gone">'+esc(goneWord(r))+'</span>':reason?'<span'+(/^Overdue|behind/.test(reason.text)?' class="fx-warn"':'')+'>'+esc(reason.text+(r.old?', started yesterday':'')+(r.beside?', overlaps '+r.beside:''))+'</span>':'')+(length?'<span>'+esc(length)+'</span>':'')+'</span></div>'+
   '<div class="f01-verb">'+verbOf(r,m)+'<button type="button" class="fx-btn quiet small only f01-more" data-do="more" aria-label="More for '+esc(r.title)+'"'+(r.gone?' disabled':'')+'>'+K.icon('ellipsis')+'</button></div></li>'
 }
 function restLinks(m){
- const n=m.left,out=[],shown=new Set([m.lead,...m.queue].map(r=>r.key)),hidden=new Set(m.state.notNow.map(x=>x.id))
- if(n[2]){
-  const late=todos.filter(t=>overdue(t)&&!shown.has('task:'+t.id)&&!hidden.has('task:'+t.id)).length
-  out.push(late>=n[2]?['overdue',n[2]+' more overdue']:['duetoday',n[2]+(late?' more due':' more due today')])
- }
+ const n=m.left,out=[],{late,due,pinned}=n.tasks
+ // Each link opens the list that holds the tasks it counts.
+ if(late)out.push(['overdue',late+' more overdue'])
+ if(due)out.push(['duetoday',due+' more due today'])
+ if(pinned)out.push(['pinned',pinned+' more pinned'])
  if(n[3])out.push(['exams',plural(n[3],'more exam')])
  if(n[5]&&!S.isRest(new Date().getDay()))out.push(['behind',plural(n[5],'more subject')+' behind'])
  return out.map(([id,text])=>act('go:'+id,text,{kind:'quiet',small:true})).join('')
@@ -262,49 +290,54 @@ function drawSince(){
 
 // ---------- Plan, goal and trends ----------
 
-const word=b=>b.cancelled?'Cancelled':b.suspended?'No class':b.state==='skipped'?'Skipped':b.kind==='exam'?'Exam':b.kind==='class'?'Class':P.studies(b)?'Study':b.kind==='break'?'Break':b.kind==='buffer'?'Buffer':''
+const word=b=>{const kind=P.typeLabel(b);return b.cancelled?'Cancelled':b.suspended?'No class':b.state==='skipped'?'Skipped':kind==='Other'?'':kind}
+const blockNote=b=>[word(b),b.date<today()&&P.busy(b)&&'started yesterday',b.state==='shifted'&&b.patternTime&&'was '+b.patternTime,P.busy(b)&&(b.clashes.length||P.nearClashes(b.date,b.id).length)&&'overlaps'].filter(Boolean).join(', ')
 function drawPlan(m){
- const date=today(),day=P.on(date),blocks=day.blocks.filter(b=>b.start!=null&&b.end!=null),active=blocks.filter(b=>P.busy(b)),now=minute(),rows=S.sessions.list({from:date,to:date})
+ const date=today(),day=P.on(date),blocks=day.blocks.filter(b=>b.start!=null&&b.end!=null),active=blocks.filter(b=>P.busy(b)),now=minute(),rows=S.sessions.list({from:date,to:date}),run=P.active()
+ // A block that crossed midnight fills the start of today.
+ const crossed=P.on(P.addDays(date,-1)).blocks.filter(b=>P.busy(b)&&b.end>1440)
  const head=(sub,actions)=>'<header class="f01-bar"><div><h3>Today’s plan</h3>'+(sub?'<p class="fx-note">'+sub+'</p>':'')+'</div><div class="fx-actions">'+actions+'</div></header>'
- if(!blocks.length&&!rows.length)return put('plan',head('','')+K.empty(day.label||'Nothing scheduled today',P.hasTimetable()||!subjects().length?K.button('Open schedule',{small:true,attrs:{'data-open':'feature:schedule'}}):K.button('Add timetable',{small:true,attrs:{'data-do':'timetable'}}),'calendar-days'))
+ if(!blocks.length&&!crossed.length&&!rows.length)return put('plan',head('','')+K.empty(day.label||'Nothing scheduled today',P.hasTimetable()||!subjects().length?K.button('Open schedule',{small:true,attrs:{'data-open':'feature:schedule'}}):K.button('Add timetable',{small:true,attrs:{'data-do':'timetable'}}),'calendar-days'))
  const open=P.mins(P.settings().start)??480,close=P.mins(P.settings().end)??1320,at=s=>Math.max(0,(s.start-S.parseDay(date).getTime())/6e4)
- const from=Math.floor(Math.min(open,now,...active.map(b=>b.start),...rows.map(at))/60)*60,to=Math.ceil(Math.max(close,...active.map(b=>Math.min(1440,b.end)),now+1)/60)*60
+ const from=crossed.length?0:Math.floor(Math.min(open,now,...active.map(b=>b.start),...rows.map(at))/60)*60,to=Math.ceil(Math.max(close,...active.map(b=>Math.min(1440,b.end)),now+1)/60)*60
  const x=n=>((Math.min(to,Math.max(from,n))-from)/(to-from)*100).toFixed(2)
- const box=(a,b,cls)=>'<i class="'+cls+'" style="left:'+x(a)+'%;width:'+Math.max(.6,+x(b)-+x(a)).toFixed(2)+'%"></i>'
- const study=active.filter(P.studies),planned=study.reduce((n,b)=>n+b.end-b.start,0),past=study.reduce((n,b)=>n+Math.max(0,Math.min(b.end,now)-b.start),0),done=doneSec()/60+(m.live?.countedSec||0)/60,behind=Math.round(past-done)
- const cur=P.current(),next=P.next(),classes=active.filter(b=>b.kind==='class').length
- const say=[cur&&'<button type="button" class="f01-link" data-open="block:'+esc(cur.date+'~'+cur.id)+'">'+esc(blockName(cur))+'</button> until '+esc(P.clock(cur.end)),next&&'Next <button type="button" class="f01-link" data-open="block:'+esc(date+'~'+next.id)+'">'+esc(blockName(next))+'</button> at '+esc(P.clock(next.start))].filter(Boolean).join(' · ')||'No more blocks today'
- const label=[classes&&plural(classes,'class','classes'),planned&&span(planned)+' of study planned',span(Math.round(done))+' done'].filter(Boolean).join(', ')
+ const box=(a,b,cls)=>'<i class="'+cls+'" style="left:'+x(a)+'%;width:'+Math.max(.6,+x(b)-+x(a)).toFixed(2)+'%"></i>',tone=b=>b.kind==='class'?'class':P.studies(b)?'study':b.kind==='exam'?'exam':'rest'
+ const study=active.filter(P.studies),load=P.load(date),past=study.reduce((n,b)=>n+Math.max(0,Math.min(b.end,now)-b.start),0),done=doneSec()/60+(m.live?.countedSec||0)/60,behind=Math.round(past-done)
+ const next=P.next(),classes=active.filter(b=>b.kind==='class').length,link=(b,name)=>'<button type="button" class="f01-link" data-open="'+esc(keyOfBlock(b))+'">'+esc(name)+'</button>'
+ const say=[run.length&&and(run.map(b=>link(b,nowName(b))))+esc(untilText(run)),next&&'Next '+link(next,blockName(next))+' at '+esc(P.clock(next.start))].filter(Boolean).join(' · ')||(!blocks.length&&day.label?esc(day.label):'No more blocks today')
+ const label=[classes&&plural(classes,'class','classes'),load.sum&&span(load.sum)+' of study planned'+(load.overlap?' ('+span(load.overlap)+' overlap counted twice)':''),span(Math.round(done))+' done'].filter(Boolean).join(', ')
  const hours=Array.from({length:Math.floor((to-from)/60)+1},(_,i)=>from+i*60).filter(h=>h%240===0||h===from&&(240-h%240)>90)
+ const listed=[...crossed,...blocks]
  put('plan',head(say,K.button('Open schedule',{kind:'quiet',small:true,attrs:{'data-open':'feature:schedule'}}))+
-  '<div class="f01-line" role="img" aria-label="'+esc(label)+'"><div>'+active.map(b=>box(b.start,Math.min(1440,b.end),b.kind==='class'?'class':P.studies(b)?'study':b.kind==='exam'?'exam':'rest')).join('')+'</div><div class="did">'+rows.map(s=>box(at(s),at({start:S.sessions.end(s)}),'done')).join('')+'</div><b style="left:'+x(now)+'%"></b></div>'+
-  '<div class="f01-hours" aria-hidden="true">'+hours.map(h=>'<span style="left:'+x(h)+'%">'+P.clock(h)+'</span>').join('')+'</div>'+
+  '<div class="f01-line" role="img" aria-label="'+esc(label)+'"><div>'+crossed.map(b=>box(0,b.end-1440,tone(b)+' crossed')).join('')+active.map(b=>box(b.start,Math.min(1440,b.end),tone(b))).join('')+'</div><div class="did">'+rows.map(s=>box(at(s),at({start:S.sessions.end(s)}),'done')).join('')+'</div><b style="left:'+x(now)+'%"></b></div>'+
+  '<div class="f01-hours" aria-hidden="true">'+hours.map(h=>'<span'+(to-from>=1200&&h%480===240?' class="mid"':'')+' style="left:'+x(h)+'%">'+P.clock(h)+'</span>').join('')+'</div>'+
   (behind>=30&&m.lead.kind!=='over'?'<div class="f01-behind"><span>'+esc(span(behind))+' behind today’s plan</span>'+act('replan','Replan',{small:true})+'</div>':'')+
-  (blocks.length?'<details data-key="f01-blocks"'+(planOpen?' open':'')+'><summary>'+esc(label)+'</summary><ul class="fx-list">'+blocks.map(b=>'<li class="fx-row f01-block'+(P.busy(b)?'':' off')+'"><span class="fx-num">'+esc(P.clock(b.start))+'</span><button type="button" class="grow title" data-open="'+(b.origin==='exam'?'exam:'+esc(b.examId):'block:'+esc(date+'~'+b.id))+'">'+esc(blockName(b))+'</button><span class="fx-note">'+word(b)+'</span></li>').join('')+'</ul></details>':'<p class="fx-note f01-clear">'+esc(label)+'</p>'))
+  (listed.length?'<details data-key="f01-blocks"'+(planOpen?' open':'')+'><summary>'+esc(label)+'</summary><ul class="fx-list">'+listed.map(b=>'<li class="fx-row f01-block'+(P.busy(b)?'':' off')+'"><span class="fx-num">'+esc(P.clock(b.start)+'-'+P.clock(b.end))+'</span><button type="button" class="grow title" data-open="'+esc(b.origin==='exam'?'exam:'+b.examId:keyOfBlock(b))+'">'+esc(blockName(b))+'</button><span class="fx-note">'+esc(blockNote(b))+'</span></li>').join('')+'</ul></details>':'<p class="fx-note f01-clear">'+esc(label)+'</p>'))
 }
 // The block list starts open where there is room beside the goal.
 let planOpen=innerWidth>1100
 part('plan').addEventListener('toggle',e=>{const d=/** @type {any} */(e.target);if(d.dataset?.key==='f01-blocks')planOpen=d.open},true)
-const groups=rows=>new Set(rows.map(r=>r.groupId||r.id)).size
 function drawGoal(){
- const goal=goalSec(),rows=S.sessions.list({from:today(),to:today()}),done=rows.reduce((n,r)=>n+r.durationSec,0),week=S.week(),weekDone=S.sessions.total({from:week.from,to:week.to}),target=S.targets.week(today()).hours*3600,s=S.streak()
- const logged=groups(rows.filter(r=>r.source==='log')),count=groups(rows)
- put('goal','<header class="f01-bar"><h3>Daily goal</h3>'+act('goal','',{kind:'quiet',small:true,iconName:'pencil-line',attrs:{'aria-label':'Edit daily goal'}})+'</header><div class="f01-goalrow">'+
+ const goal=goalSec(),done=doneSec(),week=S.week(),weekDone=S.sessions.total({from:week.from,to:week.to}),target=S.targets.week(today()).hours*3600,s=S.streak()
+ const day={from:today(),to:today()},logged=counted({...day,source:'log'}),count=counted(day),min=+settings.streakMinMinutes
+ put('goal','<header class="f01-bar"><div><h3>Daily goal</h3><p class="fx-note">'+esc(new Date().toLocaleDateString(undefined,{weekday:'long'}))+'’s hours. '+(min?'Your streak counts days from '+min+' min.':'Your streak uses it.')+'</p></div>'+act('goal','',{kind:'quiet',small:true,iconName:'pencil-line',attrs:{'aria-label':'Edit daily goal'}})+'</header><div class="f01-goalrow">'+
   K.dial({value:goal?done/goal:done?1:0,text:ui.hours(done),sub:goal?'of '+ui.hours(goal):'Rest day',label:ui.hours(done)+' studied today'+(goal?' of '+ui.hours(goal):', rest day'),size:124})+
   '<div class="f01-side"><button type="button" class="f01-fact" data-do="sessions" data-date="'+today()+'"><strong>'+plural(count,'session')+'</strong><span>'+(logged?logged+' logged by hand':'today')+'</span></button>'+
   '<button type="button" class="f01-fact" data-do="streak"><strong>'+(s.current?s.current+'-day streak':'No streak yet')+'</strong><span>'+(!goal?'Rest day':s.todayMet?'Today counts':/min/.test(s.rule)?'Needs '+esc(s.rule):'Needs your daily goal')+'</span></button>'+
-  '<button type="button" class="f01-fact" data-open="feature:analytics"><strong data-total="week">'+ui.hours(weekDone)+'</strong><span>'+(target?'of '+ui.hours(target)+' ':'')+'this week</span></button></div></div>'+
-  '<div class="fx-actions f01-links">'+(live()?'':act('free','Free study',{small:true}))+(S.logbook?.open?act('log','Log time',{small:true}):'')+'</div>')
+  '<button type="button" class="f01-fact" data-open="feature:analytics"><strong data-total="week">'+ui.hours(weekDone)+'</strong><span>'+(target?'of your '+ui.hours(target)+' weekly target':'this week, no weekly target')+'</span></button></div></div>'+
+  '<div class="fx-actions f01-links">'+(live()?'':act('free','Free study',{small:true}))+(S.logbook?.open?act('log','Log time',{small:true}):'')+act('target',target?'Weekly target':'Set weekly target',{kind:'quiet',small:true,attrs:{'aria-label':target?'Change the weekly target, '+ui.hours(target):'Set weekly target'}})+'</div>')
 }
 function drawTrends(){
- const from=P.addDays(today(),-6),all=S.sessions.list({from,to:today()}),list=subjects()
- if(!all.length&&!list.length)return put('trends','')
+ const from=P.addDays(today(),-6),list=subjects()
+ if(!counted({from,to:today()})&&!list.length)return put('trends','')
  const days=Array.from({length:7},(_,i)=>P.addDays(from,i)),sums=S.sessions.totals({from,to:today(),by:'day'}),top=1.12*Math.max(3600,...days.map(d=>Math.max(sums[d]||0,S.targets.day(d)*3600)))
- const bars=days.map(d=>{const sec=sums[d]||0,goal=S.targets.day(d)*3600,n=groups(all.filter(r=>S.sessions.day(r)===d));return'<button type="button" class="f01-day'+(d===today()?' now':'')+'" data-do="sessions" data-date="'+d+'" aria-label="'+esc(ui.date(d)+', '+ui.hours(sec)+', '+plural(n,'session'))+'"><span class="bar"><i style="height:'+(sec/top*100).toFixed(1)+'%"></i>'+(goal?'<b style="bottom:'+(goal/top*100).toFixed(1)+'%"></b>':'')+'</span><small>'+esc(ui.date(d,{weekday:'short'}))+'</small><span class="fx-num">'+(sec?ui.hours(sec).split(' ').map(x=>'<span>'+esc(x)+'</span>').join(' '):'0m')+'</span></button>'}).join('')
- const week=S.week(),rows=list.map(x=>({x,goal:S.targets.week(today(),x.id).hours*3600,done:S.sessions.total({from:week.from,to:week.to,subjectId:x.id})})).filter(r=>r.goal).sort((a,b)=>a.done/a.goal-b.done/b.goal)
+ const bars=days.map(d=>{const sec=sums[d]||0,goal=S.targets.day(d)*3600,n=counted({from:d,to:d});return'<button type="button" class="f01-day'+(d===today()?' now':'')+'" data-do="sessions" data-date="'+d+'" aria-label="'+esc(ui.date(d)+', '+ui.hours(sec)+', '+plural(n,'session'))+'"><span class="bar"><i style="height:'+(sec/top*100).toFixed(1)+'%"></i>'+(goal?'<b style="bottom:'+(goal/top*100).toFixed(1)+'%"></b>':'')+'</span><small>'+esc(ui.date(d,{weekday:'short'}))+'</small><span class="fx-num">'+(sec?ui.hours(sec).split(' ').map(x=>'<span>'+esc(x)+'</span>').join(' '):'0m')+'</span></button>'}).join('')
+ const week=S.week(),rows=list.map(x=>({x,goal:S.targets.week(today(),x.id).hours*3600,done:S.sessions.total({from:week.from,to:week.to,subjectId:x.id})}))
+ // Studied subjects without a target keep a place in the six rows.
+ const aimed=rows.filter(r=>r.goal).sort((a,b)=>a.done/a.goal-b.done/b.goal),free=rows.filter(r=>!r.goal&&r.done).sort((a,b)=>b.done-a.done),kept=Math.min(free.length,Math.max(2,6-aimed.length)),left=aimed.length+free.length-6
  put('trends','<section class="fx-panel f01-week" aria-label="Last 7 days"><header class="f01-bar"><div><h3>Last 7 days</h3><p class="fx-note">The line marks each day’s goal</p></div></header><div class="f01-days">'+bars+'</div></section>'+
-  '<section class="fx-panel" aria-label="Subjects this week"><header class="f01-bar"><h3>Subjects this week</h3>'+K.button('Analytics',{kind:'quiet',small:true,attrs:{'data-open':'feature:analytics'}})+'</header>'+
-  (rows.length?rows.slice(0,6).map(r=>'<button type="button" class="f01-share" data-open="subject:'+esc(r.x.id)+'"><strong>'+esc(r.x.code)+'</strong>'+K.meter({value:r.done,target:r.goal,max:Math.max(r.goal,r.done),color:r.x.color||'',label:ui.hours(r.done)+' of '+ui.hours(r.goal)})+'<span class="fx-num">'+ui.hours(r.done)+' / '+ui.hours(r.goal)+'</span></button>').join('')+(rows.length>6?'<p class="fx-note">'+(rows.length-6)+' more in Analytics</p>':''):K.empty('Weekly targets show your balance here.',act('subjects','Set targets',{small:true})))+'</section>')
+  '<section class="fx-panel" aria-label="Subjects this week"><header class="f01-bar"><div><h3>Subjects this week</h3><p class="fx-note">Time against each subject’s weekly target</p></div>'+K.button('Analytics',{kind:'quiet',small:true,attrs:{'data-open':'feature:analytics'}})+'</header>'+
+  (aimed.length+free.length?aimed.slice(0,6-kept).map(r=>'<button type="button" class="f01-share" data-open="subject:'+esc(r.x.id)+'"><strong>'+esc(r.x.code)+'</strong>'+K.meter({value:r.done,target:r.goal,max:Math.max(r.goal,r.done),color:r.x.color||'',label:ui.hours(r.done)+' of '+ui.hours(r.goal)})+'<span class="fx-num">'+ui.hours(r.done)+' / '+ui.hours(r.goal)+'</span></button>').join('')+free.slice(0,kept).map(r=>'<div class="f01-share none"><button type="button" class="f01-link" data-open="subject:'+esc(r.x.id)+'">'+esc(r.x.code)+'</button><span class="fx-note">'+ui.hours(r.done)+', no target set</span>'+act('target','Set target',{small:true,attrs:{'data-subject':r.x.id,'aria-label':'Set a weekly target for '+r.x.code}})+'</div>').join('')+(left>0?'<p class="fx-note">'+left+' more in Analytics</p>':''):K.empty('Weekly targets show your balance here.',act('subjects','Set targets',{small:true})))+'</section>')
 }
 const wantsSetup=()=>S.setup?S.setup.needed():!subjects().length
 function drawSetup(){
@@ -329,8 +362,11 @@ function hold(m){
  return{...m,lead,queue,left:shown.left,changed:lead.key!==m.lead.key||!same(queue,m.queue)||queue.some(r=>r.gone)}
 }
 function badges(){
- const urgent=window.getTodoSummary?.().urgent||0,due=/** @type {any} */(window).f08?.dueCount?.()??window.getDueCardsCount?.()??0
- for(const[id,n]of /** @type {[string,number][]} */([['v8NavBadgeTodos',urgent],['v8NavBadgeReview',due]])){const el=document.getElementById(id);if(el){el.style.display=n?'':'none';el.textContent=String(n)}}
+ const urgent=guard(()=>S.tasks?.counts?.({})?.urgent,null)??window.getTodoSummary?.().urgent??0,due=/** @type {any} */(window).f08?.dueCount?.()??window.getDueCardsCount?.()??0
+ for(const[id,n,text]of /** @type {[string,number,string][]} */([['v8NavBadgeTodos',urgent,plural(urgent,'urgent task')+': high priority, or due by today'],['v8NavBadgeReview',due,plural(due,'flashcard')+' due']])){
+  const el=document.getElementById(id);if(!el)continue
+  el.style.display=n?'':'none';el.textContent=String(n);el.title=text;el.setAttribute('role','img');el.setAttribute('aria-label',text)
+ }
 }
 function draw(){
  queued=false
@@ -354,7 +390,8 @@ const now=()=>{force=true;pressed=false;queued=true;draw()}
 // ---------- Actions ----------
 
 const find=el=>{const id=el?.closest('[data-id]')?.dataset.id;return id?shown?.queue.find(r=>r.key===id):shown?.lead}
-const focusStart=()=>/** @type {HTMLElement|null} */(part('main').querySelector('.f01-go button'))?.focus({preventScroll:true})
+const focusStart=()=>/** @type {HTMLElement} */(part('main').querySelector('.f01-go button')||hero).focus({preventScroll:true})
+const recordName=r=>['task','topic','exam'].includes(r.kind)?'"'+r.title+'"':r.kind==='class'?r.title+' check-in':r.kind==='cards'?'Flashcards':r.title
 function begin(r,extra={}){
  if(!r?.start)return false
  const{minutes,...refs}=r.start,usual=['subject','free'].includes(r.kind)&&!r.fitted&&!r.exact,o={...refs,...(usual?{}:{minutes}),...extra}
@@ -366,13 +403,13 @@ function begin(r,extra={}){
 // The first action that can run a timer, for links that say Start.
 const startable=()=>{const m=model();return[m.lead,...m.all].find(r=>r?.start&&(r.kind!=='task'||isStudy(taskOf(r))))||fallback()}
 const focusRow=key=>/** @type {HTMLElement|null} */(list.querySelector('[data-id="'+CSS.escape(key)+'"] .f01-verb .fx-btn'))?.focus({preventScroll:true})
-const later=r=>{S.undo.run('Hidden for today',()=>{for(const key of r.keys||[r.key])S.today.notNow(key)});now()}
+const later=r=>{S.undo.run(recordName(r)+' hidden for today',()=>{for(const key of r.keys||[r.key])S.today.notNow(key)});now()}
 const choose=key=>{S.today.pick(key);now();focusStart()}
 function reorder(id,to){
  const order=shown.queue.map(r=>r.key).filter(k=>k!==id);order.splice(to,0,id)
  // Rows above the moved one are pinned too, so it lands where it was dropped.
  const keys=[shown.lead.key,...order.slice(0,to+1)].filter(k=>PINNABLE.test(k))
- S.undo.run('Order changed for today',()=>keys.forEach((k,i)=>S.today.pin(k,i)));now()
+ S.undo.run(recordName(shown.queue.find(r=>r.key===id))+' moved to place '+(to+1)+' of '+shown.queue.length+' in Up next',()=>keys.forEach((k,i)=>S.today.pin(k,i)));now()
 }
 ui.reorder(list,{onMove:reorder})
 const place=(r,by)=>{const i=shown.queue.indexOf(r)+by;reorder(r.key,i);/** @type {HTMLElement|null} */(list.children[i])?.focus({preventScroll:true})}
@@ -394,14 +431,14 @@ function why(el){
  ui.popover(el,box=>{
   const on=tiers();box.classList.add('f01-pop')
   box.innerHTML='<h3>Why this order</h3><p>The first match comes first. Anything you pick or move stays on top for today.</p><ol>'+TIERS.map(([id,name,text])=>'<li><label><input type="checkbox" data-tier="'+id+'"'+(on[id]?' checked':'')+'><span><strong>'+name+'</strong><small>'+text+'</small></span></label></li>').join('')+'</ol>'
-  box.addEventListener('change',e=>{const input=/** @type {HTMLInputElement} */(e.target);S.settings.set('todayTiers',{...tiers(),[input.dataset.tier]:input.checked},'Suggestions changed');now()})
+  box.addEventListener('change',e=>{const input=/** @type {HTMLInputElement} */(e.target);S.settings.set('todayTiers',{...tiers(),[input.dataset.tier]:input.checked},'"'+TIERS.find(x=>x[0]===input.dataset.tier)[1]+'" turned '+(input.checked?'on':'off')+' in suggestions');now()})
  },{label:'Why this order'})
 }
 function sessions(el,date){
  const rows=S.sessions.list({from:date,to:date})
  ui.popover(el,(box,close)=>{
   box.classList.add('f01-pop')
-  box.innerHTML='<h3>'+esc(ui.date(date))+'</h3>'+(rows.length?'<p>'+ui.hours(rows.reduce((n,r)=>n+r.durationSec,0))+' in '+plural(groups(rows),'session')+'</p><ul>'+rows.map(r=>'<li><button type="button" data-open="session:'+esc(r.id)+'"><span class="fx-num">'+esc(P.clock(minuteOf(r.start)))+'</span><span>'+esc(r.subjectId==='s-other'?'Free study':r.subject)+'</span>'+(r.source==='log'?K.badge('Logged'):'')+'<span class="fx-num">'+ui.hours(r.durationSec)+'</span></button></li>').join('')+'</ul>':'<p>No study recorded.</p>')+(S.logbook?.open?'<button type="button" class="fx-btn small" data-log>Log time</button>':'')
+  box.innerHTML='<h3>'+esc(ui.date(date))+'</h3>'+(rows.length?'<p>'+ui.hours(rows.reduce((n,r)=>n+r.durationSec,0))+' in '+plural(counted({from:date,to:date}),'session')+'</p><ul>'+rows.map(r=>'<li><button type="button" data-open="session:'+esc(r.id)+'"><span class="fx-num">'+esc(P.clock(minuteOf(r.start)))+'</span><span>'+esc(r.subjectId==='s-other'?'Free study':r.subject)+'</span>'+(r.source==='log'?K.badge('Logged'):'')+'<span class="fx-num">'+ui.hours(r.durationSec)+'</span></button></li>').join('')+'</ul>':'<p>No study recorded.</p>')+(S.logbook?.open?'<button type="button" class="fx-btn small" data-log>Log time</button>':'')
   box.addEventListener('click',e=>{const t=/** @type {HTMLElement} */(e.target);if(t.closest('[data-open]'))close(false);if(t.closest('[data-log]')){close();S.logbook.open({date})}})
  },{label:'Sessions on '+ui.date(date)})
 }
@@ -414,7 +451,7 @@ function streak(el){
    const n=input.value.trim()===''?undefined:Math.round(+input.value)
    if(input.validity.badInput||n!=null&&!(n>=1&&n<=600)){box.querySelector('.st-error').textContent='Use 1 to 600 min, or leave it empty.';return false}
    box.querySelector('.st-error').textContent=''
-   if((n||0)!==(+settings.streakMinMinutes||0)){S.settings.set('streakMinMinutes',n,'Streak rule changed');window.updateStreak?.();refresh()}
+   if((n||0)!==(+settings.streakMinMinutes||0)){S.settings.set('streakMinMinutes',n,n?'Streak counts days from '+n+' min':'Streak uses your daily goal again');window.updateStreak?.();refresh()}
    return true
   }
   input.addEventListener('change',save)
@@ -430,8 +467,9 @@ function pasteList(){
  field.value=text.value
  try{window.applySubjectPaste()}finally{if(!found)field.remove()}
 }
-const tasksBy=name=>{S.open({feature:'todos'});if(S.tasks?.filter)S.tasks.filter(name);else window.v7SetFilter?.(name)}
-const GO={overdue:()=>tasksBy('overdue'),duetoday:()=>tasksBy('duetoday'),exams:()=>S.open({feature:'exams'}),behind:()=>S.open({feature:'analytics'})}
+// These counts cover every list, so the page opens on all of them.
+const tasksBy=name=>{S.open({feature:'todos'});window.setTodoKind?.('all');if(S.tasks?.filter)S.tasks.filter(name);else window.v7SetFilter?.(name)}
+const GO={overdue:()=>tasksBy('overdue'),duetoday:()=>tasksBy('duetoday'),pinned:()=>tasksBy('all'),exams:()=>S.open({feature:'exams'}),behind:()=>S.open({feature:'analytics'})}
 const checkIn=date=>S.attendance?.openCheckIn?S.attendance.openCheckIn(date):S.open({feature:'attendance'})
 /** @type {Record<string,(r:any,el:HTMLElement,arg?:string)=>any>} */
 const DO={
@@ -439,13 +477,14 @@ const DO={
  done:(r,el)=>{const row=!!el.closest('.f01-row');window.setTodoDone(r.id,true);pressed=false;draw();row?focusRow(r.key):focusStart()},undone:r=>{window.setTodoDone(r.id,false);pressed=false;draw();focusRow(r.key)},
  checkin:()=>checkIn(today()),review:()=>window.v7OpenReviewQueue(),missed:(_,el)=>checkIn(el.dataset.date),
  change:(_,el)=>{anchorIn=false;change(el)},unpick:()=>choose(null),later:r=>{later(r);focusStart()},
- use:()=>{const b=P.current(),key='block:'+today()+'~'+b.id;S.undo.run('Back to your schedule',()=>{S.today.pick(null);if(ranked().rows[0]?.key!==key)S.today.pick(key)},{toast:false});now();focusStart()},
- why:(_,el)=>{anchorIn=false;why(el)},fresh:()=>{now();focusStart()},unorder:()=>{S.undo.run('Suggested order restored',()=>{for(const p of S.today.get().pins)S.today.unpin(p.id)});now()},
+ use:(_,el)=>{const key=el.dataset.block;S.undo.run('Back to your schedule',()=>{S.today.pick(null);if(ranked().rows[0]?.key!==key)S.today.pick(key)},{toast:false});now();focusStart()},
+ why:(_,el)=>{anchorIn=false;why(el)},fresh:()=>{now();focusStart()},unorder:()=>{S.undo.run('Up next is back in the suggested order',()=>{for(const p of S.today.get().pins)S.today.unpin(p.id)});now()},
  more:(r,el)=>more(el,r),go:(_,el,name)=>GO[name](),
  timer:()=>S.open({feature:'timer'}),focus:()=>S.session.openFocus(),daily:()=>S.logbook.daily(),tomorrow:()=>S.open({feature:'schedule',date:P.addDays(today(),1)}),
  replan:()=>S.open({feature:'schedule',action:'plan'}),timetable:()=>S.open({feature:'schedule',action:'add'}),
  goal:(_,el)=>S.setup?.goal?S.setup.goal(el):window.editDeskGoal(),sessions:(_,el)=>{anchorIn=false;sessions(el,el.dataset.date)},streak:(_,el)=>{anchorIn=false;streak(el)},
- log:()=>S.logbook.open(),subjects:()=>window.openSubjects(),paste:pasteList,addone:addOne,skipsetup:()=>S.settings.set('setup',{...settings.setup,skipped:true},'Setup skipped')
+ target:(_,el)=>{const id=el.dataset.subject;if(S.setup?.focusTarget)S.setup.focusTarget(id);else S.open({feature:'settings',action:id?'subjects':'weeklyTarget'})},
+ log:()=>S.logbook.open(),subjects:()=>window.openSubjects(),paste:pasteList,addone:addOne,skipsetup:()=>S.settings.set('setup',{...settings.setup,skipped:true},'Term setup skipped')
 }
 K.on(host,'click','[data-do]',el=>{const[name,arg]=el.dataset.do.split(':');DO[name]?.(find(el),el,arg)})
 host.addEventListener('pointerdown',()=>{pressed=true})
@@ -475,15 +514,40 @@ function rank(){
 }
 const topCode=()=>{const r=ranked().rows.find(x=>x.subjectId&&x.subjectId!=='s-other');return S.subjects.get(r?.subjectId)?.code||firstSubject()}
 const tips=document.getElementById('captureTips')
+// The exact forms the capture field reads. A full line fills the field with one press.
 function deskTips(){
  if(!tips)return
- const sample=firstSubject()
- tips.replaceChildren(...['todo: Read chapter 2 due tue','logged 45m '+sample,'card '+sample+' | Question | Answer',sample+' 30'].map(value=>{
-  const b=document.createElement('button');b.type='button';b.textContent=value
-  b.onclick=()=>{const input=/** @type {HTMLInputElement} */(document.getElementById('v8CaptureInput'));input.value=value;input.dispatchEvent(new Event('input'));input.focus();tips.hidden=true}
-  return b
- }))
+ const code=subjects()[0]?.code,use=code||'CODE'
+ const line=text=>code||!text.includes('CODE')?K.chip(text,{tone:'tall',attrs:{'data-example':text}}):'<code>'+esc(text)+'</code>',codes=list=>list.map(x=>'<code>'+esc(x)+'</code>').join(' ')
+ const row=(name,html,note='')=>'<div><dt>'+name+'</dt><dd>'+html+(note?'<small>'+esc(note)+'</small>':'')+'</dd></div>'
+ tips.innerHTML='<dl class="f01-help">'+
+  row('Task',line('todo: Read chapter 2 '+use+' due fri !high 90m'),'The subject code can come first or anywhere. Words in "quotes" stay in the name.')+
+  row('Date',codes(['due fri','friday','next monday','today','tomorrow','25 dec','25/12','no date']),'A weekday means the next one, and today counts. Next monday is in the week after this one.')+
+  row('Priority',codes(['!low','!medium','!high','!urgent']))+
+  row('Time',codes(['90m','1h 30m','at 17:00']),'A length is how long it takes. A time is when it is due.')+
+  row('Repeat',codes(['every day','every weekday','every mon, wed']))+
+  row('Timer',line('start '+use+' 25'),'1 to 180 minutes.')+
+  row('Log time',line('log '+use+' 40m'),'Add yesterday or 18:00 when it was earlier.')+
+  row('Flashcard',line('card '+use+' | Question | Answer'))+
+  '</dl><p class="fx-note">What you leave out: no date, Medium priority and no subject.'+(code?'':' Add a subject to use its code.')+'</p>'
 }
+tips?.addEventListener('click',e=>{
+ const value=e.target instanceof Element&&e.target.closest('[data-example]')?.getAttribute('data-example');if(!value)return
+ const input=/** @type {HTMLInputElement} */(document.getElementById('v8CaptureInput'))
+ input.value=value;input.dispatchEvent(new Event('input'));input.focus();captureHelp(false)
+})
+capture?.addEventListener('keydown',(/** @type {KeyboardEvent} */e)=>{
+ if(e.key!=='Escape'||tips.hidden||!(e.target instanceof Element)||e.target.id==='v8CaptureInput')return
+ e.preventDefault();e.stopPropagation();captureHelp(false);/** @type {HTMLElement|null} */(capture.querySelector('[aria-controls="captureTips"]'))?.focus()
+})
+// Beside the name and the defaults, the preview lists what was read from the line.
+const previewBox=document.getElementById('v8CapturePreview')
+if(previewBox)new MutationObserver(()=>{
+ if(!previewBox.textContent||previewBox.querySelector('.f01-read'))return
+ const input=/** @type {HTMLInputElement} */(document.getElementById('v8CaptureInput')),read=S.capture.read(input.value)[0]?.chips.filter(c=>c.state!=='unclear').map(c=>c.text)
+ if(!read?.length)return
+ const el=document.createElement('small');el.className='f01-read';el.textContent='Read as '+read.join(' · ');previewBox.append(el)
+}).observe(previewBox,{childList:true})
 const oldGoal=window.updateDailyGoalProgress
 Object.assign(window,{
  v8Render:refresh,v8RenderProgress:refresh,updateDesk:refresh,deskInit:deskTips,

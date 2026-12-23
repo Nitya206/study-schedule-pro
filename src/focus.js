@@ -44,7 +44,6 @@
   tone=ambientPlaying?next:''
   sound.value=tone
   tones.forEach((button,i)=>button.setAttribute('aria-pressed',String(!!tone&&tone===['white','brown','rain'][i])))
-  if(next&&!same&&!tone)showToast('Sound unavailable. Try again after enabling audio.', 'error')
  }
  tones.forEach((button,i)=>{button.innerHTML=icon(['audio-lines','waves','cloud-rain','volume-x'][i])+['White noise','Brown noise','Soft rain','Stop'][i]})
  Object.assign(window,{toggleAmbientSound:changeTone,stopAmbientSound:()=>changeTone('')})

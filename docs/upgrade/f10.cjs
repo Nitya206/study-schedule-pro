@@ -237,8 +237,10 @@ const fixtures = () => ({
         assert.equal(await run(() => document.activeElement.name), 'query');
         await host().getByRole('button', { name: 'Notes', exact: true }).click();
         await search.fill('graphs');
-        assert.match(await shown(), /No note matches graphs/);
+        assert.match(await shown(), /No note matches "graphs"/);
         await host().locator('.f10-timeline .fx-empty').getByRole('button', { name: 'Clear' }).click();
+        assert.equal(await host().locator('.f10-timeline [data-kind=notes]').getAttribute('aria-pressed'), 'true', 'clearing keeps the tab');
+        await host().locator('.f10-timeline [data-kind=all]').click();
         await host().locator('[name=fdate]').fill('2027-01-12');
         assert.equal(await host().locator('.f10-timeline .f10-day:not(.f10-pinned)').count(), 1);
         await host().getByRole('button', { name: 'Clear filters' }).click();

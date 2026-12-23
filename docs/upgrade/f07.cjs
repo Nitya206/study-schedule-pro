@@ -87,7 +87,7 @@ const exam = (id, subject, kind, date, more = {}) => ({ id, subject, name: subje
         const chips = await host('[data-ref="mark:21"] .f07-chip').allInnerTexts();
         assert.match(chips[0], /Pass 5\/50\s+30% rule, ETE \+ MTE by weightage/); assert.match(chips[4], /A 28\/50\s+total 71/);
         count(); await click('[data-ref="mark:21"] [data-do="chip:ete:A"]'); assert.equal(clicks, 1);
-        assert.match(await page.locator('.f07-why').innerText(), /\(71 − 43\) × 50 ÷ 50 = 28[\s\S]*Not confirmed by LPU rules[\s\S]*by weightage/);
+        assert.match(await page.locator('.f07-why').innerText(), /\(71 − 43\) × 50 ÷ 50 = 28[\s\S]*Rules used here[\s\S]*by weightage\. Confirmed/);
         await undone('set as aim', () => page.locator('.f07-why [data-p=aim]').click());
     });
     await check('theory + practical shows both papers and what each assumes', async () => {
@@ -176,7 +176,7 @@ const exam = (id, subject, kind, date, more = {}) => ({ id, subject, name: subje
         const r = await run(() => { const s = structuredClone(marksState); marksState.semesters = [['O', 4, 'A', 4, 'E', 2], ['B', 20]].map((l, i) => ({ id: i, name: 'T' + i, subjects: Array.from({ length: l.length / 2 }, (_, j) => ({ id: i * 10 + j, name: 'X' + i + j, credits: l[j * 2 + 1], grade: l[j * 2], components: [] })) })); const v = [computeOverallCGPA(), ...marksState.semesters.map(t => computeSGPA(t.subjects))]; marksState = s; return v; });
         assert.deepEqual(r.map(x => +x.toFixed(4)), [6.4, 7.2, 6]);
     });
-    await check('each unconfirmed rule changes its result and shows the choice (A07-4)', async () => {
+    await check('each rule changes its result and shows the choice (A07-4)', async () => {
         const read = () => run(() => { const base = { credits: 4, components: [] }, C = (list, more) => ({ ...base, id: 1, name: 'Z', components: list.map(([label, weight, scored, total], i) => ({ id: i, label, weight, scored, total })), ...more });
             const T = (a, b, c, d, more) => C([['Attendance', 5, a, 5], ['CA', 25, b, 25], ['MTE', 20, c, 20], ['ETE', 50, d[0], d[1]]], more), tries = (n, s) => Array.from({ length: n }, (_, i) => ({ id: 'a' + i, kind: 'reappear', papers: { ete: { scored: s, total: 100 } } }));
             const PP = C([['Attendance', 5, 5, 5], ['CA', 20, 18, 20], ['MTE', 15, 3, 15], ['ETE', 35, 5, 35], ['Practical End Term', 25, 15, 25]], { attempts: [{ id: 'q', kind: 'reappear', papers: { ete: { scored: 40, total: 100 }, practical: { scored: 15, total: 25 } } }] });
@@ -188,7 +188,7 @@ const exam = (id, subject, kind, date, more = {}) => ({ id, subject, name: subje
             assert.notEqual((await read())[k], base[k], k); assert.notEqual(await text('.f07-rulesline'), line, k);
             await run(() => Study.undo.last()); await settle(); assert.deepEqual(await read(), base, k);
         }
-        assert.match(line, /Not confirmed by LPU rules/); assert.equal(await host('.f07-rule small:text-is("Not confirmed by LPU rules")').count(), 6);
+        assert.match(line, /Confirmed\.[\s\S]*Not confirmed by LPU rules/); assert.equal(await host('.f07-rule small:text-is("Not confirmed by LPU rules")').count(), 1); assert.equal(await host('.f07-rule small:text-is("Confirmed")').count(), 5);
     });
     await check('grade bands stay in order and D is fixed', async () => {
         const put = async (g, v) => { await host('[data-cut="' + g + '"]').fill(v); await page.keyboard.press('Enter'); await settle(); };
@@ -198,8 +198,8 @@ const exam = (id, subject, kind, date, more = {}) => ({ id, subject, name: subje
     await check('reorder, rename, move and delete undo in place', async () => {
         await undone('reorder', async () => { await host('[data-ref="mark:21"] [data-handle]').focus(); await page.keyboard.press('Alt+ArrowDown'); });
         await undone('rename term', async () => { await click('[data-edit="term:2:name"]'); await page.keyboard.type('Spring'); await page.keyboard.press('Enter'); });
-        for (const item of ['Move to Term 1', 'Delete course']) await undone(item, async () => { await click('[data-more="mark:21"]'); await page.locator('.st-menu').getByText(item).click(); });
-        await undone('delete term', async () => { await click('[data-more="term:2"]'); await page.locator('.st-menu').getByText('Delete term').click(); });
+        for (const item of ['Move to Term 1', 'Delete course']) await undone(item, async () => { await click('[data-more="mark:21"]'); await page.locator('.st-menu').getByText(item).click(); if (item.startsWith('Delete')) await page.locator('dialog[open] footer .danger').click(); });
+        await undone('delete term', async () => { await click('[data-more="term:2"]'); await page.locator('.st-menu').getByText('Delete term').click(); await page.locator('dialog[open] footer .danger').click(); });
         await undone('planning details', async () => { await click('[data-more="mark:21"]'); await page.locator('.st-menu').getByText('Planning details').click(); await page.locator('dialog[open] select').selectOption('5'); await page.locator('dialog[open] footer .primary').click(); });
     });
     await check('components edit in a sheet and undo', async () => {

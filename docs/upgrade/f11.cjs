@@ -133,13 +133,13 @@ const go = async (p, tab, sub) => {
             await k('set:' + key).selectOption(value); await wait();
             assert.equal((await settingsNow())[key], value);
         }
-        for (const [key, value] of [['pomodoroDuration', 50], ['breakDuration', 15], ['reminderBefore', 0], ['studyHoursPerCredit', 2]]) {
+        for (const [key, value] of [['reminderBefore', 0], ['studyHoursPerCredit', 2]]) {
             await k('num:' + key).focus(); await page.keyboard.type(String(value)); await page.keyboard.press('Enter'); await wait();
             assert.equal((await settingsNow())[key], value, key);
         }
-        await k('num:breakDuration').fill('99'); await k('num:breakDuration').press('Enter'); await wait();
-        assert.equal((await settingsNow()).breakDuration, 15);
-        assert.match(await host().locator('[data-row=breakDuration]').innerText(), /from 5 to 30/);
+        await k('num:reminderBefore').fill('99'); await k('num:reminderBefore').press('Enter'); await wait();
+        assert.equal((await settingsNow()).reminderBefore, 0);
+        assert.match(await host().locator('[data-row=reminderBefore]').innerText(), /from 0 to 30/);
     });
 
     await check('search finds settings and slash focuses it', async () => {
@@ -452,7 +452,9 @@ const go = async (p, tab, sub) => {
         await reloaded(() => dialog().getByRole('button', { name: 'Add missing' }).click());
         const list = await stored('study_subjects_v1'), todos = (await stored('todosState_v4')).todos;
         assert.deepEqual(list.map(x => [x.code, x.weeklyHours]), [['CSE205', 8], ['MTH166', 6], ['ZZZ101', 2]]);
-        assert.deepEqual(todos.map(x => x.task), ['Sheet 3', 'Lab file', 'New one']);
+        // Another task that only shares the number 1 arrives under a number of its own.
+        assert.deepEqual(todos.map(x => x.task), ['Sheet 3', 'Lab file', 'Changed', 'New one']);
+        assert.deepEqual([todos[0].id, new Set(todos.map(x => x.id)).size], [1, 4]);
         assert.equal((await settingsNow()).weeklyGoal, before.goal);
     });
 
@@ -499,6 +501,9 @@ const go = async (p, tab, sub) => {
         assert.match(d.suggestedFilename(), /^study-app-backup-.*\.json$/);
         assert.equal(JSON.parse(fs.readFileSync(await d.path())).version, 6);
         await wait();
+        // The app cannot see whether the browser saved the file, so only Yes makes it count.
+        assert.match(await host().locator('[data-row=asked]').innerText(), /Did it save\?/);
+        await act('saved').click(); await wait();
         assert.equal(await run(() => Study.backup.due()), false);
         await run(() => Study.device.set('lastDownload', Date.now() - 20 * 864e5));
         await page.reload(); await settle(); await wait(900);
@@ -545,14 +550,25 @@ const go = async (p, tab, sub) => {
         const data = await backupWith([{ code: 'ZZZ101', weeklyHours: 2 }]);
         await file(data);
         let got = page.waitForEvent('download');
-        await reloaded(() => dialog().getByRole('button', { name: 'Replace' }).click());
+        // The file is the only way back here, so the app asks whether it was saved before it writes.
+        await dialog().getByRole('button', { name: 'Replace' }).click();
         assert.match((await got).suggestedFilename(), /^study-before-restore/);
+        await page.getByRole('heading', { name: 'Did the file save?' }).waitFor();
+        await press('Cancel');
+        assert.deepEqual(await subjects(), ['CSE205', 'MTH166']);
+        await file(data);
+        await dialog().getByRole('button', { name: 'Replace' }).click();
+        await page.getByRole('heading', { name: 'Did the file save?' }).waitFor();
+        await reloaded(() => dialog().getByRole('button', { name: 'It saved, go on' }).click());
         await act('clear').click(); await wait();
         await dialog().getByLabel('Type DELETE to confirm').fill('DELETE');
         await dialog().getByLabel('Also download a backup file first').uncheck();
         got = page.waitForEvent('download');
-        await reloaded(() => dialog().getByRole('button', { name: 'Clear everything' }).click());
+        await dialog().getByRole('button', { name: 'Clear everything' }).click();
         assert.match((await got).suggestedFilename(), /^study-before-reset/);
+        await page.getByRole('heading', { name: 'Did the file save?' }).waitFor();
+        await reloaded(() => dialog().getByRole('button', { name: 'It saved, go on' }).click());
+        assert.deepEqual((await stored('study_subjects_v1')) || [], []);
         await context.close();
     });
 

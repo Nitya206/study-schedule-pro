@@ -145,5 +145,26 @@ test('no function changes its input', () => {
     const c = Object.freeze({ ...lost, components: Object.freeze(lost.components.map(Object.freeze)), attempts: Object.freeze(lost.attempts.map(Object.freeze)) });
     R.courseResult(c, B); R.need(c, null, 'ete', 'A', B); R.bounds(c, null, B); R.migrateCourse(c);
 });
+test('a blank attempt follows the result before it, a marked or chosen one keeps its kind', () => {
+    const kinds = c => result(c).attempts.map(t => t.kind), blank = (id, more) => ({ ...attempt(id, { ete: null }, 'reappear'), ...more }), pass = theory('5/5', '20/25', '10/20', '40/50');
+    assert.deepEqual([kinds({ ...failed, attempts: [blank('a')] }), kinds({ ...pass, attempts: [blank('a')] }), kinds({ ...pass, attempts: [blank('a', { kindSet: true })] }), kinds({ ...pass, attempts: [attempt('a', { ete: '20/100' }, 'reappear')] })], [['reappear'], ['improvement'], ['reappear'], ['reappear']]);
+    assert.deepEqual(kinds({ ...failed, attempts: [attempt('a', { ete: '60/100' }, 'reappear'), blank('b')] }), ['reappear', 'improvement']); assert.deepEqual(kinds({ ...pass, grade: 'E', attempts: [blank('a')] }), ['reappear']);
+});
+test('standing gives one answer for grade, stage and attempts', () => {
+    const at = (c, rules) => { const s = R.standing(c, B, rules); return [s.grade, s.fail, s.stage, s.left, s.kind]; }, used = n => ({ ...failed, attempts: Array.from({ length: n }, (_, i) => attempt('a' + i, { ete: '20/100' }, 'reappear')) });
+    assert.deepEqual([at(used(2)), at(used(5)), at({ ...used(5), grade: 'G' }), at({ ...failed, grade: 'A' }), at({ ...first, grade: 'E' }), at(theory()), at({ ...first, grade: 'S' })], [['E', true, 'E', 3, 'reappear'], ['F', true, 'F', 0, null], ['G', true, 'G', 0, null], ['A', false, null, 5, 'improvement'], ['E', true, 'E', 5, 'reappear'], [null, false, null, 5, null], ['S', false, null, 5, null]]);
+    assert.equal(R.standing(used(2), B).text, 'E (reappear) · 2 of 5 used, 3 left');
+});
+test('a met 30% rule names its route and the other one', () => {
+    const t = (c, rules) => R.passText(check(grade(c, rules), 'theory-30'));
+    assert.equal(t(theory('5/5', '25/25', '20/20', '14/50')), '30% rule met by ETE + MTE at 48.5% by weightage. ETE alone is 28%, below 30%');
+    assert.equal(t(theory('5/5', '25/25', '0/20', '30/100')), '30% rule met by ETE alone at 30%. ETE + MTE by weightage is 21.4%, below 30%');
+    assert.match(t(theory('5/5', '25/25', '20/20', '40/50'), { combinedMethod: 'raw' }), /ETE \+ MTE by raw marks also meets it at 85\.7%/);
+});
+test('portal text keeps good lines, flags wrong marks and lists the rest', () => {
+    const p = R.readPortal('noise\nMarks Obtained : 1 / 2\nMTH401 : Maths\nCA\nMarks Obtained : 60 / 25\nWeighted Marks : 60 / 25\nMid Term\nMarks Obtained : Awaited / \nWeighted Marks : Awaited / 20\nQuiz\nMarks Obtained : 5 / 10\nEnd Term');
+    assert.deepEqual(p.courses[0].components.map(c => [c.label, c.scored, c.weight, c.problem || '']), [['CA', null, 25, 'Above its maximum of 25'], ['Mid Term', null, 20, '']]);
+    assert.deepEqual(p.unread.map(u => u.text + ', ' + u.why), ['Marks Obtained : 1 / 2, no course above it', 'Quiz, 5 / 10, the Weighted Marks line is missing', 'End Term, no marks under it']); assert.deepEqual(R.readPortal(''), { courses: [], unread: [] });
+});
 console.log(`${passed} passed, ${broken} failed`);
 process.exitCode = broken ? 1 : 0;

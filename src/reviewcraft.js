@@ -26,11 +26,11 @@
     const bucket = new Map(keys.map((key,index)=>[key,index]));
     const counts = Array(7).fill(0);
     for (const deck of Object.values(v7.srs)) {
-      for (const card of Object.values(deck)) {
-        const dueDate = new Date(card.due);
-        if (!Number.isFinite(dueDate.getTime())) continue;
-        const due = localDate(dueDate);
-        const index = due <= today ? 0 : bucket.get(due);
+      for (const card of /** @type {any[]} */ (Object.values(deck))) {
+        if (card.suspended) continue;
+        // A card without a date is new and due today, as in Flashcards.
+        const due = card.due > Date.now() ? localDate(new Date(card.due)) : today;
+        const index = bucket.get(due);
         if (index !== undefined) counts[index]++;
       }
     }
