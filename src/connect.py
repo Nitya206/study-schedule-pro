@@ -33,6 +33,11 @@ def patch(s):
     a=s.index('            // BUG FIX #10: Keep last 14 days'); b=s.index('            renderSessionLog();',a)
     s=s[:a]+s[b:]
     swap("            window.v8StartNow = function() {","            window.v8StartSession = v8StartSession;\n            window.v8StartNow = function() {")
+    # Saved tasks and analytics are written only after they were read, so an early save cannot empty them.
+    for name in ('Todos','Analytics'):
+        flag='loaded'+name
+        swap(f"        function load{name}State() {{\n",f"        let {flag} = false;\n        function load{name}State() {{\n            {flag} = true;\n")
+        swap(f"        function save{name}State() {{\n",f"        function save{name}State() {{\n            if (!{flag}) return;\n")
     # Today can replace this view from outside the closure.
     swap("            function v8Render() {","            function v8Render() {\n                if (window.v8Render !== v8Render && window.v8Render) return window.v8Render();")
     # Every reader of the current block, the next block and deadlines uses the planner.

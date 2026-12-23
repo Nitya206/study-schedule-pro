@@ -635,6 +635,8 @@ function backfill(){
 
 // A new week starts from the ledger, so nothing has to be reset by hand.
 function rollWeek(){
+ // The totals live in memory, so they have to be loaded first.
+ if(!loadedTodos||!loadedAnalytics)return
  const meta=read(META,{}),week=S.week().from
  if(meta.week===week)return
  if(meta.week){
@@ -754,7 +756,7 @@ S.start=()=>{
   S.quietly(migrate)
   const tagged=S.quietly(giveIds)
   if(tagged.length)S.quietly(()=>legacyRefresh(tagged))
-  S.quietly(rollWeek)
+  document.addEventListener('DOMContentLoaded',()=>S.quietly(rollWeek))
  }catch(error){console.warn('[Study] migration stopped. Saved records are unchanged.',error)}
  S.quietly(syncSubjects)
  S.on(SUBJECTS,()=>{if(!same(rows(),withIds(rows())))commitSubjects(withIds(rows()))})
