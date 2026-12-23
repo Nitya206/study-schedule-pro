@@ -2709,7 +2709,9 @@ function renderTodos() {}
 
         // ==================== TODOS STATE PERSISTENCE ====================
         
+        let loadedTodos = false;
         function loadTodosState() {
+            loadedTodos = true;
             const saved = localStorage.getItem('todosState_v4');
             if (saved) {
                 try {
@@ -2745,6 +2747,7 @@ function renderTodos() {}
         }
 
         function saveTodosState() {
+            if (!loadedTodos) return;
             ritualPushStatuses();      // a ✓ / ✕ on a ritual todo goes back to the Rituals tracker first
             shoppingPushStatuses();    // a ✓ / ✕ on a shopping todo goes back to the Shopping List first
             budgetPushStatuses();      // a ✓ on a planned payment marks it paid in Budget
@@ -3952,7 +3955,9 @@ function renderTodos() {}
             }, 1000); // Wait 1 second after user stops typing
         }
 
+        let loadedAnalytics = false;
         function loadAnalyticsState() {
+            loadedAnalytics = true;
             const saved = localStorage.getItem('analyticsState_v4');
             if (saved) {
                 try {
@@ -3967,6 +3972,7 @@ function renderTodos() {}
         }
 
         function saveAnalyticsState() {
+            if (!loadedAnalytics) return;
             const data = {
                 currentWeekSessions,
                 dailyHistory,
@@ -12401,6 +12407,8 @@ function backfill(){
 
 // A new week starts from the ledger, so nothing has to be reset by hand.
 function rollWeek(){
+ // The totals live in memory, so they have to be loaded first.
+ if(!loadedTodos||!loadedAnalytics)return
  const meta=read(META,{}),week=S.week().from
  if(meta.week===week)return
  if(meta.week){
@@ -12520,7 +12528,7 @@ S.start=()=>{
   S.quietly(migrate)
   const tagged=S.quietly(giveIds)
   if(tagged.length)S.quietly(()=>legacyRefresh(tagged))
-  S.quietly(rollWeek)
+  document.addEventListener('DOMContentLoaded',()=>S.quietly(rollWeek))
  }catch(error){console.warn('[Study] migration stopped. Saved records are unchanged.',error)}
  S.quietly(syncSubjects)
  S.on(SUBJECTS,()=>{if(!same(rows(),withIds(rows())))commitSubjects(withIds(rows()))})
