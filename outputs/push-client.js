@@ -956,6 +956,13 @@ border-radius:7px;color:#fff;padding:5px 7px;font-size:12px;font-family:inherit;
   }
 
   var bell = null;
+  /** The bell's name says whether the browser lets alerts through. */
+  function nameBell() {
+    var state = !('Notification' in window) ? 'not supported here'
+      : ({ granted: 'allowed', denied: 'blocked' })[Notification.permission] || 'not set up';
+    var name = 'Notification settings, ' + state;
+    if (bell && bell.getAttribute('aria-label') !== name) { bell.setAttribute('aria-label', name); bell.title = name; }
+  }
   function mountBell() {
     if (CFG.hideIndicator || !document.body) return;
     style();
@@ -970,7 +977,8 @@ border-radius:7px;color:#fff;padding:5px 7px;font-size:12px;font-family:inherit;
 
     if (nav) {
       // Already sitting in the current nav — nothing to do.
-      if (bell && bell.classList.contains('tpush-navbell') && nav.contains(bell)) return;
+      // The study app moves the bell beside its nav, so any place on the page counts.
+      if (bell && bell.classList.contains('tpush-navbell') && bell.isConnected) { nameBell(); return; }
       if (bell) { try { bell.remove(); } catch (_) {} }
 
       if (nav.classList && nav.classList.contains('hub-footer')) {
@@ -989,21 +997,23 @@ border-radius:7px;color:#fff;padding:5px 7px;font-size:12px;font-family:inherit;
         bell.innerHTML = '<div class="bn-tip">Alerts</div><div class="bn-icon-wrap">🔔</div>';
       }
       bell.setAttribute('role', 'button');
-      bell.setAttribute('aria-label', 'Notification settings');
+      bell.setAttribute('aria-haspopup', 'dialog');
+      nameBell();
       bell.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); sheet(); });
       nav.appendChild(bell);
       return;
     }
 
     // No bottom pill here — keep the floating bell.
-    if (bell && bell.classList.contains('tpush-bell')) return;
+    if (bell && bell.classList.contains('tpush-bell')) { nameBell(); return; }
     if (bell) { try { bell.remove(); } catch (_) {} }
     bell = document.createElement('div');
     bell.className = 'tpush-bell';
     bell.textContent = '🔔';
     bell.title = 'Notification settings';
     bell.setAttribute('role', 'button');
-    bell.setAttribute('aria-label', 'Notification settings');
+    bell.setAttribute('aria-haspopup', 'dialog');
+    nameBell();
     bell.onclick = sheet;
     document.body.appendChild(bell);
   }

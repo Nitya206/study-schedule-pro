@@ -39,14 +39,15 @@ function studyPulse(el,offset=6,duration=290){
   if(sub===previous)return
   if(previous){
    document.querySelectorAll('#toastContainer .toast:not(:has(.toast-action)):not(.error):not(.warning)').forEach(t=>t.remove())
-   const undo=document.querySelectorAll('#toastContainer .toast:has(.toast-action)')
-   for(const t of undo){
-    const action=t.querySelector('button.toast-action')
-    if(action?.textContent==='Undo'){
-     action.setAttribute('title',t.querySelector('.toast-message').textContent)
-     action.setAttribute('aria-label','Undo')
-     t.classList.add('keptUndo')
-    }else t.remove()
+   // A notice that offers Undo comes along on one line, still naming what it undoes.
+   for(const t of document.querySelectorAll('#toastContainer .toast:has(.toast-action)')){
+    const text=t.querySelector('.toast-message')?.textContent||''
+    for(const b of t.querySelectorAll('button.toast-action')){
+     if(b.textContent==='Undo'){b.setAttribute('title',text);b.setAttribute('aria-label','Undo '+text)}
+     else b.remove()
+    }
+    if(t.querySelector('button.toast-action'))t.classList.add('keptUndo')
+    else t.remove()
    }
    studyPulse(document.querySelector(sub==='today'?'.salute h1':'.card-section.v8-show .section-title'))
    studyPulse(document.querySelector('#v8SubNav button.active'),3,205)

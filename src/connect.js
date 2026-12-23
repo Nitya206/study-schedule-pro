@@ -209,7 +209,14 @@ function revert(before,after,now,derived=false,field=''){
    if(v!==undefined)merged.set(id,v)
   }
   const order=[...b.keys()].filter(id=>merged.has(id))
-  for(const id of n.keys())if(merged.has(id)&&!b.has(id))order.push(id)
+  // A row that came back or was made since stays beside the row it follows now.
+  let at=0
+  for(const id of n.keys()){
+   if(!merged.has(id))continue
+   const i=order.indexOf(id)
+   if(i>=0)at=i+1
+   else order.splice(at++,0,id)
+  }
   return order.map(id=>merged.get(id))
  }
  return CLASH
@@ -219,6 +226,7 @@ const snapshot=()=>Object.fromEntries(studyKeys.filter(k=>!untracked(k)).map(k=>
 const history=[]
 let running=0,held=null
 const plainToast=window.showToast
+const notices=()=>/** @type {any[]} */([...document.querySelectorAll('#toastContainer .toast')])
 window.showToast=function(message,type,action){
  if(running&&!action&&type!=='error'){held={message,type};return}
  return plainToast.apply(this,arguments)
@@ -229,7 +237,7 @@ function undoEntry(entry){
   const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
   if(n===a){next[key]=b;continue}
   const value=n===null||b===null||a===null?CLASH:revert(parse(b,b),parse(a,a),parse(n,n),entry.keys.includes(LEDGER)&&key!==LEDGER)
-  if(value===CLASH){plainToast('This was edited again, so it was left as it is.','warning');return false}
+  if(value===CLASH){plainToast(entry.label+' was not undone, because it was edited again.','warning');return false}
   next[key]=typeof value==='string'?value:JSON.stringify(value)
  }
  try{S.quietly(()=>studyBackup.apply(next))}
@@ -238,7 +246,7 @@ function undoEntry(entry){
  const i=history.indexOf(entry)
  if(i>=0)history.splice(i,1)
  S.refresh(entry.keys,'undo')
- for(const t of document.querySelectorAll('#toastContainer .toast:has(.toast-action)'))if(entry.notice&&t.querySelector('.toast-message')?.textContent===entry.notice)t.remove()
+ for(const t of notices())if(t.studyEntry===entry)t.remove()
  plainToast('Undone · '+entry.label,'info')
  return true
 }
@@ -254,7 +262,9 @@ function finish(label,before,options={}){
  const undo=()=>undoEntry(entry)
  if(options.toast!==false&&!running){
   entry.notice=options.message||message?.message||label
+  const had=new Set(notices())
   plainToast(entry.notice,'success',{label:'Undo',fn:undo})
+  for(const t of notices())if(!had.has(t))t.studyEntry=entry
  }
  return{ok:true,undo}
 }
@@ -267,7 +277,14 @@ S.undo={
   try{result=fn()}finally{running--}
   return{...finish(label,before,options),result}
  },
- last:()=>history.length?undoEntry(history.at(-1)):(plainToast('Nothing to undo','info'),false),
+ // An action that can't be reversed any more steps aside, so older ones stay within reach.
+ last(){
+  const entry=history.at(-1)
+  if(!entry){plainToast('Nothing to undo','info');return false}
+  const done=undoEntry(entry)
+  if(!done&&history.includes(entry))history.splice(history.indexOf(entry),1)
+  return done
+ },
  list:()=>[...history].reverse().map(e=>({label:e.label,at:e.at,undo:()=>undoEntry(e)}))
 }
 document.addEventListener('keydown',e=>{
@@ -340,8 +357,18 @@ const swapKeys=(obj,map,join)=>{
  return out
 }
 const swapName=(x,map)=>{const code=lead(x.name),to=map(code);return to===code?x:{...x,name:to+String(x.name).slice(String(x.name).indexOf(code)+code.length)}}
+// A block is named by its subject code, alone or in front of more words.
+const swapActivity=(b,map)=>{
+ const text=String(b?.activity??''),hit=/^\s*([^\s:]+(?:\s\d+\w*)?)(?=\s|:|$)/.exec(text)
+ for(const code of new Set([text.trim(),lead(text),hit?.[1],text.trim().split(/\s+/)[0]]))if(code&&map(code)!==code)return{...b,activity:text.replace(code,map(code))}
+ return b
+}
 // A feature adds an entry for each key that stores subject codes.
 const places=S.places={
+ scheduleState_v4:(v,m)=>({...v,slotsByDay:Object.fromEntries(Object.entries(v.slotsByDay||{}).map(([d,list])=>[d,Array.isArray(list)?list.map(b=>swapActivity(b,m)):list]))}),
+ study_schedule_dates_v1:(v,m)=>({...v,days:Object.fromEntries(Object.entries(v.days||{}).map(([d,x])=>[d,x.blocks?{...x,blocks:x.blocks.map(b=>swapActivity(b,m))}:x]))}),
+ lobdellSessions_v1:swapField('subject'),
+ sessionRatings_v1:swapField('subject'),
  todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),allocation:swapKeys(v.allocation||{},m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))}),
  exams_v1:swapField('subject'),
  studypro_v7_deadlines:swapField('subject'),
@@ -466,6 +493,23 @@ const subjects=S.subjects={
   const list=withIds(rows())
   commitSubjects([...ids.map(id=>list.find(x=>x.id===id)).filter(Boolean),...list.filter(x=>!ids.includes(x.id))])
  }),
+ // Everything that follows a subject, for the rename, merge and remove dialogs. `clashes` names what a merge would double.
+ impact(id,intoId){
+  const x=subjects.get(id),into=intoId&&subjects.get(intoId);if(!x)return{parts:[],clashes:[]}
+  const n=subjects.usage(id),mine=r=>r?.subjectId===id||r?.subject===x.code,count=(label,many,k)=>k?[{label:k===1?label:many,count:k}]:[]
+  const live=read('study_live_session_v1',null),named=(list,code)=>list.filter(r=>norm(lead(r.name))===norm(code))
+  const parts=[...count('task','tasks',n.tasks),...count('exam','exams',n.exams),...count('deadline','deadlines',read('studypro_v7_deadlines',[]).filter(mine).length),...count('card','cards',n.cards),
+   ...count('note','notes',n.notes),...count('session','sessions',n.sessions),...count('schedule block','schedule blocks',n.blocks),...count('attendance course','attendance courses',n.attendance),...count('marks course','marks courses',n.marks),
+   ...count('template task','template tasks',read('customTemplates_v1',[]).flatMap(t=>t.tasks||[]).filter(mine).length),...count('running session','running sessions',live?.segments?.some(s=>s.subjectId===id)?1:0)]
+  const clashes=[]
+  if(into){
+   for(const t of read('marksState_v1',{}).semesters||[]){const a=named(t.subjects||[],x.code),b=named(t.subjects||[],into.code);if(a.length&&b.length)clashes.push(t.name+' in Marks would hold two '+into.code+' courses, and both count towards the TGPA')}
+   const list=(read('attendanceState_v1',{}).subjects||[]).filter(c=>!c.archived)
+   if(named(list,x.code).length&&named(list,into.code).length)clashes.push('Attendance would hold two '+into.code+' courses')
+   if(n.cards&&Object.keys(read('studypro_v7_srs',{})[into.code]||{}).length)clashes.push('Both decks join into one '+into.code+' deck')
+  }
+  return{parts,clashes}
+ },
  usage(id){
   const x=subjects.get(id);if(!x)return{}
   const mine=r=>r.subjectId===id||r.subject===x.code
@@ -478,7 +522,7 @@ const subjects=S.subjects={
    sessions:S.sessions.list({subject:x.code}).length,
    attendance:(read('attendanceState_v1',{}).subjects||[]).filter(named).length,
    marks:(read('marksState_v1',{}).semesters||[]).flatMap(s=>s.subjects||[]).filter(named).length,
-   blocks:Object.values(read('scheduleState_v4',{}).slotsByDay||{}).flat().filter(b=>b.subjectId===id).length
+   blocks:[...Object.values(read('scheduleState_v4',{}).slotsByDay||{}).flat(),...Object.values(read('study_schedule_dates_v1',{}).days||{}).flatMap(d=>d.blocks||[])].filter(b=>b&&(b.subjectId===id||!b.subjectId&&swapActivity(b,v=>v===x.code?'\u0001':v)!==b)).length
   }
  }
 }
@@ -536,12 +580,23 @@ function saveViews(){
  window.v7Persist?.()
  for(const fn of ['renderSessionLog','updateCharts','updateTopStats','updateDailyGoalProgress','renderAllocation','v8RenderProgress'])try{window[fn]?.()}catch{}
 }
+const sessionWhen=s=>S.ui.date(localDate(new Date(s.start)))+', '+new Date(s.start).toTimeString().slice(0,5)
 const sessions=S.sessions={
  add(fields){
   const stored=fields.id&&allRows().find(s=>s.id===fields.id)
   if(stored)return stored
   const durationSec=Math.round(+fields.durationSec)
   if(!(durationSec>0))return null
+  // Time logged across midnight becomes one row per day, in one session.
+  if((fields.source||'log')==='log'&&!fields.id&&fields.start!=null&&durationSec<=86400){
+   const cut=new Date(fields.start);cut.setHours(24,0,0,0)
+   const first=Math.round((cut.getTime()-fields.start)/1000)
+   if(first>0&&first<durationSec){
+    const groupId=fields.groupId||uid('sg-')
+    sessions.add({...fields,groupId,start:cut.getTime()-1-first*1000,durationSec:first})
+    return sessions.add({...fields,groupId,start:cut.getTime(),durationSec:durationSec-first})
+   }
+  }
   const found=subjects.resolve(fields.subjectId?subjects.get(fields.subjectId)?.code:fields.subject||'Other')
   const known=['exact','alias'].includes(found.match)?found.subject:null
   const row={id:fields.id||uid('ss-'),subjectId:known?.id||OTHER.id,subject:known?.code||'Other',start:Math.round(fields.start??Date.now()-durationSec*1000),
@@ -568,19 +623,46 @@ const sessions=S.sessions={
   for(const k of ['rating','note'])if(fields[k]!==undefined)next[k]=fields[k]
   if(!(next.durationSec>0)||endOf(next)>Date.now()+60000)return{ok:false,problem:'A session has to end before now'}
   if(Object.keys(was).length)next.corrections=[...(row.corrections||[]),{at:Date.now(),was}]
-  return S.undo.run('Session corrected',()=>{
-   write(LEDGER,allRows().map(s=>s.id===id?next:s))
-   project(row,next)
+  return S.undo.run('Session corrected to '+sessions.name(next),()=>{
+   lower(()=>{
+    write(LEDGER,allRows().map(s=>s.id===id?next:s))
+    project(row,next)
+   })
    saveViews()
   },options)
  },
- remove:id=>S.undo.run('Session removed',()=>{
+ remove(id){
   const row=allRows().find(s=>s.id===id)
-  if(!row)return
-  write(LEDGER,allRows().map(s=>s.id===id?{...s,removed:Date.now()}:s))
-  project(row,null)
-  saveViews()
- }),
+  if(!row)return{ok:false,undo:()=>false}
+  return S.undo.run(sessions.name(row)+' removed from your totals',()=>{
+   lower(()=>{
+    write(LEDGER,allRows().map(s=>s.id===id?{...s,removed:Date.now()}:s))
+    project(row,null)
+   })
+   saveViews()
+  })
+ },
+ // A removed row keeps its values, so it can come back at any time.
+ restore(id){
+  const row=allRows().find(s=>s.id===id&&s.removed)
+  if(!row)return{ok:false,undo:()=>false}
+  return S.undo.run(sessions.name(row)+' counts again',()=>{
+   const{removed,...back}=row
+   write(LEDGER,allRows().map(s=>s.id===id?back:s))
+   project(null,back)
+   saveViews()
+  })
+ },
+ name:row=>S.ui.hours(row.durationSec)+' of '+(row.subject||'Other')+', '+sessionWhen(row),
+ // One session is one run from start to finish. A change of subject adds a row and keeps the group.
+ /** @param {StudySessionFilter} [filter] @returns {any[]} */
+ runs(filter){
+  const groups=new Map()
+  for(const s of sessions.list(filter)){const key=s.groupId||s.id;groups.set(key,[...(groups.get(key)||[]),s])}
+  return[...groups].map(([id,list])=>({id,rows:list,start:Math.min(...list.map(s=>s.start)),end:Math.max(...list.map(endOf)),durationSec:list.reduce((n,s)=>n+s.durationSec,0),subjects:[...new Set(list.map(s=>s.subject))]}))
+ },
+ /** @param {StudySessionFilter} [filter] */
+ count:filter=>new Set(sessions.list(filter).map(s=>s.groupId||s.id)).size,
  get:id=>allRows().find(s=>s.id===id)||null,
  /** @param {StudySessionFilter} [filter] */
  list({from,to,subject,subjectId,taskId,examId,source,removed=false}={}){
@@ -651,6 +733,8 @@ function rollWeek(){
 // ---------- Links ----------
 
 const LINKS='study_links_v1'
+const nameOf=e=>{const def=S.records?.[e?.kind],x=def&&S.record(e.kind,e.id);return x?String(def.title(x)):''}
+const linkName=l=>{const a=nameOf(l?.from),b=nameOf(l?.to);return a&&b?a+' unlinked from '+b:a||b?(a||b)+' unlinked':'Unlinked'}
 const links=S.links={
  all:()=>read(LINKS,[]),
  add(type,from,to,options){
@@ -660,7 +744,7 @@ const links=S.links={
   track(LINKS,link.id)
   return{...S.undo.run('Linked',()=>write(LINKS,[...links.all(),link]),options),link}
  },
- remove:(id,options)=>S.undo.run('Unlinked. Both records were kept.',()=>write(LINKS,links.all().filter(l=>l.id!==id)),options),
+ remove:(id,options)=>S.undo.run(linkName(links.all().find(l=>l.id===id))+'. Both records were kept.',()=>write(LINKS,links.all().filter(l=>l.id!==id)),options),
  for(kind,id,type){
   const hit=e=>e.kind===kind&&String(e.id)===String(id)
   return links.all().filter(l=>!l.off&&(!type||l.type===type)&&(hit(l.from)||hit(l.to))).map(l=>({...l,other:hit(l.from)?l.to:l.from}))
@@ -682,11 +766,34 @@ const links=S.links={
 // A weekday listed as rest, or with a goal of 0, asks for no study.
 S.isRest=weekday=>(settings.restDays||[]).map(Number).includes(weekday)||settings.dailyGoalByDay?.[weekday]!=null&&+settings.dailyGoalByDay[weekday]===0
 // A rest day neither adds to a streak nor ends it.
-S.streak=()=>{
- const min=+settings.streakMinMinutes||0
- const need=d=>S.isRest(d.getDay())?0:min?min/60:getTodayGoal(undefined,d.getDay())
+const streakNeed=d=>S.isRest(d.getDay())?0:+settings.streakMinMinutes?+settings.streakMinMinutes/60:getTodayGoal(undefined,d.getDay())
+// The older history also holds imported days, so each day takes the larger of the two records.
+const dayHours=()=>{
  const hours=new Map(dailyHistory.map(d=>[d.date,+d.hours||0]))
- const first=dailyHistory.reduce((a,d)=>d.date<a?d.date:a,localDate())
+ for(const[d,sec]of Object.entries(sessions.totals({by:'day'})))hours.set(d,Math.max(hours.get(d)||0,sec/3600))
+ return hours
+}
+// The longest run of days in the stored records.
+const bestRun=()=>{
+ const hours=dayHours(),first=[...hours.keys()].reduce((a,d)=>d<a?d:a,localDate()),day=S.parseDay(first)
+ let best=0,run=0
+ for(day.setHours(12);localDate(day)<=localDate();day.setDate(day.getDate()+1)){
+  const need=streakNeed(day)
+  if(!(need>0))continue
+  run=(hours.get(localDate(day))||0)>=need-1e-6?run+1:0
+  best=Math.max(best,run)
+ }
+ return best
+}
+// Taking time away also takes back a longest streak that only this time explained.
+function lower(change){
+ const was=bestRun()
+ change()
+ if(studyStreak.longest&&studyStreak.longest<=was)studyStreak.longest=bestRun()
+}
+S.streak=()=>{
+ const min=+settings.streakMinMinutes||0,need=streakNeed,hours=dayHours()
+ const first=[...hours.keys()].reduce((a,d)=>d<a?d:a,localDate())
  const met=d=>need(d)>0&&(hours.get(localDate(d))||0)>=need(d)-1e-6
  const day=new Date();day.setHours(12,0,0,0)
  const todayMet=met(day)
@@ -695,17 +802,27 @@ S.streak=()=>{
   if(met(day))current++
   else if(i&&need(day)>0){reached=false;break}
  }
- // Records older than the stored history keep the count they had.
- const last=studyStreak.lastStudyDate&&new Date(studyStreak.lastStudyDate)
- if(reached&&current&&last&&Date.now()-last.getTime()<2*DAY)current=Math.max(current,studyStreak.current||0)
+ // Older versions kept only 14 days, so days before the stored history are remembered as a number.
+ const before=studyStreak.before
+ if(reached&&current&&before?.first===first)current+=+before.days||0
  return{current,longest:Math.max(current,studyStreak.longest||0),todayMet,rule:min?min+' min a day':'Daily goal met'}
 }
 window.updateStreak=()=>{
+ // Tasks load before the daily history, and a streak needs both.
+ if(!loadedAnalytics)return
+ keepOlderDays()
  const{current,longest,todayMet}=S.streak()
  Object.assign(studyStreak,{current,longest},todayMet&&{lastStudyDate:new Date().toDateString()})
  updateTopStats()
 }
 window.calculateStreakOnLoad=window.updateStreak
+// Runs once, for a history that an older version had cut.
+function keepOlderDays(){
+ if(studyStreak.before||!loadedAnalytics)return
+ const dates=[...dayHours().keys()].sort(),last=studyStreak.lastStudyDate&&new Date(studyStreak.lastStudyDate),fresh=last&&Date.now()-last.getTime()<2*DAY
+ const days=dailyHistory.length>=14&&fresh?Math.max(0,(+studyStreak.current||0)-S.streak().current):0
+ studyStreak.before={first:dates[0]||localDate(),days}
+}
 
 // ---------- Row ids ----------
 
@@ -756,7 +873,7 @@ S.start=()=>{
   S.quietly(migrate)
   const tagged=S.quietly(giveIds)
   if(tagged.length)S.quietly(()=>legacyRefresh(tagged))
-  document.addEventListener('DOMContentLoaded',()=>S.quietly(rollWeek))
+  document.addEventListener('DOMContentLoaded',()=>S.quietly(()=>{updateStreak();rollWeek()}))
  }catch(error){console.warn('[Study] migration stopped. Saved records are unchanged.',error)}
  S.quietly(syncSubjects)
  S.on(SUBJECTS,()=>{if(!same(rows(),withIds(rows())))commitSubjects(withIds(rows()))})

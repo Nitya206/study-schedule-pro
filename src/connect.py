@@ -1,4 +1,5 @@
 """Hooks that let src/connect.js own subjects, study sessions and in-place refresh."""
+from src.patching import replace_function
 
 def patch(s):
     def swap(a,b,n=1):
@@ -38,6 +39,14 @@ def patch(s):
         flag='loaded'+name
         swap(f"        function load{name}State() {{\n",f"        let {flag} = false;\n        function load{name}State() {{\n            {flag} = true;\n")
         swap(f"        function save{name}State() {{\n",f"        function save{name}State() {{\n            if (!{flag}) return;\n")
+    # Break nudges count the minutes studied today, with the session that runs now.
+    s=replace_function(s,'updateStudyTime',"""        function updateStudyTime() {
+            const running = Study.session?.running?.();
+            if (!activeTimerId && !running) return;
+            if (running ? running.paused || running.step === 'break' : isPaused) return;
+            smartFeatures.totalStudyTimeToday = Math.floor((Study.sessions.total({from: localDate(), to: localDate()}) + (running?.studiedSec || 0)) / 60);
+            checkAdaptiveReminders();
+        }""")
     # Today can replace this view from outside the closure.
     swap("            function v8Render() {","            function v8Render() {\n                if (window.v8Render !== v8Render && window.v8Render) return window.v8Render();")
     # Every reader of the current block, the next block and deadlines uses the planner.

@@ -7,8 +7,8 @@
 | Branch | `backlog/pass-4`, started from `polish/pass-3.5` at `0f7c98e` because that branch is not in `main` yet. The owner okayed this on 23 December |
 | Brief | `BACKLOG_BRIEF.md`, word for word |
 | Progress | `BACKLOG.md` lists every item. Stage reports are in `stages/` |
-| Stage | 3, shared fixes first, then one writer per feature |
-| Next step | Fix the shared files, then the work orders in `backlog/work/` |
+| Stage | 3 to 6 run together. The shared files are fixed and checked by `bl-shared.cjs` and `bl-week.cjs`. One writer per feature works next |
+| Next step | The twelve work orders in `backlog/work/`, each with its own `bl-<feature>.cjs` check |
 | Tools on a fresh machine | `npm ci` in `docs/upgrade`, and Chrome for Testing in `docs/upgrade/browsers`. Ask the owner first |
 
 ## Pass 3

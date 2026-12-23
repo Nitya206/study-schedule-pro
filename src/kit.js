@@ -33,6 +33,7 @@ const K=S.kit={
   if(host.querySelector('.st-inline')||host.querySelector('.st-dragging')){host.dataset.stale='1';return false}
   /** @type {any} */
   const el=document.activeElement,keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
+  const near=keep?around(host,el):null
   const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
   // Removing a field makes the browser report a change, which would save half-typed text.
   const hush=e=>e.stopImmediatePropagation()
@@ -45,8 +46,25 @@ const K=S.kit={
    const next=host.querySelector(path)
    if(next){if(text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type)&&next.value!==text){next.value=text;carry(next)}next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
   }
+  if(near&&(!document.activeElement||document.activeElement===document.body))settle(host,near)
   return true
  }
+}
+// When the focused row leaves, focus goes to the row that takes its place, or to the heading of the section.
+const ROW='[data-ref],[data-id]',nameOf=x=>x.dataset.ref?'[data-ref="'+CSS.escape(x.dataset.ref)+'"]':'[data-id="'+CSS.escape(x.dataset.id)+'"]'
+const around=(host,el)=>{
+ const row=el.closest(ROW);if(!row||!host.contains(row)||row===host)return[]
+ const all=[...host.querySelectorAll(ROW)].filter(x=>x!==row&&!row.contains(x)&&!x.contains(row)),after=all.filter(x=>row.compareDocumentPosition(x)&4),before=all.filter(x=>!after.includes(x)).reverse()
+ return[...after.slice(0,3),...before.slice(0,3)].map(nameOf)
+}
+const settle=(host,near)=>{
+ for(const sel of near){
+  const row=host.querySelector(sel);if(!(row instanceof HTMLElement)||!row.getClientRects().length)continue
+  if(!row.matches('button,a,input,[tabindex]'))row.tabIndex=-1
+  return row.focus({preventScroll:true})
+ }
+ const head=host.querySelector('h2,h3');if(!(head instanceof HTMLElement))return
+ head.tabIndex=-1;head.focus({preventScroll:true})
 }
 const keyOf=el=>{
  if(el.id)return'#'+CSS.escape(el.id)

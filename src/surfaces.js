@@ -10,11 +10,17 @@ const calm=el=>el.focus({preventScroll:true,focusVisible:Date.now()-pressed>800}
 const ui=Study.ui={esc}
 const plural=(n,word,many=word+'s')=>n+' '+(n===1?word:many)
 ui.plural=plural
-ui.hours=sec=>{const m=Math.round(sec/60);return m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
+// Search compares text without case or accents, so resume finds résumé.
+ui.fold=text=>String(text??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+ui.hours=sec=>{const m=Math.round(sec/60);return sec>0&&!m?'under 1m':m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
 /** @param {string} key @param {Intl.DateTimeFormatOptions} [options] */
 ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>Study.parseDay(key).toLocaleDateString(undefined,options)
 ui.daysTo=key=>Math.round((Study.parseDay(key).getTime()-Study.parseDay(localDate()).getTime())/864e5)
 ui.due=key=>{const n=ui.daysTo(key);return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n<0?-n+' days ago':n<7?ui.date(key,{weekday:'long'}):ui.date(key,{day:'numeric',month:'short'})}
+
+// Speaks a short message to a screen reader without showing it.
+const voice=make('div','st-say');voice.setAttribute('role','status');voice.setAttribute('aria-live','polite');document.body.append(voice)
+ui.say=text=>{voice.textContent='';setTimeout(()=>{voice.textContent=text},60)}
 
 // ---------- Dialog and sheet ----------
 
@@ -46,7 +52,7 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
  const el=/** @type {HTMLDialogElement} */(make('dialog','st-dialog st-'+kind))
  el.setAttribute('aria-labelledby',id)
  el.innerHTML='<header><h2 id="'+id+'">'+esc(title||label)+'</h2><button type="button" class="st-close" aria-label="Close">'+(icon('x')||'×')+'</button></header><div class="st-body"></div><footer></footer>'
- const body=el.querySelector('.st-body'),footer=el.querySelector('footer')
+ const body=/** @type {HTMLElement} */(el.querySelector('.st-body')),footer=el.querySelector('footer')
  let closed=false
  const close=value=>{
   if(closed)return
@@ -71,11 +77,14 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
  setActions(actions)
  el.querySelector('.st-close').addEventListener('click',()=>close())
  el.addEventListener('cancel',e=>{e.preventDefault();close()})
- el.addEventListener('mousedown',e=>{if(e.target===el)close()})
+ // The press itself would move focus to the page after the opener has it back.
+ el.addEventListener('mousedown',e=>{if(e.target===el){e.preventDefault();close()}})
  document.body.append(el)
  if(typeof content==='string')body.innerHTML=content
  else content?.(body,api)
  el.showModal()
+ // A body that scrolls without a control in it still scrolls by keyboard.
+ if(body.scrollHeight>body.clientHeight&&!body.querySelector('a,button,input,select,textarea,[tabindex]')){body.tabIndex=0;body.setAttribute('role','region');body.setAttribute('aria-labelledby',id)}
  // Undo notices stay reachable above an open dialog.
  const toasts=document.getElementById('toastContainer')
  if(toasts)el.append(toasts)
@@ -185,8 +194,12 @@ ui.popover=(anchor,content,{label='Options'}={})=>{
   el.style.top=top-base.top+'px'
   el.style.transformOrigin=(above?'bottom':'top')+' left'
  }
- place()
+ // A control outside the view comes into it first, so its popover does not close at once.
+ const at=anchor.getBoundingClientRect()
+ if(at.bottom<0||at.top>(visualViewport?.height||innerHeight))anchor.scrollIntoView({block:'nearest',behavior:'instant'})
  addEventListener('pointerdown',away,true);addEventListener('keydown',keys,true)
+ place()
+ if(popover?.el!==el){removeEventListener('pointerdown',away,true);removeEventListener('keydown',keys,true);return{el,close}}
  // Closes once focus moves on to something outside it and its control.
  el.addEventListener('focusout',e=>{const t=e.relatedTarget;if(t instanceof Node&&!el.contains(t)&&!anchor.contains(t))close(false)})
  addEventListener('scroll',place,{capture:true,passive:true});addEventListener('resize',place)
@@ -284,7 +297,7 @@ S.records={
  deadline:{label:'Deadline',feature:'analytics',list:()=>window.v7?.deadlines||[],title:x=>x.label,subject:x=>x.subject,date:x=>x.date,detail:x=>x.date?ui.due(x.date):''},
  note:{label:'Note',feature:'logs',list:()=>quickNotes,title:x=>x.text,subject:x=>x.subject,detail:()=>'Note'},
  card:{label:'Card',feature:'srs',list:()=>Object.entries(window.v7?.srs||{}).flatMap(([subject,deck])=>Object.values(deck).map(x=>({...x,subject}))),title:x=>x.front,subject:x=>x.subject,detail:x=>x.back},
- course:{label:'Attendance',feature:'attendance',list:()=>attendanceState.subjects||[],title:x=>x.name,subject:x=>code(x.name),detail:x=>x.total?Math.round(x.present/x.total*100)+'% attended':'Attendance'},
+ course:{label:'Attendance',feature:'attendance',list:()=>attendanceState.subjects||[],title:x=>x.name,subject:x=>code(x.name),detail:x=>{const n=S.attendance?.numbers?.(x.id)??S.attendance?.numbers?.(x),p=n?.percent;return(x.archived?'Archived. ':'')+(n?Number.isFinite(p)&&n.held?p.toFixed(1)+'% attended':'No classes yet':x.currentTotal?Math.round(x.currentPresent/x.currentTotal*100)+'% attended':'No classes yet')}},
  mark:{label:'Marks',feature:'marks',list:()=>(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).map(x=>({...x,term:t.name}))),title:x=>x.name,subject:x=>code(x.name),detail:x=>x.term},
  topic:{label:'Topic',feature:'exams',list:()=>exams.flatMap(x=>(x.topics||[]).map(t=>({...t,examId:x.id,examSubject:x.subject,examDate:x.date}))),title:x=>x.name,subject:x=>x.examSubject,date:x=>x.examDate,detail:x=>x.done?'Done':'To study'},
  term:{label:'Term',feature:'marks',list:()=>marksState.semesters||[],title:x=>x.name,subject:()=>'',detail:x=>plural((x.subjects||[]).length,'course')},
@@ -434,6 +447,7 @@ ui.reorder=(list,{onMove,axis='y'})=>{
   if(from===index)return
   const id=item.dataset.id
   onMove(id,index,from)
+  ui.say('Position '+(index+1)+' of '+all.length)
   requestAnimationFrame(()=>{const el=list.querySelector('[data-id="'+CSS.escape(id)+'"]');(el?.querySelector('[data-handle]')||el)?.focus({preventScroll:true})})
  }
  list.addEventListener('keydown',e=>{
@@ -480,14 +494,14 @@ ui.reorder=(list,{onMove,axis='y'})=>{
 
 /** @param {string} query @param {{limit?: number, kinds?: string[]}} [options] */
 S.search=(query,{limit=40,kinds}={})=>{
- const words=String(query).toLowerCase().split(/\s+/).filter(Boolean)
+ const words=ui.fold(query).split(/\s+/).filter(Boolean)
  if(!words.length)return[]
  const hits=[]
  for(const[kind,def]of Object.entries(S.records)){
   if(kinds?!kinds.includes(kind):def.search===false)continue
   for(const x of def.list()){
-   const title=String(def.title(x)??''),low=title.toLowerCase()
-   const all=(title+' '+(def.subject(x)||'')+' '+(kind==='card'?x.back:'')+' '+(x.note||'')).toLowerCase()
+   const title=String(def.title(x)??''),low=ui.fold(title)
+   const all=ui.fold(title+' '+(def.subject(x)||'')+' '+(kind==='card'?x.back:'')+' '+(x.note||''))
    if(!words.every(w=>all.includes(w)))continue
    const date=def.date?.(x)||''
    const score=(low.startsWith(words.join(' '))?40:0)+(words.every(w=>low.includes(w))?20:0)+(kind==='subject'?8:0)+(x.completed||x.archived?-15:0)+(date>=localDate()?6:0)-(kind==='session'?10:0)

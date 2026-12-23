@@ -133,7 +133,7 @@
      MANIFEST_VERSION: bump this number whenever manifests change so stale
      localStorage caches are automatically cleared on next visit.
   ───────────────────────────────────────── */
-  const MANIFEST_VERSION = 11; // bump to rebuild cached search indices
+  const MANIFEST_VERSION = 12; // bump to rebuild cached search indices
 
   const APP_NAV_MANIFEST = {
     proc: [
@@ -164,9 +164,9 @@
     study: [
       // v8 tabs (primary navigation)
       { label: '🏠 Today',          navFunc: 'v8GoTo', navArg: 'today',  kind: 'section' },
-      { label: '📋 Plan (Schedule + Todos)', navFunc: 'v8GoTo', navArg: 'plan',   kind: 'section' },
-      { label: '🧠 Review (SRS + Stats)',    navFunc: 'v8GoTo', navArg: 'review', kind: 'section' },
-      { label: '⋯ More (Attendance + Settings)', navFunc: 'v8GoTo', navArg: 'more', kind: 'section' },
+      { label: '📋 Plan (Schedule, Tasks, Timer, Exams, Attendance, Marks)', navFunc: 'v8GoTo', navArg: 'plan',   kind: 'section' },
+      { label: '🧠 Review (Flashcards, Analytics, Logs)',    navFunc: 'v8GoTo', navArg: 'review', kind: 'section' },
+      { label: '⋯ More (Settings)', navFunc: 'v8GoTo', navArg: 'more', kind: 'section' },
       // Direct jump to sub-sections (skips the parent tab)
       { label: '📅 Schedule',    navFunc: 'v8GoToSub', navArg: 'plan~schedule',   kind: 'sub' },
       { label: '✅ Todos',       navFunc: 'v8GoToSub', navArg: 'plan~todos',      kind: 'sub' },
@@ -658,9 +658,24 @@
   // Closed popup links stay out of the Tab order and the accessibility tree.
   swPopup.inert = true;
 
-  let swOpen = false;
+  swPopup.setAttribute('role', 'dialog');
+  swPopup.setAttribute('aria-label', 'Switch app');
+
+  let swOpen = false, swTrigger = null;
+  function closeSwitcher(refocus) {
+    if (!swOpen) return;
+    swOpen = false;
+    swPopup.classList.remove('hn-open');
+    swPopup.inert = true;
+    if (swTrigger) swTrigger.setAttribute('aria-expanded', 'false');
+    if (refocus && swTrigger && swTrigger.isConnected) swTrigger.focus({ preventScroll: true });
+  }
   function toggleSwitcher(e) {
     if (e && e.stopPropagation) e.stopPropagation();
+    if (swOpen) { closeSwitcher(true); return; }
+    const asked = e && (e.currentTarget || (e.target && e.target.closest && e.target.closest('button,a,[role=button],.hn-pill')));
+    swTrigger = asked instanceof HTMLElement ? asked : null;
+    if (swTrigger) { swTrigger.setAttribute('aria-expanded', 'true'); swTrigger.setAttribute('aria-haspopup', 'dialog'); }
     swOpen = !swOpen;
     if (swOpen) {
       const isMobile = window.innerWidth <= 1023;
@@ -704,11 +719,17 @@
     }
     swPopup.classList.toggle('hn-open', swOpen);
     swPopup.inert = !swOpen;
+    const first = swPopup.querySelector('a');
+    if (first) setTimeout(() => { if (swOpen) first.focus({ preventScroll: true }); }, 40);
   }
-  document.addEventListener('click', () => {
-    swOpen = false;
-    swPopup.classList.remove('hn-open');
-    swPopup.inert = true;
+  document.addEventListener('click', () => closeSwitcher(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !swOpen) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    closeSwitcher(true);
+  }, true);
+  swPopup.addEventListener('focusout', (e) => {
+    if (swOpen && e.relatedTarget instanceof Node && !swPopup.contains(e.relatedTarget) && e.relatedTarget !== swTrigger) closeSwitcher(false);
   });
   swPopup.addEventListener('click', (e) => e.stopPropagation());
 
@@ -1045,6 +1066,17 @@
   });
 
   overlay.addEventListener('click', (e) => { if (e.target === overlay) closeSearch(); });
+  // The search field is the only stop, so Tab stays in it while the search is open.
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'Search all trackers');
+  overlay.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const stops = [...overlay.querySelectorAll('input,button,a[href],[tabindex="0"]')].filter((x) => x.getClientRects().length);
+    const at = stops.indexOf(document.activeElement);
+    e.preventDefault();
+    (stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length] || sInput).focus();
+  });
 
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'k' && !e.defaultPrevented) { e.preventDefault(); openSearch(); }
@@ -1200,6 +1232,11 @@ return btn;
     }, 200);
   };
   window.__hub_add_deadline__ = function() {
+    if (typeof window.v7AddDeadline === 'function') {
+      if (typeof window.v8GoToSub === 'function') window.v8GoToSub('review~analytics');
+      setTimeout(window.v7AddDeadline, 300);
+      return;
+    }
     if (typeof window.v8GoTo === 'function') window.v8GoTo('review');
     setTimeout(() => {
       const el = document.getElementById('deadlineLabel');

@@ -2,7 +2,7 @@
 ;(()=>{
 const S=Study,P=S.planner,ui=S.ui
 const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
-const dayRe='(?:sun|mon|tue|wed|thu|fri|sat)(?:day|s|sday|nesday|rsday|urday)?'
+const dayRe='(?:sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|rs|r|s)?'
 const dayOf=w=>DAYS.findIndex(d=>d.startsWith(w.toLowerCase().slice(0,3)))
 const dateLabel=k=>ui.date(k,{weekday:'short',day:'numeric',month:'short',...(k.slice(0,4)!==localDate().slice(0,4)&&{year:'numeric'})})
 const length=m=>m%60||m<60?(m>=60?Math.floor(m/60)+' h ':'')+m%60+' min':m/60+' h'
@@ -59,8 +59,10 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
   if(m[1]){const monday=S.week(S.parseDay(today)).from;setDate(m,{key:P.addDays(monday,7+(target+6)%7)})}
   else setDate(m,{key:P.addDays(today,(target-now+7)%7)})
  })
+ // "no date" is a choice of its own.
+ if(!has('date'))take(/(?:^|\s)no\s+(?:due\s+)?date(?=\s|$)/i,m=>chip('date','',"No date",m))
  // A lone due word with an unreadable date is a mistake worth showing.
- if(!has('date'))take(/(?:^|\s)due\s+(\S+)/i,m=>chip('date',null,m[1],m,'unclear',{why:'Try today, fri or 25/12'}))
+ if(!has('date'))take(/(?:^|\s)due\s+(\S+)/i,m=>chip('date',null,m[1],m,'unclear',{why:'Try today, fri, friday or 25/12'}))
 
  const range=/(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*([ap]m)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?=\s|$)/i
  take(range,m=>{
@@ -105,11 +107,13 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
   if(near&&near.id){chip('subject',near.id,near.subject.code,m,'unclear',{why:'Did you mean '+near.subject.code+'?',options:[near.id]});break}
  }
  let title=rest.replace(/\u0001(\d+)\u0001/g,(_,i)=>kept[i]).replace(/\s+/g,' ').replace(/^[\s:,]+|[\s:,]+$/g,'')
- const offer=!has('priority')&&/\b(high|urgent)\b/i.exec(title)
+ const offer=!has('priority')&&/\b(high|urgent)\b/i.exec(title),offered=offer&&new RegExp('\\b'+offer[1]+'\\b').exec(source.replace(/"[^"]*"/g,q=>' '.repeat(q.length)))
  if(date&&!has('date')&&!has('repeat'))chips.push({type:'date',value:date,text:dateLabel(date),from:-1,to:-1,state:'assumed'})
  chips.sort((a,b)=>a.from-b.from)
- return{text:source,title,chips,...(offer&&{offer:{type:'priority',value:offer[1].toLowerCase(),text:offer[1][0].toUpperCase()+offer[1].slice(1).toLowerCase()+' priority?'}})}
+ return{text:source,title,chips,...(offer&&{offer:{type:'priority',value:offer[1].toLowerCase(),...(offered&&{from:offered.index,to:offered.index+offer[1].length}),text:offer[1][0].toUpperCase()+offer[1].slice(1).toLowerCase()+' priority?'}})}
 }
+// The timer runs up to 180 minutes. Time that already passed can be logged up to a day.
+const LONG='A timer runs 1 to 180 minutes. To record past time, type log and the length'
 const value=(r,type)=>r.chips.find(c=>c.type===type&&c.state!=='unclear')?.value
 const unclear=r=>r.chips.find(c=>c.state==='unclear')
 const finish=(kind,r,extra={})=>{
@@ -129,9 +133,14 @@ const C=S.capture={
    if(card){
     const r=read(card[1])
     if(!value(r,'subject')&&/^other$/i.test(card[1].trim()))r.chips.push({type:'subject',value:'s-other',text:'Other',from:0,to:card[1].length,state:'sure'})
-    put(finish('card',{...r,title:card[2],front:card[2],back:card[3]},{problem:!card[2]?'Add a question':card[1]&&!value(r,'subject')?'Unknown subject '+card[1]:''}))
+    put(finish('card',{...r,title:card[2],front:card[2],back:card[3]},{...(card[1]&&!value(r,'subject')&&{missing:'unknown-subject',unknown:card[1]}),problem:!card[2]?'Add a question':card[1]&&!value(r,'subject')?'No subject called '+card[1]:''}))
    }
-   else if(/^card\b/i.test(raw))put(finish('card',read(raw.slice(4)),{problem:'Use card subject | question | answer'}))
+   else if(/^card\b/i.test(raw)){
+    // The first missing part is the one to ask for.
+    const at=raw.slice(4).split('|').map(x=>x.trim()),r=read(at[0]),known=value(r,'subject')||/^other$/i.test(at[0])
+    put(finish('card',{...r,title:at[1]||'',front:at[1]||'',back:at[2]||''},{missing:!at[0]?'subject':!known?'unknown-subject':!at[1]?'question':'answer',...(at[0]&&!known&&{unknown:at[0]}),
+     problem:!at[0]?'Add a subject, then | question | answer':!known?'No subject called '+at[0]:!at[1]?'Add a question after |':'Add an answer after |'}))
+   }
   }
   if(context==='any'||context==='log'){
    const m=/^log(?:ged)?\s+/i.exec(raw)
@@ -151,10 +160,19 @@ const C=S.capture={
   const kinds=new Set(r.chips.map(c=>c.type)),rich=['date','repeat','priority','time'].some(k=>kinds.has(k))
   const add=finish('task',r,{problem:!r.title?'Add a task name':''})
   if(context==='task'||task){add.first=true;return[add]}
+  // A start or focus word asks for a session, also when the subject is not known.
+  const go=/^(?:start|focus|study)\s+(\S.*?)(?:\s+(?:for\s+)?(\d{1,4})\s*(?:m|min|mins|minutes)?)?$/i.exec(raw)
+  if(go){
+   const s=read(go[1]),known=value(s,'subject'),code=/^[a-z]{2,6}\s?\d{2,4}[a-z]?$/i.test(go[1])
+   if(known&&!s.title||!known&&(code||go[2])){
+    const n=go[2]?+go[2]:null
+    put(finish('start',{...s,title:''},{minutes:n,...(!known&&{missing:'unknown-subject',unknown:go[1]}),problem:!known?'No subject called '+go[1]:n!=null&&!(n>0&&n<=180)?LONG:''}))
+   }
+  }
   const number=/^(.+?)\s+(\d{1,4})$/.exec(raw),quick=number&&value(read(number[1]),'subject')&&!read(number[1]).title
   if(subject&&!rich&&!r.title&&(mins||kinds.size===1)||quick){
    const s=quick?read(number[1]):r
-   put(finish('start',s,{minutes:quick?+number[2]:mins||null,problem:quick&&!(+number[2]>0&&+number[2]<=1440)?'Use 1 to 1,440 minutes':''}))
+   put(finish('start',s,{minutes:quick?+number[2]:mins||null,problem:(quick?+number[2]>0&&+number[2]<=180:!mins||mins<=180)?'':LONG}))
   }
   put(add);out[0].first=true
   return out
@@ -177,7 +195,11 @@ const C=S.capture={
   if(r.problem)return{ok:false,problem:r.problem}
   const id=value(r,'subject'),code=S.subjects.get(id)?.code||'Other'
   if(C.savers[r.kind])return C.savers[r.kind](r,extra)
-  if(r.kind==='start'){window.v8StartSession(code,r.minutes||null,true);return{ok:true,result:{kind:'start',ids:[]}}}
+  if(r.kind==='start'){
+   /** @type {any} */
+   const out=window.v8StartSession(code,r.minutes||null,true)
+   return out?.ok===false?{ok:false,problem:out.problem||'The timer did not start'}:{ok:true,result:{kind:'start',ids:[]}}
+  }
   if(r.kind==='log'){
    const d=value(r,'date')||localDate(),t=value(r,'time'),sec=r.minutes*60
    const start=t?S.parseDay(d).getTime()+P.mins(t.start)*6e4:d===localDate()?Date.now()-sec*1000:S.parseDay(d).getTime()+12*36e5
@@ -188,7 +210,7 @@ const C=S.capture={
   }
   if(r.kind==='card'){
    const had=new Set(Object.keys(window.v7.srs[code]||{}))
-   const u=S.undo.run('Card added',()=>{S.quietly(()=>window.createSRSCard(code,r.front,r.back))})
+   const u=S.undo.run('Card added to '+code+': '+r.front,()=>{S.quietly(()=>window.createSRSCard(code,r.front,r.back))})
    const ids=Object.keys(window.v7.srs[code]||{}).filter(x=>!had.has(x))
    return{...u,result:{kind:'card',ids}}
   }
@@ -196,15 +218,15 @@ const C=S.capture={
    const t=value(r,'time'),end=t.end||P.clock(P.mins(t.start)+value(r,'length')),type=value(r,'type'),days=value(r,'repeat')?.days,d=value(r,'date')
    const kind=['study','revision','break'].includes(type)?type:'class',series=days?.length>1?S.uid('sr-'):undefined,ids=[]
    const block={time:t.start+'-'+end,kind,subjectId:id||undefined,title:r.title||undefined,room:value(r,'room'),classType:['L','P','T'].includes(type)?type:undefined,seriesId:series,...extra}
-   const u=S.undo.run('Block added',()=>{for(const target of days?days.map(weekday=>({weekday})):[{date:d||localDate()}])ids.push(P.saveBlock(target,JSON.parse(JSON.stringify(block))).block.id)})
+   const u=S.undo.run((r.title||code)+' '+block.time+' added',()=>{for(const target of days?days.map(weekday=>({weekday})):[{date:d||localDate()}])ids.push(P.saveBlock(target,JSON.parse(JSON.stringify(block))).block.id)})
    return{...u,result:{kind:'block',ids}}
   }
   if(r.kind==='task'){
    const repeat=value(r,'repeat'),t=value(r,'time'),before=new Set(todos.map(x=>x.id)),ids=[]
    let due=value(r,'date')||null
    if(!due&&repeat)due=Array.from({length:7},(_,i)=>P.addDays(localDate(),i)).find(k=>repeat.days.includes(S.parseDay(k).getDay()))
-   if(!due&&t)due=localDate()
-   const u=S.undo.run('Task added',()=>{
+   if(!due&&t&&!r.chips.some(c=>c.type==='date'))due=localDate()
+   const u=S.undo.run('"'+r.title+'" added',()=>{
     S.quietly(()=>createTasks({task:r.title,subjects:[code],priority:value(r,'priority')||'medium',kind:id?'study':'other',dueDate:due,dueTime:t?.start,estimatedMinutes:value(r,'length'),recurring:C.legacyRepeat(repeat?.days),...extra}))
     for(const x of todos)if(!before.has(x.id)){ids.push(x.id);if(id)x.subjectId=id;if(repeat)x.repeat={days:repeat.days}}
     saveTodosState();renderTodos()
@@ -227,7 +249,8 @@ ui.chips=(host,reading,/** @type {any} */{onChange}={})=>{
  const swap=(c,words)=>{const t=reading.text;onChange?.(c.from<0?t+' '+words:t.slice(0,c.from)+words+t.slice(c.to))}
  host.onclick=e=>{
   const target=e.target.closest('button');if(!target)return
-  if('offer'in target.dataset)return onChange?.(reading.text+' !'+reading.offer.value)
+  // The word becomes the priority, so it leaves the title.
+  if('offer'in target.dataset){const o=reading.offer,t=reading.text;return onChange?.(o.from==null?t+' !'+o.value:t.slice(0,o.from)+'!'+o.value+t.slice(o.to))}
   if(target.dataset.drop)return swap(reading.chips[target.dataset.drop],'"'+reading.text.slice(reading.chips[target.dataset.drop].from,reading.chips[target.dataset.drop].to)+'"')
   const c=reading.chips[target.dataset.chip];if(!c)return
   const pick=list=>ui.menu(target,list.map(([text,words])=>({label:text,run:()=>swap(c,words)})),label[c.type])

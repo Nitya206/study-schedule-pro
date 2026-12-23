@@ -68,6 +68,8 @@ parts=['vision','connect','surfaces','kit','planner'] if os.environ.get('STUDY_F
 if not os.environ.get('STUDY_FOUNDATION'):parts+=fresh
 else:live=[]
 css+='\n'.join(p.read_text() for p in [S/'foundation.css',S/'home.css',S/'polish.css',*[S/(part+'.css') for part in parts]] if p.exists())
+# Text sizes in these styles follow the Text size setting through --fs.
+css=re.sub(r'(?<![\w-])(font(?:-size)?:)([^;}]+)',lambda m:m[1]+re.sub(r'(?<![\w.-])(\d*\.?\d+)px',r'calc(\1px*var(--fs,1))',m[2]) if '@font-face' not in m[0] else m[0],css)
 js='const STUDY_REPLACED='+json.dumps(live)+';\nconst icons='+json.dumps(icons)+';const icon=name=>icons[name]||"";\n'+'\n'.join(p.read_text() for p in [S/'shell.js',S/'home.js',S/'safety.js',*[S/(part+'.js') for part in parts]] if p.exists())
 s=s.replace('</head>','<style>'+css+'</style></head>',1)
 s=s.replace('</body></html>','<script>'+js+'</script></body></html>')

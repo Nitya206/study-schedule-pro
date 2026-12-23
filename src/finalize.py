@@ -68,11 +68,13 @@ def patch(s):
             if(invalid){showToast('Enter a number within the indicated range.','error');invalid.focus();invalid.reportValidity();return}""")
     swap('function setFontSize(size) {',"""function setFontSize(size) {
             document.documentElement.style.fontSize=({small:'14px',large:'18px'})[size]||'16px';
+            document.documentElement.style.setProperty('--fs',({small:'.9',large:'1.15'})[size]||'1');
             document.getElementById('fontSize').value=size==='normal'?'medium':size;""")
     swap('if (btn.textContent.includes(\'A\')) {',"""if(btn.getAttribute('onclick')?.startsWith('setFontSize')){btn.classList.toggle('active',btn.getAttribute('onclick').includes(size));return}
                 if (btn.textContent.includes('A')) {""")
     swap("if (settings.fontSize && fontSizes[settings.fontSize]) {","""if(!skipSave) localStorage.setItem('fontSize',settings.fontSize==='medium'?'normal':settings.fontSize);
             if (settings.fontSize && fontSizes[settings.fontSize]) {""")
+    swap('root.style.fontSize = fontSizes[settings.fontSize];',"root.style.fontSize = fontSizes[settings.fontSize];\n                root.style.setProperty('--fs', ({small:'.9',large:'1.15'})[settings.fontSize] || '1');")
     swap('action ? 6000 :','action ? 11000 :')
     swap("Don't use this</button>","Hide section</button>")
     a=s.index('                // Inject into existing palette')

@@ -5,7 +5,7 @@ const DATES='study_schedule_dates_v1',TERM='study_term_v1',WEEK='study_week_targ
 const names=['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
 const pad=n=>String(n).padStart(2,'0')
 const mins=text=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(text??'').trim());return m?+m[1]*60+ +m[2]:null}
-const clock=n=>pad(Math.floor(n/60)%24)+':'+pad(n%60)
+const clock=n=>{const m=(n%1440+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)}
 const day=key=>S.parseDay(key)
 const add=(key,n)=>{const d=day(key);d.setDate(d.getDate()+n);return localDate(d)}
 const range=(from,to)=>{const out=[];for(let k=from;k<=to;k=add(k,1))out.push(k);return out}
@@ -51,11 +51,11 @@ P.term={
   }),id}
  },
  use:id=>saveTerms('Term changed',t=>{t.current=id}),
- remove:id=>saveTerms('Term removed',t=>{t.terms=t.terms.filter(x=>x.id!==id);if(t.current===id)t.current=null}),
+ remove:id=>saveTerms((P.term.get(id)?.name||'Term')+' removed',t=>{t.terms=t.terms.filter(x=>x.id!==id);if(t.current===id)t.current=null}),
  // Pass null to clear a holiday or an override.
  setHoliday(id,fields){
   if(fields&&(!fields.start||(fields.end||fields.start)<fields.start))return{ok:false,problem:'Choose dates in order'}
-  return saveTerms(fields?(fields.name||'Holiday')+' saved':'Holiday removed',t=>{
+  return saveTerms(fields?(fields.name||'Holiday')+' saved':(term()?.holidays.find(x=>x.id===id)?.name||'Holiday')+' removed',t=>{
    const now=t.terms.find(x=>x.id===t.current);if(!now)return
    const key=id||S.uid('hd-'),old=now.holidays.find(x=>x.id===key)
    now.holidays=now.holidays.filter(x=>x.id!==key)
@@ -107,7 +107,8 @@ P.on=date=>{
  const weekday=day(date).getDay(),t=term(),info=P.term.dayKind(date)
  const overrides=t?.overrides.filter(o=>o.date===date)||[],follow=overrides.find(o=>o.follows!=null)
  const classWeekday=follow?follow.follows:weekday,dated=changes()[date]||{}
- const source=follow&&classWeekday!==weekday?[...weekly(weekday).filter(x=>kindOf(x.slot.type)!=='class'),...weekly(classWeekday).filter(x=>kindOf(x.slot.type)==='class')]:weekly(weekday)
+ // A copied block starts in the week of the copy and leaves earlier weeks as they were.
+ const source=(follow&&classWeekday!==weekday?[...weekly(weekday).filter(x=>kindOf(x.slot.type)!=='class'),...weekly(classWeekday).filter(x=>kindOf(x.slot.type)==='class')]:weekly(weekday)).filter(x=>!x.slot.since||x.slot.since<=date)
  const make=(block,origin,old={})=>{
   const kind=block.kind||kindOf(block.type),id=block.id||'bk-'+date+'-'+block.time,{start,end}=times(block.time)
   const skip=dated.skips?.[id]||old.skip,shift=dated.shifts?.[id]
@@ -146,9 +147,26 @@ P.block=(date,id)=>P.on(date).blocks.find(b=>b.id===id)||null
 P.studies=studies
 P.busy=busy
 const active=b=>occupies(b)&&b.kind!=='marker'
-P.current=(now=new Date())=>{
+// Everything running now, with the minutes left. A block that started yesterday keeps its own date.
+P.active=(now=new Date())=>{
  const today=localDate(now),m=nowMin(now)
- return P.on(today).blocks.find(b=>active(b)&&b.start<=m&&m<b.end)||P.on(add(today,-1)).blocks.find(b=>active(b)&&b.end-1440>m)||null
+ return[...P.on(today).blocks.filter(b=>active(b)&&b.start<=m&&m<b.end).map(b=>({...b,left:b.end-m})),...P.on(add(today,-1)).blocks.filter(b=>active(b)&&b.end-1440>m).map(b=>({...b,left:b.end-1440-m}))]
+}
+P.current=now=>P.active(now)[0]||null
+// Blocks of the day before or after that share time with this one across midnight.
+P.nearClashes=(date,id)=>{
+ const b=P.block(date,id);if(!b||!busy(b))return[]
+ return[[-1,b.start+1440,b.end+1440],[1,b.start-1440,b.end-1440]].flatMap(([n,from,to])=>P.on(add(date,n)).blocks.filter(x=>busy(x)&&x.start<to&&from<x.end))
+}
+// The kind of a block as it is used that day.
+const typeWords={class:'Class',study:'Study',revision:'Revision',break:'Break',exam:'Exam',marker:'Exam',other:'Other'}
+P.typeLabel=b=>{const kind=b.kind||kindOf(b.type);return kind==='buffer'?{break:'Break (buffer)',study:'Study (buffer)',free:'Free time (buffer)'}[b.buffer]||'Buffer':typeWords[kind]||'Other'}
+// Planned study minutes of a date. `sum` adds every block, `unique` counts shared time once.
+P.load=date=>{
+ const list=P.on(date).blocks.filter(b=>studies(b)).sort((a,b)=>a.start-b.start)
+ let sum=0,unique=0,upTo=-1
+ for(const b of list){sum+=b.end-b.start;unique+=Math.max(0,b.end-Math.max(b.start,upTo));upTo=Math.max(upTo,b.end)}
+ return{sum,unique,overlap:sum-unique}
 }
 P.next=(now=new Date())=>P.on(localDate(now)).blocks.find(b=>active(b)&&b.start>nowMin(now))||null
 P.classesOn=date=>P.on(date).blocks.filter(b=>b.kind==='class'&&!b.suspended)
@@ -317,14 +335,15 @@ function editWeek(weekday,fn){
  saveScheduleState();redraw()
 }
 P.editWeek=editWeek
-P.removeBlock=(ref,options)=>S.undo.run('Block removed',()=>{
+const blockName=ref=>{const b=ref.date?P.block(ref.date,ref.id):weekly(ref.weekday).find(x=>x.slot.id===ref.id)?.slot;return b?(b.title||b.activity||'Block')+(b.time?' '+b.time:''):'Block'}
+P.removeBlock=(ref,options)=>S.undo.run(blockName(ref)+' removed from '+(ref.date?S.ui.date(ref.date):'every '+names[ref.weekday].replace(/^./,c=>c.toUpperCase())),()=>{
  if(ref.date)editDates(days=>{const d=days[ref.date];if(d?.blocks)d.blocks=d.blocks.filter(b=>b.id!==ref.id)})
  else editWeek(ref.weekday,list=>list.filter(b=>b.id!==ref.id))
  redraw()
 },options)
 // Pass null for a field to clear that change.
 P.change=(date,blockId,{skip,shift,buffer,outcome},options)=>{
- const b=P.block(date,blockId),label=(b?.title||b?.activity||'Block')+' '+(skip?skip==='cancelled'?'cancelled':'skipped':shift?'moved':skip===null?'restored':'updated')
+ const b=P.block(date,blockId),to=shift&&times(shift),label=(b?.title||b?.activity||'Block')+' '+(skip?skip==='cancelled'?'cancelled':'skipped':shift?to.start===b?.start&&to.end!=null?'now ends '+clock(to.end):'moved to '+clock(to.start):skip===null?'restored':'updated')
  return S.undo.run(label+' on '+S.ui.date(date),()=>{
   editDates(days=>{
    const d=days[date]??={},set=(name,value)=>{d[name]={...d[name]};if(value===null)delete d[name][blockId];else d[name][blockId]=value}
@@ -446,18 +465,22 @@ const scheduled=(exam,last)=>{
 
 S.taskWeights={due:50,later:45,priority:20,exam:15,behind:10,age:5}
 const openTasks=()=>todos.filter(t=>!t.completed&&!t.archived)
+// The earlier task that still has to be finished. A done, dropped, archived or removed one holds nothing up.
+P.waitsFor=task=>{
+ const on=[].concat(task?.dependsOn??task?.dependencies??[]).filter(id=>id!=null&&id!=='').map(String)
+ return on.length?todos.find(t=>on.includes(String(t.id))&&!t.completed&&!t.archived&&!t.notDone)||null:null
+}
 const dueAt=t=>t.dueDate?t.dueDate+'T'+(t.dueTime||'23:59'):''
 S.taskOrder=scoped((/** @type {any} */{filter}={})=>{
  const weights={...S.taskWeights,...S.read('study_task_prefs_v1',{}).weights},hidden=new Set(today().notNow.map(x=>x.id))
  const now=localDate(),near=upcoming(),freeTo=new Map(),paces=new Map()
- const openIds=new Set(todos.filter(t=>!t.completed).map(t=>String(t.id)))
- const isBlocked=t=>{const on=t.dependsOn??t.dependencies;return on?[].concat(on).some(id=>openIds.has(String(id))):false}
+ const isBlocked=t=>!!P.waitsFor(t)
  const free=date=>{if(!freeTo.has(date))freeTo.set(date,P.capacity(now,date).minutes);return freeTo.get(date)}
  const spans=new Map(),span=date=>{if(!spans.has(date))spans.set(date,between(now,date));return spans.get(date)}
  const paceOf=id=>{if(!paces.has(id))paces.set(id,T.pace(now,id));return paces.get(id)}
  /** @type {any[]} */
  const rows=openTasks().filter(t=>!filter||filter(t)).map(task=>{
-  const factors=[],put=(name,points,max,text)=>{if(points>0)factors.push({name,points:Math.round(points*10)/10,max,text})}
+  const factors=[],put=(name,points,max,text,open)=>{if(points>0)factors.push({name,points:Math.round(points*10)/10,max,text,...(open&&{open})})}
   const subjectId=task.subjectId||byCode(task.subject)?.id,left=P.left(task)
   const days=task.dueDate?span(task.dueDate):null
   if(days!=null&&days<=0)put('Due',weights.due,weights.due,days<0?'Overdue by '+S.ui.plural(-days,'day'):'Due today')
@@ -465,7 +488,7 @@ S.taskOrder=scoped((/** @type {any} */{filter}={})=>{
   const p=String(task.priority||'').toLowerCase()
   put('Priority',{urgent:1,high:1,medium:.5}[p]*weights.priority||0,weights.priority,p&&p[0].toUpperCase()+p.slice(1)+' priority')
   const exam=near.find(x=>task.examPlanId===x.id)||near.find(x=>examSubject(x)&&examSubject(x)===subjectId),until=exam?span(exam.date):null
-  if(until!=null&&until<=14)put('Exam',(15-until)/15*weights.exam,weights.exam,(exam.subject||'Exam')+' exam '+dueText(exam.date))
+  if(until!=null&&until<=14)put('Exam',(15-until)/15*weights.exam,weights.exam,S.records.exam.title(exam)+' '+dueText(exam.date),'exam:'+exam.id)
   if(subjectId&&subjectId!=='s-other'){const g=paceOf(subjectId);if(g.targetSec&&g.gapSec>0)put('Behind target',Math.min(1,g.gapSec/g.targetSec)*weights.behind,weights.behind,S.ui.hours(g.gapSec)+' behind this week')}
   const made=new Date(task.createdAt||(+task.id>1e12&&+task.id<8e12?+task.id:NaN)).getTime(),age=Number.isFinite(made)?Math.floor((Date.now()-made)/DAY):0
   put('Open a while',Math.min(weights.age,Math.floor(Math.max(0,age-7)/7)),weights.age,'Open for '+S.ui.plural(age,'day'))
@@ -503,7 +526,9 @@ const focusMin=()=>Math.round((LOBDELL_STEPS?.[1]?.duration||1800)/60)
 const unmarked=(b,date)=>!(attendanceState.dayLog?.[date]?.classes||[]).some(r=>r.blockId===b.id||r.slot===b.slotNo)
 P.unmarkedClasses=(date=localDate())=>{
  const now=nowMin(),done=attendanceState.dayLog?.[date]
- return P.classesOn(date).filter(b=>b.state!=='skipped'&&!b.cancelled&&(date<localDate()||b.start==null||b.start<=now)&&(!done||unmarked(b,date))&&attendanceState.subjects?.some(s=>s.id===b.courseId||S.subjects.resolve(String(s.name).split(':')[0]).id===b.subjectId))
+ // A course takes part once it is linked to Schedule. Records from before that choice existed count as linked.
+ const linked=s=>s.scheduleLink?s.scheduleLink==='on':!attendanceState.scheduleLinkV
+ return P.classesOn(date).filter(b=>b.state!=='skipped'&&!b.cancelled&&(date<localDate()||b.start==null||b.start<=now)&&(!done||unmarked(b,date))&&attendanceState.subjects?.some(s=>s.id===b.courseId||linked(s)&&S.subjects.resolve(String(s.name).split(':')[0]).id===b.subjectId))
 }
 S.recommend=scoped((/** @type {any} */{limit=5,for:where='today',origin,now=new Date()}={})=>{
  const date=localDate(now),state=today(),on={now:true,due:true,exam:true,cards:true,pace:true,...settings.todayTiers}
@@ -531,8 +556,9 @@ S.recommend=scoped((/** @type {any} */{limit=5,for:where='today',origin,now=new 
   ...length(topic?P.topicMinutes(topic):45),verb:'Start',reasons:[{text:(exam.name||exam.subject)+' '+dueText(exam.date),open:'exam:'+exam.id},{text:P.readiness(exam).text,open:'exam:'+exam.id},...context(examSubject(exam)).slice(1)],
   start:{subjectId:examSubject(exam),examId:exam.id,...(topic&&{topicId:topic.id}),minutes:length(topic?P.topicMinutes(topic):45).minutes}})
  const subjectRow=(x,tier)=>({key:'subject:'+x.id,kind:'subject',id:x.id,tier,subjectId:x.id,title:x.code,...length(focusMin()),verb:'Start',reasons:context(x.id),start:{subjectId:x.id,minutes:length(focusMin()).minutes}})
- const blockRow=b=>({key:'block:'+date+'~'+b.id,kind:'block',id:date+'~'+b.id,tier:1,subjectId:b.subjectId,title:b.title||b.activity,minutes:Math.max(5,b.end-nowMin(now)),verb:'Start',
-  reasons:[{text:'Planned until '+clock(b.end),open:'block:'+date+'~'+b.id},...context(b.subjectId)],start:{subjectId:b.subjectId,blockId:b.id,minutes:Math.max(5,b.end-nowMin(now))}})
+ // An overnight block keeps the date it started on.
+ const blockRow=b=>{const id=b.date+'~'+b.id,minutes=Math.max(5,b.end-nowMin(now)-(b.date<date?1440:0));return{key:'block:'+id,kind:'block',id,tier:1,subjectId:b.subjectId,title:b.title||b.activity,minutes,verb:'Start',
+  reasons:[{text:'Planned until '+clock(b.end),open:'block:'+id},...context(b.subjectId)],start:{subjectId:b.subjectId,blockId:b.id,minutes}}}
  const tier=(n,name,list)=>{const open=list.filter(r=>!hidden.has(r.key)&&!rows.some(x=>x.key===r.key));rows.push(...open.slice(0,2));if(open.length>2)more[n]=open.length-2}
  const find=key=>{
   const{kind,ref}=refOf(key);if(hidden.has(key))return null
@@ -540,13 +566,13 @@ S.recommend=scoped((/** @type {any} */{limit=5,for:where='today',origin,now=new 
   if(kind==='subject'){const x=S.subjects.get(ref);return x&&!x.archived?subjectRow(x,5):null}
   if(kind==='topic'){const e=near.find(x=>x.topics?.some(t=>String(t.id)===ref));const t=e?.topics.find(t=>String(t.id)===ref&&!t.done);return t?topicRow(e,t,3):null}
   if(kind==='exam'){const e=near.find(x=>String(x.id)===ref);return e?topicRow(e,null,3):null}
-  if(kind==='block'){const[d,id]=ref.split('~'),b=d===date&&P.block(d,id);return b&&occupies(b)&&b.end>nowMin(now)?blockRow(b):null}
+  if(kind==='block'){const[d,id]=ref.split('~'),b=(d===date||d===add(date,-1))&&P.block(d,id);return b&&occupies(b)&&b.end-(d<date?1440:0)>nowMin(now)?blockRow(b):null}
   return null
  }
  const first=[origin&&find(origin),state.pick&&find(state.pick.kind+':'+state.pick.id),...state.pins.map(p=>find(p.id))].filter(Boolean)
  for(const r of first)if(!rows.some(x=>x.key===r.key))rows.push({...r,pinned:true})
  if(on.now)safe('Schedule',()=>{
-  const b=P.current(now),list=b&&studies(b)?[blockRow(b)]:[]
+  const list=P.active(now).filter(b=>studies(b)).map(blockRow)
   if(where!=='focus')for(const c of P.unmarkedClasses(date))list.push(/** @type {any} */({key:'class:'+date+'~'+c.id,kind:'class',id:date+'~'+c.id,tier:1,subjectId:c.subjectId,title:c.title||c.activity,verb:'Check in',reasons:[{text:'Class'+(c.start==null?'':' at '+clock(c.start)),open:'feature:attendance'}]}))
   tier(1,'Now',list)
  })
@@ -561,7 +587,8 @@ S.recommend=scoped((/** @type {any} */{limit=5,for:where='today',origin,now=new 
   return plan?taskRow(plan,3):topicRow(exam,topic,3)
  })))
  if(on.cards&&where!=='focus')safe('Flashcards',()=>{
-  const due=Object.values(window.v7?.srs||{}).flatMap(d=>Object.values(d)).filter((/** @type {any} */c)=>!c.suspended&&c.due<=now.getTime()).length
+  // A card without a date is new and due, as in Flashcards.
+  const due=Object.values(window.v7?.srs||{}).flatMap(d=>Object.values(d)).filter((/** @type {any} */c)=>!c.suspended&&!(c.due>now.getTime())).length
   if(due)tier(4,'Cards',[{key:'cards:due',kind:'cards',id:'due',tier:4,title:S.ui.plural(due,'card')+' due',minutes:Math.max(1,Math.round(due*.25)),verb:'Review',reasons:[{text:'Due today',open:'feature:srs'}]}])
  })
  if(on.pace)safe('Targets',()=>tier(5,'Pace',S.subjects.list().filter(x=>pace(date,x.id).status==='behind'&&!rows.some(r=>r.subjectId===x.id)).sort((a,b)=>(window.v7Score?.(b.code)||0)-(window.v7Score?.(a.code)||0)).map(x=>subjectRow(x,5))))

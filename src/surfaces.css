@@ -35,6 +35,12 @@
 :is(.st-field,.st-inline,[data-feature],.st-dialog) input[type=number]::-webkit-inner-spin-button,:is(.st-field,.st-inline,[data-feature],.st-dialog) input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
 .st-error,.st-field small.st-error{color:var(--warm)!important;font-size:12px!important}
 .st-error:empty{display:none!important}
+/* A form keeps one line for each message, so fields stay where they are. */
+.st-field small.st-error:empty{display:block!important}
+.st-field small.st-error{min-height:17px;line-height:17px!important}
+.st-field{margin-bottom:4px!important}
+.st-formError.st-error{display:block!important;margin:0!important;min-height:18px;line-height:18px!important}
+.st-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 :is(.st-popover,.st-pop-ghost){position:fixed!important;z-index:2147483000!important;max-width:min(340px,calc(100vw - 16px))!important;max-height:70dvh!important;overflow:auto!important;padding:14px!important;border-radius:var(--r-float)!important;border:1px solid var(--rim)!important;background:var(--panel)!important;color:var(--ink)!important;box-shadow:var(--float)!important;animation:st-rise var(--spring)}
 :is(.st-popover,.st-pop-ghost).st-above{--rise:-6px}
 /* Actions at the foot of a tall popover stay in view while its body scrolls. */
@@ -45,7 +51,7 @@
 .st-menu button.danger{color:var(--warm)!important}
 .st-menu button:disabled{opacity:.5}
 .st-menu small{color:var(--muted)!important;font-size:12px!important;font-weight:400!important}
-[data-edit]{cursor:text!important;border-radius:8px!important;text-decoration:underline dotted transparent;text-underline-offset:4px;transition:text-decoration-color var(--settle)}
+[data-edit]{cursor:text!important;border-radius:8px!important;text-decoration:underline dotted color-mix(in srgb,var(--muted) 55%,transparent);text-underline-offset:4px;transition:text-decoration-color var(--settle)}
 [data-edit]:is(:hover,:focus-visible){text-decoration-color:var(--blue)}
 [data-edit]:focus-visible{outline:2px solid var(--blue)!important;outline-offset:2px!important}
 .st-inline{display:inline-grid!important;gap:3px!important;min-width:min(120px,100%)!important;max-width:100%!important;vertical-align:middle}

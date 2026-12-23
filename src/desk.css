@@ -311,18 +311,10 @@
 @layer vision {
 #srsModal #srsModalBody:has(.srs-progress){min-height:415px!important}
 #srsModal #srsModalBody:has(.srs-progress):not(:has(.srs-rating)):after{display:block;content:"Reveal the answer to rate your recall";font-size:14px;color:var(--muted);text-align:center;line-height:1.6;margin-top:20px}
-#toastContainer .toast.keptUndo{width:fit-content!important;min-width:0!important;max-width:none!important;margin-left:auto!important;gap:0!important;padding:3px!important;border-radius:14px!important}
-#toastContainer .keptUndo :is(.toast-message,.toast-icon){display:none!important}
-#toastContainer .keptUndo button.toast-action{margin:0!important}
-@media(max-width:800px){
- #toastContainer .toast.keptUndo{position:fixed!important;top:calc(9px + env(safe-area-inset-top))!important;left:10px!important;right:auto!important;box-shadow:none!important}
- body:has(.keptUndo) #mast .brand{visibility:hidden!important}
- #toastContainer:has(.keptUndo) .keptUndo~.keptUndo{left:114px!important}
-}
-@media(max-width:420px){
- #toastContainer:has(.keptUndo~.keptUndo) .keptUndo .dismissNotice{display:none!important}
- #toastContainer:has(.keptUndo) .keptUndo~.keptUndo{left:81px!important}
-}
+#toastContainer .toast.keptUndo{min-height:0!important;padding:4px 4px 4px 12px!important}
+#toastContainer .keptUndo .toast-icon{display:none!important}
+#toastContainer .keptUndo .toast-message{overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis!important;min-width:0!important}
+#toastContainer .keptUndo button.toast-action{flex:none!important;margin:0!important}
 }
 @layer vision{
 #mast #liveFocus[hidden]{display:none!important}
@@ -336,7 +328,6 @@
 @media(max-width:800px){
  #mast:has(#liveFocus:not([hidden])) .brand{display:none!important}
  #mast #liveFocus{gap:7px!important;padding:0 10px!important}
- body:has(.keptUndo) #mast #liveFocus{visibility:hidden!important}
 }
 @media(prefers-reduced-motion:reduce){html body.v8-active #main-content *:not(#neverAnimate){transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.v8-active.reduce-motion #main-content *:not(#neverAnimate){transition:none!important;animation:none!important;scroll-behavior:auto!important}

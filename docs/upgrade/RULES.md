@@ -27,7 +27,7 @@ The rule behind each calculation, and where it comes from. "Owner" means the own
 |---|---|---|
 | Session | One run, from start to finish. Its rows share a `groupId`, so a change of subject is still one session. Sessions logged by hand and card reviews count | Plan F01-S2, F04 |
 | Minutes | Every ledger row that is not removed. Breaks and pauses are never in the ledger | Plan F04 |
-| Day | The device's local date at the start of the session. A session across midnight becomes one row per day | Plan F04 |
+| Day | The device's local date. A row belongs to the date it ends on, and a session across midnight, timed or logged by hand, is split there, so each day holds its own minutes | Plan F04 |
 | Week | Starts on the day set in Settings, Monday by default | Existing setting |
 | Average session | Minutes ÷ sessions, with its window named | Derived |
 | Streak | Days in a row that met the daily goal, or the streak minimum when set. Today counts once it is met | Plan A-19 |

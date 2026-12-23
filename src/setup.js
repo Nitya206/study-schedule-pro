@@ -47,6 +47,8 @@ function applyVisual(){
  const root=document.documentElement
  const size=settings.fontSize||'medium'
  root.style.fontSize=({small:'14px',large:'18px'})[size]||'16px'
+ // Sizes written in px follow this scale.
+ root.style.setProperty('--fs',({small:'.9',large:'1.15'})[size]||'1')
  currentFontSize=size==='medium'?'normal':size
  document.body.classList.remove('font-size-small','font-size-large')
  if(size!=='medium')document.body.classList.add('font-size-'+size)

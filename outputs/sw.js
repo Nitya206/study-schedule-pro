@@ -24,7 +24,7 @@
  * Google Fonts (see CDN_ALLOW).
  */
 
-const VERSION = 'study-focus-2026-12-21';   // bump to ship a new worker; the cache itself survives
+const VERSION = 'study-backlog-2026-12-23';   // bump to ship a new worker; the cache itself survives
 const CACHE   = 'trackers-hub';      // stable on purpose — see above
 // Must match the ?v= on the pages' <script> tags, so precached copies are the
 // exact URLs the pages ask for (a different query string is a different entry).
@@ -77,7 +77,7 @@ self.addEventListener('install', (event) => {
         })).concat(
           // Refresh the shared navigation script even on previously installed hubs.
           CORE.filter((u) => PAGES.indexOf(u) === -1).map((u) =>
-            u.includes('hub-nav.js') ? cache.add(new Request(u,{cache:'reload'})) : cache.match(u).then((hit) => hit || cache.add(u)))
+            /hub-nav\.js|push-client\.js/.test(u) ? cache.add(new Request(u,{cache:'reload'})) : cache.match(u).then((hit) => hit || cache.add(u)))
         )
       ))
       .then(() => self.skipWaiting())
