@@ -96,7 +96,11 @@
 .f11-draft{display:grid;gap:12px;margin-top:12px}
 .f11-draftRow{display:grid;grid-template-columns:22px 44px 116px minmax(0,1fr) 76px 100px;gap:6px 8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
 .f11-draftRow>.f11-check{align-self:center}
-.f11-draftRow.out{opacity:.62}
+.f11-aside p{margin:0!important}
+/* A row that stays out keeps readable text. Its colour and its fields step back instead. */
+.f11-draftRow.out :is(.fx-input,.f11-cell>span,.f11-source){color:var(--muted)!important}
+.f11-draftRow.out .fx-input{background:transparent!important;border-style:dashed!important}
+.f11-draftRow.out .f11-dot{opacity:.45}
 .f11-target{display:block}
 .f11-target.fx-proposed{padding:2px}
 .f11-source{grid-column:3/-1}

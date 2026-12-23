@@ -66,7 +66,9 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
 
  const range=/(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*([ap]m)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?=\s|$)/i
  take(range,m=>{
-  let a=toMin(m[1],m[2],m[3]||(m[6]&&+m[1]<=+m[4]&&+m[1]!==12?m[6]:'')),b=toMin(m[4],m[5],m[6]),state='sure'
+  // An am or pm on the end says which half the start is in, so 11-1am starts at 23:00.
+  const h=+m[1],half=m[3]||(!m[6]||h>12?'':h===12?/a/i.test(m[6])?'am':'':h<=+m[4]?m[6]:/a/i.test(m[6])?'pm':'')
+  let a=toMin(m[1],m[2],half),b=toMin(m[4],m[5],m[6]),state='sure'
   if(a==null||b==null||!(block||m[2]||m[3]||m[5]||m[6]))return
   if(!m[3]&&!m[6]){
    // Bare hours before 07:00 mean the afternoon. A leading zero keeps the night hour.
@@ -107,7 +109,7 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
   if(near&&near.id){chip('subject',near.id,near.subject.code,m,'unclear',{why:'Did you mean '+near.subject.code+'?',options:[near.id]});break}
  }
  let title=rest.replace(/\u0001(\d+)\u0001/g,(_,i)=>kept[i]).replace(/\s+/g,' ').replace(/^[\s:,]+|[\s:,]+$/g,'')
- const offer=!has('priority')&&/\b(high|urgent)\b/i.exec(title),offered=offer&&new RegExp('\\b'+offer[1]+'\\b').exec(source.replace(/"[^"]*"/g,q=>' '.repeat(q.length)))
+ const offer=!has('priority')&&/\b(high|urgent)\b/i.exec(rest),offered=offer&&new RegExp('\\b'+offer[1]+'\\b').exec(source.replace(/"[^"]*"/g,q=>' '.repeat(q.length)))
  if(date&&!has('date')&&!has('repeat'))chips.push({type:'date',value:date,text:dateLabel(date),from:-1,to:-1,state:'assumed'})
  chips.sort((a,b)=>a.from-b.from)
  return{text:source,title,chips,...(offer&&{offer:{type:'priority',value:offer[1].toLowerCase(),...(offered&&{from:offered.index,to:offered.index+offer[1].length}),text:offer[1][0].toUpperCase()+offer[1].slice(1).toLowerCase()+' priority?'}})}

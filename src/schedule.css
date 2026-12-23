@@ -69,6 +69,7 @@
 .f02-row.fx-proposed{border-radius:14px;cursor:default}
 .f02-row.exam::before{background:var(--warm)}
 .f02-time{font:500 14px var(--instrument);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.f02-time .st-error{font-family:InterPro,system-ui,sans-serif;white-space:normal}
 .f02-time b{font-weight:600;color:var(--ink)}
 .f02-time i,.f02-gap .f02-time i{font-style:normal;padding:0 2px!important}
 .f02-body{min-width:0}
@@ -109,6 +110,7 @@ button.fx-badge{cursor:pointer;display:block!important;max-width:100%;overflow:h
 .f02-block strong{font-size:14px;font-weight:560;line-height:1.25;overflow:hidden;text-overflow:ellipsis;flex:none}
 .f02-block .f02-when,.f02-block>span{font:500 12px var(--instrument);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .f02-block.slim{flex-direction:row;align-items:center;gap:10px;padding-top:0!important;padding-bottom:0!important}
+.f02-block:not(.slim) .f02-when{white-space:normal}
 .f02-block.slim strong{white-space:nowrap;flex:0 1 auto}
 .f02-block.now{border:2px solid var(--blue);box-shadow:var(--lift)}
 .f02-block.past{background:var(--well)}
@@ -228,6 +230,11 @@ dialog .f02-popHead strong{display:none}
  .f02-row .f02-body>.title:not(button){padding:4px 0 10px!important}
  .f02-row .fx-meta .f02-code{min-height:0!important}
  .f02-outcome button{padding:0 9px!important}
+ /* A time that is being typed takes the row, so its message stays clear of the other controls. */
+ .f02-row:has(.f02-time .st-inline) .f02-time{grid-column:1/-1;white-space:normal}
+ .f02-row:has(.f02-time .st-inline) .f02-body{grid-row:auto;margin-top:8px!important}
+ .f02-row:has(.f02-time .st-inline) .f02-acts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}
+ .f02-time .st-inline{width:100%!important}
  .f02-gap{grid-template-columns:minmax(0,1fr) auto;padding-top:6px!important}
  .f02-gap .f02-time{grid-column:1}.f02-gap .f02-body{grid-column:1}.f02-gap .f02-acts{grid-column:2;grid-row:1/3}
  .f02-gap .fx-meta{display:block;margin:0!important}.f02-gap .fx-meta::before{content:none}

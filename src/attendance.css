@@ -4,6 +4,7 @@
 [data-feature=F06] h4{margin:0 0 8px!important;font-size:14px!important;font-weight:600!important;letter-spacing:0!important;color:var(--ink)!important;text-transform:none!important}
 .f06-checkin{display:grid;gap:14px}
 .f06-checkin>header{margin:0!important}
+.f06-day h3:focus{outline-offset:4px}
 .f06-day{display:flex;align-items:center;gap:4px;min-width:0}
 .f06-flip svg{transform:scaleX(-1)}
 
@@ -19,6 +20,9 @@
 .f06-strip.f06-choice>span:first-child{flex-basis:220px}
 .f06-choice small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--muted)}
 .f06-help>span:first-child{flex-basis:260px!important;color:var(--muted);text-wrap:pretty}
+/* The subject's own colour, as in Schedule and Logs. */
+.f06-dot{display:inline-block;flex:none;width:10px;height:10px;margin-right:8px!important;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
+.f06-back{margin-bottom:14px!important}
 /* An error under an inline field floats, so the fields around it stay where they are. */
 [data-feature=F06] .st-inline{position:relative}
 [data-feature=F06] .st-inline .st-error{position:absolute;top:calc(100% + 4px);left:0;z-index:6;width:max-content;max-width:220px;padding:5px 9px!important;border:1px solid var(--warm);border-radius:8px;background:var(--panel);box-shadow:var(--lift);line-height:17px!important;text-align:left;white-space:normal}
@@ -104,6 +108,7 @@
 .f06-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 18px}
 .f06-facts dt{font-size:13px;color:var(--muted)}
 .f06-facts dd{margin:0!important;font-size:15px;overflow-wrap:anywhere}
+.f06-facts .st-link{text-align:left}
 .f06-calc p{margin:0 0 8px!important;font-size:14px!important;color:var(--ink)!important}
 .f06-more .fx-row{flex-wrap:wrap}
 .f06-more .fx-row>.grow{flex-basis:150px}
@@ -159,7 +164,8 @@ dialog.st-dialog:has(.f06-plan,.f06-sync,.f06-track) #toastContainer{bottom:92px
  .f06-set button{min-height:44px!important}
  .f06-more{margin-inline:-4px!important;padding:14px 12px!important}
  .f06-confirm{bottom:calc(82px + env(safe-area-inset-bottom))}
- .f06-edit{min-height:44px!important}
+ .f06-edit,.f06-name{min-height:44px!important}
+ .f06-name{justify-content:center}
  .f06-sync [data-out]{min-height:76px}
  /* The sheet hangs from the bottom edge, so a fixed height keeps its fields still while the lists change. */
  dialog.st-dialog.st-panel:has(.f06-plan){height:88dvh!important}

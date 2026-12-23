@@ -152,6 +152,11 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
 .f03-sheet .f03-tplrow{display:grid!important;gap:8px;align-items:start;padding:12px 0!important}
 .f03-tplrow>label{display:flex;align-items:center;gap:10px;min-height:32px;overflow-wrap:anywhere;cursor:pointer}
 .f03-tplrow>label>span{min-width:0}
+.f03-tick{display:grid;place-items:center;flex:none;min-width:34px;min-height:44px;margin-left:-6px!important;cursor:pointer}
+.f03-sheet .st-error{margin:8px 0 0!important;color:var(--warm)!important;font-size:13px!important}
+.f03-sheet .st-error:empty{display:none}
+.f03-limit{display:grid;gap:6px;justify-items:start;padding:14px!important;border:1px solid var(--line);border-radius:14px}
+.f03-limit p{margin:0!important}
 .f03-tplrow.off .f03-tplset{opacity:.5}
 .f03-tplset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .f03-sheet .f03-tplset>*{width:100%!important;max-width:none!important;min-width:0;font-weight:400}
@@ -172,6 +177,8 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
  .f03-add{padding:10px!important}
  .f03-more{grid-template-columns:1fr}
  .f03-cell>.fx-btn.small.quiet{margin-left:-16px!important}
+ .f03-tplrow>label{min-height:44px}
+ .f03-tick{min-width:44px;margin-left:-12px!important}
  .f03-archrow{flex-wrap:wrap}
  .f03-archrow>.grow{flex:1 0 100%}
  .f03-row{padding:10px 0!important}

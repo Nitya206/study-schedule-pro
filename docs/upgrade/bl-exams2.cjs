@@ -68,7 +68,7 @@ const OLY = 'MTH401 Olympiad Qualifier';
         });
         await check('BL-D15 deleting the last exam of a filtered type leaves the filter in view and a way out', async () => {
             for (const rest of [[oly, ex(32, '2027-01-03', { rating: 2 })], [oly, mid]]) {
-                await seed(rest); await pick(/^Competitive/); await row(21).locator('[data-delete]').click(); await tick();
+                await seed(rest); await pick(/^Competitive/); await row(21).locator('[data-delete]').click(); await tick(); await page.getByRole('button', { name: 'Delete exam' }).click(); await tick();
                 assert.equal(await words(page.locator('.f05-bar [data-filter]')), 'Competitive · 0 current');
                 assert.match(await words(page.locator('.f05-main')), /No current competitive exams\./); assert.match(await app.focus(), /Show all types/);
                 await app.press('Enter'); assert.equal(await run(() => examFilter), 'all'); assert.doesNotMatch(await app.focus(), /^(BODY|H2|)( |$)/);

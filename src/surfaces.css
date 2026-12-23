@@ -92,9 +92,11 @@ body:is(.reduce-motion,.reduced-motion) :is(.st-dialog,.st-dialog::backdrop,.st-
 @media(pointer:coarse){.st-read button,.st-offer{min-height:44px!important}}
 /* Undo notices sit above the buttons of an open sheet. */
 body.v8-active .st-dialog[open]:has(>footer:not([hidden])) #toastContainer{bottom:calc(92px + env(safe-area-inset-bottom))!important}
-/* A notice stands above menus. In a small question it goes to the top, clear of what the question says. */
+/* A notice stands above menus. Beside an open menu it moves away, and in a small question it takes its own place below the buttons. */
 body.v8-active #toastContainer{z-index:2147483001!important}
-@media(max-width:800px){body.v8-active .st-dialog.st-ask[open] #toastContainer{top:calc(12px + env(safe-area-inset-top))!important;bottom:auto!important}}
+body.v8-active .st-dialog.st-ask[open] #toastContainer{position:static!important;max-width:none!important;width:100%!important;margin:12px 0 0!important}
+@media(min-width:801px){body.v8-active:has(.st-menu) #toastContainer{left:18px!important;right:auto!important}}
+@media(max-width:800px){body.v8-active:has(.st-menu) #toastContainer{top:calc(12px + env(safe-area-inset-top))!important;bottom:auto!important}}
 #toastContainer .toast:has(.toast-action~.toast-action){flex-wrap:wrap!important}
 #toastContainer .toast:has(.toast-action~.toast-action) .toast-message{flex:1 1 180px!important;min-width:0!important}
 #toastContainer .toast:has(.toast-action~.toast-action) .dismissNotice{order:1}

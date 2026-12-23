@@ -25,19 +25,24 @@
     const today = keys[0];
     const bucket = new Map(keys.map((key,index)=>[key,index]));
     const counts = Array(7).fill(0);
+    let ready = 0;
     for (const deck of Object.values(v7.srs)) {
       for (const card of /** @type {any[]} */ (Object.values(deck))) {
         if (card.suspended) continue;
         // A card without a date is new and due today, as in Flashcards.
-        const due = card.due > Date.now() ? localDate(new Date(card.due)) : today;
+        const later = card.due > Date.now(), due = later ? localDate(new Date(card.due)) : today;
+        if (!later) ready++;
         const index = bucket.get(due);
         if (index !== undefined) counts[index]++;
       }
     }
-    const signature = JSON.stringify([today, counts]);
+    const signature = JSON.stringify([today, counts, ready]);
     if (signature === lastForecast) return;
     lastForecast = signature;
     forecast.querySelector('.craft-forecast-caption').textContent = counts.slice(1).reduce((a,b)=>a+b,0) + ' scheduled ahead';
+    // Today's bar holds the cards due now and those due later today, so its label says both.
+    const wait = counts[0] - ready;
+    const split = !counts[0] ? '' : !wait ? ' now' : !ready ? ' later today' : ' today, ' + ready + ' now and ' + wait + ' later';
     const days = forecast.querySelector('.craft-days');
     days.replaceChildren();
     const maximum = Math.max(1,...counts);
@@ -45,7 +50,7 @@
       const item = document.createElement('div');
       item.className = 'craft-day';
       if (!i) item.classList.add('craft-current');
-      item.setAttribute('aria-label', dayDate(date) + ', ' + counts[i] + ' cards due');
+      item.setAttribute('aria-label', dayDate(date) + ', ' + counts[i] + (counts[i] === 1 ? ' card' : ' cards') + ' due' + (i ? '' : split));
       item.style.setProperty('--level', String(counts[i]/maximum));
       item.innerHTML = '<span></span><i aria-hidden="true"></i><strong></strong>';
       item.querySelector('span').textContent = i ? dayLabel(date) : 'Today';
@@ -133,6 +138,8 @@
     refreshActivity();
   }
   document.addEventListener('studyview', update);
+  // A card due later today becomes due while the page is open.
+  Study.tick(refreshForecast);
   // Core renderers own the actual records. Refresh these projections when they render.
   const deck = document.querySelector('#srsDeckList');
   const week = document.querySelector('#weekOverview');

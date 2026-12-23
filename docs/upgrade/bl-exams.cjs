@@ -154,6 +154,7 @@ const DATES = 'study_schedule_dates_v1', OLY = 'MTH401 Olympiad Qualifier', FOR 
         });
         await check('BL-D14 after a delete, focus goes to the next exam', async () => {
             await seed(); await row(21).locator('[data-delete]').focus(); await app.press('Enter');
+            await page.getByRole('button', { name: 'Delete exam' }).focus(); await app.press('Enter');
             assert.match(await app.focus(), /SKYTEST Mid Term/); await app.undo(); assert.equal(await run(() => exams.length), 3);
         });
         await check('BL-D13 removing a topic says that its task and block stay', async () => {

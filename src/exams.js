@@ -12,7 +12,7 @@ const CLASSIC=[['Review all notes',7,'Review all # notes'],['Practice problems',
 const RATE=['Terrible','Not great','Okay','Good','Nailed it']
 const SORTS=[['date','Date'],['attention','Needs attention'],['subject','Subject'],['category','Type']]
 /** @type {any} */
-const view={text:'',when:'',sticky:null,open:new Set(),arrive:null,noticed:new Set(),month:localDate().slice(0,7),sheet:null,note:null,queue:null}
+const view={text:'',when:'',sticky:null,open:new Set(),arrive:null,noticed:new Set(),month:localDate().slice(0,7),sheet:null,note:null,queue:null,problem:'',day:''}
 if(S.read('exam_view_v1',{}).sort==='attention')examSort='attention'
 
 // ---------- Reading an exam ----------
@@ -48,7 +48,12 @@ const tell=(...parts)=>showToast(parts.filter(Boolean).join('. '),'success')
 // Text that fn returns is added to the notice.
 const change=(text,fn,options)=>{
  const o={message:text,...options}
- try{return S.undo.run(text,()=>{const r=fn();if(r&&typeof r==='string')o.message+='. '+r;saveExams();return r},o)}
+ try{
+  const u=S.undo.run(text,()=>{const r=fn();if(r&&typeof r==='string')o.message+='. '+r;saveExams();return r},o)
+  // A refused save was taken back, so the list on screen goes back too.
+  if(u.problem){loadExams();queue()}
+  return u
+ }
  catch(error){console.warn('[Study] exam not saved',error);loadExams();showToast('Not saved. Check available storage.','error');return{ok:false,problem:'Not saved'}}
 }
 
@@ -157,6 +162,14 @@ function unplanned(x){
   out.push({key:'exam:'+x.id+'#'+kind,kind,step:p.step,title:planName(p.label,x),minutes:p.minutes,order:[3],reason:kind==='paper'?'After the topics':'Last free time before the exam',...(kind==='revision'&&{last:true})})
  return out
 }
+
+const classicLeft=x=>{const have=new Set(plan(x).tasks.map(t=>t.examPlanStep));return CLASSIC.map((_,i)=>i).filter(i=>!have.has(i))}
+// The way of planning to open: the last one used, unless only the other still has work to plan.
+function planMode(x){
+ const p=x.planPrefs||{}
+ return p.classic&&(classicLeft(x).length||!unplanned(x).length)?'classic':p.datesOnly?'due':'timed'
+}
+const planLeft=x=>planMode(x)==='classic'?classicLeft(x):unplanned(x)
 
 // Topics first, then the past paper, then final revision.
 function place(x,list,holds=[]){
@@ -298,13 +311,24 @@ function repeats(x,names){
 }
 const topicLines=text=>text.split(/\r?\n/).map(l=>l.replace(/^\s*(?:[-*•–]|\d{1,3}[.)])\s*/,'').trim()).filter(Boolean)
 const topicAt=id=>{for(const x of exams){const t=x.topics?.find(t=>String(t.id)===String(id));if(t)return{x,t}}return null}
+// Returns false when a plan task of this part still waits for another task.
 function setPart(x,part,on){
+ memo.delete(x.id)
+ const mine=plan(x).tasks.filter(t=>partOf(t)===part&&!!t.completed!==on),ids=new Set(mine.map(t=>String(t.id)))
+ const first=t=>P.waitsFor({dependsOn:[].concat(t.dependsOn??t.dependencies??[]).filter(id=>!ids.has(String(id)))}),held=on&&mine.find(first)
+ if(held){
+  const w=first(held)
+  showToast('"'+clip(held.task,80)+'" waits for "'+clip(w.task,60)+'". Finish that task first.','warning',{label:'Open task',fn:()=>S.open({kind:'task',id:w.id})})
+  return false
+ }
  change(title(x)+' '+PARTS[part].label.toLowerCase()+(on?' done':' reopened'),()=>{
   x[PARTS[part].flag]=on
-  let hit=false
-  for(const t of plan(x).tasks)if(partOf(t)===part&&changeTaskCompletion(t,on))hit=true
+  // Parts of a split step may wait for each other, so go on while one of them can change.
+  let left=mine,hit=false
+  for(let moved=true;moved&&left.length;){moved=false;left=left.filter(t=>{if(!changeTaskCompletion(t,on))return true;hit=moved=true;return false})}
   if(hit){saveTodosState();renderTodos()}
  })
+ return true
 }
 // A finished past paper or revision task counts towards readiness.
 function syncParts(){
@@ -409,20 +433,21 @@ const composer=()=>'<section class="fx-panel f05-composer" aria-label="Add an ex
 function drawReading(){
  const box=$('f05-read');if(!box)return
  const text=view.text.trim(),r=text?readLine(view.text,{date:view.when||undefined}):null
+ $('f05-line')?.[view.problem?'setAttribute':'removeAttribute']('aria-invalid','true')
  box.replaceChildren()
  if(r){
   const chips=document.createElement('div'),say=document.createElement('p'),f=r.problem?null:fieldsFrom(r),same=f&&twin(f)
-  say.id='f05-say';say.className='fx-note'+(r.problem?' fx-warn':'');say.setAttribute('role','status')
-  say.textContent=r.problem||'Adds '+summary(f)+(same?'. '+title(same)+' is already set for '+ui.date(same.date):'')
-  ui.chips(chips,r,{onChange:t=>{view.text=t;$('f05-line').value=t;drawReading();$('f05-line').focus()}})
+  say.id='f05-say';say.className='fx-note'+(r.problem||view.problem?' fx-warn':'');say.setAttribute('role','status')
+  say.textContent=r.problem||view.problem||'Adds '+summary(f)+(same?'. '+title(same)+' is already set for '+ui.date(same.date):'')
+  ui.chips(chips,r,{onChange:t=>{view.text=t;view.problem='';$('f05-line').value=t;drawReading();$('f05-line').focus()}})
   box.append(chips,say)
   return
  }
  const list=offers()
  box.innerHTML=(view.when?'<div class="f05-date"><span class="fx-badge">'+esc(ui.date(view.when))+'</span>'+K.button('Clear date',{kind:'quiet',small:true,attrs:{'data-cleardate':true}})+'</div>':'')+
-  (list.length?'<div class="f05-offers" role="group" aria-label="Exams without a date">'+list.map(o=>'<button type="button" class="fx-chip auto f05-offer" data-offer="'+esc(o.subject.id+'|'+o.kind)+'">'+esc(o.subject.code+' · '+kindName(o.kind))+'</button>').join('')+'</div>':'')+'<p id="f05-say" class="fx-note" role="status">'+(view.when?list.length?'Choose one to add it on this date, or type a subject.':'Type a subject to add it on this date.':'')+'</p>'
+  (list.length?'<div class="f05-offers" role="group" aria-label="Exams without a date">'+list.map(o=>'<button type="button" class="fx-chip auto f05-offer" data-offer="'+esc(o.subject.id+'|'+o.kind)+'">'+esc(o.subject.code+' · '+kindName(o.kind))+'</button>').join('')+'</div>':'')+'<p id="f05-say" class="fx-note'+(view.problem?' fx-warn':'')+'" role="status">'+(view.problem?esc(view.problem):view.when?list.length?'Choose one to add it on this date, or type a subject.':'Type a subject to add it on this date.':'')+'</p>'
 }
-const clearLine=()=>{view.text=view.when='';const line=$('f05-line');if(line)line.value=''}
+const clearLine=()=>{view.text=view.when=view.problem='';const line=$('f05-line');if(line)line.value=''}
 function added(ids,focus=true){
  const x=find(ids?.[0]);if(!x)return
  if(examFilter!=='all'&&(x.cat||'regular')!==examFilter)examFilter='all'
@@ -433,9 +458,8 @@ function added(ids,focus=true){
 }
 function addLine(){
  const r=view.text.trim()&&readLine(view.text,{date:view.when||undefined})
- if(!r){$('f05-line').focus();return}
- const u=C.commit(r)
- if(!u.ok){const say=$('f05-say');if(say)say.textContent=u.problem;$('f05-line').focus();return}
+ const u=r?C.commit(r):{ok:false,problem:'Type a subject and a date first, such as cse205 mte 12 jan'}
+ if(!u.ok){view.problem=u.problem;drawReading();$('f05-line').focus();return}
  added(u.result.ids)
 }
 function takeOffer(key){
@@ -446,13 +470,13 @@ function takeOffer(key){
   if(change(title(f)+' added for '+ui.date(f.date),()=>{x=insert(f)}).ok)added([x.id],false)
   return
  }
- view.text=s.code+' '+kindWord[kind]+' '
+ view.text=s.code+' '+kindWord[kind]+' ';view.problem=''
  const line=$('f05-line');line.value=view.text;line.focus();line.setSelectionRange(line.value.length,line.value.length)
  drawReading()
 }
 function compose(text='',when){
  if(document.body.dataset.activeSub!=='exams'){v8.visit='exams';jump('exams')}
- view.text=text;if(when!==undefined)view.when=when
+ view.text=text;view.problem='';if(when!==undefined)view.when=when
  const now=$('f05-line');if(now)now.value=text
  render()
  const line=$('f05-line'),to=/** @type {any} */(when&&$('f05-read')?.querySelector('.f05-offer')||line)
@@ -478,7 +502,7 @@ function datesheet(text=''){
  function draw(){
   const checks=lines.map(l=>({l,c:check(l)})),n=checks.filter(x=>x.c.on).length
   K.draw(box,'<div class="st-field"><label for="f05-paste">One exam on each line</label><textarea id="f05-paste" rows="'+(lines.length?3:7)+'" placeholder="CSE205  Mid Term  12 Jan 2027  10:00">'+esc(lines.map(l=>l.line).join('\n'))+'</textarea></div>'+
-   (lines.length?'<ul class="fx-list">'+checks.map(({l,c})=>'<li class="fx-row f05-check" data-id="'+l.id+'"><input type="checkbox" data-tick="'+l.id+'" aria-label="Add '+esc(c.f?summary(c.f):l.line)+'"'+(c.on?' checked':'')+(c.f?'':' disabled')+'><div class="grow"><span class="title">'+esc(c.f?summary(c.f):l.line)+'</span>'+(c.note?'<span class="fx-note'+(c.f?'':' fx-warn')+'">'+esc(c.note)+'</span>':'')+(c.f?'':'<div data-chips="'+l.id+'"></div>')+'</div></li>').join('')+'</ul>':'<p class="fx-note">Each line needs a subject and a date. You can check every row before anything is added.</p>'))
+   (lines.length?'<ul class="fx-list">'+checks.map(({l,c})=>'<li class="fx-row f05-check" data-id="'+l.id+'"><label class="f05-tick"><input type="checkbox" data-tick="'+l.id+'" aria-label="Add '+esc(c.f?summary(c.f):l.line)+'"'+(c.on?' checked':'')+(c.f?'':' disabled')+'></label><div class="grow"><span class="title">'+esc(c.f?summary(c.f):l.line)+'</span>'+(c.note?'<span class="fx-note'+(c.f?'':' fx-warn')+'">'+esc(c.note)+'</span>':'')+(c.f?'':'<div data-chips="'+l.id+'"></div>')+'</div></li>').join('')+'</ul>':'<p class="fx-note">Each line needs a subject and a date. You can check every row before anything is added.</p>'))
   for(const{l,c}of checks)if(!c.f&&c.r)ui.chips(box.querySelector('[data-chips="'+l.id+'"]'),c.r,{onChange:t=>{l.line=t;draw()}})
   sheet.setActions([{label:'Cancel'},...(lines.length?[{label:n?'Add '+plural(n,'exam'):'Nothing ticked',primary:true,run:save}]:[])])
  }
@@ -506,8 +530,8 @@ window.examFormFromExam=x=>{
  if(examComposeName(f)!==x.name)f.nameText=x.name||''
  return f
 }
-/** @param {any} editId @param {any} [prefill] */
-function openForm(editId,prefill){
+/** @param {any} editId @param {any} [prefill] @param {string} [at] the field to start in */
+function openForm(editId,prefill,at){
  formSheet?.close()
  const x=editId!=null&&find(editId)
  examForm=x?examFormFromExam(x):{editId:null,cat:'regular',subject:S.subjects.get(view.sticky)?.code||offers()[0]?.subject.code||examCurrentSubjects()[0]||'__other',subjectText:'',kind:'',kindText:'',mode:'theory',date:view.when||'',time:'',durationMin:'',room:'',seat:'',nameText:'',...prefill}
@@ -518,19 +542,19 @@ function openForm(editId,prefill){
  const form=sheet.body.querySelector('form')
  form.addEventListener('submit',e=>{e.preventDefault();addExam()})
  form.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target instanceof HTMLInputElement){e.preventDefault();addExam()}})
- const put=e=>{const t=/** @type {any} */(e.target);if(!t.dataset.f||t.value==='__new')return;examForm[t.dataset.f]=t.value;if(t.dataset.f==='subject'&&e.type==='change')renderExamForm();else examPreview()}
+ const put=e=>{const t=/** @type {any} */(e.target);if(!t.dataset.f||t.value==='__new')return;examForm[t.dataset.f]=t.value;formError(t.dataset.f,'');if(t.dataset.f==='subject'&&e.type==='change')renderExamForm();else examPreview()}
  form.addEventListener('input',put);form.addEventListener('change',put)
  K.on(form,'click','[data-formcat]',el=>examSetCat(el.dataset.formcat))
  K.on(form,'click','[data-formkind]',el=>examPick('kind',el.dataset.formkind))
  K.on(form,'click','[data-formmode]',el=>examPick('mode',el.dataset.formmode))
  renderExamForm()
- const first=form.querySelector(x||prefill?'[data-f=date]':'[data-f]');if(first instanceof HTMLElement)first.focus()
+ const first=form.querySelector(at?'[data-f='+at+']':x||prefill?'[data-f=date]':'[data-f]');if(first instanceof HTMLElement){first.focus();if(at&&first instanceof HTMLInputElement)first.select()}
 }
 window.showAddExamModal=editId=>openForm(editId)
 window.renderExamForm=()=>{
  const form=formSheet?.body.querySelector('form'),f=examForm;if(!form||!f)return
  const comp=f.cat==='competitive',kinds=examKindsFor(f.cat)
- const field=(name,text,control,hint='')=>'<div class="st-field"><label for="f05-f-'+name+'">'+text+'</label>'+control+(hint?'<small>'+hint+'</small>':'')+'<small class="st-error" role="alert" id="f05-e-'+name+'"></small></div>'
+ const field=(name,text,control,hint='')=>'<div class="st-field"><label for="f05-f-'+name+'">'+text+'</label>'+control.replace(/^<(input|select)/,'<$1 aria-describedby="'+(hint?'f05-h-'+name+' ':'')+'f05-e-'+name+'"')+(hint?'<small id="f05-h-'+name+'">'+hint+'</small>':'')+'<small class="st-error" role="alert" id="f05-e-'+name+'"></small></div>'
  const input=(name,type='text',more='')=>'<input id="f05-f-'+name+'" data-f="'+name+'" type="'+type+'" value="'+esc(f[name])+'" '+more+'>'
  const picks=(name,list,active,text)=>'<div class="st-field" role="group" aria-label="'+text+'"><span class="f05-flabel">'+text+'</span><div class="f05-picks">'+list.map(([id,l])=>'<button type="button" class="fx-chip" data-form'+name+'="'+id+'" aria-pressed="'+(id===active)+'">'+esc(l)+'</button>').join('')+'</div></div>'
  const options=(comp?(f.subject?'':'<option value="" selected>Choose an exam</option>')+EXAM_COMPETITIVE.map(n=>'<option'+(n===f.subject?' selected':'')+'>'+esc(n)+'</option>').join(''):ui.subjectOptions(f.subject==='__other'?'':f.subject,{other:false}))+'<option value="__other"'+(f.subject==='__other'?' selected':'')+'>'+(comp?'Another exam':'Not in my subjects')+'</option>'
@@ -552,13 +576,18 @@ window.examPreview=()=>{
  const day=/^\d{4}-\d{2}-\d{2}$/.test(examForm.date||'')?ui.date(examForm.date):'',at=/^\d{2}:\d{2}$/.test(examForm.time||'')?examForm.time:''
  el.textContent=s?'Shows as '+[named(s,name),day,at].filter(Boolean).join(' · '):''
 }
+const formError=(name,text)=>{
+ const el=$('f05-e-'+name),field=$('f05-f-'+name);if(!el||!field)return
+ el.textContent=text
+ if(text)field.setAttribute('aria-invalid','true');else field.removeAttribute('aria-invalid')
+}
 window.addExam=()=>{
  const f=examForm;if(!f)return
  const errors={},subject=examComposeSubject(f),long=f.durationMin===''||f.durationMin==null?undefined:+f.durationMin
  if(!subject||subject==='__other')errors[f.subject==='__other'?'subjectText':'subject']=f.cat==='competitive'?'Choose or type the exam':'Choose or type the subject'
  if(!f.date)errors.date='Choose a date'
  if(long!==undefined&&!(long>=5&&long<=600))errors.durationMin='Use 5 to 600 minutes'
- for(const el of formSheet?.body.querySelectorAll('.st-error')||[])el.textContent=errors[el.id.slice(6)]||''
+ for(const el of formSheet?.body.querySelectorAll('.st-error')||[])formError(el.id.slice(6),errors[el.id.slice(6)]||'')
  const bad=Object.keys(errors)[0]
  if(bad){$('f05-f-'+bad)?.focus();return}
  const kind=examKindsFor(f.cat).find(k=>k.id===f.kind),old=f.editId!=null&&find(f.editId)
@@ -575,8 +604,8 @@ window.addExam=()=>{
 
 function planSheet(x){
  if(!ahead(x)||daysTo(x)<1){showToast(ahead(x)?'The exam is today, so there is no day left to plan.':'This exam has passed','info');return}
- const prefs=x.planPrefs||{},last=P.addDays(x.date,-1),days=daysTo(x)
- let mode=prefs.classic?'classic':prefs.datesOnly?'due':'timed',rows=[],message='',stepOpen=false
+ const last=P.addDays(x.date,-1),days=daysTo(x)
+ let mode=planMode(x),rows=[],message='',stepOpen=false
  const code=codeOf(x),key=t=>String(t.task).trim().toLowerCase()
  const own=()=>plan(x).tasks
  // Tasks the student already has can join, but only when ticked.
@@ -593,8 +622,8 @@ function planSheet(x){
  }
  function fresh(){
   if(mode==='classic'){
-   const have=new Set(own().map(t=>t.examPlanStep))
-   rows=CLASSIC.map(([t,n],i)=>({key:'step:'+i,kind:'step',step:i,title:planName(t,x),minutes:null,when:'due',due:P.addDays(x.date,-Math.max(1,days>=7?n:Math.round(n*days/7))),reason:'Classic step',on:true})).filter(r=>!have.has(r.step))
+   const left=classicLeft(x)
+   rows=CLASSIC.map(([t,n],i)=>({key:'step:'+i,kind:'step',step:i,title:planName(t,x),minutes:null,when:'due',due:P.addDays(x.date,-Math.max(1,days>=7?n:Math.round(n*days/7))),reason:'Classic step',on:true})).filter(r=>left.includes(r.step))
   }else rows=unplanned(x).map(r=>({...r,on:true,when:mode==='due'?'due':'auto'}))
   rows=rows.map(r=>({...r,made:r.title,on:!join.some(j=>j.on&&j.own===r.key)}))
   arrange()
@@ -610,7 +639,7 @@ function planSheet(x){
  const sheet=ui.sheet({title:'Plan '+title(x),kind:'panel',content:'<div class="f05-plan"></div>'}),box=sheet.body.querySelector('.f05-plan')
  const ready=r=>r.on&&(r.slot||r.when==='due'&&r.due)
  function line(r){
-  return'<li class="f05-step'+(r.on?r.why?' miss':' fx-proposed':' off')+'" data-id="'+esc(r.key)+'"><input type="checkbox" data-tick="'+esc(r.key)+'" aria-label="Include '+esc(r.title)+'"'+(r.on?' checked':'')+'><div class="grow"><span class="title">'+esc(r.title)+'</span><span class="fx-meta"><span class="fx-num">'+(r.slot?P.clock(r.slot.start)+' to '+P.clock(r.slot.end):r.why&&r.on?esc(r.why):'Due date only')+'</span>'+(r.minutes?'<span>'+ui.hours(r.minutes*60)+'</span>':'')+'<span>'+esc(r.reason)+'</span></span></div>'+
+  return'<li class="f05-step'+(r.on?r.why?' miss':' fx-proposed':' off')+'" data-id="'+esc(r.key)+'"><label class="f05-tick"><input type="checkbox" data-tick="'+esc(r.key)+'" aria-label="Include '+esc(r.title)+'"'+(r.on?' checked':'')+'></label><div class="grow"><span class="title">'+esc(r.title)+'</span><span class="fx-meta"><span class="fx-num">'+(r.slot?P.clock(r.slot.start)+' to '+P.clock(r.slot.end):r.why&&r.on?esc(r.why):'Due date only')+'</span>'+(r.minutes?'<span>'+ui.hours(r.minutes*60)+'</span>':'')+'<span>'+esc(r.reason)+'</span></span></div>'+
    (r.on&&r.split?K.button('Split in '+r.split,{small:true,attrs:{'data-split':r.key,'aria-label':'Split '+r.title+' in '+r.split}}):'')+(r.on&&r.why?K.button('Due date only',{small:true,attrs:{'data-dueonly':r.key,'aria-label':'Due date only for '+r.title}}):'')+K.button('Change',{kind:'quiet',small:true,attrs:{'data-change':r.key,'aria-label':'Change '+r.title}})+'</li>'
  }
  function draw(){
@@ -623,7 +652,7 @@ function planSheet(x){
    [...groups].sort((a,b)=>a[0]<b[0]?-1:1).map(([d,list])=>'<h3 class="f05-day">'+esc(ui.date(d))+'<small>'+esc(ui.due(d))+'</small></h3><ul class="f05-steps">'+list.sort((a,b)=>(a.slot?.start??0)-(b.slot?.start??0)).map(line).join('')+'</ul>').join('')+
    (miss.length?'<h3 class="f05-day fx-warn">Does not fit</h3><ul class="f05-steps">'+miss.map(line).join('')+'</ul><p class="fx-note">Shorten a step, leave it with a due date, or <button type="button" class="f05-link st-link" data-open="feature:schedule">change your free time</button>.</p>':'')+
    (off.length?'<h3 class="f05-day">Left out</h3><ul class="f05-steps">'+off.map(line).join('')+'</ul>':'')+
-   (join.length?'<h3 class="f05-day">Already in Tasks</h3><p class="fx-note">Tick a task to add it to this plan. It stays your own task, with your name and date, also when the exam is deleted.</p><ul class="f05-steps">'+join.map((j,i)=>'<li class="f05-step"><input type="checkbox" data-join="'+i+'" aria-label="Add '+esc(j.task.task)+' to the plan"'+(j.on?' checked':'')+'><div class="grow"><span class="title">'+esc(j.task.task)+'</span><span class="fx-meta">'+(j.task.dueDate?'Due '+esc(ui.date(j.task.dueDate)):'No due date')+'</span></div></li>').join('')+'</ul>':''))
+   (join.length?'<h3 class="f05-day">Already in Tasks</h3><p class="fx-note">Tick a task to add it to this plan. It stays your own task, with your name and date, also when the exam is deleted.</p><ul class="f05-steps">'+join.map((j,i)=>'<li class="f05-step"><label class="f05-tick"><input type="checkbox" data-join="'+i+'" aria-label="Add '+esc(j.task.task)+' to the plan"'+(j.on?' checked':'')+'></label><div class="grow"><span class="title">'+esc(j.task.task)+'</span><span class="fx-meta">'+(j.task.dueDate?'Due '+esc(ui.date(j.task.dueDate)):'No due date')+'</span></div></li>').join('')+'</ul>':''))
   // While a step is being changed, its Save is the one primary action on screen.
   sheet.setActions([{label:'Cancel'},...(n?[{label:'Apply '+plural(n,'step'),primary:!stepOpen,run:apply}]:[])])
  }
@@ -699,7 +728,7 @@ function repairSheet(x){
  function draw(){
   const n=rows.filter(r=>r.on).length,{tasks,steps}=plan(x),moving=new Set(rows.map(r=>r.task).filter(Boolean))
   const stay=[[tasks.filter(t=>t.completed).length,'done'],[steps.filter(s=>s.block.locked&&!gone(s)).length,'locked'],[tasks.filter(t=>!t.completed&&!moving.has(t)&&appDated(t,fix.made||x.date)===false).length,'with your own date']].filter(s=>s[0]).map(s=>s.join(' '))
-  K.draw(box,(message?'<p class="fx-note fx-warn" role="alert">'+esc(message)+'</p>':'')+'<p class="f05-total">'+esc(fix.text)+'</p><ul class="f05-steps">'+rows.map(r=>'<li class="f05-step'+(r.on?' fx-proposed':' off')+'" data-id="'+r.id+'"><input type="checkbox" data-tick="'+r.id+'" aria-label="Move '+esc(r.title)+'"'+(r.on?' checked':'')+'><div class="grow"><span class="title">'+esc(r.title)+'</span><span class="f05-was"><span class="f05-sr">Now </span>'+esc(r.from)+'</span><span class="f05-now"><span class="f05-sr">Moves to </span>'+esc(r.slot?slotText(r.slot):'Due '+ui.date(r.due))+'</span>'+(r.why?'<span class="fx-note fx-warn">'+esc(r.why)+', so it keeps only a due date</span>':'')+(r.ask?'<span class="fx-note">Did you set this date? Tick it to let the plan move it.</span>':'')+'</div></li>').join('')+'</ul>'+(rows.length?'':'<p class="fx-note">Every step still fits before the exam.</p>')+(stay.length?'<p class="fx-note">Staying where they are: '+esc(stay.join(', '))+'.</p>':''))
+  K.draw(box,(message?'<p class="fx-note fx-warn" role="alert">'+esc(message)+'</p>':'')+'<p class="f05-total">'+esc(fix.text)+'</p><ul class="f05-steps">'+rows.map(r=>'<li class="f05-step'+(r.on?' fx-proposed':' off')+'" data-id="'+r.id+'"><label class="f05-tick"><input type="checkbox" data-tick="'+r.id+'" aria-label="Move '+esc(r.title)+'"'+(r.on?' checked':'')+'></label><div class="grow"><span class="title">'+esc(r.title)+'</span><span class="f05-was"><span class="f05-sr">Now </span>'+esc(r.from)+'</span><span class="f05-now"><span class="f05-sr">Moves to </span>'+esc(r.slot?slotText(r.slot):'Due '+ui.date(r.due))+'</span>'+(r.why?'<span class="fx-note fx-warn">'+esc(r.why)+', so it keeps only a due date</span>':'')+(r.ask?'<span class="fx-note">Did you set this date? Tick it to let the plan move it.</span>':'')+'</div></li>').join('')+'</ul>'+(rows.length?'':'<p class="fx-note">Every step still fits before the exam.</p>')+(stay.length?'<p class="fx-note">Staying where they are: '+esc(stay.join(', '))+'.</p>':''))
   sheet.setActions([{label:'Keep as it is',run:keep},...(n?[{label:'Move '+plural(n,'step'),primary:true,run:apply}]:[])])
  }
  const done=()=>{sheet.close();render();focusRow(x.id)}
@@ -734,7 +763,7 @@ function topicsHtml(x){
  return'<div class="f05-topics'+(view.arrive===String(x.id)?' arrive':'')+'" data-exam="'+esc(x.id)+'">'+(from?'<div class="f05-copy">'+K.button('Copy '+plural(from.topics.filter(t=>!t.done).length,'open topic')+' from '+clip(label(from),22),{small:true,attrs:{'data-copy':x.id,'aria-label':'Copy open topics from '+title(from)}})+'</div>':'')+
   (list.length?'<ol class="fx-list f05-topiclist" data-list="'+esc(x.id)+'">'+list.map(t=>{
    const mine=linked.get(String(t.id))||[],offer=!t.done&&mine.length&&mine.every(k=>k.completed)
-   return'<li class="fx-row f05-topic'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'" data-ref="topic:'+esc(t.id)+'"><button type="button" class="f05-grip" data-handle aria-label="Move '+esc(t.name)+'. Alt and arrow keys also work"></button><input type="checkbox" data-done="'+esc(t.id)+'" aria-label="'+esc(t.name)+' is done"'+(t.done?' checked':'')+'><div class="grow"><button type="button" class="f05-edit title" data-edit="topic:'+esc(t.id)+':name">'+esc(t.name)+'</button><div class="f05-facts">'+S.facts.html('topic',t.id)+(offer?K.button('Mark done',{small:true,attrs:{'data-markdone':t.id}}):'')+'</div></div><button type="button" class="f05-edit f05-conf '+(t.confidence||'')+'" data-conf="'+esc(t.id)+'" aria-label="Confidence for '+esc(t.name)+', '+(confidence[t.confidence]||'not set')+'">'+(confidence[t.confidence]||'Confidence')+'</button><button type="button" class="f05-edit fx-num" data-edit="topic:'+esc(t.id)+':minutes" aria-label="Estimate for '+esc(t.name)+', '+P.topicMinutes(t)+' minutes">'+P.topicMinutes(t)+' min</button><button type="button" class="fx-btn quiet small only f05-more" data-more="topic:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">⋯</button></li>'
+   return'<li class="fx-row f05-topic'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'" data-ref="topic:'+esc(t.id)+'"><button type="button" class="f05-grip" data-handle aria-label="Move '+esc(t.name)+'. Alt and arrow keys also work"></button><label class="f05-tick"><input type="checkbox" data-done="'+esc(t.id)+'" aria-label="'+esc(t.name)+' is done"'+(t.done?' checked':'')+'></label><div class="grow"><button type="button" class="f05-edit title" data-edit="topic:'+esc(t.id)+':name">'+esc(t.name)+'</button><div class="f05-facts">'+S.facts.html('topic',t.id)+(offer?K.button('Mark done',{small:true,attrs:{'data-markdone':t.id}}):'')+'</div></div><button type="button" class="f05-edit f05-conf '+(t.confidence||'')+'" data-conf="'+esc(t.id)+'" aria-label="Confidence for '+esc(t.name)+', '+(confidence[t.confidence]||'not set')+'">'+(confidence[t.confidence]||'Confidence')+'</button><button type="button" class="f05-edit fx-num" data-edit="topic:'+esc(t.id)+':minutes" aria-label="Estimate for '+esc(t.name)+', '+P.topicMinutes(t)+' minutes">'+P.topicMinutes(t)+' min</button><button type="button" class="fx-btn quiet small only f05-more" data-more="topic:'+esc(t.id)+'" aria-label="More for '+esc(t.name)+'">⋯</button></li>'
   }).join('')+'</ol>':'')+
   '<div class="f05-field"><label class="f05-sr" for="f05-topic-'+esc(x.id)+'">Add a topic to '+esc(title(x))+'</label><input class="fx-input" id="f05-topic-'+esc(x.id)+'" data-newtopic="'+esc(x.id)+'" autocomplete="off" aria-describedby="f05-note-'+esc(x.id)+'"'+(note?.bad?' aria-invalid="true"':'')+' placeholder="Add a topic, or paste a list">'+K.button('Add',{attrs:{'data-addtopic':x.id,'aria-label':'Add topic'}})+'</div><small id="f05-note-'+esc(x.id)+'" class="f05-topicnote '+(note?.bad?'st-error':'fx-note fx-warn')+'" role="'+(note?.bad?'alert':'status')+'">'+esc(note?.text||'')+'</small>'+
   '<div class="f05-parts">'+Object.entries(PARTS).map(([k,p])=>'<label><input type="checkbox" data-part="'+k+'"'+(x[p.flag]?' checked':'')+'><span>'+p.label+'</span><small>'+p.minutes+' min</small></label>').join('')+'</div>'+
@@ -843,19 +872,16 @@ window.deleteExam=async id=>{
  memo.delete(x.id)
  const{tasks,steps,loose,topicOf}=plan(x),name=title(x),done=tasks.filter(t=>t.completed),open=tasks.filter(t=>!t.completed&&!joined(t))
  const own=tasks.filter(t=>!t.completed&&joined(t)),side=todos.filter(t=>!t.completed&&live(t)&&!isPlan(t,x)&&topicOf.has(String(t.id)))
- const blocks=[...steps,...loose].filter(s=>spare(s)&&!(s.task&&joined(s.task))),n=open.length,m=blocks.length
- let how='keep'
- if(n||m||own.length||side.length){
-  const what=n?'tasks':'blocks',one=n+m===1
-  const fates=n||m?[['Keep '+what,(n?'The '+(n===1?'task stays':n+' tasks stay')+' in Tasks':'')+(n&&m?' and the ':m?'The ':'')+(m?(m===1?'block stays':m+' blocks stay')+' in Schedule':'')+'. '+(one?'It loses':'They lose')+' the link to this exam.'],
-   ['Remove '+(n?'open ':'')+what,'Deletes '+(n?'the '+counted(n,0):'')+(n&&m?' and the ':m?'the ':'')+(m?plural(m,'planned block'):'')+'.']]:[]
-  const stays=[own.length&&quoted(own)+(own.length===1?', your own task':', your own tasks'),side.length&&quoted(side)+(side.length===1?', added':', added')+' from a topic'].filter(Boolean)
-  how=await new Promise(resolve=>ui.sheet({title:'Delete '+name+'?',kind:'ask',onClose:resolve,content:(n||m?'<p>Its plan has '+esc(counted(n,m,'open task','planned block'))+'.</p><dl class="f05-fate">'+fates.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>':'')+
-    (stays.length?'<p>'+(n||m?'Either way, these stay':'These stay')+' in Tasks without the link: '+esc(stays.join('; '))+'.</p>':'')+(done.length?'<p class="fx-note">'+(done.length===1?'1 done task stays':done.length+' done tasks stay')+'.</p>':''),
-   actions:[{label:'Cancel'},...(n||m?[{label:fates[0][0],value:'keep'},{label:fates[1][0],value:'remove',danger:true}]:[{label:'Delete exam',value:'keep',danger:true}])]}))
-  if(!how)return
- }
- const near=neighbours(id),cut=how==='remove',kept=[...own,...side],total=(x.topics||[]).length
+ const blocks=[...steps,...loose].filter(s=>spare(s)&&!(s.task&&joined(s.task))),n=open.length,m=blocks.length,total=(x.topics||[]).length
+ const what=n?'tasks':'blocks',one=n+m===1
+ const fates=n||m?[['Keep '+what,(n?'The '+(n===1?'task stays':n+' tasks stay')+' in Tasks':'')+(n&&m?' and the ':m?'The ':'')+(m?(m===1?'block stays':m+' blocks stay')+' in Schedule':'')+'. '+(one?'It loses':'They lose')+' the link to this exam.'],
+  ['Remove '+(n?'open ':'')+what,'Deletes '+(n?'the '+counted(n,0):'')+(n&&m?' and the ':m?'the ':'')+(m?plural(m,'planned block'):'')+'.']]:[]
+ const stays=[own.length&&quoted(own)+(own.length===1?', your own task':', your own tasks'),side.length&&quoted(side)+(side.length===1?', added':', added')+' from a topic'].filter(Boolean)
+ const how=await new Promise(resolve=>ui.sheet({title:'Delete '+name+'?',kind:'ask',onClose:resolve,content:'<p>'+esc([x.date?ui.date(x.date):'No date',total&&'Its '+plural(total,'topic')+(total===1?' goes too':' go too'),!(n||m||stays.length||done.length)&&'No plan tasks are linked to it'].filter(Boolean).join('. '))+'.</p>'+(n||m?'<p>Its plan has '+esc(counted(n,m,'open task','planned block'))+'.</p><dl class="f05-fate">'+fates.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>':'')+
+   (stays.length?'<p>'+(n||m?'Either way, these stay':'These stay')+' in Tasks without the link: '+esc(stays.join('; '))+'.</p>':'')+(done.length?'<p class="fx-note">'+(done.length===1?'1 done plan task stays':done.length+' done plan tasks stay')+' in Tasks.</p>':''),
+  actions:[{label:'Cancel'},...(n||m?[{label:fates[0][0],value:'keep'},{label:fates[1][0],value:'remove',danger:true}]:[{label:'Delete exam',value:'keep',danger:true}])]}))
+ if(!how)return
+ const near=neighbours(id),cut=how==='remove',kept=[...own,...side]
  if(cut&&open.some(t=>t.id===activeTimerId))stopTimer()
  change(name+' deleted'+(total?' with '+plural(total,'topic'):''),()=>{
   const ends=new Set(['exam:'+x.id,...(x.topics||[]).map(t=>'topic:'+t.id)])
@@ -893,7 +919,7 @@ const rateMenu=(x,anchor)=>menuFor(anchor,title(x),[...RATE.map((l,i)=>({label:(
 const kindMenu=(x,anchor)=>menuFor(anchor,title(x),[...examKindsFor(x.cat).filter(k=>k.id!=='other').flatMap(k=>k.mode?[[k.id,'theory'],[k.id,'practical']]:[[k.id,null]]).map(([kind,mode])=>{
  const name=examComposeName({cat:x.cat||'regular',kind,mode})
  return{label:(x.kind===kind&&(x.mode||null)===mode?'✓ ':'')+examShownName({cat:x.cat,name}),run:()=>change(title(x)+' is now '+title({...x,name}),()=>setFields(x,{kind,mode,name}))}
-}),{label:'Another name',run:()=>openForm(x.id,{})}],'Exam type')
+}),{label:'Another name',run:()=>openForm(x.id,null,'nameText')}],'Exam type')
 function whyPopover(x,anchor){
  const r=P.readiness(x),open=(x.topics||[]).filter(t=>!t.done),sum=open.reduce((n,t)=>n+P.topicMinutes(t),0),before=P.exams().filter(o=>o!==x&&(o.date<x.date))
  const other=before.reduce((n,o)=>n+(P.readiness(o).work||0),0),h=n=>ui.hours(n*60)
@@ -908,6 +934,8 @@ function whyPopover(x,anchor){
 const rowAt=id=>':is(.f05-exam,.f05-past)[data-ref="exam:'+CSS.escape(String(id))+'"]'
 /** @returns {HTMLElement|null} */
 const row=id=>host.querySelector(rowAt(id))
+// Focus stays with an exam when the control that was used goes away.
+const stay=(id,...inside)=>{render();if(!view.sheet&&!row(id)?.contains(document.activeElement))land(...inside.map(sel=>rowAt(id)+' '+sel),rowAt(id))}
 // The rows after and before one, nearest first.
 const neighbours=(id,sel='.f05-exam,.f05-past')=>{
  const all=/** @type {HTMLElement[]} */([...host.querySelectorAll(sel)]).filter(e=>e.getClientRects().length).map(e=>e.dataset.id),i=all.indexOf(String(id))
@@ -918,14 +946,15 @@ const land=(...selectors)=>{for(const sel of selectors){const el=host.querySelec
 const focusRow=id=>{const el=row(id);if(el){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});studyPulse(el)}}
 function countdown(x){
  const n=daysTo(x)
+ if(running(x))return['Now','']
  if(n>0)return[n,n===1?'day':'days']
- if(past(x))return[-n||'0',n===-1?'day ago':'days ago']
+ if(past(x))return!n?['Today','']:[-n,n===-1?'day ago':'days ago']
  if(!x.time)return['Today','']
  const m=P.mins(x.time)-nowMin()
  return m>=60?[Math.floor(m/60)+'h',m%60+'m left']:[m+'m','left']
 }
 function nextStep(x){
- const r=P.readiness(x),left=unplanned(x),far=daysTo(x)>0,from=source(x)
+ const r=P.readiness(x),left=planLeft(x),far=daysTo(x)>0,from=source(x)
  if(r.label==='No topics')return from?{text:'Copy '+plural(from.topics.filter(t=>!t.done).length,'topic')+' from '+clip(label(from),22),attrs:{'data-copy':x.id,'aria-label':'Copy '+plural(from.topics.filter(t=>!t.done).length,'topic')+' from '+title(from)},plan:far&&left.length}:{text:'Add topics',attrs:{'data-topics':x.id},plan:far&&left.length}
  if(r.label==='Timetable not set')return{text:'Add timetable',attrs:{'data-open':'feature:schedule'},plan:far&&left.length}
  if(far&&left.length)return{text:plan(x).tasks.length||plan(x).steps.length?'Plan '+left.length+' more':'Plan',attrs:{'data-plan':x.id}}
@@ -955,7 +984,7 @@ const linkChoices=x=>(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).filt
 const markLinks=x=>S.links.for('exam',x.id).filter(l=>['component','attempt'].includes(l.other.kind))
 const linkTo=(x,o)=>S.undo.run(title(x)+' linked to '+(o.part.label||'Marks'),()=>{for(const l of markLinks(x))S.links.remove(l.id);S.links.add('exam-component',{kind:'exam',id:x.id},{kind:'component',id:o.part.id},{toast:false})})
 function linkMenu(x,anchor){
- menuFor(anchor,title(x),linkChoices(x).map(o=>({label:o.part.label||'Component',detail:[o.course.name,o.term].filter(Boolean).join(' · '),run:()=>linkTo(x,o)})),'Marks component')
+ menuFor(anchor,title(x),linkChoices(x).map(o=>({label:o.part.label||'Component',detail:[o.course.name,o.term].filter(Boolean).join(' · '),run:()=>{if(linkTo(x,o).ok)stay(x.id,'.f05-need')}})),'Marks component')
 }
 // Marks finds the part of a standard paper by itself. Any other exam needs a link first.
 const PAPER={mid:/mid|\bmte\b/i,end:/end|\bete\b/i,ca1:/\bca/i,ca2:/\bca/i,ca3:/\bca/i}
@@ -1020,12 +1049,14 @@ function calendar(list){
  const on=new Map(),work=new Set(list.flatMap(x=>plan(x).steps.filter(s=>!stepDone(x,s)&&!gone(s)).map(s=>s.date)))
  for(const x of exams)if(!x.archived)on.set(x.date,[...(on.get(x.date)||[]),x])
  const names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],week=[...names.slice(first0),...names.slice(0,first0)]
+ // One day takes part in the Tab order, and arrow keys move between days.
+ const stop=[view.day,view.when,today()].find(d=>d?.startsWith(view.month))||view.month+'-01'
  const cells=Array.from({length:count},(_,i)=>{
   const key=view.month+'-'+String(i+1).padStart(2,'0'),has=on.get(key)||[]
-  return'<button type="button" data-day="'+key+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(has.length&&key<today()?'past ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'
+  return'<button type="button" data-day="'+key+'" tabindex="'+(key===stop?0:-1)+'" class="'+(has.length?'exam ':'')+(work.has(key)?'work ':'')+(has.length&&key<today()?'past ':'')+(next&&key>today()&&key<next?'run':'')+'"'+(key===today()?' aria-current="date"':'')+' aria-pressed="'+(key===view.when)+'" aria-label="'+esc(ui.date(key,{weekday:'long',day:'numeric',month:'long'})+(has.length?', '+has.map(title).join(', '):'')+(work.has(key)?', planned study':''))+'"><span>'+(i+1)+'</span></button>'
  }).join('')
  const chosen=view.when&&on.get(view.when)||[]
- return K.panel('<div class="f05-week" aria-hidden="true">'+week.map(d=>'<span>'+d[0]+'</span>').join('')+'</div><div class="f05-days" style="--first:'+(offset+1)+'">'+cells+'</div><p class="f05-key"><span class="exam">Exam</span><span class="work">Planned study</span>'+(next&&next>today()?'<span class="run">Until next exam</span>':'')+'</p>'+(chosen.length?'<ul class="fx-list">'+chosen.map(x=>'<li><button type="button" class="f05-link st-link" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button></li>').join('')+'</ul>':'')+'<p class="fx-note">Choose a day to add an exam on it.</p>',
+ return K.panel('<div class="f05-week" aria-hidden="true">'+week.map(d=>'<span>'+d[0]+'</span>').join('')+'</div><div class="f05-days" role="group" aria-label="'+esc(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))+'. Arrow keys move between days" style="--first:'+(offset+1)+'">'+cells+'</div><p class="f05-key"><span class="exam">Exam</span><span class="work">Planned study</span>'+(next&&next>today()?'<span class="run">Until next exam</span>':'')+'</p>'+(chosen.length?'<ul class="fx-list">'+chosen.map(x=>'<li><button type="button" class="f05-link st-link" data-open="exam:'+esc(x.id)+'">'+esc(title(x))+'</button></li>').join('')+'</ul>':'')+'<p class="fx-note">Choose a day to add an exam on it.</p>',
   {title:first.toLocaleDateString(undefined,{month:'long',year:'numeric'}),cls:'f05-cal',actionsHtml:K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-month':-1,'aria-label':'Previous month'}}).replace('fx-btn','fx-btn f05-flip')+K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-month':1,'aria-label':'Next month'}})})
 }
 function groups(shown){
@@ -1056,6 +1087,12 @@ function page(){
   (done.length?'<details class="fx-panel f05-pastbox" data-key="f05-past"'+(examPastOpen?' open':'')+'><summary>Past exams <small>'+done.length+'</small></summary><ul class="fx-list">'+done.map(pastRow).join('')+'</ul></details>':'')+
   '</div><aside class="f05-side" aria-label="Calendar and next exam">'+dial(coming,part?'Next exam, all types':'Next exam')+calendar(coming)+'</aside></div>'
 }
+// Moves focus to a day, and turns the calendar when the day is in another month.
+function toDay(date){
+ view.day=date
+ if(date.slice(0,7)!==view.month){view.month=date.slice(0,7);render()}
+ for(const b of /** @type {NodeListOf<HTMLElement>} */(host.querySelectorAll('.f05-days [data-day]'))){b.tabIndex=b.dataset.day===date?0:-1;if(!b.tabIndex){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}}
+}
 let shown='',dirty=true,waiting=0
 function render(force=false){
  memo=new Map()
@@ -1081,23 +1118,23 @@ function wire(root){
  on('filter',(_,el)=>ui.menu(el,[{id:'all'},...typesNow()].map(c=>({label:(examFilter===c.id?'✓ ':'')+typeName(c.id),detail:tally(c.id),run:()=>setExamFilter(c.id)})),'Show'))
  with_('topics',x=>toggleTopics(x));with_('plan',planSheet);with_('repair',repairSheet);with_('delete',x=>deleteExam(x.id));with_('why',whyPopover);with_('kind',kindMenu);with_('ratemenu',rateMenu);with_('weaktopics',weakTopics);with_('link',linkMenu)
  with_('marks',enterMarks);with_('reappear',x=>openForm(null,{cat:'reappear',subject:x.subject,kind:'end',mode:x.mode||'theory'}))
- with_('copy',x=>{const from=source(x);if(from){copyTopics(x,from);if(!phone())view.open.add(String(x.id));render()}})
+ with_('copy',x=>{const from=source(x);if(from){copyTopics(x,from);if(!phone())view.open.add(String(x.id));stay(x.id,'[data-topics]')}})
  with_('notnow',x=>{S.undo.run('Plan notice hidden for today',()=>S.links.dismiss(repairKey(x),{until:today()}));render();row(x.id)?.focus({preventScroll:true})})
  on('rate',(n,el)=>{const x=find(el.closest('[data-ref^="exam:"]').dataset.id);if(x)rate(x,+n)})
  on('start',id=>{const hit=topicAt(id);if(hit)start(hit.x,hit.t,P.topicMinutes(hit.t))})
  on('startpart',(part,el)=>start(find(el.closest('[data-ref^="exam:"]').dataset.id),null,PARTS[part].minutes))
- on('markdone',id=>setTopic(id,{done:true},topicAt(id).t.name+' done'))
+ on('markdone',id=>{setTopic(id,{done:true},topicAt(id).t.name+' done');render();root.querySelector('[data-done="'+CSS.escape(id)+'"]')?.focus({preventScroll:true})})
  on('conf',(id,el)=>{const{t}=topicAt(id);menuFor(el,t.name,[...Object.entries(confidence).map(([k,l])=>({label:(t.confidence===k?'✓ ':'')+l,detail:({low:60,medium:45,high:20})[k]+' min',run:()=>setTopic(id,{confidence:k},t.name+' set to '+l.toLowerCase()+' confidence')})),t.confidence&&{label:'Not set',run:()=>setTopic(id,{confidence:null},t.name+' confidence cleared')}],'Confidence')})
  on('addtopic',(id,el)=>{const input=el.parentElement.querySelector('input');saveTopics(find(id),input.value);$('f05-topic-'+id)?.focus({preventScroll:true})})
  on('month',(by,el)=>{const[y,m]=view.month.split('-').map(Number);view.month=localDate(new Date(y,m-1+ +by,1)).slice(0,7);render();studyPulse(host.querySelector('.f05-days'),5,230)})
  on('day',key=>{if(view.when===key){view.when='';render()}else compose(view.text,key)})
- root.addEventListener('input',e=>{const t=/** @type {any} */(e.target);if(t.id==='f05-line'){view.text=t.value;drawReading()}
+ root.addEventListener('input',e=>{const t=/** @type {any} */(e.target);if(t.id==='f05-line'){view.text=t.value;view.problem='';drawReading()}
   // Typing again takes the notice away.
   else if(t.dataset?.newtopic&&view.note){view.note=null;t.removeAttribute('aria-invalid');const note=t.closest('.f05-topics').querySelector('.f05-topicnote');if(note)note.textContent='';shown=''}})
  root.addEventListener('change',e=>{
   const t=/** @type {any} */(e.target)
   if(t.dataset.done)setTopic(t.dataset.done,{done:t.checked},topicAt(t.dataset.done)?.t.name+(t.checked?' done':' reopened'))
-  if(t.dataset.part)setPart(find(t.closest('[data-exam]').dataset.exam),t.dataset.part,t.checked)
+  if(t.dataset.part&&!setPart(find(t.closest('[data-exam]').dataset.exam),t.dataset.part,t.checked))t.checked=!t.checked
  })
  root.addEventListener('keydown',e=>{
   const t=/** @type {any} */(e.target)
@@ -1211,6 +1248,8 @@ const focused=e=>e.target.closest?.('.f05-exam')
 S.keys.register({key:'a',scope:'exams',label:'Add an exam',run:()=>$('f05-line')?.focus()})
 S.keys.register({key:'Enter',scope:'exams',label:'Show topics',when:e=>e.target.matches?.('.f05-exam'),run:e=>toggleTopics(find(focused(e).dataset.id))})
 S.keys.register({key:'p',scope:'exams',label:'Plan the exam',when:focused,run:e=>planSheet(find(focused(e).dataset.id))})
+for(const[key,label,by]of /** @type {[string,string,number][]} */([['ArrowLeft','Previous day in the calendar',-1],['ArrowRight','Next day in the calendar',1],['ArrowUp','Same day a week earlier',-7],['ArrowDown','Same day a week later',7]]))
+ S.keys.register({key,scope:'exams',label,when:e=>e.target.matches?.('.f05-days [data-day]'),run:e=>toDay(P.addDays(e.target.dataset.day,by))})
 S.keys.register({key:'e',scope:'exams',label:'Edit the exam date',when:focused,run:e=>{const b=focused(e).querySelector('[data-edit$=":date"]');if(b)ui.edit(b)}})
 
 // ---------- Legacy names ----------
@@ -1235,6 +1274,10 @@ syncParts()
 S.on('todosState_v4',syncParts)
 S.on(['exams_v1','todosState_v4','study_links_v1','study_schedule_dates_v1','scheduleState_v4','study_term_v1','study_sessions_v1','settings_v4','study_subjects_v1','marksState_v1','studypro_v7_srs','attendanceState_v1'],queue)
 S.tick(()=>queue())
-document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='exams')render()})
+document.addEventListener('studyview',e=>{
+ if(/** @type {CustomEvent} */(e).detail==='exams')render()
+ // An action in the topics sheet can lead to another section, which must not stay behind the sheet.
+ else view.sheet?.sheet.close()
+})
 render()
 })()

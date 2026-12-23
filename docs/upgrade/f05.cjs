@@ -266,7 +266,8 @@ async function suite(browser, width, theme) {
         await tick(); await row(1).locator('[data-delete]').click(); await page.getByRole('button', { name: 'Keep tasks' }).click(); await tick();
         assert.deepEqual(await run(() => [exams.length, todos.length]), [0, 2]);
         await seed([exam(1, 'CSE205', 'mid', '2027-01-25')]);
-        await row(1).locator('[data-delete]').click(); await tick(); assert.equal((await saved()).length, 0);
+        await row(1).locator('[data-delete]').click(); await tick(); assert.equal((await saved()).length, 1);
+        await page.getByRole('button', { name: 'Delete exam' }).click(); await tick(); assert.equal((await saved()).length, 0);
         await page.locator('#toastContainer').getByRole('button', { name: 'Undo' }).last().click(); await tick(); assert.equal((await saved()).length, 1);
     });
     await check('ratings change and clear with a history', async () => {

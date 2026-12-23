@@ -92,6 +92,8 @@ button.f09-stat:hover{border-color:var(--rim)!important}
 .f09-of .fx-num{color:var(--ink)}
 .f09-of .f09-link.fx-num{font:500 14px var(--instrument)!important}
 .f09-goal>.fx-meter{grid-column:1/-1}
+/* Room for the focus ring when a removal scrolls to one of these. */
+.f09-deadline,[data-f09=deadline-add]{scroll-margin-block:16px}
 .f09-deadline .fx-meta{gap:0 12px}
 :is([data-feature],.st-popover,.st-pop-ghost,.st-dialog) :is(.f09-figure,.f09-subject,.f09-catch,.f09-group,.f09-bars,.f09-calendar,.f09-heat) button:focus-visible{outline:var(--ring)!important;outline-offset:var(--ring-off)!important}
 .f09-expand{border-radius:10px!important}

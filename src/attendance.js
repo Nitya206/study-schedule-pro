@@ -4,12 +4,12 @@ const S=Study,ui=S.ui,K=S.kit,P=S.planner,esc=ui.esc,plural=ui.plural
 if(!S.replaced.has('F06'))return
 const host=S.host('F06'),KEY='attendanceState_v1'
 const TYPES=[['present','Present'],['absent','Absent'],['duty','Duty leave'],['cancelled','Cancelled']]
-const WORD=Object.fromEntries(TYPES),KINDS=[['L','Lecture'],['P','Practical'],['T','Tutorial'],['','Other']]
+const WORD=Object.fromEntries(TYPES),KINDS=[['L','Lecture'],['P','Lab'],['T','Tutorial'],['','Other']]
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 const EXTRA_SLOT=100000,LOOK_BACK=28
 const today=()=>localDate(),num=v=>Number.isFinite(+v)?+v:0,sum=list=>list.reduce((n,x)=>n+x,0)
 const clean=t=>String(t??'').replace(/[^a-z0-9]/gi,'').toUpperCase()
-const kindWord=k=>({L:'Lecture',P:'Practical',T:'Tutorial'}[k]||'')
+const kindWord=k=>({L:'Lecture',P:'Lab',T:'Tutorial'}[k]||'')
 
 // ---------- Courses ----------
 
@@ -22,6 +22,7 @@ const titleOf=c=>String(c?.name||'').split(':').slice(1).join(':').trim()
 const nameOf=(code,title)=>String(code).trim()+(String(title||'').trim()?': '+String(title).trim():'')
 const known=text=>{const r=S.subjects.resolve(text);return['exact','alias'].includes(r.match)?r.id:undefined}
 const subjectOf=c=>c.subjectId||known(codeOf(c))
+const dot=(code,sid)=>'<i class="f06-dot" style="background:'+esc(S.subjects.get(sid)?.color||S.subjects.color(code))+'" aria-hidden="true"></i>'
 const slotName=(name,wd,time)=>name+' on '+DAYS[wd]+(time?' '+time:'')
 const className=c=>slotName(course(c.courseId)?codeOf(course(c.courseId)):codeOf({name:c.name}),S.parseDay(c.date).getDay(),c.time)
 const planName=p=>'Planned absence '+(p.from===p.to?'on '+day(p.from):'from '+day(p.from)+' to '+day(p.to))
@@ -164,14 +165,19 @@ const scheduled=wd=>P.weekly(wd).filter(isClass)
 const linkOf=c=>c.scheduleLink||(attendanceState.scheduleLinkV?'':'on')
 const linked=c=>linkOf(c)==='on'
 const fits=(c,b)=>{const hit=S.subjects.resolve(b.activity),sid=b.subjectId||hit.match==='exact'&&hit.id,code=clean(String(b.activity||'').split(':')[0]);return!!sid&&subjectOf(c)===sid||!!code&&clean(codeOf(c))===code}
-/** @returns {{id?: any, ask?: any[], ignored?: boolean, apart?: any[]}} */
+/** @returns {{id?: any, ask?: any[], ignored?: boolean, apart?: any[], gone?: any[]}} */
 function courseFor(b){
  const pref=prefs()[b.id]
  if(pref?.tracked===false)return{ignored:true}
  const chosen=pref?.courseId!=null&&course(pref.courseId)
  if(chosen&&!chosen.archived)return linked(chosen)?{id:chosen.id}:{apart:[chosen]}
  const list=courses().filter(c=>fits(c,b)),on=list.filter(linked)
- return on.length>1?{ask:on}:on.length?{id:on[0].id}:list.length?{apart:list}:{}
+ return on.length>1?{ask:on}:on.length?{id:on[0].id}:list.length?{apart:list}:gone(b,pref)
+}
+// Archived courses that would take this class, so the page offers them back in place of a second course.
+const gone=(b,pref)=>{
+ const own=pref?.courseId!=null&&course(pref.courseId),list=own?[own]:courses(true).filter(c=>c.archived&&fits(c,b))
+ return list.length?{gone:list}:{}
 }
 /** @returns {{b: any, w: number, date?: string}[]} */
 const allClasses=()=>cached('classes',()=>[...DAYS.flatMap((_,w)=>scheduled(w).map(b=>({b,w}))),
@@ -193,7 +199,7 @@ function expected(date){
  const push=(b,who,source)=>{
   const pref=prefs()[b.id]||{},lab=b.classType==='P'||b.end-b.start>=100,baseUnits=b.end!=null&&b.start!=null&&b.end-b.start>=100?Math.max(2,Math.round((b.end-b.start)/60)):1
   out.push({id:b.id,date,blockId:b.id,slot:b.slotNo,time:b.start==null?'':P.clock(b.start),start:b.start,end:b.end,room:b.room||'',kind:b.classType||'',title:b.title||'',name:String(b.activity||''),subjectId:b.subjectId,
-   source,courseId:who.id,ask:who.ask,apart:who.apart,ignored:!!who.ignored,units:pref.units||baseUnits,baseUnits,sureUnits:!!pref.units,lab,cancelled:!!b.cancelled,skipped:b.state==='skipped'&&!b.cancelled,suspended:b.suspended?b.suspendedBy||'Off':''})
+   source,courseId:who.id,ask:who.ask,apart:who.apart,gone:who.gone,ignored:!!who.ignored,units:pref.units||baseUnits,baseUnits,sureUnits:!!pref.units,lab,cancelled:!!b.cancelled,skipped:b.state==='skipped'&&!b.cancelled,suspended:b.suspended?b.suspendedBy||'Off':''})
  }
  if(usesOld(wd)){
   const on=P.term.current()?.overrides||[]
@@ -215,7 +221,7 @@ function dayOf(date){
  const extra=r=>r.slot>=EXTRA_SLOT
  match((c,r)=>c.courseId===r.subjectId&&!extra(r)&&c.source!=='makeup'&&!!r.time&&r.time===c.time)
  match((c,r)=>c.courseId===r.subjectId&&!extra(r)&&c.source!=='makeup')
- const rows=list.map(c=>{const mark=pair.get(c);return mark?{...c,mark,courseId:mark.subjectId,ask:undefined,apart:undefined,ignored:false,suspended:''}:c}).filter(c=>!c.apart)
+ const rows=list.map(c=>{const mark=pair.get(c);return mark?{...c,mark,courseId:mark.subjectId,ask:undefined,apart:undefined,gone:undefined,ignored:false,suspended:''}:c}).filter(c=>!c.apart)
  for(const r of free)rows.push({id:'dc-'+(r.id||r.slot),date,blockId:r.blockId,slot:r.slot,time:r.time||'',start:P.mins(r.time),end:null,room:'',kind:r.kind||'',title:'',name:codeOf(course(r.subjectId)),source:'mark',courseId:r.subjectId,mark:r,units:1,suspended:''})
  return rows.sort((a,b)=>(a.start??-1)-(b.start??-1)||(a.slot??0)-(b.slot??0))
 }
@@ -374,6 +380,14 @@ function applySync(list){
 const view={date:'',draft:/** @type {any} */({}),open:new Set(),all:new Set(),picks:/** @type {any} */({})}
 const shown=()=>view.date&&view.date<today()?view.date:today()
 const goDay=date=>{view.date=date>=today()?'':date;draw()}
+// Focus stays on the arrow that was pressed. When it is gone, the other arrow takes it, and a day chip leads to the day it opened.
+function stepDay(date,b){
+ const box=panel?.root||host,chip=b.matches('.f06-chip'),id=b.id
+ goDay(date)
+ const to=box.querySelector(chip?'.f06-day h3':'#'+(id&&box.querySelector('#'+CSS.escape(id))?id:panel?'f06-prev-sheet':'f06-prev'))
+ if(to instanceof HTMLElement)to.focus({preventScroll:true})
+ if(!chip)ui.say(box.querySelector('.f06-day h3').textContent)
+}
 const prefill=()=>attendanceState.prefill!==false
 // The result a class starts with. The student sees it hatched, and only Confirm saves it.
 function proposal(c){
@@ -385,6 +399,12 @@ function proposal(c){
 }
 const ready=rows=>rows.filter(open).filter(c=>c.courseId!=null).map(cls=>({cls,type:proposal(cls).type})).filter(x=>x.type)
 const tally=types=>TYPES.map(([t,w])=>[types.filter(x=>x===t).length,w.toLowerCase()]).filter(x=>x[0]).map(x=>x.join(' ')).join(', ')
+// "SKYTEST and PHY110 present, MTH401 absent". A course with two classes shows how many.
+const spoken=list=>TYPES.map(([t,w])=>{
+ const n=new Map();for(const x of list)if(x.type===t){const code=codeOf(course(x.cls.courseId));n.set(code,(n.get(code)||0)+1)}
+ const all=[...n].map(([code,k])=>code+(k>1?' ('+k+')':'')),names=all.length>4?[...all.slice(0,3),all.length-3+' more']:all
+ return names.length?[names.slice(0,-1).join(', '),names.at(-1)].filter(Boolean).join(' and ')+' '+w.toLowerCase():''
+}).filter(Boolean).join(', ')
 function choose(id,type){
  const date=shown(),c=dayOf(date).find(x=>x.id===id);if(!c||c.suspended)return
  if(c.mark)return c.mark.type===type?null:correctRow(date,c.mark,type)
@@ -396,7 +416,7 @@ function choose(id,type){
 function confirmRows(list){
  if(!list.length)return
  const date=list[0].cls.date
- const out=saveMarks(list,(date===today()?'Today':day(date))+' saved. '+tally(list.map(x=>x.type)))
+ const out=saveMarks(list,(date===today()?'Today':day(date))+' saved. '+spoken(list))
  if(out.ok){for(const{cls}of list)delete view.draft[date]?.[cls.id];if(panel&&!dayOf(date).some(waiting))panel.sheet.close();draw()}
 }
 const confirmDay=()=>confirmRows(ready(dayOf(shown())))
@@ -411,19 +431,20 @@ function classRow(c){
  const units=(c.lab||c.sureUnits)&&!c.mark&&c.courseId!=null?'<button type="button" class="st-link" data-units="'+esc(c.id)+'">'+unitText(c)+'</button>':''
  const side=c.suspended?K.button('Class is on',{small:true,attrs:{'data-ison':c.blockId}})
   :c.ask?'<div class="f06-ask"><span>Which course is this?</span>'+c.ask.map(x=>K.button(titleOf(x)?codeOf(x)+' '+titleOf(x):codeOf(x),{small:true,attrs:{'data-which':c.blockId,'data-course':x.id}})).join('')+'</div>'
+  :c.gone?'<div class="f06-ask"><span>Archived</span>'+c.gone.map(x=>K.button(c.gone.length>1?'Restore '+(titleOf(x)||codeOf(x)):'Restore',{small:true,attrs:{'data-bringback':x.id,'aria-label':'Restore '+x.name}})).join('')+K.button('Ignore',{small:true,kind:'quiet',attrs:{'data-ignore':c.blockId}})+'</div>'
   :c.courseId==null?'<div class="f06-ask"><span>Not tracked</span>'+K.button('Track',{small:true,attrs:{'data-trackone':c.blockId}})+K.button('Ignore',{small:true,kind:'quiet',attrs:{'data-ignore':c.blockId}})+'</div>'
   :segs(p.type,!!c.mark,code+(c.time?' at '+c.time:''))
  return'<li class="f06-class'+(c.mark?' marked':open(c)&&p.type?' proposed':'')+'" data-id="'+esc(c.id)+'" tabindex="0" aria-label="'+esc([code,c.time,c.mark?WORD[c.mark.type]:p.type?WORD[p.type]+', not saved':'Not marked'].filter(Boolean).join(', '))+'">'+
-  '<time class="fx-num">'+esc(c.time||'No time')+'</time><div class="grow"><span class="title">'+esc(code)+(title?' <span class="f06-title">'+esc(title)+'</span>':'')+'</span><span class="fx-meta">'+[kindWord(c.kind),c.room].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+tags+units+'</span></div>'+
+  '<time class="fx-num">'+esc(c.time||'No time')+'</time><div class="grow"><span class="title">'+dot(own?codeOf(own):c.name,own?subjectOf(own):c.subjectId)+esc(code)+(title?' <span class="f06-title">'+esc(title)+'</span>':'')+'</span><span class="fx-meta">'+[kindWord(c.kind),c.room].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('')+tags+units+'</span></div>'+
   (c.courseId!=null&&!c.suspended?more({'data-classmore':c.id,'aria-label':'More for '+code+(c.time?' at '+c.time:'')}):'<span></span>')+side+'</li>'
 }
-function checkIn(){
+function checkIn(at=''){
  const date=shown(),info=P.on(date),rows=dayOf(date).filter(c=>!c.ignored),active=rows.filter(c=>!c.suspended),off=rows.filter(c=>c.suspended)
  const todo=active.filter(open),list=ready(active),done=active.filter(c=>c.mark),old=date<today()
  const apart=courses().filter(c=>undecided(c)&&expected(date).some(x=>x.apart?.includes(c)))
  const blank=todo.filter(c=>c.courseId!=null).length-list.length,past=pastDays().filter(d=>d.date!==date),sync=rows.map(c=>c.courseId!=null&&date<=(lastSync(c.courseId)?localDate(new Date(lastSync(c.courseId).at)):'')&&open(c)).some(Boolean)
  const holiday=info.kind!=='normal'?(info.kind==='holiday'?'Holiday, ':info.kind==='exam'?'Exam days, ':'')+info.label:''
- const nav='<div class="f06-day">'+K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-day':P.addDays(date,-1),'aria-label':'Previous day'}}).replace('fx-btn','fx-btn f06-flip')+'<h3>'+(old?'':'Today, ')+esc(day(date))+'</h3>'+(old?K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{'data-day':P.addDays(date,1),'aria-label':'Next day'}})+K.button('Today',{small:true,attrs:{'data-day':today()}}):'')+'</div>'
+ const nav='<div class="f06-day">'+K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{id:'f06-prev'+at,'data-day':P.addDays(date,-1),'aria-label':'Previous day'}}).replace('fx-btn','fx-btn f06-flip')+'<h3 tabindex="-1">'+(old?'':'Today, ')+esc(day(date))+'</h3>'+(old?K.button('',{kind:'quiet',small:true,iconName:'chevron-right',attrs:{id:'f06-next'+at,'data-day':P.addDays(date,1),'aria-label':'Next day'}})+K.button('Today',{small:true,attrs:{'data-day':today()}}):'')+'</div>'
  const source=active.some(c=>c.source==='schedule')?'<span class="fx-note">From schedule</span>':active.some(c=>c.source==='old')?'<span class="fx-note">From the old attendance timetable</span>':''
  const strips=(past.length?'<div class="f06-strip"><span>Not marked yet</span>'+past.slice(0,4).map(d=>K.chip('',{attrs:{'data-day':d.date},html:esc(day(d.date))+' <b>'+d.list.length+' unmarked</b>'}).replace('fx-chip ','fx-chip f06-chip')).join('')+(past.length>4?'<span class="fx-note">and '+plural(past.length-4,'more day','more days')+'</span>':'')+'<button type="button" class="st-link" data-do="clearpast">Stop asking about these</button></div>':'')+
   pendingLeave().map(x=>'<div class="f06-strip"><span>'+esc(codeOf(x.c))+(x.h.day?', '+esc(day(x.h.day)):'')+' <b>Duty leave pending</b></span>'+K.button('Approved',{small:true,attrs:{'data-approve':x.c.id+'|'+x.h.id}})+K.button('Not approved',{small:true,kind:'quiet',attrs:{'data-deny':x.c.id+'|'+x.h.id}})+'</div>').join('')+
@@ -508,7 +529,7 @@ function courseRow(c){
  if(!o.H&&!o.R)main='Mark a class or sync with your portal to start.'
  return'<li class="f06-course'+(risk?' risk':'')+(isOpen?' open':'')+'" data-id="'+id+'" data-ref="course:'+id+'"><div class="f06-line">'+
   (courses().length>1?'<button type="button" class="f06-grip" data-handle aria-label="Move '+esc(codeOf(c))+'. Alt with an arrow key also moves it.">'+icon('equal')+'</button>':'')+
-  '<button type="button" class="f06-name" data-expand="'+id+'" aria-expanded="'+isOpen+'"'+(titleOf(c)?' title="'+esc(codeOf(c)+' '+titleOf(c))+'"':'')+'><b>'+esc(codeOf(c))+'</b>'+(titleOf(c)?'<span>'+esc(titleOf(c))+'</span>':'')+'</button>'+
+  '<button type="button" class="f06-name" data-expand="'+id+'" aria-expanded="'+isOpen+'"'+(titleOf(c)?' title="'+esc(codeOf(c)+' '+titleOf(c))+'"':'')+'><b>'+dot(codeOf(c),subjectOf(c))+esc(codeOf(c))+'</b>'+(titleOf(c)?'<span>'+esc(titleOf(c))+'</span>':'')+'</button>'+
   '<div class="f06-pct"><strong'+(o.pct==null?' class="none"':'')+'>'+pctText(o.pct,o.goal)+'</strong><span>goal '+edit(c.id,'goal',o.goal+'%','Goal')+'</span></div>'+
   '<p class="f06-budget">'+esc(main)+(rest?'<span class="f06-long">'+esc(rest)+'</span>':'')+(o.source==='typed'?' '+K.badge('Entered'):'')+(risk?' <button type="button" class="st-link" data-quiet="'+id+'">Not now</button>':'')+(o.R!=null&&effect(o)&&o.misses>=0&&o.H?'<span class="f06-effect">'+esc(effect(o))+'</span>':'')+(linkText?'<span class="f06-effect">'+esc(linkText)+'</span>':'')+'</p>'+
   '<div class="f06-tools">'+K.button('Mark',{small:true,iconName:'plus',attrs:{'data-mark':c.id,'aria-label':'Mark '+codeOf(c)}})+more({'data-more':'course:'+c.id,'aria-label':'More for '+codeOf(c)})+'</div></div>'+
@@ -519,22 +540,30 @@ function untracked(){
  const found=new Map()
  for(let w=0;w<7;w++)for(const b of scheduled(w)){
   if(!b.activity||prefs()[b.id]?.tracked===false)continue
-  const who=courseFor(b);if(who.id!=null||who.ask||who.apart)continue
+  const who=courseFor(b);if(who.id!=null||who.ask||who.apart||who.gone)continue
   const x=S.subjects.get(b.subjectId)||S.subjects.get(known(b.activity)),code=x?.code||String(b.activity).split(':')[0].trim(),key='attendance-track:'+clean(code)
   if(!S.links.dismissed(key))found.set(code,{code,title:x?.name||'',subjectId:x?.id,key})
  }
  return[...found.values()]
 }
-const trackList=list=>'<form class="f06-track" data-track><ul class="fx-list">'+list.map((x,i)=>'<li class="fx-row"><label class="f06-tick"><input type="checkbox" name="on'+i+'" checked><span class="title">'+esc(x.code)+(x.title?' <span class="f06-title">'+esc(x.title)+'</span>':'')+'</span></label><label class="f06-mini">Attended<input class="fx-input" name="p'+i+'" inputmode="numeric" placeholder="0"></label><label class="f06-mini">Held<input class="fx-input" name="h'+i+'" inputmode="numeric" placeholder="0"></label></li>').join('')+'</ul><p class="fx-warn f06-hold" role="alert"></p>'+
+// Archived courses whose classes are still in Schedule.
+const backKey=id=>'attendance-restore:'+id
+const returning=()=>[...new Set(allClasses().filter(({b})=>prefs()[b.id]?.tracked!==false).flatMap(({b})=>courseFor(b).gone||[]))].filter(c=>!S.links.dismissed(backKey(c.id)))
+const returnStrip=()=>{
+ const list=returning(),one=list.length===1;if(!one&&!list.length)return''
+ return'<div class="f06-strip f06-back"><span>'+esc(list.map(c=>codeOf(c)).filter((x,i,a)=>a.indexOf(x)===i).join(', '))+(one?' is archived, and its classes are':' are archived, and their classes are')+' still in your schedule.</span>'+
+  (one?K.button('Restore',{small:true,attrs:{'data-bringback':list[0].id,'aria-label':'Restore '+list[0].name}}):K.button('See archived',{small:true,attrs:{'data-do':'archive'}}))+K.button('Not now',{small:true,kind:'quiet',attrs:{'data-do':'noreturn'}})+'</div>'
+}
+const trackList=list=>'<form class="f06-track" data-track><ul class="fx-list">'+list.map((x,i)=>'<li class="fx-row"><label class="f06-tick"><input type="checkbox" name="on'+i+'" checked><span class="title">'+esc(x.code)+(x.title?' <span class="f06-title">'+esc(x.title)+'</span>':'')+'</span></label><label class="f06-mini">Attended<input class="fx-input" name="p'+i+'" aria-label="Attended, '+esc(x.code)+'" inputmode="numeric" placeholder="0"></label><label class="f06-mini">Held<input class="fx-input" name="h'+i+'" aria-label="Held, '+esc(x.code)+'" inputmode="numeric" placeholder="0"></label></li>').join('')+'</ul><p class="fx-warn f06-hold" role="alert"></p>'+
  '<div class="fx-actions"><button type="submit" class="fx-btn primary"><span>Track '+plural(list.length,'subject')+'</span></button></div></form>'
 function courseList(){
  const list=courses(),found=untracked()
- if(!list.length)return found.length?K.panel('<p class="fx-note">Type what your portal shows so far, or leave the counts empty to start from zero.</p>'+trackList(found),{title:'Track '+(found.length===1?'this subject':'these '+found.length+' subjects')+' from your schedule',actionsHtml:K.button('Add course',{small:true,attrs:{'data-do':'add'}})}):K.panel(K.empty('Add a course to see how many classes you can miss.',K.button('Add course',{kind:'primary',attrs:{'data-do':'add'}})+(P.hasTimetable()?'':K.button('Add your timetable',{kind:'quiet',attrs:{'data-open':'feature:schedule'}})),'calendar-check'))
+ if(!list.length)return found.length?K.panel(returnStrip()+'<p class="fx-note">Type what your portal shows so far, or leave the counts empty to start from zero.</p>'+trackList(found),{title:'Track '+(found.length===1?'this subject':'these '+found.length+' subjects')+' from your schedule',actionsHtml:K.button('Add course',{small:true,attrs:{'data-do':'add'}})}):K.panel(returnStrip()+K.empty('Add a course to see how many classes you can miss.',K.button('Add course',{kind:'primary',attrs:{'data-do':'add'}})+(P.hasTimetable()?'':K.button('Add your timetable',{kind:'quiet',attrs:{'data-open':'feature:schedule'}})),'calendar-check'))
  const t=P.term.current()
  return'<section class="fx-panel f06-courses" aria-label="Courses"><header><h3>Courses</h3>'+K.button('Add course',{small:true,kind:'quiet',iconName:'plus',attrs:{'data-do':'add'}})+'</header>'+
   (!t&&list.some(c=>outlook(c).source==='none'&&(linked(c)||!matches(c).length))?'<form class="f06-strip" data-term><label for="f06-end">When do classes end? This gives each course its full budget.</label><input class="fx-input" id="f06-end" name="end" type="date" min="'+P.addDays(today(),1)+'" required><button type="submit" class="fx-btn small"><span>Save date</span></button></form>':'')+
   (found.length?'<div class="f06-strip"><span>'+esc(found.map(x=>x.code).join(', '))+' '+(found.length===1?'is':'are')+' in your schedule but not tracked.</span>'+K.button('Track',{small:true,attrs:{'data-do':'trackmore'}})+K.button('Not now',{small:true,kind:'quiet',attrs:{'data-do':'nottrack'}})+'</div>':'')+
-  (!S.links.dismissed(HELP)&&list.some(c=>matches(c).length)?'<div class="f06-strip f06-help"><span>'+helpText+'</span>'+K.button('Got it',{small:true,attrs:{'data-do':'helped'}})+'</div>':'')+
+  returnStrip()+(!S.links.dismissed(HELP)&&list.some(c=>matches(c).length)?'<div class="f06-strip f06-help"><span>'+helpText+'</span>'+K.button('Got it',{small:true,attrs:{'data-do':'helped'}})+'</div>':'')+
   '<ul class="f06-list" data-courses>'+list.map(courseRow).join('')+'</ul></section>'
 }
 
@@ -566,7 +595,7 @@ function queue(){stale=true;if(queued)return;queued=true;queueMicrotask(()=>{que
 const EDITS=new Set(['Goal','Code','Title','Attended before these marks','Held before these marks','Classes left','Class time','Class type','Class room','Class course','Extra class time','Extra class type','Extra class room','Goal for new courses'].map(x=>x+' changed'))
 const lastMine=()=>S.undo.list().find(e=>mine.has(stamp(e))||EDITS.has(e.label))
 function draw(){
- if(panel)K.draw(panel.root,checkIn())
+ if(panel)K.draw(panel.root,checkIn('-sheet'))
  if(!visible()){stale=true;return}
  const list=courses(),all=list.map(numbers),h=sum(all.map(n=>n.H)),p=sum(all.map(n=>n.P)),risks=list.filter(c=>outlook(c).risk).length,back=lastMine()
  const ok=K.draw(host,K.head('Attendance',{sub:list.length?(h?pctText(percent(p,h))+' overall, '+p+' of '+h+' classes':'No classes yet')+' in '+plural(list.length,'course')+(risks?'. '+risks+' at risk':''):'Mark each day once and see what you can still miss.',
@@ -586,22 +615,29 @@ const moveCourse=(id,to)=>commit(codeOf(course(id))+' moved',s=>{
 })
 // ---------- Dialogs ----------
 
+// Points the fields at fault to their message, and clears the others. Returns the first one at fault.
+let messages=0
+const tie=(fields,note,bad)=>{
+ note.id||='f06-note-'+(++messages)
+ for(const f of fields)if(bad.includes(f)){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',note.id)}else{f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby')}
+ return bad.find(Boolean)
+}
+
 const kindField=(value='L')=>({name:'kind',label:'Type',type:'select',value,options:KINDS})
 const timeOk=v=>!v||/^([01]?\d|2[0-3]):[0-5]\d$/.test(v)?'':'Use a time like 14:20'
 const whole=v=>/^\d+$/.test(String(v).trim())
 async function addCourse(){
  const taken=new Set(courses(true).map(c=>clean(codeOf(c)))),first=S.subjects.list().find(x=>!taken.has(clean(x.code)))
- const v=await ui.form({title:'Add course',action:'Add course',fields:[{name:'code',label:'Course',type:'subject',value:first?.code||'',other:false,any:'Choose a course',required:true},{name:'title',label:'Title',placeholder:'Optional, such as Lab'},
-  {name:'present',label:'Attended so far',type:'number',min:0,step:1,value:0,validate:x=>whole(x)?'':'Use a whole number'},{name:'held',label:'Held so far',type:'number',min:0,step:1,value:0,validate:x=>whole(x)?'':'Use a whole number'},{name:'goal',label:'Goal in %',type:'number',min:1,max:100,step:'any',value:defaultGoal(),required:true}],
-  validate:x=>+x.present>+x.held?'Attended is more than held':sameName(nameOf(x.code,x.title||S.subjects.byCode(x.code)?.name))?'This course is already tracked. Give this one another title.':''})
+ const v=await ui.form({title:'Add course',action:'Add course',fields:[{name:'code',label:'Course',type:'subject',value:first?.code||'',other:false,any:'Choose a course',required:true},{name:'title',label:'Title',placeholder:'Optional, such as Lab',validate:(x,v)=>{const same=v.code&&sameName(nameOf(v.code,x||S.subjects.byCode(v.code)?.name));return!same?'':same.archived?'Archived already. Restore it, or change this title':'Tracked already. Give this one another title'}},
+  {name:'present',label:'Attended so far',type:'number',min:0,step:1,value:0,validate:(x,v)=>!whole(x)?'Use a whole number':whole(v.held)&&+x>+v.held?'Attended is more than held':''},{name:'held',label:'Held so far',type:'number',min:0,step:1,value:0,validate:x=>whole(x)?'':'Use a whole number'},{name:'goal',label:'Goal in %',type:'number',min:1,max:100,step:'any',value:defaultGoal(),required:true}]})
  if(v)addCourses([{...v,title:v.title||S.subjects.byCode(v.code)?.name||'',goal:+v.goal,subjectId:S.subjects.byCode(v.code)?.id}])
 }
-const sameName=(name,but)=>courses(true).some(c=>String(c.id)!==String(but)&&c.name.toLowerCase()===name.toLowerCase())
+const sameName=(name,but)=>courses(true).find(c=>String(c.id)!==String(but)&&c.name.toLowerCase()===name.toLowerCase())
 async function extraClass(id,{date=shown(),type=''}={}){
  if(!courses().length)return showToast('Add a course first','info')
  const v=await ui.form({title:id&&type?'Add an extra class for '+codeOf(course(id))+'?':'Add an extra class',body:'One class on one day. It does not repeat.',action:'Add class',fields:[
   {name:'course',label:'Course',type:'select',value:id||courses()[0].id,options:courses().map(c=>[c.id,c.name])},{name:'date',label:'Date',type:'date',value:date,required:true},{name:'time',label:'Start time',type:'time'},kindField(),{name:'room',label:'Room'},
-  {name:'type',label:'Result',type:'select',value:type,options:[['','Mark later'],...TYPES]}],validate:x=>x.type&&x.date>today()?'A future class can only be marked later':''})
+  {name:'type',label:'Result',type:'select',value:type,options:[['','Mark later'],...TYPES],validate:(x,v)=>x&&v.date>today()?'A future class can only be marked later':''}]})
  if(!v)return
  commit(extraName(v.course,v.date)+' added',s=>{const x=addExtra(s,{...v,courseId:v.course});if(v.type)putMark(s,course(v.course,s),v.type,{...x,day:v.date})})
  if(v.date<=today())goDay(v.date)
@@ -668,6 +704,8 @@ function planAbsence(preset=/** @type {any} */({})){
  function preview(){
   const problem=within(),all=list(),on=all.filter(picked),by=[...new Set(on.map(c=>c.courseId))].map(id=>course(id))
   if(warn.textContent!==problem)warn.textContent=problem
+  const[from,to]=['from','to'].map(n=>sheet.body.querySelector('[name='+n+']'))
+  tie([from,to],warn,!problem?[]:!d.from||d.from<today()?[from]:[to])
   if(problem){out.innerHTML='';return}
   out.innerHTML=(by.length?'<h4>Effect</h4><ul class="fx-list" aria-live="polite">'+by.map(c=>{
     const o=outlook(c),mineNow=on.filter(x=>x.courseId===c.id),n=sum(mineNow.map(x=>x.units)),others=sum(left(c.id).filter(x=>{const p=planFor(x.date,x.blockId);return p&&p.id!==d.id}).map(x=>x.units))
@@ -678,7 +716,12 @@ function planAbsence(preset=/** @type {any} */({})){
  }
  function save(){
   const all=list(),on=all.filter(picked)
-  if(within()||!on.length){preview();if(!within())warn.textContent='Choose at least one class';return}
+  if(within()||!on.length){
+   preview()
+   if(within())sheet.body.querySelector('[aria-invalid=true]')?.focus()
+   else{warn.textContent=all.length?'Choose at least one class':'Choose days with a tracked class';const picks=[...out.querySelectorAll('[data-pick]')];tie(picks,warn,picks.length?[picks[0]]:[])?.focus()}
+   return
+  }
   const except=all.filter(c=>!picked(c)).map(key)
   sheet.close();savePlan({...(d.id&&{id:d.id}),from:d.from,to:d.to,reason:d.reason,note:d.note.trim(),blockIds:[],except})
  }
@@ -701,13 +744,17 @@ function openSync(ids){
   actions:[{label:'Cancel'},{label:'Save sync',primary:true,run:save}]})
  const read=c=>{
   const box=sheet.body.querySelector('[data-course="'+CSS.escape(String(c.id))+'"]'),v=Object.fromEntries(['present','held','duty'].map(k=>[k,/** @type {any} */(box.querySelector('[name='+k+']')).value.trim()])),n=now.get(String(c.id))
-  const bad=Object.values(v).some(x=>!whole(x))?'Use whole numbers':+v.present+ +v.duty>+v.held?'Attended and duty leave are more than held':''
+  const odd=Object.keys(v).filter(k=>!whole(v[k])),over=!odd.length&&+v.present+ +v.duty>+v.held
+  const bad=odd.length?'Use whole numbers':over?'Attended and duty leave are more than held':'',at=odd.length?odd:over?['present','held',...(+v.duty?['duty']:[])]:[]
   const x={present:+v.present,held:+v.held,duty:+v.duty},own=dutyRows(c).filter(h=>!h.synced),short=bad?0:Math.max(0,own.length-x.duty)
-  return{box,x,n,own,short,bad,chosen:own.filter(h=>keep.has(c.id+'|'+h.id)),changed:x.present!==n.present||x.held!==n.H||x.duty!==n.duty}
+  return{box,x,n,own,short,bad,at,chosen:own.filter(h=>keep.has(c.id+'|'+h.id)),changed:x.present!==n.present||x.held!==n.H||x.duty!==n.duty}
  }
  function preview(c){
-  const{box,x,n,own,short,bad,chosen,changed}=read(c),out=box.querySelector('[data-out]'),g=goalOf(c)
-  if(bad||!changed){out.innerHTML=bad?'<p class="fx-warn" role="alert">'+bad+'</p>':'<p class="fx-note">Same as the numbers here.</p>';return}
+  const{box,x,n,own,short,bad,at,chosen,changed}=read(c),out=box.querySelector('[data-out]'),g=goalOf(c)
+  // Ties the message to the fields it is about.
+  const fault=()=>{const fields=[...box.querySelectorAll('[data-sy]')],note=out.querySelector('[role=alert]:not([data-count])');if(note)tie(fields,note,fields.filter(f=>at.includes(f.name)));else tie(fields,out,[])}
+  if(bad||!changed){out.innerHTML=bad?'<p class="fx-warn" role="alert">'+bad+'</p>':'<p class="fx-note">Same as the numbers here.</p>';fault();return}
+  fault()
   const gap=x.held-n.H,missing=gap>0?[...pastDays().flatMap(d=>d.list),...dayOf(today()).filter(waiting)].filter(k=>k.courseId===c.id):[]
   out.innerHTML='<p>'+pctText(n.pct,g)+' → <b>'+pctText(percent(x.present+x.duty,x.held),g)+'</b>. Attended '+n.present+' → '+x.present+', held '+n.H+' → '+x.held+', duty leave '+n.duty+' → '+x.duty+'.</p>'+
    (missing.length?'<p class="fx-note">The portal has '+plural(gap,'more class','more classes')+'. These unmarked classes could explain it. '+esc(missing.slice(0,6).map(k=>day(k.date)+(k.time?' '+k.time:'')).join(', '))+'.</p>':'')+
@@ -717,7 +764,11 @@ function openSync(ids){
   const rows=[]
   for(const c of list){
    const r=read(c);if(!r.changed&&!one)continue
-   if(r.bad||r.short!==r.chosen.length&&r.short){preview(c);if(!r.bad)r.box.querySelector('[data-count]').textContent='Choose exactly '+r.short;r.box.querySelector('input')?.focus();return}
+   if(r.bad||r.short!==r.chosen.length&&r.short){preview(c);
+    const picks=[...r.box.querySelectorAll('[data-leave]')],count=r.box.querySelector('[data-count]')
+    if(r.bad)r.box.querySelector('[aria-invalid=true]')?.focus();else{count.textContent='Choose exactly '+r.short;tie(picks,count,[picks[0]])?.focus()}
+    return
+   }
    rows.push({id:c.id,...r.x,absent:r.short?r.chosen.map(h=>h.id):[]})
   }
   sheet.close()
@@ -774,10 +825,18 @@ ui.editable('f06x',{
 
 // ---------- Clicks and keys ----------
 
-function archive(id,on=true){
+// Restoring from one of its Schedule classes also links the course.
+function archive(id,on=true,link=false){
  const c=course(id),n=numbers(c).H
- editCourse(id,on?'archived':'restored',c=>{if(on){c.archived=true;c.archivedDate=new Date().toISOString()}else{c.archived=false;delete c.archivedDate}},on?{message:codeOf(c)+' archived. '+(n?'Its '+plural(n,'class is','classes are')+' kept':'Find it under Archived')}:undefined)
+ editCourse(id,on?'archived':'restored',c=>{if(on){c.archived=true;c.archivedDate=new Date().toISOString()}else{c.archived=false;delete c.archivedDate;if(link)c.scheduleLink='on'}},on?{message:codeOf(c)+' archived. '+(n?'Its '+plural(n,'class is','classes are')+' kept':'Find it under Archived')}:undefined)
  landOnMain()
+}
+function askArchive(id){
+ const c=course(id);if(!c||c.archived)return
+ const n=numbers(c),week=linked(c)&&matches(c).length
+ const sheet=ui.sheet({title:'Archive '+c.name+'?',kind:'ask',content:'<p>'+(n.H?'Its '+plural(n.H,'class','classes')+', marks and goal stay as they are':'Its goal and settings stay as they are')+'. You can restore it under Archived.</p>'+(week?'<p>Its classes stay in Schedule, and Attendance stops asking about them.</p>':''),
+  actions:[{label:'Cancel'},{label:'Archive',primary:true,run:x=>{x.close();archive(id)}}]})
+ const first=sheet.el.querySelector('footer button');if(first instanceof HTMLElement)first.focus({preventScroll:true})
 }
 function drop(id){
  commit(codeOf(course(id))+' deleted',s=>{
@@ -817,31 +876,35 @@ function showNext(id){
  S.open(S.records.block?.list().some(b=>b.id===hit.date+'~'+hit.blockId)?{kind:'block',id:hit.date+'~'+hit.blockId}:{feature:'schedule'})
 }
 const track=(list,form)=>{
- const rows=list.map((x,i)=>({...x,on:form.elements['on'+i].checked,present:form.elements['p'+i].value.trim()||'0',held:form.elements['h'+i].value.trim()||'0'})).filter(x=>x.on)
- const bad=!rows.length?'Choose at least one subject':rows.find(x=>!whole(x.present)||!whole(x.held))?'Use whole numbers':(b=>b?b.code+' has more attended than held':'')(rows.find(x=>+x.present>+x.held))
+ const rows=list.map((x,i)=>({...x,i,on:form.elements['on'+i].checked,present:form.elements['p'+i].value.trim()||'0',held:form.elements['h'+i].value.trim()||'0'})).filter(x=>x.on)
+ const odd=rows.find(x=>!whole(x.present)||!whole(x.held)),over=!odd&&rows.find(x=>+x.present>+x.held)
+ const bad=!rows.length?'Choose at least one subject':odd?'Use whole numbers for '+odd.code:over?over.code+' has more attended than held':''
  form.querySelector('[role=alert]').textContent=bad
+ tie([...form.querySelectorAll('input')],form.querySelector('[role=alert]'),!rows.length?[form.elements.on0]:odd?[!whole(odd.present)&&form.elements['p'+odd.i],!whole(odd.held)&&form.elements['h'+odd.i]]:over?[form.elements['p'+over.i],form.elements['h'+over.i]]:[])?.focus()
  if(!bad)addCourses(rows.map(x=>({code:x.code,title:x.title,subjectId:x.subjectId,present:+x.present,held:+x.held,link:'on'})))
  return!bad
 }
 const DO={
  confirm:confirmDay,undo:()=>lastMine()?.undo(),plan:()=>planAbsence(),syncall:()=>openSync(courses().map(c=>c.id)),add:addCourse,extra:()=>extraClass(),undoday:()=>undoMarks(shown()),
  useall:()=>move(handover(),true),clearpast:()=>commit('Earlier days left unmarked',s=>{s.unmarkedFrom=today()}),table:()=>S.marks.openAttendanceTable(),
+ archive:openArchive,noreturn:()=>S.undo.run('Restore offer hidden for '+returning().map(codeOf).join(', '),()=>{for(const c of returning())S.links.dismiss(backKey(c.id))}),
  nottrack:()=>S.undo.run(untracked().map(x=>x.code).join(', ')+' left untracked',()=>{for(const x of untracked())S.links.dismiss(x.key)}),helped:()=>{S.undo.run('Schedule and Attendance note hidden',()=>S.links.dismiss(HELP),{message:'Note hidden. It stays in Attendance settings'});queue();land('.f06-courses [data-expand]')},
  trackmore(){const list=untracked(),sheet=ui.sheet({title:'Track from your schedule',kind:'panel',content:trackList(list)});sheet.body.querySelector('form').addEventListener('submit',e=>{e.preventDefault();if(track(list,e.target))sheet.close()})}
 }
 const pair=v=>{const i=v.indexOf('|');return[v.slice(0,i),v.slice(i+1)]}
 const classById=id=>dayOf(shown()).find(c=>c.id===id),classByBlock=id=>dayOf(shown()).find(c=>c.blockId===id)
 const CLICKS={
- do:(v,b)=>DO[v](b),day:goDay,set:(v,b)=>choose(b.closest('[data-id]').dataset.id,v),
+ do:(v,b)=>DO[v](b),day:stepDay,set:(v,b)=>choose(b.closest('[data-id]').dataset.id,v),
  ison:v=>{if(!P.term.current())return;P.term.setOverride(shown(),{blockId:v,runs:true});queue()},which:(v,b)=>pickCourse(classByBlock(v),b.dataset.course),
  trackone:v=>{const c=classByBlock(v),x=S.subjects.get(c.subjectId);addCourses([{code:x?.code||c.name.split(':')[0].trim(),title:x?.name||'',subjectId:x?.id,link:'on'}]);land('.f06-class[data-id="'+CSS.escape(c.id)+'"]')},
+ bringback:(v,b)=>{const row=b.closest('.f06-class')?.dataset.id;archive(v,false,true);land(row?'.f06-class[data-id="'+CSS.escape(row)+'"]':'[data-expand="'+CSS.escape(v)+'"]')},
  ignore:v=>ignoreClass(classByBlock(v)),unignore:v=>{const x=allClasses().find(x=>x.b.id===v);setPref(v,{tracked:true},x?slotName(codeOf({name:x.b.activity}),x.w,String(x.b.time||'').split('-')[0])+' tracked again':'Class tracked again')},
  linkon:v=>setLink(v,true),linkoff:v=>setLink(v,false),choose:v=>openChoice(v),
  classmore:(v,b)=>classMenu(b,classById(v)),units:(v,b)=>ui.menu(b,unitItems(classById(v)),'How many classes this counts as'),
  approve:v=>correctHistory(...pair(v),'duty',{approved:true}),deny:v=>denyPending(...pair(v)),toduty:v=>correctHistory(...pair(v),'duty'),hist:(v,b)=>historyMenu(b,...pair(v)),
  expand:v=>{if(!view.open.delete(v))view.open.add(v);draw()},all:v=>{if(!view.all.delete(v))view.all.add(v);draw()},mark:(v,b)=>markCourse(v,b),
  quiet:v=>S.undo.run(codeOf(course(v))+' warning hidden for today',()=>S.links.dismiss(riskKey(v),{until:today()})),goal:v=>{const[id,g]=pair(v);if(goalOf(course(id))!==+g)editCourse(id,'goal set to '+g+'%',c=>{c.goal=+g})},clearleft:v=>editCourse(v,'classes left cleared',c=>{c.futureTotal=0}),
- sync:v=>openSync([v]),next:showNext,extrafor:v=>extraClass(v,{date:today()}),archive:v=>archive(v),restore:v=>archive(v,false),delete:remove,
+ sync:v=>openSync([v]),next:showNext,extrafor:v=>extraClass(v,{date:today()}),archive:askArchive,restore:v=>archive(v,false),delete:remove,
  plan:v=>planAbsence({id:v}),unplan:v=>commit(planName(plans().find(p=>p.id===v))+' removed',s=>{s.plans=s.plans.filter(p=>p.id!==v)}),unextra:v=>{const[d,s]=pair(v);removeExtra(d,+s)},
  use:v=>move([+v],true),useold:v=>move([+v],false),oldadd:v=>addOld(+v),oldremove:v=>{const[w,i]=pair(v);removeOld(+w,i)}
 }
@@ -871,7 +934,7 @@ for(const[key,step]of /** @type {[string,number][]} */([['ArrowDown',1],['ArrowU
 S.actions.register('course',c=>c.archived?[{id:'f06-restore',label:'Restore',run:()=>archive(c.id,false)}]:[
  {id:'f06-sync',label:'Sync with portal',run:()=>openSync([c.id])},{id:'f06-next',label:'Show on schedule',run:()=>showNext(c.id)},{id:'f06-extra',label:'Add an extra class',run:()=>extraClass(c.id,{date:today()})},{id:'f06-plan',label:'Plan absence',run:()=>planAbsence()},
  linked(c)?{id:'f06-unlink',label:'Unlink from Schedule',run:()=>setLink(c.id,false)}:(c.scheduleLink||matches(c).length)&&{id:'f06-link',label:'Link to Schedule',run:()=>setLink(c.id,true)},
- {id:'f06-up',label:'Move up',disabled:courses()[0]?.id===c.id,run:()=>moveCourse(c.id,courses().findIndex(x=>x.id===c.id)-1)},{id:'f06-down',label:'Move down',disabled:courses().at(-1)?.id===c.id,run:()=>moveCourse(c.id,courses().findIndex(x=>x.id===c.id)+1)},{id:'f06-archive',label:'Archive',run:()=>archive(c.id)},{id:'f06-delete',label:'Delete',danger:true,run:()=>remove(c.id)}])
+ {id:'f06-up',label:'Move up',disabled:courses()[0]?.id===c.id,run:()=>moveCourse(c.id,courses().findIndex(x=>x.id===c.id)-1)},{id:'f06-down',label:'Move down',disabled:courses().at(-1)?.id===c.id,run:()=>moveCourse(c.id,courses().findIndex(x=>x.id===c.id)+1)},{id:'f06-archive',label:'Archive',run:()=>askArchive(c.id)},{id:'f06-delete',label:'Delete',danger:true,run:()=>remove(c.id)}])
 const blockClass=b=>dayOf(b.date).find(c=>c.blockId===(b.blockId||b.id)&&c.courseId!=null)
 S.actions.register('block',b=>{
  const c=b.kind==='class'&&b.date&&blockClass(b);if(!c||c.suspended)return[]
@@ -942,7 +1005,7 @@ Object.assign(window,{
  markPresent:id=>markCourse(id,null,'present'),markAbsent:id=>markCourse(id,null,'absent'),markDutyLeave:id=>markCourse(id,null,'duty'),attOpenDutyPicker:c=>openCourse(c.id),attAbsenceToDuty(id,i){const row=atIndex(id,i);if(row)correctHistory(id,row,'duty')},
  addFutureClasses(id){openCourse(id);editAt('f06c:'+id+':upcoming')},removeFutureClasses(id){openCourse(id);editAt('f06c:'+id+':upcoming')},
  moveSubject(id,dir){const i=courses().findIndex(c=>c.id===id),to=i+(dir==='up'||dir<0?-1:1);if(i>=0&&to>=0&&to<courses().length)moveCourse(id,to)},
- openArchiveHub:openArchive,archiveSubject:id=>void archive(id),restoreSubject:id=>void archive(id,false),deleteSubject:id=>void remove(id),deleteArchivedSubject:id=>void remove(id),
+ openArchiveHub:openArchive,archiveSubject:id=>void askArchive(id),restoreSubject:id=>void archive(id,false),deleteSubject:id=>void remove(id),deleteArchivedSubject:id=>void remove(id),
  restoreDeletedSubject(c,i){if(!course(c.id))commit(codeOf(c)+' restored',s=>{s.subjects.splice(i,0,c)})},
  calculateMultiThresholdSkips:(p,h,left,goal)=>[...new Set([90,85,80,75,...(goal>0&&goal<=100?[goal]:[])])].sort((a,b)=>b-a).map(threshold=>{const skip=h?Math.max(0,left?Math.min(left,budget(p,h,left,threshold)):Math.floor(100*p/threshold-h+1e-9)):0,must=h?recovery(p,h,threshold):0;return{threshold,canSkip:skip,mustAttend:must,status:!h?'no-data':left&&budget(p,h,left,threshold)<0?'impossible':must?'need-attend':'can-skip',isCustomGoal:threshold===goal}}),
  calculateClassesNeededForMilestones:(p,h,left)=>[75,80,85,90].map(milestone=>{const needed=h?recovery(p,h,milestone):0;return{milestone,needed,status:!h?'good':!needed?'achieved':left>0&&percent(p+left,h+left)<milestone?'impossible':'needed',currentPct:h?100*p/h:0}}),

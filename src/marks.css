@@ -30,8 +30,9 @@
 .f07-lines{display:grid;margin:0!important;padding:0!important;list-style:none!important}
 .f07-line{display:grid;grid-template-columns:minmax(150px,1.1fr) 168px minmax(0,2fr) auto;gap:8px 18px;align-items:center;min-height:64px;padding:10px 0!important;border-top:1px solid var(--line)}
 .f07-line:first-child{border-top:0}
-.f07-who{min-width:0}
-.f07-who small{display:block;font-size:13px!important;color:var(--muted)!important;overflow-wrap:anywhere}
+.f07-who,.f07-name{display:grid;grid-template-columns:9px minmax(0,1fr);column-gap:9px;justify-items:start;min-width:0}
+.f07-dot{width:9px;height:9px;align-self:center;border-radius:3px}
+.f07-who small{grid-column:2;font-size:13px!important;color:var(--muted)!important;overflow-wrap:anywhere}
 .f07-link{display:inline!important;width:auto!important;min-height:32px!important;padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--ink)!important;font:600 16px/1.35 InterPro,system-ui,sans-serif!important;letter-spacing:-.01em!important;text-transform:none!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere;cursor:pointer}
 .f07-link:hover{color:var(--blue)!important}
 .f07-link,.f07-grip,.f07-mini{border-radius:8px!important}
@@ -44,7 +45,7 @@
 .f07-text{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;min-width:0}
 .f07-need{display:inline-grid}
 .f07-need b{font-size:17px!important;font-weight:600!important;font-variant-numeric:tabular-nums;color:var(--ink)}
-.f07-need small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px!important;line-height:19px!important;color:var(--muted)!important}
+.f07-need small{overflow-wrap:anywhere;font-size:13px!important;line-height:19px!important;color:var(--muted)!important}
 .f07-tail{display:flex;gap:2px;justify-content:flex-end}
 .f07-moved,.f07-reach{margin:0 0 10px!important;padding:10px 14px!important;border-radius:12px;background:var(--well);font-size:14px!important;color:var(--ink)!important}
 .f07-reach{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--warm)!important}
@@ -75,7 +76,7 @@
 .f07-termbar{display:flex;flex-wrap:wrap;gap:4px}
 .f07-course{position:relative;display:grid;gap:12px;padding:16px 0!important;border-top:1px solid var(--line);outline-offset:6px;border-radius:2px}
 .f07-course>header{display:flex;align-items:center;gap:10px;min-width:0}
-.f07-name{flex:1;min-width:0}
+.f07-name{flex:1}
 .f07-grip{flex:none;width:28px!important;min-width:0!important;min-height:36px!important;padding:0!important;margin:0 0 0 -6px!important;border:0!important;background:none!important;box-shadow:none!important;color:var(--muted)!important;font-size:17px!important;cursor:grab;touch-action:none;opacity:.7;transition:opacity var(--settle),color var(--settle)}
 .f07-grip:is(:hover,:focus-visible){opacity:1;color:var(--ink)!important}
 .f07-grade{display:flex;align-items:center;gap:8px}
@@ -189,6 +190,11 @@
 .f07-diff b{font-variant-numeric:tabular-nums}
 .f07-diff del{color:var(--muted)}
 .f07-trow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;min-height:54px}
+.f07-cell{display:grid;gap:4px;align-content:start}
+.f07-trow .st-error{flex-basis:100%;margin:-4px 0 6px!important}
+.f07-sheet .f07-over{margin:8px 0!important;font-size:14px!important;line-height:20px!important;color:var(--warm)!important}
+.f07-bands .st-error{margin-left:10px!important}
+:is(.f07-trow,.f07-start) .st-error:empty{display:none}
 .f07-calcgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .f07-sheet .f07-say{font-size:18px!important}
 :is(.st-popover,.st-pop-ghost).f07-why{width:340px;display:grid;gap:10px}
@@ -222,7 +228,7 @@
  .f07-tips .fx-row .grow,.f07-plan .fx-row .grow{flex-basis:100%}
  .f07-line{grid-template-columns:minmax(0,1fr) 156px}
  .f07-text{grid-column:1;grid-row:2}
- /* Two lines are kept for every need note, so a saved mark that shortens one moves nothing below. */
+ /* At least two lines are kept for every need note, so a saved mark that shortens one moves nothing below. */
  .f07-need small{min-height:38px}
  .f07-tail{grid-column:2;grid-row:2;align-self:start}
  [data-feature=F07] .fx-btn.small{min-height:44px!important}
@@ -255,6 +261,7 @@
  .f07-calcgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .f07-issue .fx-actions{flex-wrap:wrap}
  .f07-import{flex-wrap:nowrap}
+ .f07-bands .st-error{display:block;margin:4px 0 0!important}
 }
 @media(prefers-reduced-motion:reduce){.f07-grip{transition:none!important}}
 }

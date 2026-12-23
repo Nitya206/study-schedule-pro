@@ -100,6 +100,7 @@
 .f10-short li span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
 .f10-short .f10-dot{margin:0!important}
 .f10-since{font-size:13px;margin:6px 0!important}
+.f10-more-links{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0!important}
 .f10-proposals{display:grid;gap:8px;margin:12px 0!important}
 .f10-proposals h4{font-size:13px!important}
 .f10-proposal{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px!important}
@@ -139,8 +140,8 @@
  .f10-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
  .f10-search{grid-column:1/-1}
  .f10-composeBar select{flex:1 1 100%;min-width:0}
- .f10-timeline .fx-seg{width:100%}
- .f10-timeline .fx-seg button{flex:1 1 auto;min-width:44px;padding:0 6px!important}
+ .f10-timeline .fx-seg{width:100%;flex-wrap:wrap}
+ .f10-timeline .fx-seg button{flex:1 0 auto;min-width:44px;padding:0 4px!important}
  [data-feature=F10] .fx-head .fx-btn.primary{order:-1}
  .f10-more,.f10-session>.f10-form{padding-left:0!important}
  .f10-logit{grid-template-columns:repeat(2,minmax(0,1fr))}

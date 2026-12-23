@@ -11,7 +11,9 @@ const check=async(name,fn)=>{try{await fn();console.log('PASS',name)}catch(error
  page.setDefaultTimeout(4000)
  page.on('pageerror',e=>errors.push(e.message))
  await page.clock.install({time:new Date('2027-01-13T10:00:00')})
- await page.reload();await page.clock.runFor(1500)
+ await page.reload()
+ // Time moves only with runFor, so a slow computer never turns a short session into a saved one. The session starts once this device has its name.
+ await page.clock.pauseAt(new Date('2027-01-13T10:05:00'));await page.evaluate(async()=>{await Study.device.id();await Study.device.get('id')});await page.clock.runFor(1500)
  const press=async name=>{await page.locator(F+'[data-f04-do="'+name+'"]').first().click();await page.clock.runFor(400)}
  const now=()=>page.evaluate(()=>Study.session.current()),deadline=()=>page.evaluate(()=>lobdellState.deadline),still=async()=>{await page.evaluate(()=>{document.getElementById('f04Focus').scrollTop=0});return page.locator(F+'.f04-dial').boundingBox()}
  await page.evaluate(()=>{createTasks({task:'Study cell structure',subjects:['Other'],priority:'medium',kind:'study'});Study.session.openFocus()});await page.clock.runFor(800)

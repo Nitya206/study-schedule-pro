@@ -39,6 +39,8 @@ function subjectOf(c){
  return hit.subject&&!hit.subject.reserved&&hit.match!=='near'?hit.subject:null
 }
 const short=c=>subjectOf(c)?.code||code(c.name)||'Course'
+// The subject's colour beside its course, as in Schedule and Exams.
+const dot=c=>'<i class="f07-dot" style="background:'+esc(S.subjects.color(short(c)))+'" aria-hidden="true"></i>'
 const longName=c=>{const at=String(c.name).indexOf(':');return at>0?c.name.slice(at+1).trim():subjectOf(c)?.name||''}
 const everyCourse=()=>marksState.semesters.flatMap(term=>term.subjects.map(course=>({term,course})))
 const locate=id=>everyCourse().find(x=>same(x.course.id,id))||null
@@ -312,7 +314,7 @@ function startHtml(){
   '<form class="f07-start" data-start><p class="fx-note">Pick this term\'s courses. You can change anything later.</p><label class="f07-field"><span>Term name</span><input class="fx-input" name="term" maxlength="60" value="'+esc(nextTermName())+'"></label>'+
   (list.length?'<div class="f07-ticks">'+list.map(s=>'<div class="f07-tick" data-id="'+esc(s.id)+'"><label><input type="checkbox" name="on" checked><span><b>'+esc(s.code)+'</b>'+(s.name?' '+esc(s.name):'')+'</span></label><span class="f07-unit"><input class="fx-input" name="credits" inputmode="decimal" aria-label="Credits for '+esc(s.code)+'" placeholder="Credits" value="'+esc(s.credits??'')+'"><span class="fx-note" aria-hidden="true">credits</span></span>'+typeSelect(typeOfSubject(s),'Course type for '+s.code)+'</div>').join('')+'</div>'
    :'<p class="fx-note">You have no saved subjects yet. Start the term, then type each course.</p>')+
-  '<div class="fx-actions"><button class="fx-btn primary" type="submit"><span>Start term</span></button>'+doButton('Paste portal marks','paste')+'</div></form>',{title:'Start with this term',cls:'f07-first'})
+  '<small class="st-error" role="alert" id="f07-start-why"></small><div class="fx-actions"><button class="fx-btn primary" type="submit"><span>Start term</span></button>'+doButton('Paste portal marks','paste')+'</div></form>',{title:'Start with this term',cls:'f07-first'})
 }
 const typeSelect=(value,label,name='type')=>'<select class="fx-input" name="'+name+'" aria-label="'+esc(label)+'">'+TYPES.map(([v,l])=>'<option value="'+v+'"'+(v===value?' selected':'')+'>'+l+'</option>').join('')+'</select>'
 
@@ -344,7 +346,7 @@ function standHtml(m){
   '<div class="f07-figures"><div class="fx-stat"><small>'+esc(m.term?.name||'')+' TGPA</small><strong>'+esc(tgpa.display)+'</strong><span>'+(tgpa.graded||tgpa.credits?badge(tgpa.label)+' '+esc(credited(tgpa)):'No credits yet')+'</span>'+(tgpa.unknown?'<span class="fx-warn">'+plural(tgpa.unknown,'course')+' without credits left out</span>':'')+'</div>'+
   (cg?'<div class="fx-stat"><small>CGPA</small><strong>'+esc(cgpa.display)+'</strong><span>'+badge(cgpa.label)+' '+esc(credited(cgpa))+'</span></div>':'')+'</div></div>'+
   '<div class="f07-goal"><div class="f07-goalrow"><span>Goal</span>'+K.seg('goal',[{id:'tgpa',label:'TGPA'},{id:'cgpa',label:'CGPA'}],plan.kind,'Goal type')+'<input class="fx-input" data-goalvalue inputmode="decimal" autocomplete="off" aria-label="'+(plan.kind==='cgpa'?'CGPA':'TGPA')+' goal out of 10" placeholder="None" value="'+esc(errors.goal?.text??goal??'')+'"'+(errors.goal?' aria-invalid="true" aria-describedby="f07-goal-why"':'')+'></div>'+(errors.goal?'<small class="st-error" role="alert" id="f07-goal-why">'+esc(errors.goal.why)+'</small>':'')+
-  (range.low!==null?'<div class="f07-range">'+K.meter({value:range.low,planned:range.high-range.low,target:plan.kind==='tgpa'&&goal!==null?goal:0,max:10,label:'TGPA for this term can end between '+range.low.toFixed(2)+' and '+range.high.toFixed(2)})+'<p class="fx-note">'+(range.high-range.low<.005?'TGPA for this term is settled at '+R.showGpa(range.low,m.r):'This term can end between <b>'+R.showGpa(range.low,m.r)+'</b> and <b>'+R.showGpa(range.high,m.r)+'</b>')+'</p></div>':'')+'</div></div>',{cls:'f07-stand'})
+  (range.low!==null?'<div class="f07-range">'+K.meter({value:range.low,planned:range.high-range.low,target:plan.kind==='tgpa'&&goal!==null?goal:0,max:10,label:range.high-range.low<.005?'TGPA for this term is settled at '+R.showGpa(range.low,m.r):'TGPA for this term can end between '+R.showGpa(range.low,m.r)+' and '+R.showGpa(range.high,m.r)})+'<p class="fx-note">'+(range.high-range.low<.005?'TGPA for this term is settled at '+R.showGpa(range.low,m.r):'This term can end between <b>'+R.showGpa(range.low,m.r)+'</b> and <b>'+R.showGpa(range.high,m.r)+'</b>')+'</p></div>':'')+'</div></div>',{cls:'f07-stand'})
 }
 
 function migrationHtml(m){
@@ -376,7 +378,7 @@ function lineHtml(m,x){
   :stuck?'<span class="fx-warn">Will be E. '+esc(stuck)+'</span>'
   :needs.length?needs.map(n=>'<span class="f07-need"><b class="'+(n.status==='needed'||n.status==='secured'?'':'fx-warn')+'">'+paperName(n.paper)+' '+esc(needMarks(n))+'</b> <small title="'+esc(ruleText(n)+takenFor(n))+'">'+esc(ruleText(n)+takenFor(n))+'</small></span>').join('')
   :'<span class="fx-note">Waiting for '+esc(waitingFor(x).join(', '))+'</span>'
- return'<li class="f07-line" data-id="'+esc(x.id)+'"><div class="f07-who"><button type="button" class="f07-link" data-open="mark:'+esc(x.id)+'">'+name+'</button><small>'+esc([longName(x.course),x.attempt?x.attempt.kind:'',exam?ui.date(exam.date):''].filter(Boolean).join(' · '))+'</small></div>'+
+ return'<li class="f07-line" data-id="'+esc(x.id)+'"><div class="f07-who">'+dot(x.course)+'<button type="button" class="f07-link" data-open="mark:'+esc(x.id)+'">'+name+'</button><small>'+esc([longName(x.course),x.attempt?x.attempt.kind:'',exam?ui.date(exam.date):''].filter(Boolean).join(' · '))+'</small></div>'+
   '<div class="f07-aim" role="group" aria-label="Aim for '+name+'">'+K.button('−',{small:true,attrs:{'data-do':'aim:down','data-id':x.id,'aria-label':'Lower the aim for '+name,disabled:at<=1}})+
   '<span>'+(aim?'aim <b>'+esc(aim)+'</b>':'<b>Pass</b>')+'</span>'+K.button('+',{small:true,attrs:{'data-do':'aim:up','data-id':x.id,'aria-label':'Raise the aim for '+name,disabled:at>=7}})+'</div>'+
   '<div class="f07-text">'+text+'</div><div class="f07-tail">'+(pin?doButton('Held','aim:free',x.id,{small:true,kind:'quiet',attrs:{'aria-label':'Stop holding '+name+' at '+aim,title:'Let the plan choose this aim'}}):'')+doButton('Why','why',x.id,{small:true,kind:'quiet',attrs:{'aria-label':'Why '+name+' needs this'}})+'</div></li>'
@@ -545,7 +547,7 @@ function gradeHtml(x){
 function courseHtml(x){
  const c=x.course,fixing=x.res.issues.some(i=>i.code==='weights-not-100'),name=short(c),long=longName(c)
  const{fail,kind}=x.st,was=c.unlinkedFrom&&S.subjects.get(c.unlinkedFrom)
- return'<article class="f07-course" data-ref="mark:'+esc(c.id)+'" data-id="'+esc(c.id)+'" tabindex="-1" aria-label="'+esc(name)+'"><header><button type="button" class="f07-grip" data-handle aria-label="Move '+esc(name)+'. Alt and arrow keys also move it">⠿</button><div class="f07-name"><button type="button" class="f07-link" data-edit="mark:'+esc(c.id)+':name" title="Rename">'+esc(name)+(long?' <span>'+esc(long)+'</span>':'')+'</button></div>'+
+ return'<article class="f07-course" data-ref="mark:'+esc(c.id)+'" data-id="'+esc(c.id)+'" tabindex="-1" aria-label="'+esc(name)+'"><header><button type="button" class="f07-grip" data-handle aria-label="Move '+esc(name)+'. Alt and arrow keys also move it">⠿</button><div class="f07-name">'+dot(c)+'<button type="button" class="f07-link" data-edit="mark:'+esc(c.id)+':name" title="Rename">'+esc(name)+(long?' <span>'+esc(long)+'</span>':'')+'</button></div>'+
   '<div class="f07-credits"><button type="button" class="f07-mini'+(num(c.credits)===null?' warn':'')+'" data-edit="mark:'+esc(c.id)+':credits" aria-label="Credits for '+esc(name)+'">'+(num(c.credits)===null?'Add credits':plural(num(c.credits),'credit'))+'</button></div>'+gradeHtml(x)+
   K.button('More',{small:true,kind:'quiet',attrs:{'data-more':'mark:'+c.id,'aria-label':'More for '+name}})+'</header>'+
   issueHtml(x)+(was?'<div class="f07-issue"><p>'+esc(name)+' is no longer linked to the subject '+esc(was.code)+', so its exams, attendance and tasks do not match this course.</p><div class="fx-actions">'+doButton('Keep the link','relink',c.id,{small:true})+(S.subjects.problem(code(c.name),was.id)?'':doButton('Rename '+was.code+' everywhere','renameSubject',c.id,{small:true,kind:'quiet'}))+doButton('Leave it unlinked','unlinked',c.id,{small:true,kind:'quiet'})+'</div></div>':'')+(c.attemptsReview?'<div class="f07-issue"><p>'+esc(name)+' had '+plural(c.attemptsBefore,'attempt')+' recorded before. Is that right?</p><div class="fx-actions">'+doButton('Confirm','before:yes',c.id,{small:true})+doButton('Change','details',c.id,{small:true})+'</div></div>':'')+
@@ -567,12 +569,13 @@ function twinHtml(list){
 }
 function termHtml(m,t){
  const rows=m.all.filter(x=>x.term===t),g=R.gpa(rows,m.r),current=t===m.term,open=current?!opened.has('shut-'+t.id):opened.has('term-'+t.id),d=drafts[t.id]||{}
+ const wrong=field=>d.error&&d.field===field?' aria-invalid="true" aria-describedby="f07-add-why-'+esc(t.id)+'"':''
  const missing=S.subjects.list().filter(s=>!m.all.some(x=>[x.course.subjectId,x.course.unlinkedFrom,subjectOf(x.course)?.id].includes(s.id))&&!S.links.dismissed('marks-subject:'+s.id))
  return'<details class="f07-term" data-ref="term:'+esc(t.id)+'" data-term="'+esc(t.id)+'"'+(open?' open':'')+'><summary><span class="f07-termname">'+esc(t.name)+'</span><span class="fx-note">'+(rows.length?'TGPA '+g.display+' · '+esc(g.label)+' · '+esc(credited(g)):'No courses yet')+'</span></summary>'+
   '<div class="f07-termbar">'+K.button('Rename term',{small:true,kind:'quiet flush',attrs:{'data-edit':'term:'+t.id+':name'}})+K.button('More',{small:true,kind:'quiet',attrs:{'data-more':'term:'+t.id,'aria-label':'More for '+t.name}})+'</div>'+
   twinsOf(rows).map(twinHtml).join('')+
   '<div class="f07-courses" data-list="'+esc(t.id)+'">'+rows.map(courseHtml).join('')+'</div>'+
-  '<form class="f07-add" data-add="'+esc(t.id)+'"><input class="fx-input" name="name" autocomplete="off" maxlength="120" aria-label="New course name" placeholder="CSE205: Data Structures" value="'+esc(d.name||'')+'"><input class="fx-input" name="credits" inputmode="decimal" autocomplete="off" aria-label="Credits" placeholder="Credits" value="'+esc(d.credits??'')+'">'+typeSelect(d.type||'theory','Course type')+'<button class="fx-btn" type="submit"><span>Add course</span></button><small class="st-error" role="alert">'+esc(d.error||'')+'</small></form>'+
+  '<form class="f07-add" data-add="'+esc(t.id)+'"><input class="fx-input" name="name" autocomplete="off" maxlength="120" aria-label="New course name" placeholder="CSE205: Data Structures" value="'+esc(d.name||'')+'"'+wrong('name')+'><input class="fx-input" name="credits" inputmode="decimal" autocomplete="off" aria-label="Credits" placeholder="Credits" value="'+esc(d.credits??'')+'"'+wrong('credits')+'>'+typeSelect(d.type||'theory','Course type')+'<button class="fx-btn" type="submit"><span>Add course</span></button><small class="st-error" role="alert" id="f07-add-why-'+esc(t.id)+'">'+esc(d.error||'')+'</small></form>'+
   (current&&missing.length?'<div class="f07-quick"><span class="fx-note">From your subjects</span>'+missing.map(s=>doButton(s.code,'quick',s.id,{small:true,kind:'quiet',iconName:'plus'})).join('')+'</div>':'')+'</details>'
 }
 function ledgerHtml(m){
@@ -587,8 +590,8 @@ function ledgerHtml(m){
 function bandsHtml(){
  const c=cuts(),bad=R.cutoffProblems(c),cal=R.calibrate(everyCourse().map(x=>x.course),c,marksState.rules)
  return'<div class="f07-bandwrap"><table class="f07-bands"><caption class="fx-note">LPU grades are relative, so these bands only drive estimates.</caption><thead><tr><th scope="col">Grade</th><th scope="col">Starts at</th><th scope="col">LPU</th><th scope="col">Your results suggest</th></tr></thead><tbody>'+['O','A+','A','B+','B','C'].map(g=>{
-  const b=cal.brackets[g],err=errors['cut:'+g]
-  return'<tr'+(bad.includes(g)?' class="bad"':'')+'><th scope="row">'+esc(g)+'</th><td><input class="fx-input" data-cut="'+esc(g)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(g)+' starts at" value="'+esc(err?.text??c[g]??'')+'"'+(err||bad.includes(g)?' aria-invalid="true"':'')+'>'+(err?'<small class="st-error" role="alert">'+esc(err.why)+'</small>':'')+'</td><td>'+(num(c[g])===R.BANDS[g]?'<span class="f07-fig">'+R.BANDS[g]+'</span>':doButton('Use '+R.BANDS[g],'lpu',g,{small:true}))+'</td><td>'+(b.estimate===null?'<span class="fx-note">—</span>':'<span class="f07-fig">'+(b.lo!==null&&b.lo<b.hi?fmt(b.lo)+' to '+fmt(b.hi):'at most '+fmt(b.hi))+'</span> '+(num(c[g])===b.estimate?'':doButton('Use '+fmt(b.estimate),'band:'+g,String(b.estimate),{small:true,kind:'quiet'})))+'</td></tr>'
+  const b=cal.brackets[g],err=errors['cut:'+g],why=err?.why||(bad.includes(g)?'Out of order with the band beside it':'')
+  return'<tr'+(bad.includes(g)?' class="bad"':'')+'><th scope="row">'+esc(g)+'</th><td><input class="fx-input" data-cut="'+esc(g)+'" inputmode="decimal" autocomplete="off" aria-label="'+esc(g)+' starts at" value="'+esc(err?.text??c[g]??'')+'"'+(why?' aria-invalid="true" aria-describedby="f07-cut-why-'+esc(g)+'"':'')+'>'+(why?'<small class="st-error"'+(err?' role="alert"':'')+' id="f07-cut-why-'+esc(g)+'">'+esc(why)+'</small>':'')+'</td><td>'+(num(c[g])===R.BANDS[g]?'<span class="f07-fig">'+R.BANDS[g]+'</span>':doButton('Use '+R.BANDS[g],'lpu',g,{small:true}))+'</td><td>'+(b.estimate===null?'<span class="fx-note">—</span>':'<span class="f07-fig">'+(b.lo!==null&&b.lo<b.hi?fmt(b.lo)+' to '+fmt(b.hi):'at most '+fmt(b.hi))+'</span> '+(num(c[g])===b.estimate?'':doButton('Use '+fmt(b.estimate),'band:'+g,String(b.estimate),{small:true,kind:'quiet'})))+'</td></tr>'
  }).join('')+'<tr><th scope="row">D</th><td><span class="f07-fig">40</span></td><td><span class="f07-fig">40</span></td><td><span class="fx-note">Fixed by the pass rule</span></td></tr></tbody></table></div>'+
  '<div class="fx-actions">'+(R.TARGETS.some(g=>g!=='D'&&num(c[g])!==R.BANDS[g])?doButton('Use all LPU bands','lpuAll',null,{small:true}):'')+'</div>'
 }
@@ -667,6 +670,7 @@ function withNews(id,text,run){
 }
 // The first mark of an attempt settles the kind it had while it was blank.
 const fixKind=(c,id)=>{const a=c.attempts.find(y=>same(y.id,id));a.kind=resultOf(c).attempts.find(t=>t.id===a.id).kind}
+const clearEnds=c=>{for(const p of c.components)if(ROLE_ORDER.includes(R.roleIn(p))){Object.assign(p,{scored:null,total:null});delete p.totalAssumed}}
 function saveScore(key,text){
  const[kind,id,role]=key.split(':'),hit=kind==='comp'?locatePart(id):locateAttempt(id)
  if(!hit)return false
@@ -690,8 +694,7 @@ function saveScore(key,text){
  withNews(hit.course.id,short(hit.course)+' '+name+' '+fmt(v.scored)+'/'+fmt(total),()=>edit(hit.course.id,name+' '+fmt(v.scored)+'/'+fmt(total),c=>{
   if(hidden){
    // Typing a first-sitting mark stores that sitting again beside the retake.
-   for(const p of c.components)if(ROLE_ORDER.includes(R.roleIn(p)))Object.assign(p,{scored:null,total:null})
-   delete c.firstAttempt;c.reappearMode=false
+   clearEnds(c);delete c.firstAttempt;c.reappearMode=false
   }
   if(kind==='att')fixKind(c,id)
   const at=kind==='comp'?paper:c.attempts.find(a=>same(a.id,id)).papers[role]??={}
@@ -736,10 +739,11 @@ K.on(host,'change','[data-cut]',el=>saveBand(el.dataset.cut,el.value))
 K.on(host,'keydown',FIELDS,(el,e)=>{
  const d=el.dataset
  if(e.key==='Escape'){
+  // The value goes back and the field keeps focus, ready to be typed over.
   if(d.score)delete errors[d.score]
   if(d.cut)delete errors['cut:'+d.cut]
   if(d.goalvalue!==undefined)delete errors.goal
-  el.value=el.defaultValue;el.blur();draw();return
+  el.value=el.defaultValue;el.select();draw();return
  }
  if(e.key!=='Enter')return
  e.preventDefault()
@@ -796,7 +800,10 @@ host.addEventListener('submit',e=>{
   const rows=/** @type {any[]} */([...form.querySelectorAll('.f07-tick')]).filter(r=>r.querySelector('[name=on]').checked)
   const picked=rows.map(r=>({s:S.subjects.get(r.dataset.id),credits:r.querySelector('[name=credits]').value.trim(),type:r.querySelector('[name=type]').value}))
   const bad=rows[picked.findIndex(p=>creditProblem(p.credits))]
-  if(bad){const i=bad.querySelector('[name=credits]');i.setAttribute('aria-invalid','true');i.focus();showToast('Use credits from 0 to 40, or leave them blank','warning');return}
+  if(bad){const i=bad.querySelector('[name=credits]');
+   for(const x of form.querySelectorAll('[name=credits]')){x.removeAttribute('aria-invalid');x.removeAttribute('aria-describedby')}
+   i.setAttribute('aria-invalid','true');i.setAttribute('aria-describedby','f07-start-why');form.querySelector('#f07-start-why').textContent='Use credits from 0 to 40, or leave them blank';i.focus();return
+  }
   const term=newTerm(get('term')||'Term 1')
   term.subjects=picked.map(p=>newCourse({name:p.s.code+(p.s.name?': '+p.s.name:''),credits:p.credits,type:p.type,subjectId:p.s.id}))
   opened.add('ledger')
@@ -807,7 +814,7 @@ host.addEventListener('submit',e=>{
  if(form.dataset.add!==undefined){
   const id=form.dataset.add,t=termOf(id),name=get('name'),credits=get('credits'),type=get('type')
   const error=!name?'Type a course name':creditProblem(credits)||(t.subjects.some(c=>code(c.name).toLowerCase()===code(name).toLowerCase())?code(name)+' is already in '+t.name:'')
-  if(error){drafts[id]={name,credits,type,error};draw();focusSoon('[data-add="'+CSS.escape(id)+'"] [name='+(creditProblem(credits)&&name?'credits':'name')+']');return}
+  if(error){const field=creditProblem(credits)&&name?'credits':'name';drafts[id]={name,credits,type,error,field};draw();focusSoon('[data-add="'+CSS.escape(id)+'"] [name='+field+']');return}
   const known=S.subjects.resolve(code(name)),own=known.subject&&!known.subject.reserved&&known.match!=='near'?known.subject:null
   delete drafts[id]
   const course=newCourse({name:own&&!name.includes(':')&&own.name?own.code+': '+own.name:name,credits:credits===''?own?.credits:credits,type,subjectId:own?.id})
@@ -1057,7 +1064,7 @@ function comparePaste(text,termId,fixes={}){
   const left=[...(course?.components||[])]
   const fields=parts.filter(c=>!merged||!isEndPart(c)).map(c=>{
    const role=R.roleOf(c.label),i=left.findIndex(o=>tight(o.label)===tight(c.label)),k=i>=0?i:left.filter(o=>R.roleIn(o)===role).length===1&&p.components.filter(o=>R.roleOf(o.label)===role).length===1?left.findIndex(o=>R.roleIn(o)===role):-1
-   const old=k>=0?left.splice(k,1)[0]:null,total=c.total??(c.scored!==null?c.weight:null),had=old&&R.entered(old),has=c.scored!==null
+   const old=k>=0?left.splice(k,1)[0]:null,total=c.total??(c.scored!==null?c.weight:null),unknown=course?.firstAttempt==='not-stored'&&isEndPart(c),had=old&&!unknown&&R.entered(old),has=c.scored!==null&&!(unknown&&course.attempts.some(a=>num(a.papers[role]?.scored)===c.scored&&num(a.papers[role]?.total)===total))
    const scoreDiff=has&&(!had||num(old.scored)!==c.scored||num(old.total)!==total),weightDiff=!old||num(old.weight)!==c.weight
    return{j:c.j,label:c.label,role,old,had,scored:c.scored,total,assumed:c.total===null&&has,weight:c.weight,scoreDiff,weightDiff,diff:!old||scoreDiff||weightDiff,tick:!(had&&scoreDiff)}
   })
@@ -1078,6 +1085,11 @@ function openPaste(text=''){
   body.innerHTML='<div data-feature="F07x" class="f07-sheet"><div class="f07-goalrow"><label class="f07-inline"><span>Add new courses to</span><select class="fx-input" data-i="term">'+[...marksState.semesters].reverse().map(t=>'<option value="'+esc(t.id)+'"'+(same(t.id,st.term)?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'<option value="new"'+(st.term==='new'?' selected':'')+'>New term, '+esc(nextTermName())+'</option></select></label></div><textarea class="fx-input" data-i="text" rows="5" autofocus aria-label="Portal marks" placeholder="On the portal open Marks, then Marks Distribution. Copy the whole block and paste it here.">'+esc(text)+'</textarea><div class="f07-preview" aria-live="polite"></div></div>'
   const view=body.querySelector('.f07-preview'),show=(s,t)=>s==null?'blank':fmt(num(s))+'/'+fmt(num(t)??0)
   const line=(key,on,html,off=false)=>'<label class="f07-diff"><input type="checkbox" data-t="'+key+'"'+(on?' checked':'')+(off?' disabled':'')+'><span>'+html+'</span></label>'
+  // The weights this course ends up with, from what is ticked now.
+  function overHtml(r,i){
+   const picks=picksOf(r,i),sum=(r.course?.components||[]).reduce((n,p)=>n+(picks.some(f=>f.old===p)?0:num(p.weight)||0),0)+picks.reduce((n,f)=>n+f.weight,0)
+   return picks.length&&sum>100.01?'<p class="fx-warn f07-over">Its weights will add to '+fmt(sum)+' of 100, so it gets no estimate until they are corrected. Untick a line here, or change a weight in the ledger later.</p>':''
+  }
   // Says which record changes and how, from what is ticked now.
   function plan(r,i){
    const picks=picksOf(r,i),extra=!!tryOf(r,i),into=st.term==='new'?nextTermName():termOf(st.term)?.name
@@ -1094,7 +1106,7 @@ function openPaste(text=''){
     st.rows.map((r,i)=>{
     const changes=r.fields.filter(f=>f.diff),used=inUse(r,i),nth=r.twins.indexOf(i)
     if(r.copyOf!==null)return'<section class="f07-found off"><header><b>'+esc(r.name)+'</b><span class="fx-note">The same marks again, so this copy is skipped</span></header></section>'
-    return'<section class="f07-found'+(used?'':' off')+'"><header><b>'+esc(r.name)+(r.twins.length>1?', copy '+(nth+1):'')+'</b><span class="fx-note" data-plan="'+i+'">'+esc(used?plan(r,i):st.copy[r.code]?'Not used':'Waits for your choice')+'</span>'+(r.credits===null&&used?'<label class="f07-weight"><input class="fx-input" data-c="'+esc(r.code)+'" inputmode="decimal" aria-label="Credits for '+esc(r.code)+'" value="'+esc(st.credits[r.code]??'')+'"><span>credits</span></label>':'')+'</header>'+
+    return'<section class="f07-found'+(used?'':' off')+'"><header><b>'+esc(r.name)+(r.twins.length>1?', copy '+(nth+1):'')+'</b><span class="fx-note" data-plan="'+i+'">'+esc(used?plan(r,i):st.copy[r.code]?'Not used':'Waits for your choice')+'</span>'+(r.credits===null&&used?'<label class="f07-weight"><input class="fx-input" data-c="'+esc(r.code)+'" inputmode="decimal" aria-label="Credits for '+esc(r.code)+'" value="'+esc(st.credits[r.code]??'')+'"><span>credits</span></label>':'')+'</header>'+(used?overHtml(r,i):'')+
      r.bad.map(b=>'<div class="f07-bad"><label class="f07-weight"><span>'+esc(b.label)+'</span><input class="fx-input" data-fix="'+b.key+'" autocomplete="off" aria-label="'+esc(r.code+' '+b.label)+' mark" value="'+esc(b.value)+'"'+(b.why?' aria-invalid="true" aria-describedby="fix-'+b.key+'"':'')+'></label><small'+(b.why?' class="st-error" id="fix-'+b.key+'"':'')+'>'+esc(b.why?b.why+'. It is left out until you correct it.':'Corrected')+'</small></div>').join('')+
      changes.map(f=>line(i+':'+f.j,used&&ticked(st,i+':'+f.j,f.tick),esc(f.label)+' '+(f.scoreDiff?(f.had?'<del>'+show(f.old.scored,f.old.total)+'</del> → ':'')+'<b>'+show(f.scored,f.total)+'</b>':f.old?'':'awaited')+(f.weightDiff?' <small>weight '+(f.old&&num(f.old.weight)!==null?fmt(num(f.old.weight))+' → ':'')+fmt(f.weight)+'%</small>':'')+(f.tick?'':' <small class="fx-warn">replaces a mark you typed</small>'),!used)).join('')+
      (r.attempt?line(i+':a',used&&!!tryOf(r,i),'New attempt, '+Object.entries(r.attempt.papers).map(([k,v])=>paperName(k)+' <b>'+show(v.scored,v.total)+'</b>').join(', ')+' <small>'+(r.full?'All '+plural(r.full,'reappear attempt')+' are used. Change the limit in planning details to add it.':'The portal merged MTE into the end term. Your first sitting stays.')+'</small>',!used||!!r.full):'')+
@@ -1139,6 +1151,8 @@ function openPaste(text=''){
     }
     const typed=(st.credits[r.code]||'').trim()
     if(num(c.credits)===null&&typed!==''){c.credits=+typed;touched.add(c);if(log)log.creditsSet=c.credits}
+    // An end-term mark for a first sitting that is not stored stores that sitting again.
+    if(c.firstAttempt==='not-stored'&&picks.some(f=>f.scoreDiff&&ROLE_ORDER.includes(f.role))){clearEnds(c);delete c.firstAttempt;c.reappearMode=false;clearEnds(log);log.unknown=true}
     for(const f of picks){
      fields++;touched.add(c)
      let p=f.old
@@ -1182,7 +1196,8 @@ function restoreLines(row){
    const now=c.components.find(p=>same(p.id,old.id)),set=was.set?.[old.id]
    if(!now||was.set&&!set||PART_FIELDS.every(k=>num(now[k])===num(old[k])))continue
    add({at,text:old.label+' '+mark(now)+' → '+mark(old)+(num(now.weight)===num(old.weight)?'':', weight '+fmt(num(now.weight)||0)+' → '+(num(old.weight)===null?'blank':fmt(num(old.weight)))+'%'),later:!!set&&PART_FIELDS.some(k=>num(now[k])!==num(set[k])),
-    run(){for(const k of [...PART_FIELDS,'source','totalAssumed'])if(old[k]===undefined)delete now[k];else now[k]=old[k]}})
+    run(){for(const k of [...PART_FIELDS,'source','totalAssumed'])if(old[k]===undefined)delete now[k];else now[k]=old[k]
+     if(was.unknown&&!c.components.some(p=>ROLE_ORDER.includes(R.roleIn(p))&&R.entered(p)))c.firstAttempt='not-stored'}})
   }
   for(const p of c.components.filter(p=>was.made?.includes(p.id)))add({at,text:p.label+' '+mark(p)+', added by the import, is deleted',run(){unlinkExams([p.id]);c.components=c.components.filter(y=>y!==p)}})
   const a=(c.attempts||[]).find(y=>y.id===was.attempt)
@@ -1247,20 +1262,34 @@ function openAttendanceTable(){
   return true
  }
 }
+// A grade point average runs from 0 to 10, and a goal of 0 means nothing.
+const inTen=v=>Number(v)>=0&&Number(v)<=10
+/** @type {[string,string,(v:string)=>string][]} */
+const PAST=[['cgpa','CGPA now',v=>inTen(v)?'':'Use a CGPA from 0 to 10'],['done','Credits done',v=>Number(v)>=0&&Number(v)<=400?'':'Use credits from 0 to 400'],
+ ['next','Credits this term',v=>Number(v)>0&&Number(v)<=60?'':'Use credits above 0, up to 60'],['goal','CGPA goal',v=>goalProblem(num(v)??NaN)]]
 function openCalculator(){
  let rows=[{credits:'',points:''},{credits:'',points:''}]
  const past={cgpa:'',done:'',next:'',goal:''}
  ui.sheet({title:'Try a goal without courses',actions:[{label:'Close'}],content(body){
-  body.innerHTML='<div data-feature="F07x" class="f07-sheet"><p class="fx-note">Nothing here is saved.</p><h3>TGPA from grades</h3><div class="f07-calc"></div><p class="f07-say" role="status" data-out="tgpa"></p><h3>TGPA needed for a CGPA</h3><div class="f07-calcgrid">'+[['cgpa','CGPA now'],['done','Credits done'],['next','Credits this term'],['goal','CGPA goal']].map(([k,l])=>'<label class="f07-field"><span>'+l+'</span><input class="fx-input" data-past="'+k+'" inputmode="decimal"></label>').join('')+'</div><p class="f07-say" role="status" data-out="need"></p></div>'
+  body.innerHTML='<div data-feature="F07x" class="f07-sheet"><p class="fx-note">Nothing here is saved.</p><h3>TGPA from grades</h3><div class="f07-calc"></div><p class="f07-say" role="status" data-out="tgpa"></p><h3>TGPA needed for a CGPA</h3><div class="f07-calcgrid">'+PAST.map(([k,l])=>'<div class="f07-cell"><label class="f07-field"><span>'+l+'</span><input class="fx-input" data-past="'+k+'" inputmode="decimal"></label><small class="st-error" role="alert" id="f07-past-'+k+'"></small></div>').join('')+'</div><p class="f07-say" role="status" data-out="need"></p></div>'
   const list=body.querySelector('.f07-calc'),out=k=>body.querySelector('[data-out='+k+']')
-  const sums=()=>{
-   const good=rows.map(r=>({credits:num(r.credits),points:num(r.points)})).filter(r=>r.credits>0&&r.points!==null&&r.points>=0&&r.points<=10),credits=good.reduce((n,r)=>n+r.credits,0)
-   out('tgpa').textContent=credits?'TGPA '+R.showGpa(good.reduce((n,r)=>n+r.credits*r.points,0)/credits,marksState.rules)+' over '+plural(credits,'credit'):'Type credits and grade points'
-   const[c,d,n,g]=['cgpa','done','next','goal'].map(k=>num(past[k]))
-   const need=c!==null&&d!==null&&n>0&&g!==null?(g*(d+n)-c*d)/n:null
-   out('need').textContent=need===null?'Fill all four':need<=0?'Any passing result reaches it':need>10?'Not reachable this term. Full marks give '+R.showGpa((c*d+10*n)/(d+n),marksState.rules):'You need TGPA '+(Math.ceil(need*100-1e-7)/100).toFixed(2)
+  // An impossible value is explained at its field, and no result uses it.
+  const refuse=(input,id,why)=>{
+   const note=body.querySelector('#'+id);if(note.textContent!==why)note.textContent=why
+   if(why){input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',id)}else{input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby')}
+   return!!why
   }
-  const paint=()=>{list.innerHTML=rows.map((r,i)=>'<div class="f07-trow" data-row="'+i+'"><label class="f07-weight"><span>Credits</span><input class="fx-input" data-k="credits" inputmode="decimal" aria-label="Course '+(i+1)+' credits" value="'+esc(r.credits)+'"></label><label class="f07-weight"><span>Points</span><input class="fx-input" data-k="points" inputmode="decimal" placeholder="0–10" aria-label="Course '+(i+1)+' grade points" value="'+esc(r.points)+'"></label>'+K.button('Remove',{small:true,kind:'quiet',attrs:{'data-k':'drop','aria-label':'Remove course '+(i+1)}})+'</div>').join('')+K.button('Add course',{small:true,iconName:'plus',attrs:{'data-k':'add'}});sums()}
+  const say=(k,text)=>{const o=out(k);if(o.textContent!==text)o.textContent=text}
+  const sums=()=>{
+   const rowsBad=rows.map((r,i)=>['credits','points'].map(k=>refuse(list.querySelector('[data-row="'+i+'"] [data-k='+k+']'),'f07-row-'+i+'-'+k,!r[k].trim()?'':k==='credits'?creditProblem(r[k].trim()):inTen(r[k])?'':'Use points from 0 to 10')).some(Boolean)).some(Boolean)
+   const good=rows.map(r=>({credits:num(r.credits.trim()),points:num(r.points.trim())})).filter(r=>r.credits>0&&r.points!==null),credits=good.reduce((n,r)=>n+r.credits,0)
+   say('tgpa',rowsBad?'Correct the marked field to see the TGPA':credits?'TGPA '+R.showGpa(good.reduce((n,r)=>n+r.credits*r.points,0)/credits,marksState.rules)+' over '+plural(credits,'credit'):'Type credits and grade points')
+   const pastBad=PAST.map(([k,,problem])=>refuse(body.querySelector('[data-past='+k+']'),'f07-past-'+k,past[k].trim()?problem(past[k].trim()):'')).some(Boolean)
+   const[c,d,n,g]=['cgpa','done','next','goal'].map(k=>num(past[k].trim()))
+   const need=c!==null&&d!==null&&n>0&&g!==null?(g*(d+n)-c*d)/n:null
+   say('need',pastBad?'Correct the marked field to see the TGPA you need':need===null?'Fill all four':need<=0?'Any passing result reaches it':need>10?'Not reachable this term. Full marks give '+R.showGpa((c*d+10*n)/(d+n),marksState.rules):'You need TGPA '+(Math.ceil(need*100-1e-7)/100).toFixed(2))
+  }
+  const paint=()=>{list.innerHTML=rows.map((r,i)=>'<div class="f07-trow" data-row="'+i+'"><label class="f07-weight"><span>Credits</span><input class="fx-input" data-k="credits" inputmode="decimal" aria-label="Course '+(i+1)+' credits" value="'+esc(r.credits)+'"></label><label class="f07-weight"><span>Points</span><input class="fx-input" data-k="points" inputmode="decimal" placeholder="0–10" aria-label="Course '+(i+1)+' grade points" value="'+esc(r.points)+'"></label>'+K.button('Remove',{small:true,kind:'quiet',attrs:{'data-k':'drop','aria-label':'Remove course '+(i+1)}})+'<small class="st-error" role="alert" id="f07-row-'+i+'-credits"></small><small class="st-error" role="alert" id="f07-row-'+i+'-points"></small></div>').join('')+K.button('Add course',{small:true,iconName:'plus',attrs:{'data-k':'add'}});sums()}
   paint()
   K.on(body,'input','input[data-k]',el=>{rows[+el.closest('[data-row]').dataset.row][el.dataset.k]=el.value;sums()})
   K.on(body,'input','[data-past]',el=>{past[el.dataset.past]=el.value;sums()})
@@ -1337,7 +1366,16 @@ const DO={
    a.kindSet&&R.isBlankTry(a)&&{label:'Follow the marks',detail:'Changes with the result before it, until it has a mark',run:()=>setKind(id,null)}],'Kind of attempt')
  },
  kindTo:(id,el,kind)=>setKind(id,kind),
- dropAttempt:id=>{const hit=locateAttempt(id);if(!hit)return;const marks=Object.entries(hit.attempt.papers).filter(([,p])=>R.entered(p)).map(([k,p])=>paperName(k)+' '+fmt(num(p.scored))+'/'+fmt(num(p.total)));edit(hit.course.id,tryNames(resultOf(hit.course))[id]+(marks.length?' ('+marks.join(', ')+')':'')+' deleted. The first sitting stays.'+examsStay([id]),c=>{unlinkExams([id]);c.attempts=c.attempts.filter(a=>a!==hit.attempt);if(!c.attempts.length&&c.firstAttempt)delete c.firstAttempt})},
+ dropAttempt:id=>{
+  const hit=locateAttempt(id);if(!hit)return
+  const ends=hit.course.components.filter(p=>ROLE_ORDER.includes(R.roleIn(p))),unknown=hit.course.firstAttempt==='not-stored'
+  const marks=Object.entries(hit.attempt.papers).filter(([,p])=>R.entered(p)).map(([k,p])=>paperName(k)+' '+fmt(num(p.scored))+'/'+fmt(num(p.total)))
+  edit(hit.course.id,tryNames(resultOf(hit.course))[id]+(marks.length?' ('+marks.join(', ')+')':'')+' deleted. '+(unknown?'The first sitting is not stored, so '+listed(ends.map(p=>p.label))+(ends.length>1?' stay':' stays')+' blank.':'The first sitting stays.')+examsStay([id]),c=>{
+   unlinkExams([id]);c.attempts=c.attempts.filter(a=>a!==hit.attempt)
+   // The original app kept the retake's marks in the end papers, so they leave with the retake.
+   if(unknown){clearEnds(c);if(!c.attempts.length)c.reappearMode=false}
+  })
+ },
  samePaper:(id,el,role)=>{const hit=locateAttempt(id),p=firstPaper(hit.course,role);edit(hit.course.id,paperName(role)+' copied',c=>{fixKind(c,id);hit.attempt.papers[role]={scored:p.scored,total:p.total,...(p.totalAssumed&&{totalAssumed:true})}})},
  before:id=>edit(id,'attempts confirmed',c=>{delete c.attemptsReview}),
  reexam:id=>{const c=locate(id).course;S.open({feature:'exams',action:'add',fields:{subject:short(c),cat:'reappear',kind:'end',mode:R.courseType(c)==='practical'?'practical':'theory'}})}
@@ -1381,6 +1419,36 @@ S.marks={needFor,openEntry,openAttendanceTable,suggestAttendance,link:linkExam,l
 S.facts.register('exam','need',exam=>{const n=needFor(exam.id);return n?[{text:n.text,tone:n.need.status==='needed'||n.need.status==='secured'?'':'warn',open:'mark:'+n.courseId}]:[]})
 S.commands.register({id:'marks-paste',title:'Paste portal marks',words:'import ums grades result',run:()=>{S.open({feature:'marks'});openPaste()}})
 S.commands.register({id:'marks-goal',title:'Set a TGPA or CGPA goal',words:'marks target gpa aim',run:()=>{S.open({feature:'marks'});focusSoon('[data-goalvalue]')}})
+S.commands.register({id:'marks-whatif',title:'Try other grades in the plan',words:['what if','simulator','scenario','saved plans','plan grades'],preview:()=>'Change an aim and see the TGPA or CGPA',run:()=>{
+ S.open({feature:'marks'})
+ const m=model()
+ if(!planHtml(m))openCalculator()
+ else focusSoon(!m.plan.on?'[data-do=planOn]':m.plan.lines.length?'.f07-line button[data-do^="aim:"]:not(:disabled)':'.f07-plan summary')
+}})
+S.commands.register({id:'marks-calculator',title:'Try a goal without courses',words:['gpa calculator','cgpa calculator','what if calculator'],preview:()=>'Nothing in it is saved',run:()=>{S.open({feature:'marks'});openCalculator()}})
+S.commands.register({id:'marks-ledger',title:'Enter marks in the ledger',words:['simple mode','advanced mode','enter marks','components','weights'],preview:()=>'One ledger replaces the simple and advanced modes',run:()=>{
+ S.open({feature:'marks'})
+ const t=model().term
+ if(!t)return focusSoon('[data-start] input')
+ openTerm(t)
+ const at='[data-ref="term:'+CSS.escape(t.id)+'"] '
+ focusSoon(host.querySelector(at+'[data-score][value=""]')?at+'[data-score][value=""]':t.subjects.some(c=>c.components.length)?at+'[data-score]':at+'[name=name]')
+}})
+S.commands.register({id:'marks-attempt',title:'Add a reappear or improvement attempt',words:['retake','improvement','reappear'],preview:()=>'Choose the course first',run:async()=>{
+ S.open({feature:'marks'})
+ const list=model().all.filter(x=>!x.attempt&&x.st.kind&&x.course.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))).sort((a,b)=>+b.st.fail-+a.st.fail||(R.POINTS[a.grade]||0)-(R.POINTS[b.grade]||0))
+ if(!list.length){showToast('No course has a grade to retake yet','info');return}
+ const v=await ui.form({title:'Add an attempt',action:'Add attempt',fields:[{name:'course',label:'Course',type:'select',options:list.map(x=>[x.id,short(x.course)+' '+fromGrade(x)+', '+(x.st.kind==='reappear'?'reappear, '+x.st.left+' left':'improvement')+', '+x.term.name]),value:list[0].id,hint:'The first sitting stays as it is'}]})
+ const x=v&&locate(v.course)
+ if(x){openTerm(x.term);addAttempt(x.course.id)}
+}})
+S.commands.register({id:'marks-improve',title:'Plan a retake of an old grade',words:['improve','plan retake','improve a grade'],preview:()=>'See what each retake adds to the CGPA',run:()=>{
+ S.open({feature:'marks'})
+ const m=model()
+ if(!m.plan.on&&lowGrades(m).length)return focusSoon('[data-do=planOn]')
+ if(!retakes(m).length&&!heldBack(m,[]).length){showToast('No grade is below '+(num(marksState.improveThreshold)??7)+' points, so no retake is suggested','info');return}
+ opened.add('retakes');focusSoon('[data-key=retakes] > summary')
+}})
 S.keys.register({key:'g',scope:'marks',label:'Set a goal',run:()=>focusSoon('[data-goalvalue]')})
 S.keys.register({key:'n',scope:'marks',label:'Add a course',run:()=>{const t=model().term;if(t){openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')}}})
 S.keys.register({key:'p',scope:'marks',label:'Paste portal marks',run:()=>openPaste()})

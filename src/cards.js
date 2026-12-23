@@ -349,7 +349,7 @@ function startRun(list,{practice=false,minutes=0,title='Review'}={}){
  if(minutes)list=list.slice(0,Math.max(1,Math.floor(minutes*60/secPerCard())))
  if(!list.length){showToast('Nothing due','info');return}
  ui.closePopover()
- run={id:S.uid('run-'),title,practice,queue:list.map(e=>e.id),waiting:[],history:[],done:0,total:list.length,shown:false,editing:false,covered:false,time:null,current:null,pct:null,fresh:false}
+ run={id:S.uid('run-'),from:marked(document.activeElement),title,practice,queue:list.map(e=>e.id),waiting:[],history:[],done:0,total:list.length,shown:false,editing:false,covered:false,time:null,current:null,pct:null,fresh:false}
  document.body.dataset.keyScope='run'
  run.sheet=ui.sheet({title,kind:'f08-run',content:body=>{
   body.addEventListener('click',onRunClick)
@@ -363,6 +363,24 @@ function startRun(list,{practice=false,minutes=0,title='Review'}={}){
   })
  },onClose:closeRun})
  nextCard()
+}
+// How to find a control again once its section is redrawn: its own attributes, inside its row.
+const marked=el=>{
+ if(!(el instanceof HTMLElement)||el===document.body)return null
+ const attrs=x=>x.id?'#'+CSS.escape(x.id):[...x.attributes].filter(a=>a.name.startsWith('data-')&&a.name!=='data-was').map(a=>'['+a.name+'="'+CSS.escape(a.value)+'"]').join('')
+ const row=/** @type {HTMLElement|null} */(el.closest('[data-ref],[data-id]')),scope=row&&row!==el?(row.dataset.ref?'[data-ref="'+CSS.escape(row.dataset.ref)+'"]':'[data-id="'+CSS.escape(row.dataset.id)+'"]'):'',own=attrs(el)
+ return{own:own&&(scope?scope+' ':'')+own,row:scope}
+}
+// After a run, focus goes to the control that opened it, else to its row, else to the heading of the section.
+function returnTo(from){
+ const at=document.activeElement
+ if(run||at&&at!==document.body)return
+ const box=[...document.querySelectorAll('dialog[open]')].at(-1)||document
+ const first=q=>q&&[...box.querySelectorAll(q)].find(x=>x.getClientRects().length&&!x.matches(':disabled'))
+ const el=first(from?.own)||first(from?.row&&from.row+' button')||first(box===document?'#main-content :is(h2,h3),#v8Today h2':'h2')
+ if(!(el instanceof HTMLElement))return
+ if(!el.matches('button,a[href],input,select,textarea,[tabindex]'))el.tabIndex=-1
+ el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})
 }
 function nextCard(){
  run.shown=run.editing=false
@@ -400,8 +418,9 @@ function drawRun(){
   return'<button type="button" class="f08-rate f08-g'+g+'" data-rate="'+g+'" aria-keyshortcuts="'+g+'"><strong>'+name+'</strong><span>'+esc(when)+'</span></button>'
  }).join('')
  const note=run.practice?'Practice. Dates stay the same':repeatOnly(e.id)?'Practice after Again. The next date stays '+ui.due(dayKey(card.due))+', whatever you pick':''
- body.innerHTML=bar+'<p class="f08-why" role="status">'+esc([run.undone,note,why].filter(Boolean).join(' · '))+'</p>'+
-  '<div class="f08-card'+(run.shown?' shown':'')+(fresh?' fresh':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-label="'+(run.shown?'Hide answer':'Show answer')+'"><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<div class="f08-face f08-answer" aria-live="polite">'+esc(card.back)+'</div>':'')+'</div>'+
+ body.innerHTML=bar+'<p class="f08-why" id="f08-why" role="status">'+esc([run.undone,note,why].filter(Boolean).join(' · '))+'</p>'+
+  // The card is named by its own text, so a screen reader reads the question, and then the answer.
+  '<div class="f08-card'+(run.shown?' shown':'')+(fresh?' fresh':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-expanded="'+run.shown+'" aria-describedby="f08-why"><span class="f08-sr">Question: </span><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<span class="f08-sr">Answer: </span><div class="f08-face f08-answer">'+esc(card.back)+'</div>':'')+'</div>'+
   // The line keeps its space on every card, so the card above it keeps one height from card to card.
   '<p class="f08-hard">'+(card.lapses>=HARD_LAPSES?'Hard to hold. Edit the card and make the question smaller.<span class="f08-key"> Press E.</span>':'')+'</p>'+
   '<div class="f08-dock">'+(run.shown?'<div class="f08-rates">'+rates()+'</div>':K.button('Show answer',{kind:'primary',attrs:{'data-flip':true,'aria-keyshortcuts':'Space'}}))+
@@ -570,6 +589,8 @@ function closeRun(){
  endRun(r.id,{toast:true})
  queueDraw()
  window.v8Render?.()
+ // The redraw is queued first, so focus lands on what it drew.
+ queueMicrotask(()=>returnTo(r.from))
 }
 // Keys for an open run. They are read first, so no page shortcut fires behind it.
 addEventListener('keydown',e=>{
@@ -621,7 +642,7 @@ const loadKey=()=>'cards-load:'+S.week().from
 
 // ---------- Page state ----------
 
-const view={deck:'',topic:'',front:'',back:'',open:null,query:'',selecting:false,selected:new Set(),limit:60,minutes:0}
+const view={deck:'',topic:'',front:'',back:'',/** @type {Record<string,string>} */problem:{},open:null,query:'',selecting:false,selected:new Set(),limit:60,minutes:0}
 const host=()=>S.host('F08')
 const deckCodes=()=>[...new Set([...S.subjects.list().map(x=>x.code),'Other',...Object.keys(srs())])]
 function composerDeck(){
@@ -676,7 +697,8 @@ function forecast(all){
  const top=Math.max(1,...counts),x=i=>(i+.5)*100/14,y=n=>44-n/top*38
  const marks={}
  for(const exam of comingExams())if(days.includes(exam.date))(marks[exam.date]??=[]).push(examName(exam))
- const label=(d,i)=>(i?ui.date(d):'Today')+', '+plural(counts[i],'card')+(marks[d]?', '+marks[d].join(', '):'')
+ const now=all.filter(e=>isDue(e.card)).length,split=now===counts[0]?'':now?': '+now+' due now, '+(counts[0]-now)+' later today':' later today'
+ const label=(d,i)=>(i?ui.date(d):'Today')+', '+plural(counts[i],'card')+(i?'':split)+(marks[d]?', '+marks[d].join(', '):'')
  return K.panel('<div class="f08-chart"><svg viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+counts.map((n,i)=>x(i).toFixed(2)+','+y(n).toFixed(2)).join(' ')+'"/></svg>'+
   '<ol>'+days.map((d,i)=>'<li class="'+(marks[d]?'exam':'')+(i?'':' now')+'" title="'+esc(label(d,i))+'"><span class="f08-sr">'+esc(label(d,i))+'</span><b aria-hidden="true">'+(counts[i]||'')+'</b><i aria-hidden="true" style="--y:'+(y(counts[i])/48).toFixed(3)+'"></i><small aria-hidden="true">'+S.parseDay(d).getDate()+'</small></li>').join('')+'</ol></div>'+
   (Object.keys(marks).length?'<p class="fx-note f08-examnote">'+Object.entries(marks).map(([d,n])=>esc(n.join(', ')+' '+ui.date(d))).join(' · ')+'</p>':''),{title:'Next 14 days',cls:'f08-forecast'})
@@ -691,9 +713,13 @@ function examPanel(all){
 function composer(all){
  const code=composerDeck(),topics=topicsFor(code)
  if(view.topic&&!topics.some(t=>t.id===view.topic))view.topic=''
+ const side=(name,label,hint)=>{
+  const problem=view.problem[name]||''
+  return'<div class="f08-field"><textarea name="'+name+'" class="fx-input" rows="2" aria-label="'+label+'"'+(name==='front'?' aria-keyshortcuts="n"':'')+(problem?' aria-invalid="true"':'')+' aria-describedby="f08-'+name+'-e" placeholder="'+(all.length?label:label+', such as: '+hint)+'">'+esc(view[name])+'</textarea><small class="st-error" id="f08-'+name+'-e" role="alert">'+esc(problem)+'</small></div>'
+ }
  return K.panel('<form class="f08-composer" autocomplete="off"><div class="f08-chips"><label class="f08-pick"><span>Deck</span><select name="deck" aria-label="Deck">'+deckOptions(code)+'</select></label>'+
   (topics.length?'<label class="f08-pick"><span>Topic</span><select name="topic" aria-label="Topic"><option value="">None</option>'+topics.map(t=>'<option value="'+esc(t.id)+'"'+(t.id===view.topic?' selected':'')+'>'+esc(t.name+' · '+(t.exam.name||t.exam.kind||'exam'))+'</option>').join('')+'</select></label>':'')+'</div>'+
-  '<div class="f08-sides"><textarea name="front" class="fx-input" rows="2" aria-label="Front" aria-keyshortcuts="n" placeholder="'+(all.length?'Front':'Front, such as: What does TCP guarantee?')+'">'+esc(view.front)+'</textarea><textarea name="back" class="fx-input" rows="2" aria-label="Back" placeholder="'+(all.length?'Back':'Back, such as: Ordered delivery without loss')+'">'+esc(view.back)+'</textarea></div>'+
+  '<div class="f08-sides">'+side('front','Front','What does TCP guarantee?')+side('back','Back','Ordered delivery without loss')+'</div>'+
   '<div class="f08-under"><span class="fx-note">Enter saves. Shift + Enter adds a line.</span>'+K.button('Add card',{kind:all.length?'':'primary',attrs:{'data-add':true}})+'</div></form>',{title:'New card',cls:'f08-new',actionsHtml:K.button('Paste list',{kind:'quiet',small:true,attrs:{'data-paste':true}})})
 }
 function cardRow(e,idx){
@@ -752,11 +778,14 @@ function queueDraw(){if(!queued){queued=true;queueMicrotask(()=>{queued=false;re
 const show=()=>{if(document.body.dataset.activeSub!=='srs'){v8.visit='srs';jump('srs')}}
 const focusFront=()=>host().querySelector('[name=front]')?.focus()
 function openComposer(code,topic){
+ // A sheet over the page would cover the composer and hold the focus.
+ for(const sheet of [...document.querySelectorAll('dialog.st-dialog[open]')].reverse())/** @type {HTMLElement} */(sheet.querySelector('.st-close'))?.click()
  show()
+ view.problem={}
  if(code)view.deck=code
  view.topic=topic||''
  render();focusFront()
- host().querySelector('.f08-new')?.scrollIntoView({block:'center'})
+ host().querySelector('.f08-new')?.scrollIntoView({block:'center',behavior:'instant'})
 }
 function openDeck(code){
  show()
@@ -810,10 +839,11 @@ async function editCard(id){
 
 // ---------- Page events ----------
 
-function saveComposer(){
+function saveComposer(from=''){
  const code=composerDeck(),front=view.front.trim(),back=view.back.trim()
- if(!front)return focusFront()
- if(!back)return host().querySelector('[name=back]').focus()
+ // Enter on the front goes on to the back, which is empty until then.
+ view.problem={...(!front&&{front:'Enter the front of the card'}),...(!back&&!(front&&from==='front')&&{back:'Enter the back of the card'})}
+ if(!front||!back){render();return host().querySelector(front?'[name=back]':'[name=front]').focus()}
  view.deck=code
  const id=addCard(code,front,back,view.topic)
  if(!id)return
@@ -925,7 +955,10 @@ async function bulk(kind,button){
 function wire(el){
  el.addEventListener('input',e=>{
   const{name,value}=e.target
-  if(name==='front'||name==='back')view[name]=value
+  if(name==='front'||name==='back'){
+   view[name]=value
+   if(view.problem[name]&&value.trim()){delete view.problem[name];e.target.removeAttribute('aria-invalid');e.target.nextElementSibling.textContent=''}
+  }
   if(name==='search'){view.query=value;view.limit=60;render()}
  })
  el.addEventListener('change',e=>{
@@ -940,7 +973,7 @@ function wire(el){
   const t=e.target
   if(t.closest('.st-inline'))return
   if(t.matches('.f08-composer textarea')){
-   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();saveComposer()}
+   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();saveComposer(t.name)}
    else if(e.key==='Escape')t.blur()
   }
   if(t.name==='search'&&e.key==='Escape'){view.query='';t.value='';render()}

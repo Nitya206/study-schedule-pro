@@ -21,6 +21,8 @@ const byId=id=>document.getElementById(id)
 const span=m=>ui.hours(m*60)
 const dayText=(key,year)=>ui.date(key,{weekday:'short',day:'numeric',month:'short',...((year||key.slice(0,4)!==localDate().slice(0,4))&&{year:'numeric'})})
 const add=P.addDays
+// Times are stored as HH:MM and read the same way on screen.
+const hhmm=v=>String(v).slice(0,5)
 const btn=(act,label,o={})=>K.button(label,{small:true,...o,attrs:{'data-act':act,...o.attrs}})
 
 // Messages name the record. Long names are cut.
@@ -117,7 +119,7 @@ const dueStamp=t=>t.dueDate?t.dueDate+'T'+(t.dueTime||'23:59'):''
 const stampOf=d=>localDate(d)+'T'+d.toTimeString().slice(0,5)
 const nowStamp=()=>stampOf(new Date())
 const beforeDue=(t,hours)=>stampOf(new Date(new Date(dueStamp(t)).getTime()-hours*36e5))
-const stampText=v=>dayText(v.slice(0,10))+' at '+todoFmtTime(v.slice(11,16))
+const stampText=v=>dayText(v.slice(0,10))+' at '+hhmm(v.slice(11,16))
 const setReminder=(t,{hours=null,at=null}={})=>{
  delete t.remindedFor
  if(hours!=null&&t.dueDate){t.reminderHours=hours;t.reminderAt=beforeDue(t,hours)}
@@ -130,7 +132,8 @@ const setDue=(t,date)=>{t.dueDate=date||null;if(!date){t.dueTime=null;t.dueWindo
 
 // The ledger is parsed once per stored change, so a long list stays quick.
 let sums={v:-1,by:{}},pastOf={v:-1,list:[]}
-const trackedSec=t=>{if(sums.v!==S.version())sums={v:S.version(),by:S.sessions.totals({by:'taskId'})};return(sums.by[t.id]||0)+(+t.accumulatedSeconds||0)}
+const loggedSec=()=>{if(sums.v!==S.version())sums={v:S.version(),by:S.sessions.totals({by:'taskId'})};return sums.by}
+const trackedSec=t=>(loggedSec()[t.id]||0)+(+t.accumulatedSeconds||0)
 P.tracked=t=>Math.round(trackedSec(t)/60)
 const middle=list=>{const a=[...list].sort((x,y)=>x-y),i=a.length>>1;return a.length%2?a[i]:(a[i-1]+a[i])/2}
 const finishedTasks=()=>{
@@ -259,18 +262,38 @@ function carryEarlier(t,next){
  next.dependsOn=to.id
  return null
 }
-function nextOccurrence(t){
- if(t.repeatEnded||todos.some(x=>x.previousRecurringId===t.id)||!repeatOf(t))return null
- const passed=passedDates(t),due=nextDate(t);if(!due)return{next:null,...passed}
+function copyFor(t,due){
  const next={...structuredClone(t),id:newId(),previousRecurringId:t.id,dueDate:due,createdAt:new Date().toISOString(),completed:false,accumulatedSeconds:0,lastStartTime:null,archived:false,isFocusTodo:false,progress:0,
   subtasks:steps(t).map(s=>({...s,completed:false})),sessionNotes:[],sessionRatings:[]}
  for(const k of ['notDone','notDoneDate','completedAt','rankPin','remindedFor','dependsOn','dependencies','missed'])delete next[k]
- if(passed.dates.length)next.missed=passed.dates
- const dropped=carryEarlier(t,next)
  setRepeat(next,repeatOf(t))
  if(next.reminderHours!=null)setReminder(next,{hours:next.reminderHours});else if(next.reminderAt)delete next.reminderAt
+ return next
+}
+function nextOccurrence(t){
+ if(t.repeatEnded||todos.some(x=>x.previousRecurringId===t.id)||!repeatOf(t))return null
+ const passed=passedDates(t),due=nextDate(t);if(!due)return{next:null,...passed}
+ const next=copyFor(t,due)
+ if(passed.dates.length)next.missed=passed.dates
+ const dropped=carryEarlier(t,next)
  todos.unshift(next)
  return{next,dropped,...passed}
+}
+// True while the student left the copy as the app made it. Another date of the same repeat is fine.
+function untouched(t,copy){
+ const r=repeatOf(t),own=new Set(['id','createdAt','dueDate','missed','dependsOn','dependencies','remindedFor'])
+ const facts=x=>JSON.stringify(Object.keys(x).filter(k=>!own.has(k)&&!(k==='reminderAt'&&x.reminderHours!=null)&&x[k]!=null&&x[k]!==false).sort().map(k=>[k,x[k]]))
+ return!!r&&!!copy.dueDate&&onRepeat(r,baseOf(t))(copy.dueDate)&&!(firstDep(copy)!=null&&firstDep(t)==null)&&!trackedSec(copy)&&String(running()?.id)!==String(copy.id)&&!S.links.for('task',copy.id).length&&facts(copy)===facts(copyFor(t,copy.dueDate))
+}
+// A reopened repeat takes its next copy back, so one copy is open at a time. A copy with work in it stays.
+function takeBack(t){
+ let last=t
+ for(let i=0;i<500;i++){const n=todos.find(x=>x.previousRecurringId===last.id);if(!n)break;last=n}
+ if(last===t||!live(last))return null
+ if(last.previousRecurringId!==t.id||!untouched(t,last))return{kept:last}
+ todos=todos.filter(x=>x!==last)
+ for(const x of todos)if(String(firstDep(x))===String(last.id)){x.dependsOn=t.id;delete x.dependencies}
+ return{taken:last}
 }
 const repeatNews=n=>' '+[n.dates.length&&plural(n.dates.length,'repeat date')+' passed',n.next?'next is '+dayText(n.next.dueDate):'that was the last one'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())+'.'+(n.dropped?' It no longer waits for '+quoted(n.dropped)+'.':'')
 // Finished series without a next copy get one. A copy the student deleted stays deleted.
@@ -285,14 +308,15 @@ function processRepeats(){
  if(todos.length!==size)saveTodosState()
 }
 // What the last completions did to their repeats, for the message.
-let news=[]
-function changeCompletion(todo,done){
+let news=[],returned=[]
+function changeCompletion(todo,done,back=true){
  if(!todo||!!todo.completed===done||done&&!canComplete(todo))return null
  if(activeTimerId===todo.id)stopTimer()
  const keep=['completed','completedAt','notDone','notDoneDate','repeatEnded'],was=Object.fromEntries(keep.map(k=>[k,todo[k]])),had=new Set(todos.filter(t=>t.previousRecurringId===todo.id).map(t=>t.id))
  todo.completed=done
  if(done){todo.completedAt=new Date().toISOString();delete todo.notDone;delete todo.notDoneDate;todayStats.tasksDone++;const n=nextOccurrence(todo);if(n)news.push(n)}
  else{delete todo.completedAt;delete todo.repeatEnded;todayStats.tasksDone=Math.max(0,todayStats.tasksDone-1)}
+ const copy=!done&&back?takeBack(todo):null;if(copy)returned.push(copy)
  const made=todos.filter(t=>t.previousRecurringId===todo.id&&!had.has(t.id)).map(t=>t.id)
  return()=>{
   const now=find(todo.id);if(!now||!!now.completed!==done)return
@@ -300,17 +324,29 @@ function changeCompletion(todo,done){
   now.completed=!!was.completed
   todayStats.tasksDone=Math.max(0,todayStats.tasksDone+(done?-1:1))
   todos=todos.filter(t=>!made.includes(t.id)||t.completed||t.accumulatedSeconds>0)
+  if(copy?.taken&&!find(copy.taken.id))todos.unshift(copy.taken)
  }
+}
+// The tasks that can change: nothing outside the list holds them up.
+function passes(list,done){
+ const go=list.filter(t=>!!t.completed!==done);if(!done)return go
+ const will=new Set(),open=t=>[].concat(t.dependsOn??t.dependencies??[]).map(find).filter(x=>x&&live(x))
+ for(let size=-1;size<will.size;){size=will.size;for(const t of go)if(open(t).every(x=>will.has(x)))will.add(t)}
+ return go.filter(t=>will.has(t))
+}
+const copyNews=list=>{
+ const taken=list.filter(x=>x.taken).map(x=>x.taken),kept=list.filter(x=>x.kept).map(x=>x.kept),on=t=>t.dueDate?' due '+dayText(t.dueDate):''
+ return(taken.length===1?'. The next copy'+on(taken[0])+' was taken back':taken.length?'. '+taken.length+' next copies were taken back':'')+(kept.length===1?'. The copy'+on(kept[0])+' stays open too':kept.length?'. '+kept.length+' later copies stay open too':'')
 }
 // Ids can arrive in any order, so an earlier task finishes before the ones that wait for it.
 function completeMany(list,done){
- const also=hubUndo(list),went=[],said={also,message:''};let left=[...list]
- news=[]
- const r=S.undo.run(did(list,done?'done':'reopened'),()=>{
+ const also=hubUndo(list),went=[],said={also,message:''},able=passes(list,done);let left=[...list]
+ news=[];returned=[]
+ const r=S.undo.run(did(able.length?able:list,done?'done':'reopened'),()=>{
   for(let moved=true;moved&&left.length;){moved=false;left=left.filter(t=>{if(changeCompletion(t,done)){went.push(t);moved=true;return false}return true})}
   if(went.length){reorder();save()}
   const passed=news.reduce((n,x)=>n+x.dates.length,0)
-  said.message=did(went.length?went:list,done?'done':'reopened')+(news.length===1&&went.length===1?'.'+repeatNews(news[0]):passed?'. '+plural(passed,'repeat date')+' passed':'')
+  said.message=did(went.length?went:list,done?'done':'reopened')+(news.length===1&&went.length===1?'.'+repeatNews(news[0]):passed?'. '+plural(passed,'repeat date')+' passed':'')+copyNews(returned)
  },/** @type {any} */(said))
  const n=went.length===1&&news[0]
  if(n&&n.next&&n.today)addAction(said.message,'Set to today',()=>useToday(n.next.id))
@@ -348,17 +384,19 @@ function tickRow(id){
 const finish=id=>visible()&&rowOf(id)?tickRow(id):toggle(id)
 
 // Planned time of a task from now on, for the messages and for a delete.
-function comingBlocks(t){
- const today=localDate(),now=P.mins(new Date().toTimeString().slice(0,5))
- return S.links.for('task',t.id,'task-block').flatMap(l=>{
-  const[date,...rest]=String(l.other.id).split('~'),id=rest.join('~'),block=date>=today&&P.block(date,id)
+function comingBlocks(list){
+ const today=localDate(),now=P.mins(new Date().toTimeString().slice(0,5)),ids=new Set(list.map(t=>String(t.id)))
+ return S.links.all().flatMap(l=>{
+  if(l.off||l.type!=='task-block')return[]
+  const[a,b]=l.from?.kind==='task'?[l.from,l.to]:[l.to,l.from];if(!ids.has(String(a?.id)))return[]
+  const[date,...rest]=String(b?.id).split('~'),id=rest.join('~'),block=date>=today&&P.block(date,id)
   return block&&(date>today||block.start>=now)?[{link:l.id,date,id,auto:block.source==='auto'&&!block.locked}]:[]
  })
 }
 const examOf=t=>t.examPlanId!=null&&exams.find(x=>String(x.id)===String(t.examPlanId))
 // What a delete does to other records, in short sentences.
 function effects(list){
- const ids=new Set(list.map(t=>String(t.id))),sec=list.reduce((n,t)=>n+S.sessions.total({taskId:t.id}),0),blocks=list.flatMap(comingBlocks),off=blocks.filter(b=>b.auto).length,kept=blocks.length-off
+ const ids=new Set(list.map(t=>String(t.id))),logged=loggedSec(),sec=list.reduce((n,t)=>n+(logged[t.id]||0),0),blocks=comingBlocks(list),off=blocks.filter(b=>b.auto).length,kept=blocks.length-off
  const plans=[...new Set(list.filter(t=>!t.completed).map(examOf).filter(Boolean))],waiting=todos.filter(t=>!ids.has(String(t.id))&&ids.has(String(P.waitsFor(t)?.id))),apps=[...new Set(list.map(hub).filter(Boolean))]
  return[sec&&ui.hours(sec)+' stays in Logs',off&&plural(off,'planned block')+' removed',kept&&plural(kept,'planned block')+(kept===1?' stays':' stay')+' in Schedule',
   plans.length&&(list.length===1?'Its step':plural(list.filter(t=>!t.completed&&examOf(t)).length,'step'))+' left the plan of '+plans.map(x=>S.records.exam.title(x)).join(' and '),
@@ -369,8 +407,8 @@ function remove(ids){
  if(ids.has(activeTimerId))stopTimer()
  const label=did(out,'removed')
  S.undo.run(label,()=>{
+  for(const b of comingBlocks(out))if(b.auto){P.removeBlock({date:b.date,id:b.id});S.links.remove(b.link)}
   for(const t of out){
-   for(const b of comingBlocks(t))if(b.auto){P.removeBlock({date:b.date,id:b.id});S.links.remove(b.link)}
    if(t.ritual)ritualDismissed[t.ritual.key]=true
    if(t.shopping)shoppingDismissed[t.shopping.id]=true
    if(t.budget)budgetDismissed[t.budget.key]=true
@@ -383,14 +421,14 @@ function remove(ids){
 }
 const archive=(list,on=true)=>{
  if(on&&list.some(t=>t.id===activeTimerId))stopTimer()
- const label=did(list,on?'archived':'restored'),kept=on?list.flatMap(comingBlocks).length:0
+ const label=did(list,on?'archived':'restored'),kept=on?comingBlocks(list).length:0
  return S.undo.run(label,()=>{for(const t of list)t.archived=on;save()},{message:label+(kept?'. '+plural(kept,'planned block')+(kept===1?' stays':' stay')+' in Schedule':'')})
 }
 function markNotDone(id){
  const t=find(id);if(!t)return
  const also=hubUndo([t]),on=!t.notDone||t.completed
  S.undo.run(quoted(t)+(on?' marked not done':' is open again'),()=>{
-  if(t.completed)changeCompletion(t,false)
+  if(t.completed)changeCompletion(t,false,false)
   if(on){t.notDone=true;t.notDoneDate=localDate()}else{delete t.notDone;delete t.notDoneDate}
   save()
  },/** @type {any} */({also}))
@@ -522,7 +560,7 @@ function readLine(){
  for(const code of more.subjects)extra.push('<span class="st-chip st-read"><button type="button" data-act="more">'+esc(code)+'</button><button type="button" data-act="lesssubject" data-code="'+esc(code)+'" aria-label="Remove '+esc(code)+'">×</button></span>')
  if(more.category)extra.push(K.badge(categoryName(more.category)))
  if(more.window)extra.push(K.badge(window.DayParts?.get(more.window)?.name||more.window))
- if(more.time)extra.push(K.badge(todoFmtTime(more.time)))
+ if(more.time)extra.push(K.badge(hhmm(more.time)))
  if(reading)extra.push(...defaultChips(used))
  form.querySelector('[data-extra]').innerHTML=extra.join('')
  problem(!reading?'':reading.problem&&reading.title?reading.problem:dateProblem())
@@ -601,7 +639,7 @@ K.on(form,'change','select[data-more],input[data-more]',(/** @type {any} */el)=>
 
 // ---------- Rows ----------
 
-let planned=new Map(),nowRunning=null,archiveApi=null
+let planned=new Map(),nowRunning=null,archiveApi=null,templatesDraw=null,fitDraw=null
 const readPlans=()=>{
  planned=new Map();const today=localDate()
  for(const l of S.links.all()){
@@ -615,7 +653,7 @@ const readPlans=()=>{
 const slotText=p=>dayText(p.date)+', '+P.clock(p.start)+' to '+P.clock(p.end)
 const value=(t,name,text,label,cls='')=>'<button type="button" class="f03-value '+cls+'" data-edit="task:'+esc(t.id)+':'+name+'" aria-label="'+esc(label+'. '+text)+'">'+esc(text)+'</button>'
 const action=(name,text,label,cls='')=>'<button type="button" class="f03-value '+cls+'" data-act="'+name+'"'+(label?' aria-label="'+esc(label+'. '+text)+'"':'')+'>'+esc(text)+'</button>'
-const dueText=t=>!t.dueDate?'No date':dayText(t.dueDate)+(t.dueTime?', '+todoFmtTime(t.dueTime):t.dueWindow?', '+(window.DayParts?.get(t.dueWindow)?.name||t.dueWindow).toLowerCase():'')
+const dueText=t=>!t.dueDate?'No date':dayText(t.dueDate)+(t.dueTime?', '+hhmm(t.dueTime):t.dueWindow?', '+(window.DayParts?.get(t.dueWindow)?.name||t.dueWindow).toLowerCase():'')
 const timeFact=t=>{
  const done=P.tracked(t),est=Math.round(+t.estimatedMinutes||0)
  if(!done)return null
@@ -625,7 +663,7 @@ const timeBar=t=>{const f=timeFact(t);return f?'<button type="button" class="f03
 const needsSubject=t=>listOf(t)==='study'&&!hub(t)&&!t.isPreset&&(!t.subject||t.subject==='Other')
 const waitChip=t=>{
  const e=earlier(t);if(!e||e.state==='done')return''
- const name=e.task?'"'+(titleOf(e.task).length>40?titleOf(e.task).slice(0,39).trimEnd()+'…':titleOf(e.task))+'"':'',clear=btn('clearafter','Clear',{kind:'quiet',attrs:{'aria-label':'Clear the earlier task of '+titleOf(t)}})
+ const name=e.task?'"'+(titleOf(e.task).length>40?titleOf(e.task).slice(0,39).trimEnd()+'…':titleOf(e.task))+'"':'',clear=bulkMode?'':btn('clearafter','Clear',{kind:'quiet',attrs:{'aria-label':'Clear the earlier task of '+titleOf(t)}})
  if(e.state==='open'&&!inLoop(t))return K.badge('After '+name.slice(1,-1))
  return'<span class="f03-wait">'+K.badge(e.state==='open'?'Waits in a loop with '+name:e.state==='removed'?'Earlier task was removed':name+(e.state==='archived'?' was archived':' was marked not done')+', so this can go ahead',e.state==='open'||e.state==='removed'?'warn':'')+clear+'</span>'
 }
@@ -638,28 +676,28 @@ const reasonsOf=(r,shown=false)=>{
 // Reasons are suggestions, so they use the dashed chip. Overdue takes the warm tone.
 const reasonHtml=(r,shown)=>reasonsOf(r,shown).map(f=>K.chip(f.text,{tone:'auto f03-reason'+(/^Overdue/.test(f.text)?' warn':''),attrs:f.open?{'data-open':f.open,title:'Open this exam'}:{'data-act':'why','data-factor':f.name},html:'<span>'+esc(f.text)+'</span>'})).join('')
 function rowHtml(t,r,lead){
- const inline=wide.matches,lock=hub(t),title=titleOf(t),on=nowRunning&&String(nowRunning.id)===String(t.id),chosen=selectedTodos.has(t.id),open=inline&&String(openId)===String(t.id),done=!!t.completed
+ const inline=wide.matches&&!bulkMode,lock=hub(t),title=titleOf(t),on=nowRunning&&String(nowRunning.id)===String(t.id),chosen=selectedTodos.has(t.id),open=inline&&String(openId)===String(t.id),done=!!t.completed
  const est=Math.round(+t.estimatedMinutes||0),rep=repeatOf(t),n=steps(t).length,plan=planned.get(String(t.id))
  // A finished task shows its date as past, so it does not read as overdue.
  const meta=[],due=(done&&t.dueDate?'Was due ':'')+dueText(t)
- if(needsSubject(t))meta.push('<button type="button" class="f03-pick" data-edit="task:'+esc(t.id)+':subject">Pick subject</button>')
+ if(needsSubject(t)&&!bulkMode)meta.push('<button type="button" class="f03-pick" data-edit="task:'+esc(t.id)+':subject">Pick subject</button>')
  else if(t.subject&&t.subject!=='Other')meta.push(inline?value(t,'subject',t.subject,'Subject'):'<span>'+esc(t.subject)+'</span>')
  if(lock)meta.push('<span>From '+esc(lock)+'</span>')
  if(t.dueDate||inline&&!lock)meta.push(lock||!inline?'<span>'+esc(due)+'</span>':value(t,'due',due,'Due date',t.dueDate?'':'faint'))
  if(inline&&!lock)meta.push(value(t,'priority',normalizedTaskPriority(t.priority),'Priority'))
  if(done&&t.completedAt)meta.push('<span>Finished '+esc(dayText(localDate(new Date(t.completedAt))))+'</span>')
- if(timeFact(t))meta.push(timeBar(t))
+ if(timeFact(t))meta.push(bulkMode?'<span>'+esc(timeFact(t).text)+'</span>':timeBar(t))
  else if(est||inline&&!lock)meta.push(inline?value(t,'estimate',est?span(est):'Add estimate','Estimate',est?'':'faint'):'<span>'+esc(span(est))+'</span>')
  if(rep)meta.push(inline&&!lock?action('repeat',repeatText(rep),'Repeat'):'<span>'+esc(repeatText(rep))+'</span>')
  if(n)meta.push('<span>'+steps(t).filter(s=>s.completed).length+' of '+plural(n,'step')+'</span>')
  else if(+t.progress)meta.push('<span>'+Math.round(t.progress)+'%</span>')
  if(plan)meta.push(K.badge('Planned '+(plan[0].date===localDate()?P.clock(plan[0].start):dayText(plan[0].date)),'good'))
- const tags=[t.isFocusTodo&&K.badge('Main focus','good'),t.pinned&&K.badge('Pinned'),r?.placed&&'<span class="f03-wait">'+K.badge('Placed by you')+btn('unplace','Reset',{kind:'quiet',attrs:{'aria-label':'Reset the place of '+title}})+'</span>',r?.notToday&&K.badge('Not today'),t.notDone&&!done&&K.badge('Not done','warn'),waitChip(t)].filter(Boolean).join('')
+ const tags=[t.isFocusTodo&&K.badge('Main focus','good'),t.pinned&&K.badge('Pinned'),r?.placed&&'<span class="f03-wait">'+K.badge('Placed by you')+(bulkMode?'':btn('unplace','Reset',{kind:'quiet',attrs:{'aria-label':'Reset the place of '+title}}))+'</span>',r?.notToday&&K.badge('Not today'),t.notDone&&!done&&K.badge('Not done','warn'),waitChip(t)].filter(Boolean).join('')
  const movable=inline&&!bulkMode&&!done&&(sortNow()==='rank'?r?.group==='next':sortNow()==='mine')
- const check=bulkMode?'<button type="button" class="f03-check pick" role="checkbox" aria-checked="'+chosen+'" data-act="select" aria-label="Select '+esc(title)+'">'+(chosen?K.icon('check'):'')+'</button>':
+ const check=bulkMode?'<span class="f03-check pick'+(chosen?' on':'')+'" aria-hidden="true">'+(chosen?K.icon('check'):'')+'</span>':
   '<button type="button" class="f03-check'+(done?' on':'')+'" data-act="tick" aria-label="'+(done?'Reopen ':'Finish ')+esc(title)+'">'+K.icon('check')+'</button>'
- return'<li class="fx-row f03-row'+(lead?' f03-lead':'')+(open?' open':'')+(done?' done':'')+(chosen?' chosen':'')+'" tabindex="0" data-id="'+esc(t.id)+'" data-ref="task:'+esc(t.id)+'" aria-label="'+esc(title)+'">'+
-  (movable?'<button type="button" class="f03-grip" data-handle aria-label="Move '+esc(title)+'. Drag, or press Alt and an arrow key">'+K.icon('equal')+'</button>':inline&&!lead?'<i class="f03-grip" aria-hidden="true"></i>':'')+check+
+ return'<li class="fx-row f03-row'+(lead?' f03-lead':'')+(open?' open':'')+(done?' done':'')+(chosen?' chosen':'')+'" tabindex="0" data-id="'+esc(t.id)+'" data-ref="task:'+esc(t.id)+'"'+(bulkMode?' role="option" aria-selected="'+chosen+'"':wide.matches?' aria-expanded="'+open+'"':'')+' aria-label="'+esc(title)+'">'+
+  (movable?'<button type="button" class="f03-grip" data-handle aria-label="Move '+esc(title)+'. Drag, or press Alt and an arrow key">'+K.icon('equal')+'</button>':wide.matches&&!lead?'<i class="f03-grip" aria-hidden="true"></i>':'')+check+
   '<div class="grow">'+(lock||!inline?'<span class="title">'+esc(title)+'</span>':'<button type="button" class="title f03-title" data-edit="task:'+esc(t.id)+':title">'+esc(title)+'</button>')+
   '<div class="fx-meta">'+meta.join('')+'</div>'+(tags?'<div class="f03-tags">'+tags+'</div>':'')+(r&&!bulkMode&&reasonsOf(r,inline&&!lock).length?'<div class="f03-reasons">'+reasonHtml(r,inline&&!lock)+'</div>':'')+'</div>'+
   (bulkMode?'':'<div class="f03-side">'+(done||lock?'':'<span class="f03-play">'+btn('play',lead?(on?nowRunning.paused?'Resume':'Pause':'Start'):'',{iconName:on&&!nowRunning.paused?'timer':'play',kind:lead?'primary':'quiet',attrs:{'aria-label':(on?nowRunning.paused?'Resume ':'Pause ':'Start ')+title}})+
@@ -678,7 +716,7 @@ function detailHtml(t,inSheet){
   '<div class="f03-cells">'+
   cell('Subject',value(t,'subject',t.subject||'Other','Subject'))+
   cell('Due date',lock?still(dueText(t)):value(t,'due',t.dueDate?dayText(t.dueDate):'Add date','Due date'))+
-  (lock?'':cell('Exact time',value(t,'time',t.dueTime?todoFmtTime(t.dueTime):'Any time','Exact time'))+cell('Time of day',value(t,'window',t.dueWindow?window.DayParts?.get(t.dueWindow)?.name||t.dueWindow:'Any time','Time of day')))+
+  (lock?'':cell('Exact time',value(t,'time',t.dueTime?hhmm(t.dueTime):'Any time','Exact time'))+cell('Time of day',value(t,'window',t.dueWindow?window.DayParts?.get(t.dueWindow)?.name||t.dueWindow:'Any time','Time of day')))+
   cell('Priority',value(t,'priority',normalizedTaskPriority(t.priority),'Priority'))+
   cell('Estimate',value(t,'estimate',est,'Estimate')+(s&&prefs().switches.estimates?'<button type="button" class="f03-hint" data-act="useestimate" data-min="'+(s.minutes||Math.round(+t.estimatedMinutes*s.ratio/5)*5)+'">'+esc(s.minutes?'Usually '+span(s.minutes)+'. Use':s.ratio===1?'':'You usually take '+s.ratio+' times as long. Use '+span(Math.round(+t.estimatedMinutes*s.ratio/5)*5))+'</button>':''))+
   (lock?'':cell('Repeat',action('repeat',rep?repeatText(rep):'Does not repeat','Repeat')+(rep?'<small>'+esc(next?'Next '+dayText(next):'Last one')+'</small>':'')+(canBeToday(t)?btn('usetoday','Set to today',{kind:'quiet'}):''))+(t.missed?.length?cell(plural(t.missed.length,'date')+' passed','<span class="f03-still f03-missed">'+esc(missedText(t.missed))+'</span>'):''))+
@@ -776,7 +814,7 @@ function paintBanner(p){
  const note=[kept&&kept+' kept until tomorrow',apps&&apps+' from other apps'].filter(Boolean).join(', ')
  const dates=newDates(list),open=bannerAll||wide.matches,some=bannerAll?list:list.slice(0,3)
  put(part('banner'),'<section class="fx-panel f03-overdue"><header><h3>'+plural(list.length,'overdue task')+elsewhere('overdue',total.length)+(note?' <small>'+note+'</small>':'')+'</h3><div class="fx-actions">'+(open?'':btn('bannerall','Review'))+btn('moveall','Move all',{kind:open?'primary':''})+'</div></header>'+
-  (open?'<ul class="fx-list">'+some.map(t=>'<li class="fx-row" data-task="'+esc(t.id)+'" data-ref="late:'+esc(t.id)+'"><div class="grow"><button type="button" class="title f03-title" data-act="open">'+esc(titleOf(t))+'</button><div class="fx-meta"><span>'+esc(t.subject||'Other')+'</span><span>Was due '+esc(t.dueDate===localDate()?'today at '+todoFmtTime(t.dueTime):dayText(t.dueDate))+'</span></div></div><div class="fx-actions">'+
+  (open?'<ul class="fx-list">'+some.map(t=>'<li class="fx-row" data-task="'+esc(t.id)+'" data-ref="late:'+esc(t.id)+'"><div class="grow"><button type="button" class="title f03-title" data-act="open">'+esc(titleOf(t))+'</button><div class="fx-meta"><span>'+esc(t.subject||'Other')+'</span><span>Was due '+esc(t.dueDate===localDate()?'today at '+hhmm(t.dueTime):dayText(t.dueDate))+'</span></div></div><div class="fx-actions">'+
    btn('movedate',dayText(dates[t.id]),{kind:'quiet',iconName:'calendar-days',attrs:{'aria-label':'New date '+dayText(dates[t.id])+'. Change'}})+btn('move','Move',{attrs:{'aria-label':'Move '+titleOf(t)+' to '+dayText(dates[t.id])}})+btn('drop','Drop',{attrs:{'aria-label':'Drop '+titleOf(t)+'. Archives the task'}})+btn('keep','Keep',{kind:'quiet',attrs:{'aria-label':'Keep '+titleOf(t)+'. Hides this until tomorrow'}})+'</div></li>').join('')+'</ul>'+
    (list.length>some.length?btn('bannerall','Show all '+list.length,{kind:'quiet'}):bannerAll&&(list.length>3||!wide.matches)?btn('bannerless','Show less',{kind:'quiet'}):''):'')+'</section>')
 }
@@ -797,7 +835,7 @@ function paintBar(p,rank,fresh){
   '<div class="f03-bar">'+search+btn('filters',active?'Filter ('+active+')':'Filter')+btn('select',bulkMode?'Cancel':'Select')+'</div>'+(views?'<div class="f03-bar" data-scroll="views">'+views+'</div>':''))
  mirror()
 }
-const group=(title,note,items,key,html,extra='')=>!items.length?'':'<section class="f03-group" aria-label="'+esc(title)+'"><header><h3>'+esc(title)+' <small class="fx-num">'+items.length+'</small></h3>'+(note?'<span class="fx-note">'+esc(note)+'</span>':'')+extra+'</header><ul class="fx-list" '+(key==='next'||key==='flat'?'data-rows':'data-static')+'>'+items.slice(0,shown[key]).map(html).join('')+'</ul>'+(items.length>shown[key]?btn('showmore','Show '+Math.min(50,items.length-shown[key])+' more of '+(items.length-shown[key]),{kind:'quiet',attrs:{'data-key':key}}):'')+'</section>'
+const group=(title,note,items,key,html,extra='')=>!items.length?'':'<section class="f03-group" aria-label="'+esc(title)+'"><header><h3>'+esc(title)+' <small class="fx-num">'+items.length+'</small></h3>'+(note?'<span class="fx-note">'+esc(note)+'</span>':'')+extra+'</header><ul class="fx-list" '+(key==='next'||key==='flat'?'data-rows':'data-static')+(bulkMode?' role="listbox" aria-multiselectable="true" aria-label="'+esc(title)+'"':'')+'>'+items.slice(0,shown[key]).map(html).join('')+'</ul>'+(items.length>shown[key]?btn('showmore','Show '+Math.min(50,items.length-shown[key])+' more of '+(items.length-shown[key]),{kind:'quiet',attrs:{'data-key':key}}):'')+'</section>'
 const visibleRows=()=>{
  const fresh=rows(),by=new Map(fresh.map(r=>[r.task.id,r]))
  if(sortNow()==='rank'&&view.status!=='done'&&view.status!=='notdone')return{by,list:null,ranked:settle(fresh).filter(r=>matches(r.task))}
@@ -870,12 +908,13 @@ function reveal(id){
 function openRow(id){
  const t=find(id);if(!t)return gone()
  if(!prefs().hintSeen)savePrefs(p=>{p.hintSeen=true})
+ if(bulkMode)setBulk(false)
  openId=id
  if(wide.matches){paint();return}
  paint()
  if(sheet){if(String(sheet.id)===String(id))return;sheet.api.close()}
  const at=[...host.querySelectorAll('.f03-row')].indexOf(rowOf(id))
- const api=ui.sheet({title:'Task',kind:'sheet',content:body=>{body.classList.add('f03-sheet');body.dataset.task=String(id);last.set(body,detailHtml(t,true));body.innerHTML=last.get(body);listen(body);wire(body)},onClose:()=>{sheet=null;openId=null;paint();setTimeout(()=>{if(lost()&&!document.querySelector('dialog[open]')){const row=rowOf(id);if(row)row.focus({preventScroll:true});else land(at)}})}})
+ const api=ui.sheet({title:'Task',kind:'sheet',content:body=>{body.classList.add('f03-sheet');body.dataset.task=String(id);last.set(body,detailHtml(t,true));body.innerHTML=last.get(body);listen(body);wire(body)},onClose:()=>{sheet=null;openId=null;paint();if(document.querySelector('dialog[open]'))return;const row=rowOf(id);if(row)row.focus({preventScroll:true});else land(at)}})
  sheet={id,api}
 }
 const toggleOpen=id=>{if(wide.matches&&String(openId)===String(id)){openId=null;paint()}else openRow(id)}
@@ -904,18 +943,33 @@ const itemOf=(t,i=0,tier=5)=>{
  return{key:'task:'+t.id,kind:'task',ref:t.id,subjectId:subjectId(t),minutes:P.left(t),...(stop>nowStamp()&&{before:stop}),...(w&&{window:{start:w.from,end:Math.min(1440,w.to)}}),tier,order:[i],reason:reasonsOf(r)[0]?.text||(t.dueDate?'Due '+dayText(t.dueDate):'Open task'),title:titleOf(t)}
 }
 const sheetKind=()=>wide.matches?'panel':'sheet'
+// What the daily limit is, how much of it is taken and where it comes from.
+function limitText(){
+ const today=localDate(),d=P.capacity(today,today).days[0],own=P.settings().capMin!=null,rest=S.targets.isRest(today),name=own?'daily limit':'daily goal'
+ return{title:rest?'Today is a rest day':d.freeMin?'Only '+span(d.freeMin)+' of your daily limit is left':'Your daily limit is reached',
+  note:rest?'Nothing is suggested on rest days.':'Your '+name+' is '+span(d.capMin)+(own?'':', and it is the limit for planned study')+'. '+span(d.plannedMin)+' is done or planned.',action:rest||!own?'Change the daily goal':'Change the daily limit'}
+}
 function fitSheet(first){
  const today=localDate();let items=first||settle(rows()).filter(r=>r.group==='next'&&!hub(r.task)&&!planned.has(String(r.task.id))).slice(0,12).map((r,i)=>itemOf(r.task,i,r.tier))
  const off=new Set(),left=new Set()
  let result={placed:[],unplaced:[]}
- const api=ui.sheet({title:'Fit today',kind:sheetKind(),content:body=>{body.classList.add('f03-sheet')},onClose:()=>paint()})
+ const api=ui.sheet({title:'Fit today',kind:sheetKind(),content:body=>{body.classList.add('f03-sheet')},onClose:()=>{fitDraw=null;paint()}})
  const draw=()=>{
   result=P.propose({items:items.filter(x=>!left.has(x.key)),from:today,to:today})
-  K.draw(api.body,(result.placed.length?'<p class="fx-note">Nothing is planned until you add it.</p><ul class="fx-list">'+result.placed.map(x=>'<li class="fx-row fx-proposed"><input type="checkbox" data-pick="'+esc(x.id)+'" aria-label="Add '+esc(x.item.title)+'"'+(off.has(x.id)?'':' checked')+'><div class="grow"><span class="title">'+esc(x.item.title)+(x.item.part?' (part '+x.item.part+')':'')+'</span><div class="fx-meta"><span class="fx-num">'+P.clock(x.start)+' to '+P.clock(x.end)+'</span><span>'+esc(x.reason)+'</span></div></div></li>').join('')+'</ul>':K.empty(items.length?'No task fits in the time left today':'No open task needs a place today'))+
+  const limited=result.unplaced.some(u=>u.why==='Daily limit reached'),limit=limited?limitText():null
+  K.draw(api.body,(result.placed.length?'<p class="fx-note">Nothing is planned until you add it.</p><ul class="fx-list">'+result.placed.map(x=>'<li class="fx-row fx-proposed"><label class="f03-tick"><input type="checkbox" data-pick="'+esc(x.id)+'" aria-label="Add '+esc(x.item.title)+'"'+(off.has(x.id)?'':' checked')+'></label><div class="grow"><span class="title">'+esc(x.item.title)+(x.item.part?' (part '+x.item.part+')':'')+'</span><div class="fx-meta"><span class="fx-num">'+P.clock(x.start)+' to '+P.clock(x.end)+'</span><span>'+esc(x.reason)+'</span></div></div></li>').join('')+'</ul>':limit?'':K.empty(items.length?'No task fits in the time left today':'No open task needs a place today'))+
+   (limit?'<section class="f03-limit"><strong>'+esc(limit.title)+'</strong><p class="fx-note">'+esc(limit.note)+'</p>'+K.button(limit.action,{small:true,attrs:{'data-limit':true}})+'</section>':'')+
    (result.unplaced.length?'<h3>Did not fit</h3><ul class="fx-list">'+result.unplaced.map((u,i)=>'<li class="fx-row f03-unfit" data-task="'+esc(u.item.ref)+'" data-i="'+i+'"><div class="grow"><span class="title">'+esc(u.item.title)+'</span><div class="fx-meta"><span>'+esc(u.why)+'</span><span>'+u.item.minutes+' min</span></div></div><div class="f03-chips">'+(u.split&&!u.item.part?'<button type="button" class="fx-btn small" data-fit="split">Split into '+u.split+'</button>':'')+'<button type="button" class="fx-btn small" data-fit="shorten">Shorten</button><button type="button" class="fx-btn small" data-fit="date">Change due date</button><button type="button" class="fx-btn quiet small" data-fit="leave">Leave unplaced</button></div></li>').join('')+'</ul>':''))
   const n=result.placed.filter(x=>!off.has(x.id)).length
+  hold(api)
   api.setActions([{label:'Cancel'},...(n?[{label:'Add '+plural(n,'block'),primary:true,run:accept}]:[])])
  }
+ K.on(api.body,'click','[data-limit]',async(/** @type {any} */el)=>{
+  if(P.settings().capMin==null){S.setup?.goal?S.setup.goal(el):window.editDeskGoal();return}
+  const v=await ui.form({title:'Daily limit',fields:[{name:'min',label:'Most study in a day, in minutes',type:'number',min:0,max:960,value:P.settings().capMin,hint:'Empty uses the goal of each day'}]})
+  if(v)S.settings.set('planning.capMin',v.min===''?null:+v.min,'Daily limit changed')
+  if(api.el.isConnected)draw()
+ })
  const accept=()=>{
   const out=P.accept(result.placed.filter(x=>!off.has(x.id)))
   if(!out.ok){showToast(out.problem||'This time is taken now','error');draw();return}
@@ -931,6 +985,7 @@ function fitSheet(first){
   if(how==='date'&&t&&await askDate(t))swap()
   draw()
  })
+ fitDraw=draw
  draw()
 }
 const askEstimate=async(t,most)=>{
@@ -1001,6 +1056,12 @@ function whySheet(id){
  K.on(api.body,'click','[data-why]',(/** @type {any} */el)=>{if(el.dataset.why==='reset'){reorder();setPrefs('Weights reset',p=>{delete p.weights})}else unplace(el.closest('[data-task]').dataset.task);draw()})
  draw()
 }
+// The row moves down the page, so focus stays at its old place in the list.
+function notToday(id){
+ const row=visible()&&rowOf(id),at=row?[...host.querySelectorAll('.f03-row')].indexOf(row):-1
+ reorder();S.undo.run(quoted(find(id))+' hidden for today',()=>S.today.notNow('task:'+id));paint()
+ if(at>=0)land(at)
+}
 const unplace=id=>{reorder();edit(id,n=>n+' is back in the suggested order',t=>{delete t.rankPin})}
 
 // ---------- Popovers ----------
@@ -1036,7 +1097,12 @@ function reminderPop(anchor,id){
    if(b.dataset.hours){close();setReminderBefore(id,+b.dataset.hours)}
    if('save'in b.dataset){const at=/** @type {any} */(el.querySelector('[data-at]')).value;if(!at)return;close();edit(id,n=>'Reminder for '+n+' on '+stampText(at),x=>setReminder(x,{at}))}
    if('off'in b.dataset){close();edit(id,n=>'Reminder for '+n+' removed',x=>setReminder(x))}
-   if('allow'in b.dataset)Notification.requestPermission().then(()=>b.remove())
+   if('allow'in b.dataset)Notification.requestPermission().then(answer=>{
+    // Block and break reminders start with the same permission.
+    initializeNotifications();b.remove()
+    if(answer!=='granted')el.querySelector('.fx-note').textContent='The browser keeps notifications off. Reminders show inside the app while it is open.'
+    if(lost()&&el.isConnected)/** @type {any} */(el.querySelector('[data-at]')).focus()
+   })
   })
  },{label:'Reminder'})
 }
@@ -1073,7 +1139,8 @@ function sessionsSheet(id){
  const api=ui.sheet({title:'Time on '+titleOf(t),kind:'sheet',content:body=>{body.classList.add('f03-sheet')},onClose:()=>paint(),actions:[{label:'Add time',run:async()=>{await addTime(id);draw()}},{label:'Done',primary:true}]})
  const draw=()=>{
   const list=S.sessions.list({taskId:t.id}),f=timeFact(find(id)||t)
-  K.draw(api.body,(f?'<p>'+esc(f.text)+'</p>':'')+(list.length?'<ul class="fx-list">'+list.map(s=>'<li class="fx-row" data-session="'+esc(s.id)+'"><div class="grow"><span class="title">'+esc(dayText(S.sessions.day(s)))+'</span><div class="fx-meta"><span>'+esc(ui.hours(s.durationSec))+'</span>'+(s.rating?'<span>Rated '+s.rating+' of 5</span>':'')+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div></div><button type="button" class="fx-btn small" data-time="fix">Change</button><button type="button" class="fx-btn quiet small" data-time="drop">Remove</button></li>').join('')+'</ul>':K.empty('No time recorded. Press Start on the task, or add time.')))
+  K.draw(api.body,(f?'<p>'+esc(f.text)+'</p>':'')+(list.length?'<ul class="fx-list">'+list.map(s=>'<li class="fx-row" data-session="'+esc(s.id)+'" data-ref="time:'+esc(s.id)+'"><div class="grow"><span class="title">'+esc(dayText(S.sessions.day(s)))+'</span><div class="fx-meta"><span>'+esc(ui.hours(s.durationSec))+'</span>'+(s.rating?'<span>Rated '+s.rating+' of 5</span>':'')+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div></div><button type="button" class="fx-btn small" data-time="fix">Change</button><button type="button" class="fx-btn quiet small" data-time="drop">Remove</button></li>').join('')+'</ul>':K.empty('No time recorded. Press Start on the task, or add time.')))
+  hold(api,'footer button')
  }
  K.on(api.body,'click','[data-time]',async(/** @type {any} */el)=>{
   const s=S.sessions.get(el.closest('[data-session]').dataset.session);if(!s)return draw()
@@ -1111,9 +1178,9 @@ function addTemplate(tpl,picks){
 // Closing a dialog on top of another one leaves the notices behind the one below, so they move back into it.
 const lift=api=>{const box=byId('toastContainer');if(box&&api.el.isConnected)api.el.append(box)}
 // Keeps focus inside an open sheet after its focused row is gone.
-const hold=api=>{if(api.el.isConnected&&!api.el.contains(document.activeElement))api.el.querySelector('.st-close').focus({preventScroll:true})}
+const hold=(api,to='.st-close')=>{if(api.el.isConnected&&!api.el.contains(document.activeElement))/** @type {any} */(api.el.querySelector(to)).focus({preventScroll:true})}
 function templatesSheet(){
- const api=ui.sheet({title:'Templates',kind:'sheet',content:body=>{body.classList.add('f03-sheet')},onClose:()=>paint(),actions:[{label:'New template',run:async()=>{await newTemplate();lift(api);draw()}},{label:'Close',primary:true}]})
+ const api=ui.sheet({title:'Templates',kind:'sheet',content:body=>{body.classList.add('f03-sheet')},onClose:()=>{templatesDraw=null;paint()},actions:[{label:'New template',run:async()=>{await newTemplate();lift(api);draw()}},{label:'Close',primary:true}]})
  const fallback=lastSubject()?.code||firstSubject(),plans=new Map(),PRIORITIES=[['High','High'],['Medium','Medium'],['Low','Low']]
  const keyFor=(x,i)=>String(x.id||'b'+i)
  // What each template would add. Nothing here is saved.
@@ -1146,17 +1213,24 @@ function templatesSheet(){
   if(how==='edit'){await editTemplate(x);plans.delete(keyFor(x,i));lift(api)}
   draw()
  })
+ templatesDraw=draw
  draw()
 }
 const editTemplate=(tpl,fresh=false)=>new Promise(resolve=>{
  let tasks=structuredClone(tpl.tasks)
  const api=ui.sheet({title:fresh?'New template':'Edit template',kind:'sheet',onClose:()=>resolve(true),content:body=>{body.classList.add('f03-sheet')},actions:[{label:'Cancel'},{label:'Save',primary:true,run:()=>{
   read();const name=/** @type {any} */(api.body.querySelector('[data-name]')).value.trim(),good=tasks.filter(t=>t.task)
-  if(!name||!good.length){showToast(name?'Keep at least one task':'Enter a name','warning');return}
+  if(!good.length||!name){wrong('tasks',good.length?'':'Keep at least one task');wrong('name',name?'':'Enter a name');return}
   saveTemplates('Template '+quote(name)+' saved',list=>list.some(x=>x.id===tpl.id)?list.map(x=>x.id===tpl.id?{...x,name,tasks:good}:x):[...list,{id:tpl.id,name,tasks:good,custom:true}]);api.close()}}]})
  const read=()=>{tasks=[...api.body.querySelectorAll('li')].map((/** @type {any} */li,i)=>({...tasks[i],task:li.querySelector('input').value.trim(),...Object.fromEntries([...li.querySelectorAll('select')].map(x=>[x.name,x.value||(x.name==='category'?null:'')]))}))}
+ // The message stands by its field, and focus goes there.
+ const wrong=(what,text)=>{
+  const note=api.body.querySelector('#f03Tpl-'+what),input=/** @type {any} */(api.body.querySelector(what==='name'?'[data-name]':'.f03-tpl li>input')||api.body.querySelector('[data-new]'))
+  note.textContent=text;input.setAttribute('aria-invalid',String(!!text));if(text)input.focus()
+ }
  let name=tpl.name
- const draw=()=>{K.draw(api.body,field('Name','<input class="fx-input" data-name value="'+esc(name)+'">')+'<ul class="fx-list f03-tpl">'+tasks.map((t,i)=>'<li class="fx-row"><input class="fx-input" aria-label="Task '+(i+1)+'" value="'+esc(t.task)+'"><select class="fx-input" name="subject" aria-label="Subject">'+ui.subjectOptions(t.subject||'',{any:'Choose when adding',add:false})+'</select><select class="fx-input" name="priority" aria-label="Priority">'+options([['High','High'],['Medium','Medium'],['Low','Low']],normalizedTaskPriority(t.priority))+'</select><select class="fx-input" name="category" aria-label="Category">'+options(categoriesOf('study',t.category),t.category||'')+'</select><button type="button" class="fx-btn quiet small" data-drop="'+i+'" aria-label="Remove '+esc(t.task||'task '+(i+1))+'">Remove</button></li>').join('')+'</ul><button type="button" class="fx-btn small" data-new>Add a task</button>')}
+ const draw=()=>{K.draw(api.body,'<div>'+field('Name','<input class="fx-input" data-name aria-describedby="f03Tpl-name" value="'+esc(name)+'">')+'<p class="st-error" id="f03Tpl-name" role="alert"></p></div><ul class="fx-list f03-tpl">'+tasks.map((t,i)=>'<li class="fx-row"><input class="fx-input" aria-label="Task '+(i+1)+'" aria-describedby="f03Tpl-tasks" value="'+esc(t.task)+'"><select class="fx-input" name="subject" aria-label="Subject">'+ui.subjectOptions(t.subject||'',{any:'Choose when adding',add:false})+'</select><select class="fx-input" name="priority" aria-label="Priority">'+options([['High','High'],['Medium','Medium'],['Low','Low']],normalizedTaskPriority(t.priority))+'</select><select class="fx-input" name="category" aria-label="Category">'+options(categoriesOf('study',t.category),t.category||'')+'</select><button type="button" class="fx-btn quiet small" data-drop="'+i+'" aria-label="Remove '+esc(t.task||'task '+(i+1))+'">Remove</button></li>').join('')+'</ul><p class="st-error" id="f03Tpl-tasks" role="alert"></p><button type="button" class="fx-btn small" data-new>Add a task</button>')}
+ api.body.addEventListener('input',e=>{const el=/** @type {any} */(e.target);if(el.getAttribute('aria-invalid')==='true'&&el.value.trim()){el.removeAttribute('aria-invalid');api.body.querySelector('#'+el.getAttribute('aria-describedby')).textContent=''}})
  api.body.addEventListener('click',e=>{const b=/** @type {any} */(e.target).closest('[data-drop],[data-new]');if(!b)return;read();name=/** @type {any} */(api.body.querySelector('[data-name]')).value;if('new'in b.dataset)tasks.push({task:'',subject:'',priority:'Medium',category:null});else tasks.splice(+b.dataset.drop,1);api.body.replaceChildren();draw();const all=[...api.body.querySelectorAll('.f03-tpl li>input')];/** @type {any} */('new'in b.dataset?all.at(-1):all[Math.min(+b.dataset.drop,all.length-1)]||api.body.querySelector('[data-new]'))?.focus()})
  draw()
 })
@@ -1223,12 +1297,29 @@ const setSubject=(t,code)=>{t.subject=code;const x=S.subjects.byCode(code);if(x&
 const free=id=>!hub(find(id)||{})
 // The notice of an edit names the task. `say` gets the task after the change.
 const setter=(fn,say)=>(id,v)=>{const t=find(id);if(t){const name=quoted(t);fn(t,v);save();showToast(say(name,v,t),'success')}}
+// Planned blocks that carry the name of the task take the new one. A block named after its subject keeps that.
+function renameBlocks(id,old,name){
+ const refs=S.links.for('task',id,'task-block').map(l=>{const[date,...rest]=String(l.other.id).split('~');return{date,id:rest.join('~')}});if(!refs.length)return 0
+ const ids=new Set(refs.map(x=>x.id)),plain=!S.subjects.byCode(old),dates=structuredClone(S.read('study_schedule_dates_v1',{days:{}}));let n=0
+ const fits=b=>ids.has(b.id)&&(b.title===old||plain&&b.activity===old)
+ const follow=b=>{if(!fits(b))return b;n++;return{...b,...(b.title===old&&{title:name}),...(plain&&b.activity===old&&{activity:name})}}
+ for(const date of new Set(refs.map(x=>x.date))){const day=dates.days?.[date];if(day?.blocks)day.blocks=day.blocks.map(follow)}
+ if(n)S.write('study_schedule_dates_v1',dates)
+ for(let w=0;w<7;w++)if(P.weekly(w).some(fits))P.editWeek(w,list=>list.map(follow))
+ if(n)window.renderSchedule?.()
+ return n
+}
+function rename(id,v){
+ const t=find(id);if(!t)return
+ const old=titleOf(t),n=renameBlocks(id,old,v)
+ t.task=v;save();showToast(quote(old)+' renamed to '+quote(v)+(n?'. '+plural(n,'planned block')+(n===1?' follows':' follow'):''),'success')
+}
 // The options of a list or category depend on the task being edited, and always hold its present value.
 let asking=/** @type {any} */({})
 // A time on a task without a date takes today, and the notice says so.
 const whenSays=(n,_,t)=>n+(t.dueDate?' is due '+dueText(t):' has no set time')
 ui.editable('task',{
- title:{label:'Title',required:true,get:id=>titleOf(find(id)),validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter((t,v)=>{t.task=v},(n,v)=>n+' renamed to '+quote(v))},
+ title:{label:'Title',required:true,get:id=>titleOf(find(id)),validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:rename},
  subject:{label:'Subject',type:'subject',get:id=>find(id)?.subject||'Other',set:setter(setSubject,(n,v)=>n+' moved to '+v)},
  due:{label:'Due date',type:'date',get:id=>find(id)?.dueDate||'',validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter(setDue,(n,v)=>n+(v?' is due '+dayText(v):' has no due date'))},
  time:{label:'Exact time',type:'time',get:id=>find(id)?.dueTime||'',validate:(_,id)=>free(id)?'':'Change this in '+hub(find(id)),set:setter((t,v)=>{t.dueTime=v||null;if(v)t.dueWindow=null;setDue(t,t.dueDate||(v?localDate():null))},whenSays)},
@@ -1243,13 +1334,15 @@ ui.editable('step',{text:{label:'Step',required:true,get:id=>{const{t,i}=stepAt(
 
 // ---------- Actions ----------
 
-const setBulk=on=>{bulkMode=on;selectedTodos.clear();paint()}
-const pickId=id=>{const t=find(id);if(!t)return;if(selectedTodos.has(t.id))selectedTodos.delete(t.id);else selectedTodos.add(t.id);paint()}
+const setBulk=on=>{bulkMode=on;if(on)openId=null;selectedTodos.clear();paint()}
+const sayChosen=()=>ui.say(selectedTodos.size+' selected')
+const pickId=id=>{const t=find(id);if(!t)return;if(selectedTodos.has(t.id))selectedTodos.delete(t.id);else selectedTodos.add(t.id);paint();sayChosen()}
 const setSort=v=>{reorder();setPrefs('Sorted by '+SORTS.find(x=>x[0]===v)[1].toLowerCase(),p=>{p.sort=v;if(v==='rank')p.switches={...p.switches,ranking:true}},{toast:false})}
 const setFocus=id=>{const t=find(id),on=!!t&&!t.isFocusTodo;if(t)S.undo.run(quoted(t)+(on?' is the main focus':' is no longer the main focus'),()=>{for(const x of todos)if(x.isFocusTodo)x.isFocusTodo=false;if(on)t.isFocusTodo=true;save()})}
 const pin=id=>{const t=find(id);if(t){reorder();edit(id,n=>n+(t.pinned?' unpinned':' pinned'),x=>{x.pinned=!x.pinned})}}
+// Every date is worked out over the whole overdue list, so a row moves to the date it shows.
 function moveDates(list){
- const dates=newDates(list)
+ const dates=newDates(overdueList())
  reorder()
  S.undo.run(did(list,'moved')+(list.length===1?' to '+dayText(dates[list[0].id]):''),()=>{for(const t of list){setDue(t,dates[t.id]);delete moves[t.id]}save()})
 }
@@ -1333,7 +1426,7 @@ host.addEventListener('keydown',e=>{const el=/** @type {any} */(e.target);if(e.k
 S.actions.register('task',t=>{
  const lock=hub(t),id=t.id,rank=visible()&&(sortNow()==='mine'||sortNow()==='rank'&&rows().some(r=>r.task===t&&r.group==='next'))
  return[{label:'Open',detail:'See and change every detail',run:()=>reveal(id)},{label:t.completed?'Reopen':'Mark done',run:()=>finish(id)},!t.completed&&!lock&&{label:'Place in free time',run:()=>placeSheet(id)},
-  !t.completed&&{label:'Not today',run:()=>{reorder();S.today.notNow('task:'+id);paint()}},!t.completed&&{label:t.notDone?'Clear not done':'Mark not done',run:()=>markNotDone(id)},
+  !t.completed&&{label:'Not today',run:()=>notToday(id)},!t.completed&&{label:t.notDone?'Clear not done':'Mark not done',run:()=>markNotDone(id)},
   !t.completed&&{label:t.pinned?'Unpin':'Pin to top',run:()=>pin(id)},!t.completed&&{label:t.isFocusTodo?'Remove main focus':'Make main focus',run:()=>setFocus(id)},
   rank&&!t.completed&&{label:'Move up',run:()=>nudge(id,-1)},rank&&!t.completed&&{label:'Move down',run:()=>nudge(id,1)},rank&&!t.completed&&{label:'Move to top',run:()=>nudge(id,'top')},
   {label:'Duplicate',run:()=>duplicate(id)},{label:t.archived?'Restore':'Archive',run:()=>archive([t],!t.archived)},{label:'Delete',danger:true,run:()=>remove(new Set([id]))}]
@@ -1346,8 +1439,8 @@ const onRow=()=>!!rowNow()
 S.keys.register({key:'a',scope:'todos',label:'Add a task',run:()=>line.focus()})
 for(const[key,label,run]of/** @type {any[]} */([
  ['Enter','Open the task',id=>bulkMode?pickId(id):toggleOpen(id)],[' ','Finish the task',id=>bulkMode?pickId(id):tickRow(id)],
- ['e','Edit the title',id=>{const el=rowNow().querySelector('[data-edit$=":title"]');if(el)ui.edit(el);else if(free(id))openRow(id)}],
- ['p','Start the task',id=>start(id)],['s','Select the task',id=>{if(!bulkMode)bulkMode=true;pickId(id)}],
+ ['e','Edit the title',id=>{if(bulkMode)return;const el=rowNow().querySelector('[data-edit$=":title"]');if(el)ui.edit(el);else if(free(id))openRow(id)}],
+ ['p','Start the task',id=>start(id)],['s','Select the task',id=>{if(!bulkMode)setBulk(true);pickId(id)}],
  ['ArrowDown','Next task',()=>step(1)],['ArrowUp','Previous task',()=>step(-1)],
  ['Delete','Delete the task',id=>drop(id)],['Backspace','Delete the task',id=>drop(id)]]))S.keys.register({key,scope:'todos',label,when:onRow,run:()=>run(rowNow().dataset.id)})
 const step=by=>{const all=/** @type {any[]} */([...host.querySelectorAll('.f03-row')]);all[all.indexOf(rowNow())+by]?.focus()}
@@ -1388,7 +1481,7 @@ Object.assign(window,{
   hapticFeedback('light')
   return true
  },
- changeTaskCompletion:changeCompletion,toggleComplete:toggle,setTodoDone(id,done){const t=find(id);if(!t)return;if(done){if(!t.completed)toggle(id)}else markNotDone(id)},
+ changeTaskCompletion:changeCompletion,toggleComplete:toggle,setTodoDone(id,done){const t=find(id);if(!t)return;if(!!t.completed!==!!done)toggle(id)},
  removeTasks:remove,deleteTodo:id=>{remove(new Set([id]))},canCompleteTodo:canComplete,nextRecurringOccurrence:nextOccurrence,processRecurringTodos:processRepeats,
  renderTodos:paint,renderTodoKinds:paint,updateTagFilters:paint,updateFocusTodoSection:paint,renderBulkActionsBar:paint,
  resetTodoFormDefaults(){more=freshMore();noLast=false;readLine();drawMore()},
@@ -1406,7 +1499,7 @@ Object.assign(window,{
  deleteCustomTemplate(i){const x=/** @type {any} */(todoTemplates[i]);if(x?.custom)saveTemplates('Template '+quote(x.name)+' deleted',list=>list.filter(y=>y.id!==x.id))},loadCustomTemplates:loadTemplates,
  initTodoDragDrop(){},handleDragStart(){},handleDragOver(){},handleDrop(){},handleDragEnd(){},
  toggleBulkMode:()=>setBulk(!bulkMode),toggleTodoSelection:pickId,handleTodoRowClick:(_,id)=>{if(bulkMode)pickId(id);else toggleOpen(id)},
- selectVisibleTasks(){for(const el of host.querySelectorAll('.f03-row'))selectedTodos.add(find(/** @type {any} */(el).dataset.id).id);paint()},
+ selectVisibleTasks(){for(const el of host.querySelectorAll('.f03-row'))selectedTodos.add(find(/** @type {any} */(el).dataset.id).id);paint();sayChosen()},
  bulkComplete:bulkActs.bulkdone,bulkDelete:bulkActs.bulkdelete,bulkArchive:bulkActs.bulkarchive,clearSelection:endSelect,
  showArchive:()=>showArchiveSheet(),unarchiveTodo(id){const t=find(id);if(t)archive([t],false);archiveApi?.draw()},clearArchive:()=>clearArchived(),autoSortTodos:()=>setSort('rank'),
  setTodoReminder(id,h){if(find(id)?.dueDate)setReminderBefore(id,+h)},setTodoProgress:setProgress,renderTodoProgressBar:t=>!t||t.progress==null?'':K.meter({value:progress(t),max:100,label:progress(t)+'% complete'}),
@@ -1447,8 +1540,8 @@ function migrate(){
 // Startup reads the stored tasks on DOMContentLoaded, in a listener added before this one.
 const begin=()=>{S.quietly(()=>{migrate();processRepeats()});reorder();mirror();remind();paint()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',begin);else begin()
-S.on([STATE,PREFS,'study_links_v1','study_sessions_v1','study_live_session_v1','study_schedule_dates_v1','exams_v1','study_subjects_v1','study_today_v1','settings_v4','smartFeatures_v5'],()=>paint())
-S.onRefresh([STATE,PREFS,'study_links_v1','study_sessions_v1','study_schedule_dates_v1','customTemplates_v1'],keys=>{if(keys.includes('customTemplates_v1'))loadTemplates();paint();archiveApi?.draw()})
+S.on([STATE,PREFS,'study_links_v1','study_sessions_v1','study_live_session_v1','study_schedule_dates_v1','exams_v1','study_subjects_v1','study_today_v1','settings_v4','smartFeatures_v5'],()=>{paint();fitDraw?.()})
+S.onRefresh([STATE,PREFS,'study_links_v1','study_sessions_v1','study_schedule_dates_v1','customTemplates_v1'],keys=>{if(keys.includes('customTemplates_v1')){loadTemplates();templatesDraw?.()}paint();archiveApi?.draw();fitDraw?.()})
 S.tick(()=>{remind();paint()})
 document.addEventListener('studyview',e=>{if(/** @type {any} */(e).detail!=='todos')return;reorder();readLine();paint();if(wide.matches&&!todos.some(isOpen)&&!document.querySelector('dialog[open]'))line.focus({preventScroll:true})})
 wide.addEventListener('change',()=>{if(sheet)sheet.api.close();last.delete(part('bar'));paint()})

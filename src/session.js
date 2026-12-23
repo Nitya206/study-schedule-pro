@@ -65,13 +65,17 @@ const methodKind=m=>METHODS.find(x=>x[0]===m)?.[1]||(planOf(m).length>1?'Custom'
 const methodTitle=m=>[methodKind(m),methodName(m)].filter(Boolean).join(' ')
 const minutesOf=m=>planOf(m).reduce((n,x)=>n+x.sec,0)/60
 const methodLine=(m,total=minutesOf(m))=>m==='open'?'Open-ended · counts up like a stopwatch':planOf(m).length>1?methodTitle(m)+' · '+total+' min':methodName(m)+' · one stretch'
-// The method picked on the Timer is kept for the day. A length offered for one session is dropped once it starts.
-const pickedMethod=()=>{const x=prefs().pick;return x&&x.day===localDate()&&validMethod(x.method)?x.method:null}
+// The method picked on the Timer is kept for the day. A length offered for one session stands before it until a session starts.
+const pickedMethod=()=>{const p=prefs(),x=[p.once,p.pick].find(x=>x&&x.day===localDate()&&validMethod(x.method));return x?x.method:null}
 const setPick=(method,once=false)=>{
  draft.method=method
- try{S.quietly(()=>setPrefs(p=>{p.pick={day:localDate(),method,...(once&&{once})}}));delete draft.method}catch{}
+ try{S.quietly(()=>setPrefs(p=>{const x={day:localDate(),method};if(once)p.once=x;else{p.pick=x;delete p.once}}));delete draft.method}catch{}
 }
-const stepsProblem=n=>!(n[0]>=1&&n[0]<=180)?'Study takes 1 to 180 min.':n.slice(1).some(x=>!(x>=0&&x<=60))?'Process and break take 0 to 60 min each.':''
+const WHOLE='Use whole minutes.'
+// A typed length shows on the dial at once. It is kept when the field is left or the session starts.
+const typedMethod=()=>{const n=+draft.typed;return draft.typed&&Number.isInteger(n)&&n>=1&&n<=180?String(n):null}
+const typedProblem=()=>!draft.typed||typedMethod()?'':Number.isInteger(+draft.typed)?LONG:WHOLE
+const stepsProblem=n=>n.some(x=>Number.isFinite(x)&&!Number.isInteger(x))?WHOLE:!(n[0]>=1&&n[0]<=180)?'Study takes 1 to 180 min.':n.slice(1).some(x=>!(x>=0&&x<=60))?'Process and break take 0 to 60 min each.':''
 
 // ---------- Live session ----------
 
@@ -144,6 +148,32 @@ function takeOver(){
  return S.undo.run('Session moved to this device',()=>{l.device=me;advance(l,Date.now());save(l);return true}).result
 }
 
+// ---------- Undo ----------
+
+// Time ends steps by itself. Undo takes back what the student did, so it starts from the session as the last action left it.
+const aged=new Map()
+function undoWith(undo){
+ const now=localStorage.getItem(LIVE),was=live(),end=was&&structuredClone(was)
+ let then=now
+ while(aged.has(then))then=aged.get(then)
+ const put=text=>S.quietly(()=>localStorage.setItem(LIVE,text))
+ if(then!==now)put(then)
+ const done=undo()
+ if(then!==now&&localStorage.getItem(LIVE)===then){put(now);sync();render()}
+ if(!done||!end||!mine(end)||quick(end)||live()?.id===end.id||S.read(LEDGER,[]).some(r=>r.groupId===end.id))return done
+ // Undoing the start drops the time, so the notice names it and can bring it back.
+ const at=Date.now();advance(end,at)
+ const sec=counted(end,at)
+ if(sec>=60)showToast(long(sec)+' of '+studied(end,rowsFrom(end,at))+' not saved','warning',live()?undefined:{label:'Put it back',fn:()=>{
+  if(live())return showToast('Finish the running session first.','warning')
+  S.undo.run('Session put back',()=>{save(was);aged.delete(localStorage.getItem(LIVE))})
+ }})
+ return done
+}
+const undoLast=S.undo.last,undoList=S.undo.list
+S.undo.last=()=>undoWith(undoLast)
+S.undo.list=()=>undoList().map(e=>({...e,undo:()=>undoWith(e.undo)}))
+
 // ---------- Starting ----------
 
 function checkFor(task){
@@ -190,16 +220,18 @@ function start(o={}){
  const stop=l?over?now:tail(l).end:0,done=l&&!quick(l)?counted(l,stop):0,saves=!!l&&(over?done>=60:done>0)
  const before=!l?'':quick(l)?'Break ended. ':saves?'Saved '+long(done)+' of '+studied(l,rowsFrom(l,stop))+'. ':done>0?'Under a minute of '+studied(l,rowsFrom(l,stop))+' was not saved. ':''
  try{
-  S.undo.run('Session started',()=>{
+  const r=S.undo.run('Session started',()=>{
    // The planned part of an unanswered session is certain, so it is saved first.
    if(saves)settle(l,stop)
    const id=S.uid('lv-'),fresh={id,device:me||'',state:'running',startedAt:now,plan,method,origin:o.origin||'',reason:o.reason||'',...(goal&&{goal}),
     plannedSec:plan.reduce((n,x)=>COUNTS.has(x.step)?n+x.sec:n,0),distractions:[],markers:[],segments:[{id:id+'-s1',step:plan[0].step,...refs,start:now,p:0}]}
    S.write(LIVE,fresh)
-   if(!only)setPrefs(p=>{p.last={...pick(refs,['subjectId','taskId']),method};delete p.done;if(p.pick?.once)delete p.pick})
+   if(!only)setPrefs(p=>{p.last={...pick(refs,['subjectId','taskId']),method};delete p.done;delete p.once;if(p.pick?.once)delete p.pick})
    setGoalText(goal)
    sync()
   },{toast:o.toast!==false||!!before,message:before+'Started · '+(only?long(plannedAll({plan}))+' break':task?clip(task.task):subjectName(subject))})
+  // A full browser takes the whole start back, and the shared notice says so.
+  if(!r.ok)return false
  }catch(error){console.warn('[Study] session not started',error);failed();return false}
  short=null;fault=null;asked='';draft={}
  hapticFeedback('light')
@@ -283,12 +315,14 @@ const toggle=()=>live()?.state==='paused'?resume():pause()
 function skip(){
  const l=live()
  if(l&&mine(l)&&l.state!=='ended'&&!l.plan[tail(l).p+1])return finish().ok
- return change('Step skipped',(l,now)=>{
+ const done=change('Step skipped',(l,now)=>{
   const s=tail(l),next=l.plan[s.p+1]
   if(l.state==='ended'||!next)return false
   s.end=now;l.skipped=true
   push(l,l.state==='paused'?'pause':next.step,now,s.p+1)
- },{message:'Step skipped'})
+ },{message:'Step skipped'}),now=live()
+ if(done&&now&&onScreen())sayStep(stepWords(now.plan[tail(now).p]))
+ return done
 }
 // A paused session stays paused, so its subject can be corrected first.
 function switchTo(refs){
@@ -450,7 +484,7 @@ function settle(l,at){
   saveTimerHistory();renderTimerHistory();recordStudyHour()
   const whole=l.state==='ended'&&!l.skipped&&!l.plan.some(x=>x.cut||!x.sec)&&at>=tail(l).end
   const log=S.read('lobdellSessions_v1',[])
-  S.write('lobdellSessions_v1',[...log,{id:l.id,date:localDate(new Date(at)),timestamp:at,subject:codeOf(rows[0].subjectId),duration:rows.reduce((n,r)=>n+r.durationSec,0),completed:whole||!plannedOf(l)}].slice(-500))
+  S.write('lobdellSessions_v1',[...log,{id:l.id,date:localDate(new Date(at)),timestamp:at,subject:codeOf(rows[0].subjectId),duration:rows.reduce((n,r)=>n+r.durationSec,0),completed:whole,...(!plannedOf(l)&&{open:true})}].slice(-500))
   if(whole){const old=S.read(OLD,{}),today=new Date().toDateString();S.write(OLD,{...old,date:today,sessionsToday:(old.date===today?+old.sessionsToday||0:0)+1})}
  }
  localStorage.removeItem(LIVE)
@@ -480,6 +514,7 @@ function finish({at,keep=false}={}){
  try{
   if(total<60&&!keep){
    const r=S.undo.run(only?'Break ended':'Session ended',()=>{localStorage.removeItem(LIVE);sync()},{message:only?'Break over':'Under a minute of '+studied(l,rows)+', so nothing was saved'+hush})
+   if(!r.ok)throw new Error(r.problem)
    short=only||!total?null:{l,at};fault=null
    if(!only)silence()
    render()
@@ -493,6 +528,7 @@ function finish({at,keep=false}={}){
    sync()
    return ids
   },{message:'Saved '+long(total)+' · '+[...new Set(rows.map(r=>subjectName(r.subjectId)))].join(', ')+hush})
+  if(!r.ok)throw new Error(r.problem)
   short=null;fault=null
   silence()
   hapticFeedback('success')
@@ -520,12 +556,14 @@ const cancel=(reset=false)=>{
 }
 // Reset clears the time and the laps, and leaves the stopwatch ready at zero.
 const reset=()=>{const done=cancel(true);if(done){draft.method='open';render()}return done}
-// The cycle log keeps every run. A run whose session was removed no longer counts.
+// The cycle log keeps every run. A run whose session was removed no longer counts, and an open-ended session has no cycle.
 /** @param {StudySessionFilter} [filter] @returns {any[]} */
 function cycles(filter={}){
- const id=r=>r.groupId||r.id,kept=new Set(S.sessions.list(filter).map(id)),known=new Set(S.read(LEDGER,[]).map(id)),{from,to,subject,subjectId}=filter,code=subject||subjectId&&codeOf(subjectId)
+ const id=r=>r.groupId||r.id,rows=S.read(LEDGER,[]),kept=new Set(S.sessions.list(filter).map(id)),known=new Set(rows.map(id)),{from,to,subject,subjectId}=filter,code=subject||subjectId&&codeOf(subjectId)
+ // Older entries carry no mark for an open-ended session. Its rows have no planned time.
+ const planned=new Set(rows.filter(r=>r.plannedSec).map(id)),loose=new Set(rows.filter(r=>r.segments&&!planned.has(id(r))).map(id))
  return S.read('lobdellSessions_v1',[]).filter(x=>{
-  if(!x)return false
+  if(!x||x.open||loose.has(x.id))return false
   if(kept.has(x.id))return true
   // Cycles from before the ledger have no session to look up.
   if(known.has(x.id))return false
@@ -693,7 +731,9 @@ function tick(){
  if(l&&ready&&booted&&mine(l)&&l.state==='running'){
   const moved=advance(l,Date.now())
   if(moved){
+   const was=localStorage.getItem(LIVE)
    try{save(l)}catch{return}
+   aged.set(localStorage.getItem(LIVE),was)
    signal(l,moved)
   }
  }
@@ -713,7 +753,15 @@ function signal(l,moved){
  try{playTimerSound()}catch{}
  hapticFeedback('success')
  if('Notification'in window&&Notification.permission==='granted')try{new Notification(text,{body:quick(l)?'Ready when you are':plainTitle(l),tag:l.id})}catch{}
- if(moved.to&&!onScreen())showToast(text,'info')
+ if(!onScreen()){if(moved.to)showToast(text,'info')}
+ else if(moved.to||!quick(l))sayStep(moved.to?stepWords(l.plan[tail(l).p]):text)
+}
+// Screen readers hear the step that begins. Focus hides the page behind it, so the message speaks from Focus.
+const stepWords=x=>NAMES[x.step]+(x.sec?x.sec<60?', under a minute':', '+ui.plural(Math.round(x.sec/60),'minute'):', counting up')
+function sayStep(text){
+ ui.say(text)
+ const voice=focusMode&&document.querySelector('body > .st-say')
+ if(voice&&!document.querySelector('dialog[open]'))scene?.append(voice)
 }
 const onScreen=()=>focusMode||document.body.dataset.activeSub==='timer'
 
@@ -789,8 +837,10 @@ function chosen(){
  if(row)v={...pick(row.start,REFS),source:picked?'origin':row.kind==='block'?'block':'recommend',key:row.key,title:row.title,text:picked?'Opened from '+(S.records[row.kind]?.label||row.kind).toLowerCase():row.reasons[0]?.text||'Suggested'}
  else if(last.subjectId&&S.subjects.get(last.subjectId)&&!S.subjects.get(last.subjectId).archived){const t=taskOf(last.taskId);v={subjectId:last.subjectId,...(t&&!t.completed&&{taskId:t.id}),source:'last',text:'Last used'}}
  else{const first=S.subjects.list()[0];if(first)v={subjectId:first.id,source:'none',text:''}}
+ // A finished task that is linked to the block is not offered again.
+ if(v.taskId!=null){const t=taskOf(v.taskId);if(!t||t.completed||t.archived)delete v.taskId}
  if(draft.subjectId)v={...pick(draft,REFS),source:'you',text:''}
- v.method=draft.method||pickedMethod()||(off&&validMethod(last.method)?last.method:defaultMethod())
+ v.method=typedMethod()||draft.method||pickedMethod()||(off&&validMethod(last.method)?last.method:defaultMethod())
  return v
 }
 const usualLength=subjectId=>{
@@ -835,12 +885,12 @@ function strip(where){
  const v=chosen(),usual=defaultMethod(),chips=lengthChips(v),topic=v.topicId!=null?topicOf([v]):null,own=customMethod(),waits=P.waitsFor(taskOf(v.taskId))
  const items=[...new Set([usual,'30/12/5','15','25','50',own,'open'].filter(Boolean))],odd=!items.includes(v.method)&&v.method.includes('/')
  if(odd)items.unshift(v.method)
- const typed=/^\d+$/.test(v.method)&&!items.includes(v.method)?v.method:draft.typed||''
+ const typed=draft.typed||(/^\d+$/.test(v.method)&&!items.includes(v.method)?v.method:'')
  return'<div class="f04-strip" data-state="ready">'+
   '<div class="f04-what">'+subjectSelect(v.subjectId,'subject')+taskSelect(v.taskId,v.subjectId,'task')+act('begin','Start',{kind:'primary large',iconName:'play',attrs:{'aria-label':beginLabel(v)}})+'</div>'+
   (waits?'<p class="fx-note">Waits for "'+esc(clip(waits.task))+'". You can still start it.</p>':'')+methodHtml(v.method)+
   '<div class="f04-length"><div class="fx-seg" role="group" aria-label="Length">'+items.map(m=>'<button type="button" data-f04-do="method:'+m+'" aria-pressed="'+(m===v.method)+'"'+(m.includes('/')?' aria-label="'+esc(methodTitle(m))+'"':'')+'>'+esc(m.includes('/')||m==='open'?methodName(m):m)+'</button>').join('')+'</div>'+
-  '<label class="f04-minutes"><input class="fx-input" data-f04="minutes" type="number" min="1" max="180" inputmode="numeric" placeholder="Other" aria-label="Minutes" value="'+esc(typed)+'"'+(typed?' data-on':'')+'><span>min</span></label></div>'+
+  '<label class="f04-minutes"><input class="fx-input" data-f04="minutes" type="number" min="1" max="180" inputmode="numeric" placeholder="Other" aria-label="Minutes" aria-describedby="f04-long-'+where+'" value="'+esc(typed)+'"'+(typed?' data-on':'')+(draft.bad?' aria-invalid="true"':'')+'><span>min</span></label></div><p class="st-error" role="alert" id="f04-long-'+where+'" data-f04-long>'+esc(draft.bad||'')+'</p>'+
   (topic?'<p class="fx-note">Topic · '+esc(topic.topic.name)+'</p>':'')+
   (v.text||chips.length?'<div class="f04-chips">'+(v.text?'<button type="button" class="fx-chip auto" data-f04-do="why" aria-haspopup="dialog">'+esc(v.text)+'</button>'+(v.key?act('notthis','Not this',{kind:'quiet',small:true}):''):'')+
    chips.map(([m,text])=>'<button type="button" class="fx-chip auto" data-f04-do="once:'+m+'">'+esc(text)+'</button>').join('')+'</div>':'')+
@@ -963,7 +1013,8 @@ function countText(){
  return sec?ui.hours(sec)+' today · '+ui.plural(ledger.count(day),'session')+(full?' · '+ui.plural(full,'full cycle'):''):'Nothing studied yet today'
 }
 const link=(name,text,label)=>'<button type="button" class="st-link" data-f04-do="'+name+'" aria-label="'+esc(label)+'">'+esc(text)+'</button>'
-const headLinks=()=>{const goal=+getTodayGoal()*3600||0;return link('logs',countText(),countText()+'. Open Logs')+'<span class="f04-links">'+link('goal','Daily goal'+(goal?' '+ui.hours(goal):''),'Daily goal'+(goal?' '+ui.hours(goal):'')+'. Change it')+link('reports','Reports','Reports. Open Analytics')+'</span>'}
+const restDay=()=>S.isRest(new Date().getDay())
+const headLinks=()=>{const goal=+getTodayGoal()*3600||0,text=restDay()?'Rest day':'Daily goal'+(goal?' '+ui.hours(goal):'');return link('logs',countText(),countText()+'. Open Logs')+'<span class="f04-links">'+link('goal',text,text+(restDay()?'. Change the daily goal':'. Change it'))+link('reports','Reports','Reports. Open Analytics')+'</span>'}
 
 // ---------- Pages ----------
 
@@ -1077,7 +1128,7 @@ function drawFocus(){
  K.draw(scene.querySelector('.f04-top'),'<strong>'+icon('book-open')+' Focus</strong><span>'+(b?esc(b.title||b.activity||'Block')+' until '+esc(P.clock(b.end)):'')+'</span>'+act('focus','',{iconName:'x',attrs:{'aria-label':'Exit Focus'}}))
  drawIn(box,(l?'<h2>'+esc(title)+'</h2>':doneHtml())+dial(v)+'<div class="f04-side">'+(l?runningHtml(v,'focus')+(l.distractions.length?lostList(l.distractions.slice(-3)):''):strip('focus')+extraHtml())+'</div>')
  const goal=Math.round(+getTodayGoal()*3600)||0,done=S.sessions.total({from:localDate(),to:localDate()})
- K.draw(scene.querySelector('.f04-foot'),'<span>'+(goal?'Daily goal '+Math.round(done/goal*100)+'%':esc(countText()))+'</span><span>'+(next?'Next '+esc(next.title||next.activity||'block')+' at '+esc(P.clock(next.start)):esc(countText()))+'</span>')
+ K.draw(scene.querySelector('.f04-foot'),'<span>'+(restDay()?'Rest day':goal?'Daily goal '+Math.round(done/goal*100)+'%':esc(countText()))+'</span><span>'+(next?'Next '+esc(next.title||next.activity||'block')+' at '+esc(P.clock(next.start)):esc(countText()))+'</span>')
 }
 let opener=null
 function openFocus(open){
@@ -1141,13 +1192,25 @@ function begin(over={}){
  const l=live()
  if(l&&!mine(l)){elsewhere();return false}
  if(l&&l.state!=='ended'&&!resting(l))return busy(l,over)
- const v=chosen(),minutes=draft.typed&&!over.method?+draft.typed:null,method=over.method||(minutes!=null?String(minutes):v.method)
- if(!validMethod(method)){showToast(LONG,'warning');focusOn(focusMode?scene:host,'[data-f04="minutes"]');return false}
+ if(!over.method&&!keepTyped()){showToast(draft.bad,'warning');focusOn(focusMode?scene:host,'[data-f04="minutes"]');return false}
+ const v=chosen(),method=over.method||v.method
  // Custom steps that start become the saved ones.
  const typed=prefs().custom
  if(Array.isArray(typed)&&method===typed.map(Number).join('/'))keepCustom(method)
  return start({...pick(v,REFS),origin:v.key||origin,reason:v.text,goal:draft.goal,toast:false,...over,method})
 }
+// Stores the typed length for the day. A length that can't be used is named beside the field, and the method before it stays.
+function keepTyped(){
+ const method=typedMethod()
+ draft.bad=typedProblem()
+ if(method){delete draft.typed;setPick(method)}
+ markLength()
+ return!draft.bad
+}
+const markLength=()=>{for(const root of [host,scene,...mounts])root?.querySelectorAll('[data-f04-long]').forEach(p=>{
+ if(p.textContent!==(draft.bad||''))p.textContent=draft.bad||''
+ const field=p.parentElement.querySelector('[data-f04="minutes"]');if(draft.bad)field?.setAttribute('aria-invalid','true');else field?.removeAttribute('aria-invalid')
+})}
 const keepCustom=method=>{
  const n=method.split('/').map(Number)
  pomodoroVariantSettings.custom={work:n[0],process:n[1],break:n[2],name:'Custom'}
@@ -1155,11 +1218,11 @@ const keepCustom=method=>{
  setPrefs(p=>{delete p.custom})
 }
 // The three custom fields as numbers. An empty field is not a zero.
-const customBox=box=>[0,1,2].map(i=>{const v=box.querySelector('[data-f04=custom'+i+']').value;return v===''?NaN:Math.round(+v)})
+const customBox=box=>[0,1,2].map(i=>{const v=box.querySelector('[data-f04=custom'+i+']').value;return v===''?NaN:+v})
 function refuseCustom(box,n){
  const problem=stepsProblem(n)
  if(!problem)return false
- const bad=!(n[0]>=1&&n[0]<=180)?0:!(n[1]>=0&&n[1]<=60)?1:2,out=box.parentElement.querySelector('[data-f04-error]')
+ const off=(x,i)=>!(Number.isInteger(x)&&x>=(i?0:1)&&x<=(i?60:180)),bad=problem===WHOLE?n.findIndex(x=>Number.isFinite(x)&&!Number.isInteger(x)):n.findIndex(off),out=box.parentElement.querySelector('[data-f04-error]')
  if(out)out.textContent=problem
  focusOn(box,'[data-f04=custom'+bad+']')
  return true
@@ -1173,15 +1236,16 @@ function saveTime(form){
  if(t<l.startedAt){error.textContent='The session started at '+timeOf(l.startedAt)+'. Use a later time.';return}
  setting=false;finish({at:t})
 }
+const noTyped=()=>{delete draft.typed;delete draft.bad}
 const DO={
  begin:()=>begin(),
- method:m=>{setPick(m);delete draft.typed;render()},
- once:m=>{setPick(m,true);delete draft.typed;render()},
- resetmethod:()=>{delete draft.method;delete draft.typed;S.quietly(()=>setPrefs(p=>{delete p.pick}));render();toMain(focusMode?scene:host)},
+ method:m=>{noTyped();setPick(m);render()},
+ once:m=>{noTyped();setPick(m,true);render()},
+ resetmethod:()=>{delete draft.method;noTyped();S.quietly(()=>setPrefs(p=>{delete p.pick;delete p.once}));render();toMain(focusMode?scene:host)},
  custom:(_,el)=>{
   const box=el.closest('.f04-custom'),n=customBox(box)
   if(refuseCustom(box,n))return
-  keepCustom(n.join('/'));delete draft.typed
+  keepCustom(n.join('/'));noTyped()
   begin({method:n.join('/')})
  },
  resetcustom:()=>{
@@ -1192,7 +1256,7 @@ const DO={
  rest:n=>takeBreak(+n),
  default:m=>{S.settings.set('focusMethod',m,'Default length is now '+methodTitle(m));sync();render()},
  why:(_,el)=>whyPopover(el),
- notthis:()=>{const key=chosen().key;if(key){if(origin===key)origin='';draft=pick(draft,['method','typed','goal']);S.today.notNow(key);render()}},
+ notthis:()=>{const key=chosen().key;if(key){if(origin===key)origin='';draft=pick(draft,['method','typed','bad','goal']);S.today.notNow(key);render()}},
  toggle:()=>toggle(),skip:()=>skip(),finish:()=>finish(),discard:()=>cancel(),reset:()=>reset(),break:()=>takeBreak(5),mark:()=>mark(),distract:()=>distract(),
  length:(_,el)=>lengthPopover(el),takeover:()=>takeOver(),
  retry:()=>finish(fault?{at:fault.at}:{}),
@@ -1223,7 +1287,13 @@ const DO={
  goal:(_,el)=>S.setup?.goal?S.setup.goal(el):window.editDeskGoal(),
 
  focus:()=>flipFocus(),
- allow:async()=>{await Notification.requestPermission();render()},
+ allow:async()=>{
+  const answer=await Notification.requestPermission()
+  // Reminders start once the browser allows them.
+  if(answer==='granted')initializeNotifications()
+  showToast({granted:'Notifications on',denied:'Notifications are blocked in the browser settings.'}[answer]||'Notifications stay off.',answer==='denied'?'warning':'info')
+  render();focusOn(host,'details[data-key="f04-options"] '+(answer==='default'?'[data-f04-do="allow"]':'summary'))
+ },
  resetrules:()=>{S.undo.run('Suggestions reset',()=>setPrefs(p=>{p.rules={...RULES}}));render()}
 }
 document.addEventListener('click',e=>{
@@ -1241,14 +1311,14 @@ document.addEventListener('input',e=>{
  const el=e.target
  if(!(el instanceof HTMLInputElement)||!el.closest('.f04'))return
  const name=el.dataset.f04||''
- if(name==='minutes'){draft.typed=el.value;if(+el.value>=1&&+el.value<=180)setPick(String(Math.round(+el.value)));paint()}
+ if(name==='minutes'){draft.typed=el.value;draft.bad='';markLength();paint()}
  else if(name.startsWith('custom')){
   // Typed steps are kept before they start, and the dial follows them.
   const box=el.closest('.f04-custom'),n=customBox(box),out=box.parentElement.querySelector('[data-f04-error]'),fields=/** @type {HTMLInputElement[]} */([...box.querySelectorAll('input')]).map(x=>x.value)
   if(out)out.textContent=''
   try{S.quietly(()=>setPrefs(p=>{p.custom=fields}))}catch{}
   ;/** @type {HTMLElement} */(box.querySelector('[data-f04-do="resetcustom"]')).hidden=fields.join('/')===SUGGESTED
-  if(!stepsProblem(n)){delete draft.typed;setPick(n.join('/'));paint()}
+  if(!stepsProblem(n)){noTyped();setPick(n.join('/'));paint()}
  }
  else if(name==='goal'&&!live())draft.goal=el.value
  else if(name==='note'){
@@ -1265,13 +1335,27 @@ document.addEventListener('keydown',e=>{
  if(name==='minutes'){e.preventDefault();begin()}
  else if(name.startsWith('custom')){e.preventDefault();DO.custom('',e.target)}
 })
+// A new subject is chosen in the field that asked for it. Without one the field keeps its subject.
+addEventListener('change',async e=>{
+ const el=e.target,root=el instanceof HTMLSelectElement&&el.value==='__new'&&el.closest('.f04')
+ if(!root)return
+ e.stopImmediatePropagation()
+ const same='[data-f04="'+CSS.escape(el.dataset.f04)+'"]'
+ el.value=[...el.options].find(o=>o.defaultSelected)?.value??'Other'
+ el.focus({preventScroll:true})
+ const subject=await ui.addSubject()
+ render()
+ const now=root.querySelector(same)
+ if(subject&&now instanceof HTMLSelectElement){now.value=subject.code;now.dispatchEvent(new Event('change',{bubbles:true}))}
+ focusOn(root,same)
+},true)
 const idBy=code=>S.subjects.byCode(code)?.id||'s-other'
 document.addEventListener('change',e=>{
  const el=/** @type {any} */(e.target)
  if(!el?.dataset?.f04||!el.closest('.f04'))return
  const[name,...rest]=el.dataset.f04.split(':'),id=rest.join(':'),task=()=>taskOf(el.value||null)
- if(name==='subject'){const t=taskOf(chosen().taskId),sid=idBy(el.value);draft={...pick(draft,['method','typed','goal']),subjectId:sid,...(t&&taskSubject(t)===sid&&{taskId:t.id})}}
- else if(name==='task'){const t=task();draft={...pick(draft,['method','typed','goal']),subjectId:t?taskSubject(t):chosen().subjectId,...(t&&{taskId:t.id})}}
+ if(name==='subject'){const t=taskOf(chosen().taskId),sid=idBy(el.value);draft={...pick(draft,['method','typed','bad','goal']),subjectId:sid,...(t&&taskSubject(t)===sid&&{taskId:t.id})}}
+ else if(name==='task'){const t=task();draft={...pick(draft,['method','typed','bad','goal']),subjectId:t?taskSubject(t):chosen().subjectId,...(t&&{taskId:t.id})}}
  else if(name==='live-subject'){const t=taskOf(tail(live()).taskId),sid=idBy(el.value);switchTo({subjectId:sid,taskId:t&&taskSubject(t)===sid?t.id:null})}
  else if(name==='live-task')switchTo({taskId:task()?.id??null})
  else if(name==='done-subject'||name==='done-task'){
@@ -1279,11 +1363,13 @@ document.addEventListener('change',e=>{
   const fields=name==='done-subject'?{subjectId:idBy(el.value)}:{taskId:t?t.id:null,...(t&&{subjectId:taskSubject(t)})}
   S.undo.run('Session corrected',()=>{for(const r of same)S.sessions.correct(r.id,fields,{toast:false})},{message:'Session corrected'})
  }
- else if(name==='taskdone'){const t=taskOf(id);if(t)setTodoDone(t.id,el.checked)}
+ else if(name==='taskdone'){const t=taskOf(id);if(t&&!!t.completed!==el.checked)toggleComplete(t.id)}
+ // The page is drawn once the field has been left, so Tab reaches the next control.
+ else if(name==='minutes'){keepTyped();setTimeout(render);return}
  else if(name==='goal'){setGoal(el.value.trim());if(!live())return}
  else if(name==='ambient')return playAmbient(el.value)
  else if(name==='default')return DO.default(el.value)
- else if(name==='check'){const n=Math.round(+el.value);if(n>=10&&n<=480)S.undo.run('Check-in after '+n+' min',()=>setPrefs(p=>{p.checkMin=n}));else showToast('Use 10 to 480 minutes.','warning')}
+ else if(name==='check'){const n=+el.value;if(Number.isInteger(n)&&n>=10&&n<=480)S.undo.run('Check-in after '+n+' min',()=>setPrefs(p=>{p.checkMin=n}));else showToast('Use 10 to 480 whole minutes.','warning')}
  else if(name==='wake'){S.undo.run('Screen '+(el.checked?'stays on':'can sleep'),()=>setPrefs(p=>{p.wake=el.checked}));wake()}
  else if(name==='tone'){S.undo.run('Timer sound changed',()=>{timerSound=el.value;localStorage.setItem('timerSound',el.value);setPrefs(p=>{p.sound=el.value})});try{playTimerSound()}catch{}}
  else if(name==='rule')S.undo.run('Suggestion '+(el.checked?'on':'off'),()=>setPrefs(p=>{p.rules[id]=el.checked}))
@@ -1301,6 +1387,14 @@ document.addEventListener('click',e=>{
  v8Render()
 },true)
 
+// The stopwatch opened from Settings goes back there on Escape. A running session keeps running.
+let cameFrom=false
+S.keys.register({key:'Escape',scope:'timer',label:'Back to Settings from the stopwatch',when:()=>cameFrom&&!palette(),run:()=>{
+ cameFrom=false;S.back()
+ const button=document.querySelector('[data-feature="F11"] [data-act="stopwatch"],[data-feature="F11"] [data-k="act:stopwatch"]')
+ // The page goes back to its old scroll place first.
+ if(button instanceof HTMLElement){button.focus({preventScroll:true});requestAnimationFrame(()=>requestAnimationFrame(()=>button.scrollIntoView({block:'center',behavior:'instant'})))}
+}})
 const palette=()=>byId('commandOverlay')?.classList.contains('active')
 for(const scope of ['focus','timer']){
  const inside=scope==='focus'
@@ -1339,7 +1433,7 @@ const methods=()=>[...METHODS.map(m=>m[0]),customMethod()].filter((m,i,list)=>m&
 // Selects a method on the Timer. A running session keeps its own.
 function pickMethod(id){
  const ok=validMethod(id)
- if(ok){delete draft.typed;setPick(id)}
+ if(ok){noTyped();setPick(id)}
  jump('timer');render()
  const d=host?.querySelector('details[data-key="f04-more"]')
  if(d&&!live()){d.setAttribute('open','');focusOn(d,'[aria-pressed="true"]')||focusOn(host,'.f04-length [aria-pressed="true"]')}else toMain(host)
@@ -1419,8 +1513,11 @@ Object.assign(window,{
  applyCustomTimer:()=>{const m=customMethod();return m?begin({method:m}):false},applyTimerSettings:()=>{sync();render()},
  showStopwatch:()=>{
   const l=live(),going=l&&l.state!=='ended'
-  if(!l){draft.method='open';delete draft.typed}
+  if(!l){draft.method='open';noTyped()}
+  const back=document.body.dataset.activeSub==='settings'
+  if(back)S.open({feature:'timer'})
   toTimer();toMain(host)
+  cameFrom=back
   if(going&&mine(l)&&!isOpen(l))showToast(titleOf(l)+(quick(l)?' is running. End it':l.state==='paused'?' is paused. Finish it':' is running. Finish it')+' to use the stopwatch.','info')
  },closeStopwatch:nothing,updateStopwatchUI:render,toggleStopwatch:()=>{live()?toggle():begin({method:'open'})},resetStopwatch:()=>{reset()},lapStopwatch:()=>{mark()},
  logDistraction:()=>distract(),startBreakTimer:minutes=>{if(takeBreak(minutes||5)===true)jump('timer')},updateBreakTimer:tick,endBreak:()=>{const l=live();if(l&&l.plan[tail(l).p].step==='break')skip()},
@@ -1441,7 +1538,7 @@ else document.addEventListener('DOMContentLoaded',()=>{if(!booted)boot()})
 S.on([LIVE],()=>{sync();render();for(const fn of [...watchers])try{fn(current())}catch(error){console.warn('[Study] session watcher failed',error)}})
 S.on([PREFS,LEDGER,'todosState_v4','settings_v4','study_subjects_v1','scheduleState_v4','study_schedule_dates_v1','study_today_v1','exams_v1','distractions_v1','study_custom_timer'],()=>render())
 S.onRefresh([LIVE,PREFS,OLD,'settings_v4','distractions_v1','timerSound'],()=>{timerSound=localStorage.getItem('timerSound')||'beep';fault=null;sync();render()})
-document.addEventListener('studyview',()=>{showSound();if(stale)render();if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
+document.addEventListener('studyview',()=>{showSound();if(document.body.dataset.activeSub!=='timer')cameFrom=false;if(stale)render();if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();wake()})
 addEventListener('pageshow',()=>tick())
 S.tick(()=>{tick();if(!live()||live().state!=='running')render()})

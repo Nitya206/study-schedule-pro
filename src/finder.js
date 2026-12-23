@@ -182,7 +182,7 @@ function nearest(text,n=3){
 // ---------- Commands ----------
 
 // Whole phrases that name a command whose own words lack them.
-const ALSO={'f03-archive':['archive','archive hub','old tasks'],'setting-import':['restore','restore a backup'],'setting-points':['restore points','undo a restore'],'marks-paste':['import marks']}
+const ALSO={'f03-archive':['archive','archive hub','old tasks'],'setting-import':['restore','restore a backup'],'setting-points':['restore points','undo a restore'],'marks-paste':['import marks'],'setting-focusMethod':['pomodoro length','break length','focus method','study length','session length','timer length']}
 const wordsOf=c=>[...(Array.isArray(c.words)?c.words.map(plain):plain(c.words).split(' ').filter(Boolean)),...(ALSO[c.id]||[])]
 const phrases=c=>[plain(c.title),...(Array.isArray(c.words)?c.words.map(plain):[]),...(ALSO[c.id]||[])]
 const hoursIn=t=>{const m=/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|m|min|mins)?$/i.exec(String(t).trim());return m?+m[1]/(/^m/i.test(m[2]||'')?60:1):NaN}
@@ -220,7 +220,7 @@ const OWN=[
  ...(S.marks?.openEntry?[{id:'result',title:'Enter an exam result',words:['result','score'],args:'subject',icon:'graduation-cap',problem:t=>resultExam(t)?'':'No past exam'+(t?' for '+(deckOf(t)?.code||t):''),preview:t=>{const x=resultExam(t);return x?S.records.exam.title(x)+' · '+ui.date(x.date):''},run:t=>{const x=resultExam(t);if(x){goTo('marks');S.marks.openEntry(x.id)}}}]:[]),
  {id:'deadline',title:'Add a deadline',words:['deadline','due date'],icon:'alarm-clock',preview:()=>'Shows in Analytics and on Today',run:()=>{goTo('analytics');window.v7AddDeadline?S.replaced.has('F09')?window.v7AddDeadline():$('deadlineLabel')?.focus():0}},
  {id:'subject',title:'Add a subject',words:['new subject','new course'],args:'code',icon:'plus',preview:t=>t?t.toUpperCase():'Name, code and weekly hours',run:t=>ui.addSubject(t?t.toUpperCase():'')},
- {id:'past',title:'Show or hide past blocks',words:['completed blocks','hide past'],icon:'check',preview:()=>pastHidden()?'Hidden now':'Shown now',run:()=>{goTo('schedule');toggleCompletedBlocks()}},
+ {id:'past',title:'Show or hide finished blocks',words:['completed blocks','past blocks','hide past'],icon:'check',preview:()=>pastHidden()?'Hidden now':'Shown now',run:()=>{goTo('schedule');toggleCompletedBlocks()}},
  {id:'day',title:'Show today in Schedule',words:['reset day','jump to today'],icon:'calendar-days',preview:()=>ui.date(localDate()),run:()=>{S.schedule?S.open({feature:'schedule',date:localDate()}):(goTo('schedule'),switchDay(getCurrentDayKey()))}},
  {id:'reminders',title:'Reminders',words:['notifications','alerts','bell','notification bell'],icon:'bell',preview:()=>reminderState().short,run:()=>reminders(visibleAnchor('studyCommands'))},
  {id:'backup',title:'Download a backup',words:['export data','backup','export'],icon:'folder-open',preview:()=>'Saves one file with everything',run:()=>(window.studyExportData||window.exportData)()},
@@ -255,25 +255,35 @@ const commandIcon=c=>c.icon&&/^[a-z0-9-]+$/.test(c.icon)?c.icon:(ICONS.find(([re
 const PLACE=[[/^focus-(pause|finish)/,'The running session'],[/^focus-open/,'Fills the screen'],[/^focus-distract/,'Adds to the log in Logs'],[/^focus-/,'Opens in Timer'],...[['f01','today'],['f02','schedule'],['f03','todos'],['f05','exams'],['f06','attendance'],['marks','marks'],['f08','srs'],['f09','analytics'],['f10','logs'],['f11','settings'],['setting','settings']].map(([id,sub])=>[new RegExp('^'+id+'-'),'Opens in '+nameOf(sub)])]
 const placeOf=c=>/** @type {any} */(PLACE.find(([re])=>/** @type {RegExp} */(re).test(c.id)))?.[1]||''
 // "goal 5h" is the goal command with "5h" as its argument.
+// "take a 5 minute break" names its length in the middle.
+const BREAK=/^(?:(?:take|start|have) )?(?:an? )?(\d{1,3}) ?(?:m|mins?|minutes?) break$/
 function argument(c,q,raw){
  if(!c.args)return null
+ const middle=c.id==='focus-break'&&BREAK.exec(q);if(middle)return middle[1]
  const name=[plain(c.title),...wordsOf(c)].sort((a,b)=>b.length-a.length).find(n=>q.startsWith(n+' '))
  return name?raw.normalize('NFC').trim().replace(/\s+/g,' ').slice(name.length+1).trim():null
 }
 
 // ---------- Rows ----------
 
+// A log that runs past midnight says when it ends.
+function pastMidnight(r){
+ const t=C.value(r,'time');if(!t||!r.minutes)return''
+ const end=P.mins(t.start)+r.minutes
+ return end>1440?t.start+' to '+P.clock(end%1440)+' the next day':''
+}
 /** @param {any} r */
 function captureRow(r,raw){
  r=honest(r)
  const[,verb,iconName]=KINDS[r.kind],code=S.subjects.get(C.value(r,'subject'))?.code
  const at=raw.indexOf(r.text),missing=r.missing==='unknown-subject'?r.unknown:!code&&!has(r,'subject')&&codeLike.exec(r.kind==='card'?r.text:r.title||'')?.[1]
  const defs=defaults(r).filter(c=>!(missing&&c.type==='subject')),ask=['answer','question','subject'].includes(r.missing)?r.missing:''
- const title=r.kind==='start'?code||'Session':r.kind==='log'?(r.title||code||'Study time'):r.kind==='card'?r.front||'New card':r.kind==='attendance'?r.detail||code||'Attendance':r.kind==='exam'?[code,r.chips.find(c=>c.type==='type')?.text,r.title].filter(Boolean).join(' ')||'New exam':r.title||code||'New '+KINDS[r.kind][0].toLowerCase()
+ const bare=r.kind==='start'&&!code&&!missing&&!has(r,'subject')
+ const title=bare?'Free study'+(r.minutes?', '+length(r.minutes):''):r.kind==='start'?code||'Session':r.kind==='log'?(r.title||code||'Study time'):r.kind==='card'?r.front||'New card':r.kind==='attendance'?r.detail||code||'Attendance':r.kind==='exam'?[code,r.chips.find(c=>c.type==='type')?.text,r.title].filter(Boolean).join(' ')||'New exam':r.title||code||'New '+KINDS[r.kind][0].toLowerCase()
  const problem=ask==='answer'?'Add an answer':ask==='question'?'Add a question':ask==='subject'?'Pick a subject for the card':r.problem||(r.kind==='exam'&&!C.value(r,'subject')?'Add a subject':'')
  return{id:'add:'+r.kind,group:'Add',kind:'capture',reading:r,icon:iconName,title,problem:problem.startsWith('Unknown subject')&&missing?'':problem,blocked:!!problem,
-  detail:r.kind==='card'?r.back||'':'',missing,ask,defs,sum:defs.filter(c=>!c.need).map(c=>c.text).join(', '),
-  verb:r.kind==='start'&&r.minutes?'Start '+length(r.minutes):r.kind==='log'&&r.minutes?'Log '+length(r.minutes):r.kind==='attendance'?r.day===localDate()?'Mark '+MARKED[r.type]:'Open day':verb,
+  detail:r.kind==='card'?r.back||'':r.kind==='log'?pastMidnight(r):'',missing,ask,defs,sum:defs.filter(c=>!c.need).map(c=>c.text).join(', '),
+  verb:bare?'Start':r.kind==='start'&&r.minutes?'Start '+length(r.minutes):r.kind==='log'&&r.minutes?'Log '+length(r.minutes):r.kind==='attendance'?r.day===localDate()?'Mark '+MARKED[r.type]:'Open day':verb,
   chips:r.kind==='attendance'?r.chips.filter(c=>c.type==='subject'):r.chips,
   setText:next=>setText((raw.slice(0,Math.max(0,at))+next+raw.slice(Math.max(0,at)+r.text.length)).replace(/ {2,}/g,' ').trim()),
   run:()=>save(r)}
@@ -319,7 +329,7 @@ function rowsFor(text,forced=''){
  const list=commands(),sections=SECTIONS.filter(x=>matches(sectionNames(x).join(' ')+' go to open')||q.length>1&&sectionNames(x).some(n=>n.startsWith(q.replace(/^(?:go to|open) /,'')))),sectionRows=sections.map(sectionRow)
  const hasAdd=kind=>adds.some(r=>r.kind===kind&&r.sure)
  const found=list.flatMap(c=>{
-  if(c.id==='f08-card'&&hasAdd('card')||c.id==='f05-exam'&&hasAdd('exam'))return[]
+  if(plain(c.title)!==q&&(c.id==='f08-card'&&hasAdd('card')||c.id==='f05-exam'&&hasAdd('exam')))return[]
   const args=argument(c,q,raw)
   if(args!=null)return[{c,args,row:commandRow(c,args)}]
   return matches(c.title+' '+wordsOf(c).join(' '))?[{c,args:'',row:commandRow(c)}]:[]
@@ -328,13 +338,15 @@ function rowsFor(text,forced=''){
  // The order below depends only on the text and the records. Use never changes it.
  const pick=()=>{
   if(picked)return captureRow(picked,raw)
+  // The full title of a command is never a line to save, such as "Log time".
+  const exact=found.filter(f=>!f.args&&phrases(f.c).includes(q)),leading=()=>(exact.find(f=>!isSetting(f.c))||exact[0]).row
   const sure=adds.find(r=>r.sure)
-  if(sure)return captureRow(sure,raw)
+  if(sure)return exact.some(f=>plain(f.c.title)===q)?leading():captureRow(sure,raw)
   const short=q.replace(/^(?:go to|open) /,''),exactSection=SECTIONS.find(x=>sectionNames(x).includes(short))
   if(exactSection)return sectionRows.find(r=>r.id==='section:'+exactSection.id)||sectionRow(exactSection)
   const withArgs=found.find(f=>f.args&&f.c.problem&&!f.row.blocked);if(withArgs)return withArgs.row
-  const exact=found.filter(f=>!f.args&&phrases(f.c).includes(q)),only=exact.length?exact:found.filter(f=>!f.args&&!isSetting(f.c)&&wordsOf(f.c).includes(q))
-  if(exact.length)return(exact.find(f=>!isSetting(f.c))||exact[0]).row
+  const only=exact.length?exact:found.filter(f=>!f.args&&!isSetting(f.c)&&wordsOf(f.c).includes(q))
+  if(exact.length)return leading()
   if(subject)return recordAt('subject',subjectId)
   const same=hits.filter(h=>tight(h.title)&&tight(h.title)===tight(raw)).sort((a,b)=>near(a)-near(b));if(same.length)return recordAt(same[0].kind,same[0].id)
   if(only.length===1)return only[0].row
@@ -403,8 +415,8 @@ function drawChips(host,r){
  if(r.missing){
   const known=r.reading.missing==='unknown-subject'
   host.insertAdjacentHTML('beforeend',(known?nearest(r.missing).map(x=>'<button type="button" class="st-chip st-offer" data-f12="use" data-code="'+esc(x.code)+'">Use '+esc(x.code)+'</button>').join(''):'')+
-   '<span class="st-chip st-read unclear"><button type="button" data-f12="pick">'+(known?'Other subject':'No subject')+'</button></span><button type="button" class="st-chip st-offer" data-f12="create">Create '+esc(r.missing.toUpperCase())+'</button>'+
-   (r.reading.kind==='start'?'<button type="button" class="st-chip st-offer" data-f12="free">Start free study</button>':''))
+   '<span class="st-chip st-read unclear"><button type="button" data-f12="pick">'+(known?'Pick a subject':'No subject')+'</button></span><button type="button" class="st-chip st-offer" data-f12="create">Create '+esc(r.missing.toUpperCase())+'</button>'+
+   (r.reading.kind==='start'?'<button type="button" class="st-chip st-offer" data-f12="free">Start free study</button>':known&&r.reading.kind==='log'?'<button type="button" class="st-chip st-offer" data-f12="other">Log as Other</button>':''))
  }
  if(r.ask==='subject')host.insertAdjacentHTML('beforeend','<button type="button" class="st-chip st-offer" data-f12="pick">Pick a subject</button>')
  else if(r.ask)host.insertAdjacentHTML('beforeend','<span class="f12-ask"><input type="text" class="fx-input" data-ask="'+r.ask+'" autocomplete="off" placeholder="'+(r.ask==='answer'?'Answer':'Question')+'" aria-label="'+(r.ask==='answer'?'Answer to '+esc(short(r.reading.front)):'Question')+'"><button type="button" class="fx-btn small" data-f12="ask">'+(r.ask==='answer'?'Add card':'Next')+'</button></span>')
@@ -543,8 +555,10 @@ function save(reading,quiet){
  capturedReading({task:'todo',session:'log',card:'card'}[kind])
  return true
 }
+const firstPart=id=>{const list=S.sessions.list(),own=list.find(x=>x.id===id);return own?.groupId?list.filter(x=>x.groupId===own.groupId).sort((a,b)=>a.start-b.start)[0].id:id}
 function offerOpen(kind,id){
- const target=kind==='block'?S.records.block?.list().find(b=>b.blockId===id&&b.date>=localDate())?.id:id,toast=[...document.querySelectorAll('#toastContainer .toast:has(.toast-action)')].at(-1)
+ // A session split at midnight opens at its first part.
+ const target=kind==='session'?firstPart(id):kind==='block'?S.records.block?.list().find(b=>b.blockId===id&&b.date>=localDate())?.id:id,toast=[...document.querySelectorAll('#toastContainer .toast:has(.toast-action)')].at(-1)
  if(target==null||!toast||!S.record(kind,target))return
  const b=document.createElement('button');b.type='button';b.className='f12-open';b.textContent='Open'
  b.onclick=e=>{e.stopPropagation();toast.remove();S.open({kind,id:target})}
@@ -583,6 +597,12 @@ function pickSubject(anchor,r){
 function useSubject(r,code){setText(input.value.replace(r.missing,code));input.focus();tell('Subject: '+code)}
 // Free study keeps the length of the line and names no subject.
 const startFree=r=>save({...r.reading,missing:'',problem:'',chips:[{type:'subject',value:'s-other',text:'Free study',state:'sure'}]})
+// Other keeps the unknown name in the note. The rest of the line still has to be complete.
+function logOther(r){
+ const text=r.reading.text,at=text.toLowerCase().indexOf(r.missing.toLowerCase()),rest=C.read('log '+text.slice(0,at)+' '+text.slice(at+r.missing.length))[0]
+ if(rest?.kind!=='log'||rest.problem){say(rest?.problem||'Add a length, such as 40m');return input.focus()}
+ save({...rest,title:r.reading.title})
+}
 dialog.addEventListener('click',e=>{
  const target=/** @type {Element} */(e.target),kind=target.closest('[data-kind]'),act=/** @type {HTMLElement} */(target.closest('[data-f12]'))?.dataset.f12,row=target.closest('.command-item'),r=row&&state.rows[/** @type {HTMLElement} */(row).dataset.index]
  if(kind){setKind(/** @type {HTMLElement} */(kind).dataset.kind);return input.focus()}
@@ -593,6 +613,7 @@ dialog.addEventListener('click',e=>{
  if(act==='pick')return pickSubject(target,r)
  if(act==='use')return useSubject(r,/** @type {HTMLElement} */(target.closest('[data-code]')).dataset.code)
  if(act==='free')return void startFree(r)
+ if(act==='other')return void logOther(r)
  if(act==='ask')return answerAsk(target.closest('.f12-ask').querySelector('input'),r)
  if(!r||target.closest('.f12-chips :is(button,input,.f12-ask)'))return
  mark(+/** @type {HTMLElement} */(row).dataset.index);run(r)
@@ -910,12 +931,12 @@ document.addEventListener('click',e=>{
 
 // ---------- Shortcut help ----------
 
-const SCOPES={global:'Anywhere',search:'In Search study',focus:'In Focus',run:'While reviewing cards'}
+const SCOPES={global:'Anywhere',search:'In Search study',focus:'In Focus',run:'While reviewing cards',tabs:'On the section tabs'}
 let helpSheet=/** @type {any} */(null)
 function help(){
  if(helpSheet?.el.isConnected)return helpSheet.close()
  close()
- const all=S.keys.list(),order=['global',activeSub(),'search',...SECTIONS.map(x=>x.id),'focus','run'],scopes=[...new Set([...order,...all.map(k=>k.scope)])]
+ const all=S.keys.list(),order=['global',activeSub(),'search','tabs',...SECTIONS.map(x=>x.id),'focus','run'],scopes=[...new Set([...order,...all.map(k=>k.scope)])]
  const group=scope=>{
   const keys=all.filter(k=>k.scope===scope);if(!keys.length)return''
   // One line lists every key of the same job.
@@ -940,7 +961,8 @@ function lineHelp(){
 
 let waiting=/** @type {any} */(null)
 const stopWaiting=()=>{clearTimeout(waiting?.timer);waiting=null}
-const freeArrow=e=>!e.target.closest?.('[role=grid],[role=tablist],[role=radiogroup],[role=slider],[role=menu],.fx-seg,[data-ref],[data-id]')
+// Arrows change the day only while nothing has focus. A focused control keeps them.
+const freeArrow=e=>e.target===document.body||e.target===document.documentElement
 function globalKeys(){
  const add=(key,label,run,when)=>S.keys.register({key,scope:'global',label,run,...(when&&{when})})
  add('/','Type in quick capture',focusCapture)
@@ -951,7 +973,7 @@ function globalKeys(){
  add('l','Open the timer page',()=>goTo('timer'))
  add('t','Add a task',addTask)
  add('f','Open or leave Focus',()=>toggleFocusMode())
- add('h','Show or hide past blocks',()=>toggleCompletedBlocks())
+ add('h','Show or hide finished blocks',()=>toggleCompletedBlocks())
  add('ArrowLeft','Previous day in Schedule',()=>navigateDayBy(-1),freeArrow);add('ArrowRight','Next day in Schedule',()=>navigateDayBy(1),freeArrow)
  add(' ','Pause or resume the task timer',()=>S.session?S.session.toggle():toggleFirstTimer(),()=>activeSub()==='todos'&&(!S.session||!!S.session.current()))
 }
@@ -961,6 +983,16 @@ function addTask(){
  if(hit)hit.run();else $('todoInput')?.focus()
 }
 function focusCapture(){goTo('today');const field=$('v8CaptureInput');if(field?.getClientRects().length)field.focus();else open()}
+// On the section tabs the arrows move from tab to tab.
+for(const[key,step]of /** @type {[string,number][]} */([['ArrowLeft',-1],['ArrowRight',1]]))S.keys.register({key,scope:'tabs',label:step<0?'Previous section':'Next section',run:()=>{
+ const list=/** @type {HTMLElement[]} */([...document.querySelectorAll('#v8SubNav [data-sub]')]),at=list.findIndex(b=>b===document.activeElement),to=list[(at+step+list.length)%list.length]?.dataset.sub
+ if(at<0||!to)return
+ window.v8GoSub(to);/** @type {HTMLElement|null} */(document.querySelector('#v8SubNav [data-sub="'+to+'"]'))?.focus({preventScroll:true})
+}})
+addEventListener('keydown',e=>{
+ if(e.defaultPrevented||!['ArrowLeft','ArrowRight'].includes(chord(e))||!(e.target instanceof Element)||!e.target.closest('#v8SubNav [data-sub]')||document.querySelector('dialog[open],.st-popover'))return
+ e.preventDefault();e.stopImmediatePropagation();S.keys.list().find(k=>k.scope==='tabs'&&k.key===e.key)?.run(e)
+},true)
 // G waits for a letter. A page that uses G by itself gets it when no letter follows.
 addEventListener('keydown',e=>{
  const t=e.target
@@ -1001,7 +1033,12 @@ function wire(){
  field.addEventListener('click',()=>move(field.value))
  field.addEventListener('keydown',e=>{
   if(e.key==='Enter'){e.preventDefault();return void runField()}
-  if(e.key==='Escape'){field.value='';preview();return field.blur()}
+  if(e.key==='Escape'){
+   // The first press clears the line. On an empty field it moves to the menu, where single keys work again.
+   e.preventDefault();e.stopPropagation()
+   if(field.value){field.value='';return preview()}
+   return void /** @type {HTMLElement|null} */($('v8Nav').querySelector('.active'))?.focus({preventScroll:true})
+  }
   // Typing moves to the shared input before the letter lands.
   if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey)move(field.value)
  })

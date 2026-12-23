@@ -78,8 +78,8 @@ function catchUp(c,rows){
  if(!behind.length||out.none||settings.hideCatchUp)return out
  const now=new Date(),m=now.getHours()*60+now.getMinutes(),items=[]
  for(const{x,pace}of behind){
-  // Study already planned for the rest of the week counts toward the gap.
-  const set=range(c.today,8).filter(d=>d<=c.week.to).flatMap(planned).filter(b=>b.subjectId===x.id&&(b.date>c.today||b.start>=m)).reduce((n,b)=>n+b.end-b.start,0)
+  // Study still planned this week counts toward the gap. A running block adds the time it has left, as in Schedule.
+  const set=range(c.today,8).filter(d=>d<=c.week.to).flatMap(planned).filter(b=>b.subjectId===x.id).reduce((n,b)=>n+Math.max(0,b.end-(b.date>c.today?b.start:Math.max(b.start,m))),0)
   let need=Math.round(pace.gapSec/60)-set
   if(need<=0){out.covered.push({x,set});continue}
   need=Math.max(30,Math.ceil(need/5)*5)
@@ -218,6 +218,8 @@ function slices(list){
  }
  return out
 }
+// Totals kept for each day, some from before sessions were stored.
+const dayTotals=()=>new Map(dailyHistory.map(d=>[d.date,(+d.hours||0)*3600]))
 const BAND=3
 const bandName=b=>hourLabel(b*BAND)+'–'+hourLabel((b*BAND+BAND)%24)
 function bestSentence(list){
@@ -245,7 +247,7 @@ function habitsGroup(c){
  const best=figure('Best hours',bestSentence(list)+' Last 8 weeks.',runsIn(list)<3?blank('Not enough sessions to chart yet.',timerButton()):bars('hours',hourBars,f?.type==='hour'?String(f.hour):null,'Study time by hour of day')+table('f09-hours-table',['Hour','Studied'],hourBars.filter(x=>x.value).map(x=>[hourLabel(+x.id),hours(x.value)])))
 
  // Calendar of the last 35 days. Days kept only as totals are marked and stay out of best hours.
- const days=range(add(c.today,-34),35),recorded=S.sessions.totals({from:days[0],to:c.today,by:'day'}),old=new Map(dailyHistory.map(d=>[d.date,(+d.hours||0)*3600]))
+ const days=range(add(c.today,-34),35),recorded=S.sessions.totals({from:days[0],to:c.today,by:'day'}),old=dayTotals()
  const cells=days.map(date=>{const sec=recorded[date]||0,only=!sec&&old.get(date)>0;return{date,sec:only?old.get(date):sec,only}})
  const peak=Math.max(1,...cells.map(x=>x.sec)),level=sec=>sec?Math.min(4,Math.ceil(sec/peak*4)):0
  const active=cells.filter(x=>x.sec).length
@@ -362,8 +364,14 @@ const quoted=label=>'Deadline "'+label+'"'
 const withSubject=d=>{const x=S.subjects.byCode(d.subject);const{subjectId,...rest}=d;return x?{...rest,subjectId:x.id}:rest}
 const changeDeadline=(id,fields)=>saveDeadlines(quoted(fields.label||deadlines().find(d=>d.id===id)?.label)+' changed',list=>list.map(d=>d.id===id?withSubject({...d,...fields}):d))
 function deleteDeadline(id){
- const d=deadlines().find(x=>x.id===id)
- if(d)saveDeadlines(quoted(d.label)+' removed',list=>list.filter(x=>x.id!==id))
+ const d=deadlines().find(x=>x.id===id);if(!d)return
+ const rows=[...host.querySelectorAll('.f09-deadline')].map(x=>x.dataset.ref),i=rows.indexOf('deadline:'+id)
+ saveDeadlines(quoted(d.label)+' removed',list=>list.filter(x=>x.id!==id))
+ if(!visible()||i<0)return
+ // Focus goes to the next row, then the one before, then the button that adds a deadline.
+ draw()
+ land(...[rows[i+1],rows[i-1]].filter(Boolean).map(ref=>'[data-ref="'+CSS.escape(ref)+'"]'),'[data-f09=deadline-add]')
+ document.activeElement?.scrollIntoView({block:'nearest'})
 }
 const deadlineFields=(d={})=>[{name:'label',label:'What is due',value:d.label,required:true,placeholder:'Assignment or exam name'},{name:'subject',label:'Subject',type:'subject',value:d.subject||S.subjects.list()[0]?.code||'Other'},{name:'date',label:'Date',type:'date',value:d.date||'',required:true}]
 // Deadlines stay in view for a week after their date, and older ones wait behind a button.
@@ -420,8 +428,9 @@ function report(from=S.week().from){
  const to=add(from,6),today=localDate(),end=today<to?today:to
  const list=L.list({from,to:end}).reverse(),total=sum(list),running=end===today&&from<=today
  const days=range(from).map(date=>{
-  const mine=list.filter(s=>dayOf(s)===date),blocks=planned(date),load=P.load(date)
-  return{date,sec:sum(mine),sessions:runsIn(mine),plan:load.sum*60,load,followed:blocks.filter(b=>P.outcome(date,b.id).followed).length,blocks:blocks.length}
+  // Only blocks that have ended can be followed or missed, as in the weekly review.
+  const mine=list.filter(s=>dayOf(s)===date),all=planned(date),blocks=all.filter(b=>S.parseDay(date).getTime()+b.end*6e4<=Date.now()),load=P.load(date)
+  return{date,sec:sum(mine),sessions:runsIn(mine),plan:load.sum*60,load,followed:blocks.filter(b=>P.outcome(date,b.id).followed).length,blocks:blocks.length,ahead:all.length-blocks.length}
  })
  const done={};for(const s of list)done[s.subjectId]=(done[s.subjectId]||0)+s.durationSec
  const subjects=S.subjects.list({archived:true,other:true}).filter(x=>!x.archived&&!x.reserved||done[x.id]).map(x=>{
@@ -439,7 +448,7 @@ function sections(r){
  return[
   ['Summary',['Measure','Value'],[['Studied',hours(r.total)],['Weekly target',r.target?hours(r.target):NONE],['Change',change(r)],['Tasks completed',r.tasks],['Sessions',r.sessions],...(r.list.length>r.sessions?[['Session entries',r.list.length+', one for each subject and day']]:[]),['Average session',r.sessions?hours(r.total/r.sessions):'None yet'],['Current streak',ui.plural(r.streak.current,'day')+' ('+r.streak.rule+')']]],
   ['Subjects',['Subject','Studied','Target','Left to target'],r.subjects.map(x=>[x.code,hours(x.sec),x.target?hours(x.target):bare(x),x.target?hours(x.gap):''])],
-  ['Each day, plan beside actual',['Day','Planned','Studied','Sessions','Blocks followed'],r.days.map(d=>[dayName(d.date),plannedText(d.load),d.date>r.end?'Not yet':hours(d.sec),d.sessions,d.blocks?d.followed+' of '+d.blocks:''])],
+  ['Each day, plan beside actual',['Day','Planned','Studied','Sessions','Blocks followed'],r.days.map(d=>[dayName(d.date),plannedText(d.load),d.date>r.end?'Not yet':hours(d.sec),d.sessions,d.blocks?d.followed+' of '+d.blocks:d.ahead?'Not yet':''])],
   ['Sessions',['Day','Start','Subject','Length','Note'],r.list.map(s=>[dayName(startDay(s)),timeOf(s.start)+(startDay(s)===dayOf(s)?'':', counted on '+dayName(dayOf(s))),s.subject,hours(s.durationSec),s.note||''])],
   ...(r.answers.length?[['Weekly review',['Prompt','Answer'],r.answers]]:[])]
 }
@@ -657,8 +666,8 @@ function act(el){
   start:()=>S.session?.start?S.session.start({subjectId:S.subjects.byCode(code)?.id,go:true}):window.v8StartSession?.(code,Math.round((LOBDELL_STEPS?.[1]?.duration||1800)/60),true),
   log:()=>logSheet()?.(code?{subject:code,subjectId:S.subjects.byCode(code)?.id}:{}),
   targets:()=>openTarget(id),
-  'subject-targets':()=>openTarget(),
-  'daily-goal':()=>command('setting-goals')||openTarget(),
+  'subject-targets':()=>openTarget(S.subjects.list()[0]?.id),
+  'daily-goal':()=>S.setup?.focusTarget?S.setup.focusTarget('goal:'+S.parseDay(localDate()).getDay()):command('setting-goals')||openTarget(),
   schedule:()=>S.open({feature:'schedule'}),
   timer:()=>S.open({feature:'timer'}),
   'day-schedule':()=>{S.open({feature:'schedule'});window.selectScheduleDay?.((S.parseDay(id).getDay()+6)%7)},
@@ -688,8 +697,12 @@ function act(el){
   all:()=>{const list=el.closest('.f09-figure')?.querySelectorAll('.f09-session'),last=list?.[list.length-1]?.dataset.ref,box=el.closest('[data-group]')?.dataset.group;view.all=true;draw();land('[data-group='+box+'] [data-ref="'+last+'"]+li button')},
   'tasks-done':()=>{const w=c();popList(el,'Tasks done this week',doneTasks(w.week.from,w.today).map(t=>plainRow(t.task,dayName(localDate(new Date(t.completedAt))),'task:'+t.id)),'No tasks completed this week.')},
   streak:()=>{
-   const today=localDate(),done=S.sessions.totals({from:add(today,-13),by:'day'})
-   popList(el,'Last 14 days',range(add(today,-13),14).reverse().map(d=>plainRow(dayName(d),T.isRest(d)?'Rest day':hours(done[d]||0)+' of '+hours((+settings.streakMinMinutes*60)||T.day(d)*3600))),'')
+   const today=localDate(),done=S.sessions.totals({from:add(today,-13),by:'day'}),old=dayTotals()
+   popList(el,'Last 14 days',range(add(today,-13),14).reverse().map(d=>{
+    // The streak takes the larger of the sessions and the stored day total, so the list does too.
+    const sec=done[d]||0,more=(old.get(d)||0)-sec>=60
+    return plainRow(dayName(d),T.isRest(d)?'Rest day':hours(more?old.get(d):sec)+' of '+hours((+settings.streakMinMinutes*60)||T.day(d)*3600)+(!more?'':sec?' · day total, its sessions add to '+hours(sec):' · day total only'))
+   }),'')
   },
   active:()=>{const w=c();popList(el,'Sessions, last 7 days',S.sessions.list({from:add(w.today,-6),to:w.today}).map(s=>plainRow(s.subject+' · '+hours(s.durationSec),began(s),'session:'+s.id)),'No sessions in the last 7 days.')},
   cycles:()=>popList(el,'Cycles, last 7 days',[...cycleRows()].reverse().map(x=>plainRow(x.completed?'Completed':'Stopped early',shortDay(localDate(new Date(x.timestamp)))+' '+timeOf(new Date(x.timestamp).getTime())+(x.subject?' · '+x.subject:''))),'No Lobdell cycles recorded.'),

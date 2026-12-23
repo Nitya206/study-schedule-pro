@@ -34,11 +34,12 @@ const timeText=(b,t)=>{
  return(same?' now ends '+P.clock(end):' moved to '+P.clock(t.start)+(end!=null&&b.end!=null&&end-t.start!==b.end-b.start?'–'+P.clock(end):''))+(end>1440?', ends next day':'')
 }
 const movedText=b=>{
- const was=parseTime(b.patternTime);if(!was)return'Moved'
+ const was=storedTime(b.patternTime);if(!was)return'Moved'
  const end=ends(was),start=(b.start+1440)%1440
  return start===was.start&&b.end!=null&&end!=null?'Now ends '+P.clock(b.end):'Moved from '+P.clock(was.start)+(end!=null&&b.end!=null&&end-was.start!==b.end-b.start?'–'+P.clock(end):'')
 }
 const weekDays=date=>{const from=S.week(S.parseDay(date)).from;return Array.from({length:7},(_,i)=>P.addDays(from,i))}
+const inWeekText=()=>weekDays(st.date).includes(today())?'this week':'in the week of '+ui.date(weekDays(st.date)[0],{day:'numeric',month:'short'})
 const hub=t=>t.ritual||t.zen||t.sleep||t.shopping||t.budget
 
 /** @type {any} */
@@ -201,22 +202,36 @@ const classOn=(date,b,on)=>{const r=P.term.setOverride(date,{blockId:b.id,runs:o
 
 // ---------- Editing in place ----------
 
-const hhmm=(text,after)=>{
- const m=/^(\d{1,2})(?::?(\d{2}))?\s*([ap])?m?$/i.exec(text.trim());if(!m)return null
- let h=+m[1];const n=+(m[2]||0)
- if(m[3]){if(h<1||h>12)return null;h=h%12+(m[3].toLowerCase()==='p'?12:0)}
- if(h>23||n>59)return null
- // A bare first hour from 1 to 6 means the afternoon. 02:00 is the way to write a night hour.
- if(after==null&&!m[3]&&!m[2]&&/^[1-6]$/.test(m[1]))h+=12
- // A bare hour that would end before it starts means the afternoon. With minutes it stays as typed and ends the next day.
- if(after!=null&&!m[3]&&!m[2]&&h<12&&h*60<after&&(h+12)*60>=after)h+=12
- return h*60+n
+// One typed clock time. It is fixed with am or pm, a leading zero or an hour past 12. Otherwise it can mean morning or afternoon.
+const clockOf=text=>{
+ const m=/^(\d{1,2})(?::?(\d{2}))?\s*([ap])?m?$/i.exec(String(text).trim());if(!m)return null
+ const h=+m[1],n=+(m[2]||0),half=m[3]?.toLowerCase();if(n>59||h>23||half&&(h<1||h>12))return null
+ return{h,n,half,bare:!m[2]&&!half,fixed:!!half||m[1][0]==='0'||h>12,at:(half?h%12+(half==='p'?12:0):h)*60+n}
 }
-const parseTime=text=>{
- const parts=String(text).trim().split(/\s*(?:-|–|to)\s*/i);if(parts.length>2)return null
- const a=hhmm(parts[0]);if(a==null)return null
- if(parts.length===1)return{start:a,end:null}
- const b=hhmm(parts[1],a);return b==null||a===b?null:{start:a,end:b}
+/** Reads a start and an end together, because each says what the other means. Times as the app writes them always read as themselves. */
+const readSpan=(from,to)=>{
+ const a=clockOf(from),noon=a&&!a.fixed&&a.h<7;if(!a)return null
+ // 02:00 is the way to write a night hour.
+ if(to==null)return{start:a.at+(noon&&a.bare?720:0),end:null}
+ const z=clockOf(to);if(!z)return null
+ const flip=t=>(t+720)%1440,len=(s,e)=>(e-s+1440)%1440
+ let start=a.at,end=z.at
+ if(a.h===z.h&&a.n===z.n&&!(a.fixed&&z.fixed))return{start,end:start,same:true}
+ // The am or pm of the end counts for a plain start too, so 11-1am starts at 23:00.
+ if(!a.fixed&&z.fixed&&(z.half||noon)){const other=len(flip(start),end);if(other&&other<len(start,end))start=flip(start)}
+ else if(noon&&!z.fixed)start=flip(start)
+ // A plain end that comes before the start means the afternoon, unless both have minutes and the block would pass 10 hours. Then it ends the next day.
+ const loose=a.half||a.bare||z.bare
+ if(!z.fixed&&end<=start&&(loose||z.h<10&&len(start,flip(end))<=600)&&len(start,flip(end))<len(start,end))end=flip(end)
+ return{start,end,same:start===end,shifted:!a.half&&start!==a.at,half:z.half}
+}
+const split=text=>String(text).trim().split(/\s*(?:-|–|to)\s*/i)
+const spanOf=text=>{const parts=split(text);return parts.length>2?null:readSpan(parts[0],parts[1])}
+const parseTime=text=>{const t=spanOf(text);return!t||t.same?null:{start:t.start,end:t.end}}
+// A stored time is read as written. Only an older form, such as 9:00 AM, is read like a typed one.
+const storedTime=text=>{
+ const parts=String(text||'').split('-').map(P.mins)
+ return parts[0]==null||parts.length>2||parts.length===2&&(parts[1]==null||parts[0]===parts[1])?parseTime(text):{start:parts[0],end:parts[1]??null}
 }
 /** The code a typed subject means, such as 205 for CSE205. */
 const codeOf=text=>{
@@ -225,7 +240,7 @@ const codeOf=text=>{
  return chip?.state==='sure'?S.subjects.get(chip.value)?.code:S.subjects.byCode(text)?.code
 }
 const TIME='Use a time such as 9-10 or 09:30-10:30',SAME='The end time is the same as the start time'
-const sameTimes=text=>{const[a,b,more]=String(text).trim().split(/\s*(?:-|–|to)\s*/i),start=hhmm(a);return b!=null&&more==null&&start!=null&&hhmm(b,start)===start}
+const sameTimes=text=>!!spanOf(text)?.same
 const timeProblem=text=>parseTime(text)?'':sameTimes(text)?SAME:TIME
 const rec=ref=>find(ref).b||{}
 const setField=(ref,fields)=>{
@@ -276,21 +291,39 @@ function openAdd(fields){
 }
 function closeAdd(){st.draft=st.add?.subject?st.add:null;st.add=null;draw();/** @type {any} */(host.querySelector('[data-do=add]'))?.focus()}
 const target=date=>st.repeat==='week'?{weekday:weekday(date)}:{date}
+/** A whole line typed as the name fills the other fields. Days and a room stay in the name until the block is added. */
+function fillAdd(){
+ const a=st.add,r=S.capture.read(a.subject,{context:'block'})[0];if(!r)return false
+ const t=lineTime(r),type=r.chips.find(c=>c.type==='type'),sure=r.chips.some(c=>c.type==='subject'&&c.state==='sure'),cut=[]
+ if(t.start||t.length&&sure){
+  const was=readSpan(a.start,a.end.trim()||undefined),length=t.length||(was?.end==null?60:(was.end-was.start+1440)%1440||60)
+  if(t.start)a.start=t.start
+  const from=clockOf(a.start)
+  if(t.end)a.end=t.end;else if(from)a.end=P.clock((t.start?P.mins(t.start):was?.start??from.at)+length)
+  a.line=true;cut.push(t.chip,t.length&&r.chips.find(c=>c.type==='length'))
+ }
+ const without=list=>list.filter(Boolean).sort((x,y)=>y.from-x.from).reduce((text,c)=>text.slice(0,c.from)+' '+text.slice(c.to),r.text).replace(/\s+/g,' ').trim()
+ // "Study group" keeps its first word. "Break 12-1" and "SKYTEST study" set the type.
+ if(type&&(sure||!without([...cut,type]))){a.type=['L','P','T'].includes(type.value)?'class:'+type.value:type.value;if(sure)cut.push(type)}
+ if(!cut.some(Boolean))return false
+ a.subject=without(cut);return true
+}
 function readAdd(){
- const a=st.add,r=S.capture.read(a.subject,{context:'block'})[0],start=hhmm(a.start),end=a.end.trim()?hhmm(a.end,start):null
+ const a=st.add,r=S.capture.read(a.subject,{context:'block'})[0],first=clockOf(a.start),last=a.end.trim(),t=first&&readSpan(a.start,last||undefined)
  const chip=r?.chips.find(c=>c.type==='subject'),room=r&&S.capture.value(r,'room')
- const{kind,classType}=typeFields(a.type),sid=chip?.state==='sure'?chip.value:null
+ const{kind,classType}=typeFields(a.type),sid=chip?.state==='sure'?chip.value:null,line=r&&(sid||a.line)?lineDays(r):null,named=(a.line&&r?r.title:a.subject.trim())||''
  let problem='',field='name'
  if(chip?.state==='unclear')problem=chip.why
+ else if(line?.when?.state==='unclear')problem=line.when.why
  else if(!a.subject.trim()&&!['break','buffer','other'].includes(kind))problem='Enter a subject or name'
- else if(start==null){problem='Enter a start time';field='start'}
- else if(a.end.trim()&&end==null){problem='Enter an end time';field='end'}
- else if(end===start){problem=SAME;field='end'}
- return{problem,field,options:chip?.options,block:{time:start==null?'':plain({start,end}),kind,classType,subjectId:sid||undefined,title:sid?r.title||undefined:undefined,activity:sid?undefined:a.subject.trim()||KINDS[kind],room,adjustable:true,skippable:true}}
+ else if(!first){problem='Enter a start time';field='start'}
+ else if(!t){problem='Enter an end time';field='end'}
+ else if(t.same){problem=SAME;field='end'}
+ return{problem,field,options:chip?.options,days:line?.days,date:line?.when?.value,targets:line?.targets||[target(st.date)],block:{time:t?plain(t):'',kind,classType,subjectId:sid||undefined,title:sid?r.title||undefined:undefined,activity:sid?undefined:named&&named.toLowerCase()!==kind?named:KINDS[kind],room,seriesId:line?.seriesId,adjustable:true,skippable:true}}
 }
 // Names one block with its time, or up to three different ones.
 function addedText(items){
- const one=b=>{const t=parseTime(b.time);return label(b)+' '+b.time+(t?nextDay(t.start,t.end):'')},full=[...new Set(items.map(x=>one(x.block)))],names=[...new Set(items.map(x=>label(x.block)))]
+ const one=b=>{const t=storedTime(b.time);return label(b)+' '+b.time+(t?nextDay(t.start,t.end):'')},full=[...new Set(items.map(x=>one(x.block)))],names=[...new Set(items.map(x=>label(x.block)))]
  const weekly=items.every(x=>x.target.weekday!=null),days=[...new Set(items.map(x=>x.target.weekday??x.target.date))]
  const when=weekly?' every '+(days.length>1?listed(days.map(w=>DAY[w].slice(0,3))):DAY[days[0]]):days.length===1&&items[0].target.date?' on '+short(items[0].target.date):''
  return(full.length===1?full[0]:ui.plural(items.length,'block')+(names.length<4?' of '+listed(names):''))+' added'+when
@@ -299,15 +332,16 @@ function addBlocks(items){
  const made=[],message=addedText(items)
  const r=S.undo.run(message,()=>{for(const x of items){const res=P.saveBlock(x.target,JSON.parse(JSON.stringify(x.block)));if(res.ok)made.push({...x.target,block:res.block})}})
  const here=made.filter(x=>x.weekday===weekday(st.date)||x.date===st.date).at(-1)
- if(here){const t=parseTime(here.block.time);if(t.end!=null)st.last={date:st.date,start:t.start,end:t.end<=t.start?t.end+1440:t.end,kind:here.block.kind,classType:here.block.classType};st.pulse='block:'+st.date+'~'+here.block.id}
+ if(here){const t=storedTime(here.block.time);if(t.end!=null)st.last={date:st.date,start:t.start,end:t.end<=t.start?t.end+1440:t.end,kind:here.block.kind,classType:here.block.classType};st.pulse='block:'+st.date+'~'+here.block.id}
  if(r.ok&&made.length===1){const m=made[0];offer([m.date?{label:every(m.date),run:()=>makeWeekly(m.date,P.block(m.date,m.block.id))}:m.weekday===weekday(st.date)&&{label:'Only '+short(st.date),run:()=>onlyOnce(st.date,made)}])}
  return r
 }
 function commitAdd(){
+ fillAdd()
  const r=readAdd()
  if(r.problem){st.add.problem=r.problem;st.add.options=r.options;draw();/** @type {any} */(host.querySelector('#f02-'+r.field))?.focus();return}
  const{type}=st.add
- if(!addBlocks([{target:target(st.date),block:r.block}]).ok)return
+ if(!addBlocks(r.targets.map(target=>({target,block:r.block}))).ok)return
  st.add={...defaults(),type}
  // The caret returns to an empty name field.
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
@@ -316,20 +350,30 @@ function commitAdd(){
 
 // A typed line becomes one block for each day it names.
 const DAYWORD=/^\s*(?:(?:on|by)\s+)?(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\s*$/i
+/** The time a line names, with its chip. The end can come from a length. */
+function lineTime(r){
+ const chip=r.chips.find(c=>c.type==='time'),v=chip?.value,length=S.capture.value(r,'length');if(!v)return{length}
+ const raw=spanOf(r.text.slice(chip.from,chip.to)),cs=P.mins(v.start),ce=P.mins(v.end),lasts=length?P.clock(P.mins(v.start)+length):undefined
+ // A line after an evening block can move both times to the evening, and that stays.
+ if(!raw||raw.end==null||raw.start===cs&&raw.end===ce||cs===raw.start+720&&ce===raw.end+720)return{start:v.start,end:v.end||lasts,length,chip,shown:chip}
+ const time={start:P.clock(raw.start),end:P.clock(raw.end)},night=raw.end<raw.start&&raw.start===cs&&ce===raw.end+720
+ return{...time,length,chip,shown:{...chip,state:'assumed',value:time,text:time.start+' to '+time.end,why:night?'Ends the next day. Type '+P.clock(ce)+' for the evening.':raw.half?'The '+raw.half+'m of the end counts for the start too.':'Read as afternoon. Type 02:00 for a night hour.'}}
+}
+/** The days a line names, or the open day. */
+function lineDays(r){
+ const when=r.chips.find(c=>c.type==='date'),days=S.capture.value(r,'repeat')?.days||(when?.value&&st.repeat==='week'&&DAYWORD.test(r.text.slice(when.from,when.to))?[weekday(when.value)]:null)
+ return{when,days,seriesId:days?.length>1?S.uid('sr-'):undefined,targets:days?days.map(w=>({weekday:w})):[when?.value?{date:when.value}:target(st.date)]}
+}
 function readLines(){
  let kind=st.last?.kind||'class'
  return S.capture.lines(st.line,{context:'block'}).map(({line,readings})=>{
-  const r=readings[0],v=type=>S.capture.value(r,type),type=v('type'),clock=r.chips.find(c=>c.type==='time'),raw=clock&&parseTime(r.text.slice(clock.from,clock.to)),cs=P.mins(clock?.value?.start),ce=P.mins(clock?.value?.end),night=raw&&raw.end!=null&&raw.end<raw.start&&raw.start===cs&&ce===raw.end+720,late=raw&&raw.end!=null&&ce!=null&&(raw.start===cs+720||raw.start===cs&&raw.end===ce+720),time=late||night?{start:P.clock(raw.start),end:P.clock(raw.end)}:v('time'),subject=r.chips.find(c=>c.type==='subject'),when=r.chips.find(c=>c.type==='date')
+  const r=readings[0],v=type=>S.capture.value(r,type),type=v('type'),{start,end,chip:clock,shown}=lineTime(r),subject=r.chips.find(c=>c.type==='subject'),{when,days,seriesId,targets}=lineDays(r)
   if(type)kind=['L','P','T'].includes(type)?'class':type
-  const end=time?.end||time&&v('length')&&P.clock(P.mins(time.start)+v('length'))
-  const days=v('repeat')?.days||(when?.value&&st.repeat==='week'&&DAYWORD.test(r.text.slice(when.from,when.to))?[weekday(when.value)]:null)
-  const over=end&&P.mins(end)<P.mins(time.start)
-  const problem=!end?'Could not read the time':end===time.start?SAME:when?.state==='unclear'?when.why:subject?.state==='unclear'?subject.why:!subject&&!st.keep.has(line)&&['class','study','revision'].includes(kind)?'Pick a subject':''
-  const seriesId=days?.length>1?S.uid('sr-'):undefined
-  const block={time:time&&time.start+'-'+end,kind,classType:['L','P','T'].includes(type)?type:undefined,subjectId:subject?.value||undefined,activity:subject?.value?undefined:r.title||KINDS[kind],title:subject?.value?r.title||undefined:undefined,room:v('room'),seriesId,adjustable:true,skippable:true}
-  const chips=r.chips.map(c=>c===when&&days?{...c,text:'Every '+DAY[days[0]]}:c===clock&&(late||night)?{...c,state:'assumed',value:time,text:time.start+' to '+time.end,why:night?'Ends the next day. Type '+P.clock(raw.end+720)+' for the evening.':'Read as afternoon. Type 02:00 for a night hour.'}:c)
+  const problem=!end?'Could not read the time':end===start?SAME:when?.state==='unclear'?when.why:subject?.state==='unclear'?subject.why:!subject&&!st.keep.has(line)&&['class','study','revision'].includes(kind)?'Pick a subject':''
+  const block={time:start&&start+'-'+end,kind,classType:['L','P','T'].includes(type)?type:undefined,subjectId:subject?.value||undefined,activity:subject?.value?undefined:r.title||KINDS[kind],title:subject?.value?r.title||undefined:undefined,room:v('room'),seriesId,adjustable:true,skippable:true}
+  const chips=r.chips.map(c=>c===when&&days?{...c,text:'Every '+DAY[days[0]]}:c===clock?shown:c)
   const where=days?null:when?.value?null:st.repeat==='week'?every(st.date):short(st.date)
-  return{line,reading:{...r,chips},problem,ask:problem==='Pick a subject',kind:type?'':KINDS[kind],where,over:over?'Ends next day':'',targets:days?days.map(w=>({weekday:w})):[when?.value?{date:when.value}:target(st.date)],block}
+  return{line,reading:{...r,chips},problem,ask:problem==='Pick a subject',kind:type?'':KINDS[kind],where,over:end&&P.mins(end)<P.mins(start)?'Ends next day':'',targets,block}
  })
 }
 function commitLines(){
@@ -368,9 +412,16 @@ function fromAttendance(){
 // ---------- Plan my week ----------
 
 const weekOver=()=>weekDays(st.date)[6]<today()
+// Study minutes still ahead in these days, with the rest of a block that runs now. A night block from yesterday counts too.
+const ahead=(days,test)=>{
+ const clock=now(),last=P.addDays(today(),-1),list=[...(days.includes(today())?[last]:[]),...days.filter(d=>d>=today())]
+ return list.flatMap(d=>P.on(d).blocks.filter(b=>P.studies(b)&&b.end!=null&&test(b)).map(b=>{
+  const by=d===last?-1440:0;return d>today()?b.end-b.start:Math.max(0,b.end+by-Math.max(b.start+by,clock))
+ })).reduce((n,m)=>n+m,0)
+}
 const under=(subject,days,taken)=>{
  const from=days[0],to=days[6],sid=subject.id
- const planned=days.flatMap(d=>P.on(d).blocks.filter(b=>b.subjectId===sid&&P.studies(b)&&(d>today()||d===today()&&b.start>=now())).map(b=>b.end-b.start)).reduce((n,m)=>n+m,0)
+ const planned=ahead(days,b=>b.subjectId===sid)
  const extra=taken.filter(p=>p.item.subjectId===sid).reduce((n,p)=>n+p.end-p.start,0)
  return Math.round(S.targets.week(from,sid).hours*60-S.sessions.total({from,to,subjectId:sid})/60-planned-extra)
 }
@@ -403,7 +454,7 @@ function acceptPlan(list){
  draw();return r
 }
 function dropPlan(p){
- S.undo.run(itemName(p.item)+' left out this week',()=>S.links.dismiss(p.item.key,{until:st.plan.to}))
+ S.undo.run(itemName(p.item)+' left out '+inWeekText(),()=>S.links.dismiss(p.item.key,{until:st.plan.to}))
  st.plan.placed=st.plan.placed.filter(x=>x!==p);draw()
 }
 function movePlan(p,date,text){
@@ -477,7 +528,7 @@ function reviewMatches(){
 
 /** The weekly blocks of a weekday as they run, with the older weekly changes applied. */
 const entries=w=>P.weekly(w).map((slot,i)=>{
- const k=key(w)+'-'+i,t=parseTime(slot.time)||{start:null,end:null},by=t.start==null?0:adjustments[k]||0,kind=slot.kind||KINDS[slot.type]&&slot.type||'other'
+ const k=key(w)+'-'+i,t=storedTime(slot.time)||{start:null,end:null},by=t.start==null?0:adjustments[k]||0,kind=slot.kind||KINDS[slot.type]&&slot.type||'other'
  return{w,k,tag:w+':'+slot.id,slot,kind,by,start:t.start==null?null:t.start+by,end:t.end==null?null:ends(t)+by,skip:!!skippedSlots[k],buffer:kind==='buffer'?bufferChoices[k]||'':'',pref:prefOf(slot.id)}
 })
 const subjectKey=x=>x.subjectId||S.subjects.byCode(x.activity)?.id||String(x.activity||'').trim().toLowerCase()
@@ -499,16 +550,17 @@ function copyPlan(from,days,mode){
  const after=w=>{const p=plan.find(p=>p.w===w);return(p?[...p.same,...p.keep,...p.update,...p.add]:entries(w)).filter(solid)}
  // One-off blocks, exams and make-ups on the coming dates of these days.
  const once=[...new Set([...Object.entries(dated().days||{}).filter(([,x])=>x.blocks?.length).map(([d])=>d),...exams.map(x=>x.date),...Object.keys(attendanceState.makeups||{})])].filter(d=>d>=today()).sort().flatMap(date=>P.on(date).blocks.filter(b=>b.origin!=='weekly'&&P.busy(b)))
- const pairs=new Set()
+ const pairs=new Set(),clashes=[]
  for(const p of plan)for(const a of [...p.add,...p.update].filter(solid)){
   // Blocks that overlap on the copied day itself do so already, so they are not counted again.
   const next=(p.w+1)%7,prev=(p.w+6)%7,near=[...p.keep.filter(x=>solid(x)&&meet(a,x,0)).map(x=>[x,p.w]),...after(prev).filter(x=>meet(a,x,-1440)).map(x=>[x,prev]),...after(next).filter(x=>meet(a,x,1440)).map(x=>[x,next])]
   const ones=once.filter(b=>{const n=(weekday(b.date)-p.w+7)%7;return n===0&&meet(a,b,0)||n===6&&meet(a,b,-1440)||n===1&&meet(a,b,1440)})
-  for(const x of [...near.map(([x])=>x.tag),...ones.map(b=>b.date+b.id)])pairs.add([a.tag,x].sort().join('|'))
-  a.over=[...near.map(([x,w])=>label(x.slot)+' '+span(x)+(w===p.w?'':' on '+DAY[w])),...ones.map(b=>name(b)+' on '+short(b.date))]
+  const meets=[...near.map(([x,w])=>[x.tag,label(x.slot)+' '+span(x)+(w===p.w?'':' on '+DAY[w])]),...ones.map(b=>[b.date+b.id,name(b)+' on '+short(b.date)])]
+  for(const[tag,text]of meets){const k=[a.tag,tag].sort().join('|');if(!pairs.has(k)){pairs.add(k);clashes.push(label(a.slot)+' '+P.clock(a.start)+(plan.length>1?' on '+DAY[p.w]:'')+' with '+text)}}
+  a.over=meets.map(([,text])=>text)
  }
  const count=k=>plan.reduce((n,p)=>n+p[k].length,0)
- return{from,days:plan,clashes:pairs.size,add:count('add'),same:count('same'),update:count('update'),keep:count('keep'),drop:count('drop')}
+ return{from,days:plan,clashes,add:count('add'),same:count('same'),update:count('update'),keep:count('keep'),drop:count('drop')}
 }
 const entryName=x=>label(x.slot)+(x.start==null?'':' '+P.clock(x.start))
 /** Copies weekly blocks with their weekly changes and class settings. Changes made for one date stay with that date. */
@@ -568,9 +620,9 @@ function pickCopy(from,ticked){
   const sync=()=>{
    const v=read(body)
    for(const x of body.querySelectorAll('[name=day]')){x.disabled=+x.value===v.from;if(x.disabled)x.checked=false}
-   const plan=copyPlan(v.from,v.days,v.mode),n=plan.clashes
+   const plan=copyPlan(v.from,v.days,v.mode),hits=plan.clashes
    body.querySelector('.f02-mode').hidden=!v.days.some(w=>P.weekly(w).length)
-   body.querySelector('.f02-count').textContent=!v.days.length?'Choose at least one day.':DAY[v.from]+' to '+listed(v.days.map(w=>DAY[w]))+': '+[plan.add&&ui.plural(plan.add,'block')+' will be added.',plan.update&&ui.plural(plan.update,'block')+' will be updated.',plan.drop&&ui.plural(plan.drop,'block')+' will be replaced.',plan.same&&plan.same+' already there, not copied again.',n?ui.plural(n,'clash','clashes')+'. Both blocks stay.':'No clashes.'].filter(Boolean).join(' ')
+   body.querySelector('.f02-count').textContent=!v.days.length?'Choose at least one day.':DAY[v.from]+' to '+listed(v.days.map(w=>DAY[w]))+': '+[plan.add&&ui.plural(plan.add,'block')+' will be added.',plan.update&&ui.plural(plan.update,'block')+' will be updated.',plan.drop&&ui.plural(plan.drop,'block')+' will be replaced.',plan.same&&plan.same+' already there, not copied again.',hits.length?ui.plural(hits.length,'clash','clashes')+' with blocks that stay: '+listed(hits.length>3?[...hits.slice(0,2),(hits.length-2)+' more']:hits)+'.':'No clashes.'].filter(Boolean).join(' ')
    body.querySelector('[data-gone]').hidden=!plan.drop
    body.querySelector('[data-copy]').innerHTML=copyHtml(plan)
   }
@@ -584,8 +636,8 @@ function clearChanges(extra){
 }
 async function askClear(){
  const days=weekDays(st.date),all=dated().days||{},n=days.reduce((n,d)=>n+['skips','shifts','buffers'].reduce((m,f)=>m+Object.keys(all[d]?.[f]||{}).length,0),0),extra=days.reduce((n,d)=>n+(all[d]?.blocks?.length||0),0)
- if(!n&&!extra)return showToast('This week has no changes','info')
- const v=await ui.form({title:'Clear changes this week',body:ui.plural(n,'skip, move or buffer choice','skips, moves and buffer choices')+' will go back to the weekly pattern. Study time, outcomes and other weeks stay.',action:'Clear changes',danger:true,fields:extra?[{name:'extra',label:'Also remove '+ui.plural(extra,'one-off block'),type:'checkbox',value:false}]:[]})
+ if(!n&&!extra)return showToast('No changes to clear '+inWeekText(),'info')
+ const v=await ui.form({title:'Clear changes '+inWeekText(),body:ui.plural(n,'skip, move or buffer choice','skips, moves and buffer choices')+' will go back to the weekly pattern. Study time, outcomes and other weeks stay.',action:'Clear changes',danger:true,fields:extra?[{name:'extra',label:'Also remove '+ui.plural(extra,'one-off block'),type:'checkbox',value:false}]:[]})
  if(v)clearChanges(v.extra)
 }
 function openPlanning(){
@@ -625,11 +677,11 @@ function useDay(){
 // ---------- Calendar file ----------
 
 const utc=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,'')
-const zone=(from,to)=>{
- const offset=S.parseDay(from).getTimezoneOffset(),last=S.parseDay(to).getTime()
- for(let t=S.parseDay(from).getTime();t<=last+864e5;t+=864e5)if(new Date(t).getTimezoneOffset()!==offset)return null
- const id=Intl.DateTimeFormat().resolvedOptions().timeZone;if(!id)return null
- const m=Math.abs(offset),text=(offset>0?'-':'+')+String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0')
+// One offset fits the file only when every event starts and ends in it. A clock change between two events of one night counts.
+const zone=times=>{
+ const offsets=new Set(times.map(([date,min])=>{const d=S.parseDay(date);return new Date(d.getFullYear(),d.getMonth(),d.getDate(),0,min).getTimezoneOffset()})),id=Intl.DateTimeFormat().resolvedOptions().timeZone
+ if(offsets.size!==1||!id)return null
+ const[offset]=offsets,m=Math.abs(offset),text=(offset>0?'-':'+')+String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0')
  return{id,text}
 }
 const fold=line=>{
@@ -644,13 +696,14 @@ const onceDates=from=>[...Object.entries(dated().days||{}).filter(([,x])=>Object
  * One-off blocks and exams after `to` stay in the file, because the date ends the weekly blocks alone.
  * @param {{from: string, to?: string|null, only?: boolean}} range */
 function calendarFile({from,to,only}){
- const later=onceDates(from).at(-1)||from,limit=to||P.addDays(from,366),bound=to||'9999',last=only?limit:[limit,later].sort().at(-1),term=P.term.current()
- const tz=zone(from,last),day=date=>date.replace(/-/g,''),at=(date,min)=>day(P.addDays(date,Math.floor(min/1440)))+'T'+P.clock(min).replace(':','')+'00'
+ const limit=to||P.addDays(from,366),bound=to||'9999',term=P.term.current(),day=date=>date.replace(/-/g,''),at=(date,min)=>day(P.addDays(date,Math.floor(min/1440)))+'T'+P.clock(min).replace(':','')+'00'
+ // Older blocks can hold a time in another form, such as 9:00 AM. One that cannot be read becomes a whole day.
+ const timed=b=>{const t=b.start==null&&storedTime(b.time);return t?{...b,start:t.start,end:ends(t)}:b}
+ const all=[...dates(from,limit),...(only?[]:[...new Set(onceDates(from))].filter(d=>d>limit))].map(date=>({date,blocks:P.on(date).blocks.map(timed)}))
+ const tz=zone(all.flatMap(({date,blocks})=>blocks.filter(b=>b.start!=null&&(date<=limit||b.origin!=='weekly')).flatMap(b=>[[date,b.start],[date,b.end??b.start]])))
  const stamp=(prop,date,min)=>prop+(min==null?';VALUE=DATE:'+day(date):(tz?';TZID='+tz.id:'')+':'+at(date,min)),made=utc(new Date())
  const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Study Schedule Pro//Schedule//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH'],info={series:0,events:0,once:0,exams:0,untimed:[],zone:tz?.id||'',first:'',last:''}
  if(tz)out.push('BEGIN:VTIMEZONE','TZID:'+tz.id,'BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:'+tz.text,'TZOFFSETTO:'+tz.text,'END:STANDARD','END:VTIMEZONE')
- // Older blocks can hold a time in another form, such as 9:00 AM. One that cannot be read becomes a whole day.
- const timed=b=>{const t=b.start==null&&parseTime(b.time);return t?{...b,start:t.start,end:ends(t)}:b}
  const title=b=>{const code=S.subjects.get(b.subjectId)?.code,text=unnamed(b)?bufferName(b):name(b);return(code&&b.title&&b.title!==code?code+' '+text:text)+(b.kind==='buffer'&&!unnamed(b)&&USE[b.buffer]?' ('+USE[b.buffer].toLowerCase()+')':'')}
  const event=(uid,date,b,extra=[])=>{
   out.push('BEGIN:VEVENT','UID:'+uid+'@study-schedule-pro','DTSTAMP:'+made,...extra,stamp('DTSTART',date,b.start))
@@ -662,7 +715,7 @@ function calendarFile({from,to,only}){
   if(b.start==null&&b.time&&!info.untimed.some(x=>x.id===b.id))info.untimed.push({id:b.id,text:name(b)+' “'+b.time+'”'})
  }
  const seen=date=>{if(!info.first||date<info.first)info.first=date;if(date>info.last)info.last=date;info.events++}
- const all=[...dates(from,limit),...(only?[]:[...new Set(onceDates(from))].filter(d=>d>limit))].map(date=>({date,blocks:P.on(date).blocks.map(timed)})),runs=b=>b&&b.state!=='skipped'&&!b.cancelled&&!b.suspended
+ const runs=b=>b&&b.state!=='skipped'&&!b.cancelled&&!b.suspended
  const own=(date,b)=>!!(dated().days?.[date]?.shifts?.[b.id]||dated().days?.[date]?.buffers?.[b.id]!==undefined)
  for(let w=0;w<7&&!only;w++)for(const[index,slot]of P.weekly(w).entries()){
   // Classes stop with the term even when the other weekly blocks have no end.
@@ -826,14 +879,18 @@ function range(){
 function grid(){
  const date=st.date,{from,to}=range(),blocks=shown(date),timed=blocks.filter(b=>b.start!=null),solid=timed.filter(b=>P.busy(b)),lane=lanes(solid)
  const box=(b,extra)=>'top:'+((b.start-from)*PX).toFixed(1)+'px;height:'+Math.max(22,((b.end??b.start+20)-b.start)*PX-3).toFixed(1)+'px;'+extra
+ // The current time takes the place of an hour label it would cover.
+ const near=h=>date===today()&&now()-h>=-6&&now()-h<=24
  const all=blocks.filter(b=>b.start==null),carry=P.on(P.addDays(date,-1)).blocks.filter(b=>P.busy(b)&&b.end>1440)
  return(all.length?'<ol class="f02-agenda">'+all.map(b=>row(date,b)).join('')+'</ol>':'')+'<div class="f02-hours" data-grid="'+from+'" style="height:'+((to-from)*PX).toFixed(0)+'px">'+
-  Array.from({length:(to-from)/60},(_,i)=>'<div class="f02-hour" style="top:'+(i*60*PX).toFixed(1)+'px"><span>'+P.clock(from+i*60)+'</span></div>').join('')+
+  Array.from({length:(to-from)/60},(_,i)=>'<div class="f02-hour" style="top:'+(i*60*PX).toFixed(1)+'px">'+(near(from+i*60)?'':'<span>'+P.clock(from+i*60)+'</span>')+'</div>').join('')+
   '<div class="f02-lane">'+P.gaps(date).map(g=>'<div class="f02-free" style="'+box(g,'')+'"><span>Free '+dur(g.minutes)+'</span></div>').join('')+
   carry.map(b=>'<div class="f02-block carry" style="'+box({start:0,end:b.end-1440},'--tone:'+(color(b)||'var(--muted)'))+'"><strong>'+esc(name(b))+'</strong><span>until '+P.clock(b.end)+'</span></div>').join('')+
   timed.map(b=>{
    const l=lane.get(b)||{i:0,n:1},own=mine(b),on=live(date,b),len=(b.end??b.start+20)-b.start,clash=loud(date,b),kept=quiet(date,b)
-   return'<div class="f02-block '+(P.studies(b)?'study ':'')+b.kind+(on?' now':'')+(past(date,b)?' past':'')+(P.busy(b)?'':' off')+(len<38?' slim':'')+dim(b)+'" tabindex="0" role="group" data-ref="block:'+esc(id(date,b))+'"'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?' data-drag="'+esc(id(date,b))+'"':'')+(own?'':' data-open="'+(b.origin==='exam'?'exam:'+esc(b.examId):'feature:attendance')+'"')+' style="'+box(b,'left:'+(l.i/l.n*100).toFixed(2)+'%;width:calc('+(100/l.n).toFixed(2)+'% - 4px);--tone:'+esc(color(b)||'var(--muted)'))+'" aria-label="'+esc([called(b),span(b),typeName(b),on&&'now',b.suspended?'suspended':b.state==='skipped'&&'skipped',clash.length&&'clashes with '+others(date,clash),kept.length&&'overlaps '+others(date,kept)].filter(Boolean).join(', '))+'"><strong>'+esc(called(b))+'</strong><span class="f02-when">'+span(b)+(b.kind==='buffer'&&!unnamed(b)&&USE[b.buffer]?' · '+USE[b.buffer]:'')+(b.room?' · '+esc(b.room):'')+(b.suspended?' · Suspended':b.state==='skipped'?' · Skipped':on?' · '+dur(b.end-now())+' left':clash.length?' · Clash':kept.length?' · Overlaps '+esc(others(date,kept)):'')+'</span>'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?'<i data-edge></i>':'')+'</div>'
+   // A short block has one line, so what matters most comes first there.
+   const use=b.kind==='buffer'&&!unnamed(b)&&USE[b.buffer]||'',room=esc(b.room||''),state=b.suspended?'Suspended':b.state==='skipped'?'Skipped':on?dur(b.end-now())+' left'+(clash.length?' · Clash':''):clash.length?'Clash':kept.length?'Overlaps '+esc(others(date,kept)):''
+   return'<div class="f02-block '+(P.studies(b)?'study ':'')+b.kind+(on?' now':'')+(past(date,b)?' past':'')+(P.busy(b)?'':' off')+(len<38?' slim':'')+dim(b)+'" tabindex="0" role="group" data-ref="block:'+esc(id(date,b))+'"'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?' data-drag="'+esc(id(date,b))+'"':'')+(own?'':' data-open="'+(b.origin==='exam'?'exam:'+esc(b.examId):'feature:attendance')+'"')+' style="'+box(b,'left:'+(l.i/l.n*100).toFixed(2)+'%;width:calc('+(100/l.n).toFixed(2)+'% - 4px);--tone:'+esc(color(b)||'var(--muted)'))+'" aria-label="'+esc([called(b),span(b),typeName(b),on&&'now',b.suspended?'suspended':b.state==='skipped'&&'skipped',clash.length&&'clashes with '+others(date,clash),kept.length&&'overlaps '+others(date,kept)].filter(Boolean).join(', '))+'"><strong>'+esc(called(b))+'</strong><span class="f02-when">'+(len<38?[state,span(b),use,room]:[span(b),use,room,state]).filter(Boolean).join(' · ')+'</span>'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?'<i data-edge></i>':'')+'</div>'
   }).join('')+(st.plan?.placed||[]).filter(p=>p.date===date).map(p=>'<div class="f02-block fx-proposed" style="'+box(p,'--tone:var(--blue)')+'"><strong>'+esc(itemName(p.item))+'</strong><span class="f02-when">Suggested · '+P.clock(p.start)+'–'+P.clock(p.end)+'</span></div>').join('')+'</div>'+
   (date===today()&&now()>=from&&now()<to?'<div class="f02-line" style="top:'+((now()-from)*PX).toFixed(1)+'px"><span>'+P.clock(now())+'</span></div>':'')+'</div><p class="fx-note f02-tip">Tap a free time to add a block.<span> Drag a block to move it, or its lower edge to change its length.</span></p>'
 }
@@ -888,14 +945,16 @@ function planPanel(){
 function balance(){
  const days=weekDays(st.date),from=days[0],to=days[6]
  const rows=S.subjects.list().map(x=>{
-  const done=S.sessions.total({from,to,subjectId:x.id}),planned=days.filter(d=>d>=today()).flatMap(d=>P.on(d).blocks.filter(b=>b.subjectId===x.id&&P.studies(b)&&(d>today()||b.end>now())).map(b=>b.end-Math.max(b.start,d===today()?now():0))).reduce((n,m)=>n+m,0)*60,goal=S.targets.week(from,x.id).hours*3600
+  const done=S.sessions.total({from,to,subjectId:x.id}),planned=ahead(days,b=>b.subjectId===x.id)*60,goal=S.targets.week(from,x.id).hours*3600
   return{x,done,planned,goal}
  }).filter(r=>r.done||r.planned||r.goal)
  const top=Math.max(1,...rows.map(r=>Math.max(r.goal*1.02,r.done+r.planned))),klass=days.reduce((n,d)=>n+hours(d,isClass),0),sum=k=>rows.reduce((n,r)=>n+r[k],0)
+ // Study of an archived subject, or without one, has no row here but is part of the week.
+ const all=S.sessions.total({from,to}),next=ahead(days,()=>true)*60,rest=[all-sum('done')>=60&&ui.hours(all-sum('done'))+' done',next-sum('planned')>=60&&ui.hours(next-sum('planned'))+' planned'].filter(Boolean)
  return K.panel(rows.length?'<div class="f02-balance">'+rows.map(({x,done,planned,goal})=>{
   const text=ui.hours(done)+' done · '+ui.hours(planned)+' planned'+(goal?' · '+ui.hours(goal)+' target':'')
   return'<button type="button" data-filter="'+esc(x.id)+'" aria-pressed="'+(st.filter===x.id)+'"><span><strong>'+esc(x.code)+'</strong><small>'+esc(text)+'</small></span>'+K.meter({value:done,planned,target:goal,max:top,label:x.code+', '+text,color:x.color})+'</button>'
- }).join('')+'</div><p class="fx-note">Study '+ui.hours(sum('done'))+' done and '+ui.hours(sum('planned'))+' still planned. Classes '+dur(klass)+', counted separately.'+(days.some(d=>P.load(d).overlap)?' Blocks that overlap are added up.':'')+'</p>':K.empty('Add subjects to compare study time with your targets.',K.button('Open settings',{attrs:{'data-open':'feature:settings'}})),{title:'Study against targets',cls:'f02-side',actionsHtml:'<span class="f02-key"><i></i>Done <i class="plan"></i>Planned <b></b>Target</span>'})
+ }).join('')+'</div><p class="fx-note">Study '+ui.hours(all)+' done and '+ui.hours(next)+' still planned.'+(rest.length?' That includes '+rest.join(' and ')+' for archived subjects or without a subject.':'')+' Classes '+dur(klass)+', counted separately.'+(days.some(d=>P.load(d).overlap)?' Blocks that overlap are added up.':'')+'</p>':K.empty('Add subjects to compare study time with your targets.',K.button('Open settings',{attrs:{'data-open':'feature:settings'}})),{title:'Study against targets',cls:'f02-side',actionsHtml:'<span class="f02-key"><i></i>Done <i class="plan"></i>Planned <b></b>Target</span>'})
 }
 
 function notices(){
@@ -907,7 +966,10 @@ function notices(){
  return out.join('')
 }
 // The end of a night block, said while it is typed.
-const addNote=()=>{const a=st.add,start=hhmm(a.start),end=start==null||!a.end.trim()?null:hhmm(a.end,start);return end==null?'':end===start?SAME+'.':end<start?'Ends next day at '+P.clock(end)+', '+dur(end+1440-start)+' long.':''}
+const addNote=()=>{
+ const a=st.add,t=clockOf(a.start)&&readSpan(a.start,a.end.trim()||undefined),r=a.subject.trim()?readAdd():null
+ return[t?.same?SAME+'.':t?.shifted?'Read as '+P.clock(t.start)+' to '+P.clock(t.end)+'.':'',t&&!t.same&&t.end!=null&&t.end<t.start?'Ends next day at '+P.clock(t.end)+', '+dur(t.end+1440-t.start)+' long.':'',r?.days?'Every '+listed(r.days.map(w=>DAY[w].slice(0,3)))+'.':r?.date?'On '+short(r.date)+'.':''].filter(Boolean).join(' ')
+}
 function addRow(){
  const a=st.add,sel=(v,l,on)=>'<option value="'+esc(v)+'"'+(on?' selected':'')+'>'+esc(l)+'</option>'
  return'<form class="f02-add" novalidate><label class="wide">Subject or name<input class="fx-input" id="f02-name" name="subject" value="'+esc(a.subject)+'" list="f02-codes" autocomplete="off" placeholder="CSE205"></label><label>Start<input class="fx-input" id="f02-start" name="start" value="'+esc(a.start)+'" autocomplete="off"></label><label>End<input class="fx-input" id="f02-end" name="end" value="'+esc(a.end)+'" autocomplete="off"></label><label>Type<select class="fx-input" id="f02-type" name="type">'+TYPES.map(([v,l])=>sel(v,l,v===a.type)).join('')+'</select></label><div class="fx-actions">'+'<button type="submit" class="fx-btn primary"><span>Add</span></button>'+K.button('Close',{kind:'quiet',attrs:{'data-do':'closeAdd'}})+'</div><datalist id="f02-codes">'+S.subjects.list().map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name||'')+'</option>').join('')+'</datalist>'+
@@ -915,7 +977,7 @@ function addRow(){
 }
 function entry(){
  const seg=K.seg('repeat',[{id:'week',label:every(st.date)},{id:'once',label:'Only '+ui.date(st.date,{day:'numeric',month:'short'})}],st.repeat,'New blocks repeat')
- return'<div class="f02-entry"><div class="f02-lineRow"><textarea class="fx-input" id="f02-line" rows="'+Math.min(8,Math.max(1,st.line.split('\n').length))+'" aria-label="Type blocks, one on each line" placeholder="'+(phone.matches?'205 mon wed 9-10 class':'Type a block, such as 205 mon wed fri 9-10 class 26-307')+'">'+esc(st.line)+'</textarea>'+(st.add?'':K.button('Add block',{iconName:'plus',attrs:{'data-do':'add'}}))+'</div>'+(st.add||st.line.trim()?'<div class="f02-repeat"><span>New blocks</span>'+seg+'</div>':'')+(st.add?addRow():'')+'<div id="f02-preview"></div></div>'
+ return'<div class="f02-entry"><div class="f02-lineRow"><textarea class="fx-input" id="f02-line" rows="'+Math.min(8,Math.max(1,st.line.split('\n').length))+'" aria-label="Type blocks, one on each line" placeholder="'+(phone.matches?'205 mon wed 9-10 class':'Type a block, such as 205 mon wed fri 9-10 class 26-307')+'">'+esc(st.line)+'</textarea>'+(st.add?'':K.button('Add block',{iconName:'plus',attrs:{'data-do':'add','aria-label':'Add block'}}))+'</div>'+(st.add||st.line.trim()?'<div class="f02-repeat"><span>New blocks</span>'+seg+'</div>':'')+(st.add?addRow():'')+'<div id="f02-preview"></div></div>'
 }
 function dayHead(){
  const date=st.date,d=P.on(date),off=badDay(d),classes=hours(date,isClass),load=P.load(date),free=P.gaps(date).reduce((n,g)=>n+g.minutes,0),follow=d.classWeekday!==d.weekday
@@ -929,7 +991,7 @@ function draw(){
  if(!host.closest('.v8-show')&&document.body.dataset.activeSub!=='schedule'){st.dirty=true;return}
  st.dirty=false
  const days=weekDays(st.date),loads=days.map(P.load),study=loads.reduce((n,x)=>n+x.sum,0),shared=loads.reduce((n,x)=>n+x.overlap,0),n=days.reduce((n,d)=>n+P.on(d).blocks.filter(b=>isClass(b)&&P.busy(b)).length,0)
- const ok=K.draw(host,K.head('Schedule',{sub:n||study?ui.plural(n,'class','classes')+' and '+dur(study)+' of study blocks this week'+(shared?', '+dur(shared)+' overlaps':''):'Build your week once. It repeats until you change it.',actionsHtml:K.button('Plan my week',{kind:'primary',iconName:'sparkle',attrs:{'data-do':'plan',disabled:weekOver()}})+K.button('Copy day',{attrs:{'data-do':'copy'}})+'<button type="button" class="fx-btn quiet f02-tools" data-do="tools" aria-haspopup="menu"><span>Tools</span>'+K.icon('chevron-down')+'</button>'})+notices()+strip()+
+ const ok=K.draw(host,K.head('Schedule',{sub:n||study?ui.plural(n,'class','classes')+' and '+dur(study)+' of study blocks '+inWeekText()+(shared?', '+dur(shared)+' overlaps':''):'Build your week once. It repeats until you change it.',actionsHtml:K.button('Plan my week',{kind:'primary',iconName:'sparkle',attrs:{'data-do':'plan',disabled:weekOver()}})+K.button('Copy day',{attrs:{'data-do':'copy'}})+'<button type="button" class="fx-btn quiet f02-tools" data-do="tools" aria-haspopup="menu"><span>Tools</span>'+K.icon('chevron-down')+'</button>'})+notices()+strip()+
   '<div class="f02-main"><div class="f02-day">'+entry()+'<section class="fx-panel f02-dayPanel" aria-label="Day">'+dayHead()+(st.view==='hours'?grid():agenda())+(!P.term.current()&&S.replaced.has('F11')&&P.hasTimetable()?'<p class="fx-note f02-term">Classes repeat with no end date. '+K.button('Add term dates',{small:true,kind:'quiet',attrs:{'data-do':'term'}})+'</p>':'')+'</section></div><aside>'+planPanel()+balance()+'</aside></div>')
  if(!ok)return
  // The options stay tied to their button, so the same button goes back into the new row.
@@ -1033,7 +1095,7 @@ function tools(el){
  const term=P.term.current()
  ui.menu(el,[{label:'Export calendar',run:exportCalendar},{label:'Print this week',run:()=>printSchedule()},{label:hideCompleted?'Show finished blocks':'Hide finished blocks',run:()=>toggleCompletedBlocks()},{label:settings.planning?.hideExams?'Show exams':'Hide exams',run:()=>S.settings.set('planning.hideExams',!settings.planning?.hideExams,'Exams '+(settings.planning?.hideExams?'shown':'hidden'))},
   attendanceLines().length&&{label:'Build from attendance',run:fromAttendance},term&&useDay().filter(Boolean).length&&{label:'Use another day’s classes',detail:'Only '+short(st.date),run:()=>ui.menu(/** @type {any} */(host.querySelector('[data-do=tools]')),useDay(),'Classes')},
-  {label:'Planning hours',run:openPlanning},{label:'Clear changes this week',run:askClear}],'Tools')
+  {label:'Planning hours',run:openPlanning},{label:'Clear changes '+inWeekText(),run:askClear}],'Tools')
 }
 
 // ---------- Events ----------
@@ -1076,9 +1138,14 @@ host.addEventListener('input',e=>{
  if(el.id==='f02-line'){
   const first=!st.line.trim();st.line=el.value;grow(el);if(first!==!st.line.trim())draw();else preview()
  }else if(el.closest('.f02-add')){
-  if(el.name==='start'&&/\d\s*(-|–|to)\s*\d/.test(el.value)){const t=parseTime(el.value);if(t?.end!=null){st.add.end=P.clock(t.end);host.querySelector('#f02-end').value=st.add.end;st.add.start=el.value.split(/\s*(?:-|–|to)\s*/i)[0];night();return}}
-  st.add[el.name]=el.value;night()
+  if(el.name==='start'&&/\d\s*(-|–|to)\s*\d/.test(el.value)){const t=parseTime(el.value);if(t?.end!=null){st.add.end=P.clock(t.end);host.querySelector('#f02-end').value=st.add.end;st.add.start=P.clock(t.start);night();return}}
+  st.add[el.name]=el.value;if(el.name==='subject')st.add.line=false;night()
  }
+})
+host.addEventListener('change',e=>{
+ if(/** @type {Element} */(e.target).id!=='f02-name'||!st.add||!fillAdd())return
+ for(const k of ['name','start','end','type']){const el=/** @type {any} */(host.querySelector('#f02-'+k));if(el)el.value=st.add[k==='name'?'subject':k]}
+ night()
 })
 host.addEventListener('submit',e=>{e.preventDefault();commitAdd()})
 host.addEventListener('keydown',e=>{

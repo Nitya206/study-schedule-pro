@@ -143,7 +143,7 @@ const part = process.env.PART;
                 await page.locator('#f12Visit button').focus(); await press('Enter'); await tick(); assert.ok(!(await app.store('v8_nav_prefs')).off.srs); assert.match(await app.focus(), /v8-sub-item.*Flashcards/);
             });
             await check('BL-D35 a section move says its position, keeps the row and undoes', async () => {
-                await run(() => Study.finder.arrange()); await tick(); await page.evaluate(() => { window.heard = []; new MutationObserver(() => heard.push(document.querySelector('.st-say').textContent)).observe(document.querySelector('.st-say'), { childList: true, characterData: true, subtree: true }); });
+                await run(() => Study.finder.arrange()); await tick(); await page.evaluate(() => { window.heard = []; new MutationObserver(() => heard.push(document.querySelector('.st-say:not(.f12-live)').textContent)).observe(document.querySelector('.st-say:not(.f12-live)'), { childList: true, characterData: true, subtree: true }); });
                 await page.locator('#v8NavTools [data-id=timer] .f12-grip').focus(); await press('Alt+ArrowUp'); await tick(300);
                 assert.equal(await run(() => heard.at(-1)), 'Timer moved to position 2 of 6'); assert.equal(await run(() => document.activeElement.closest('[data-id]').dataset.id), 'timer');
                 assert.ok((await app.toast()).some(t => t.includes('Timer moved to position 2 of 6')));

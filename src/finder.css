@@ -93,6 +93,19 @@ body #mast #utilities #studyCommands:hover{border-color:var(--rim)!important;col
 #f12Visit span{flex:1;min-width:160px}
 #v8SubNav button.v8-sub-off{text-decoration:none!important;opacity:1!important;outline:1px dashed var(--rim);outline-offset:-1px}
 
+/* On small screens the tabs, the arrange button and the hidden-section note each have their own cell. */
+@media(max-width:910px){
+ #main-content #v8SubNavWrap #v8SubNav button.v8-sub-item{min-height:44px!important}
+ #main-content #v8SubNavWrap #arrangeSections{width:44px;height:44px}
+ #f12Visit .fx-btn{min-height:44px!important}
+}
+@media(max-width:760px){
+ #main-content #v8SubNavWrap{display:grid!important;grid-template-columns:minmax(0,1fr) 44px;gap:0 6px;align-items:center}
+ #main-content #v8SubNavWrap #v8SubNav{grid-area:1/1;max-width:none!important}
+ #main-content #v8SubNavWrap #arrangeSections{position:static;grid-area:1/2;transform:none!important}
+ #main-content #v8SubNavWrap #f12Visit{grid-area:2/1/auto/-1}
+}
+
 /* Arrange */
 .st-body #v8NavTools{display:block!important;position:static!important;width:auto!important;margin:0!important;padding:0!important}
 #v8NavTools h3{margin:14px 0 4px!important;font-size:15px!important;font-weight:600!important;color:var(--ink)!important}

@@ -218,6 +218,10 @@ const PART = process.env.PART;
                 assert.deepEqual(await reads(['start XYZ999 30', 'log XYZ999 30m', 'log SKYTEST 1441m', 'log SKYTEST 30m', 'todo:', 'task:', 'note:']), [['start', 'unknown-subject', 'No subject called XYZ999'], ['log', 'unknown-subject', 'No subject called XYZ999'],
                     ['log', '', 'A session can be up to 24 hours'], ['log', '', ''], ['task', '', 'Add a task name'], ['task', '', 'Add a task name'], ['task', '', 'Add the text of the note']]);
             });
+            await check('BL-D23 an am or pm on the end settles the start', async () => {
+                assert.deepEqual(await run(() => ['11-1am', '5-6am', '12-1am', '12-1pm', '11-1pm', '6-7:30 am', '10-11pm'].map(t => { const c = Study.capture.read('SKYTEST ' + t, { context: 'block' })[0].chips.find(c => c.type === 'time').value; return c.start + '-' + c.end; })), ['23:00-01:00', '05:00-06:00', '00:00-01:00', '12:00-13:00', '11:00-13:00', '06:00-07:30', '22:00-23:00']);
+                assert.equal(await run(() => !!Study.capture.read('todo: Climb the "high" wall')[0].offer), false);
+            });
             await check('BL-D8 the first of two finished tasks can be undone first', async () => {
                 await run(() => { window.u = [2, 3].map(n => Study.undo.run('Done ' + n, () => setTodoDone(n, true))); });
                 assert.equal(await run(() => u[0].undo()), true); assert.deepEqual([await id(2), await id(3), await run(() => todayStats.tasksDone)], [false, true, 1]);

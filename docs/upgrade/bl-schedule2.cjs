@@ -63,7 +63,7 @@ const F = '[data-feature=F02] ';
         await check('BL-D24 clashes count kept blocks, one-off blocks and nights on both sides, by name', async () => {
             await seed({ ...slots({ slotsByDay: { monday: [block('a', '00:15-00:45', 'SKYTEST', 'study'), block('b', '17:30-18:30', 'SKYTEST', 'study'), block('c', '23:30-01:00', 'PHY110', 'study')], thursday: [block('d', '23:00-00:30', 'MTH401', 'study')], saturday: [block('e', '00:30-01:30', 'MTH401', 'study')] } }),
                 study_schedule_dates_v1: { days: { '2027-01-15': { blocks: [{ ...block('o', '18:00-19:00', 'Lab visit', 'other'), kind: 'other' }] } } } });
-            await pick(1, [5]); assert.match(await count(), /3 clashes\. Both blocks stay\./); const t = await preview(); assert.match(t, /overlaps MTH401 23:00–00:30 on Thursday/); assert.match(t, /overlaps Lab visit on Fri, Jan 15/); assert.match(t, /overlaps MTH401 00:30–01:30 on Saturday/); await app.press('Escape');
+            await pick(1, [5]); assert.match(await count(), /3 clashes with blocks that stay: SKYTEST 00:15 on Friday with MTH401 23:00–00:30 on Thursday, SKYTEST 17:30 on Friday with Lab visit on Fri, Jan 15 and PHY110 23:30 on Friday with MTH401 00:30–01:30 on Saturday\./); const t = await preview(); assert.match(t, /overlaps MTH401 23:00–00:30 on Thursday/); assert.match(t, /overlaps Lab visit on Fri, Jan 15/); assert.match(t, /overlaps MTH401 00:30–01:30 on Saturday/); await app.press('Escape');
             assert.equal(await dialog.count(), 0);
         });
         await check('BL-P4 no chosen day copies nothing, and the preset still fills four days', async () => {

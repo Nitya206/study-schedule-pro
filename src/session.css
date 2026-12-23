@@ -174,7 +174,7 @@ html[data-mode=light] .f04-night,html:not([data-mode=light]) .f04-day{display:no
 @media(max-width:760px){
  .f04 .fx-btn.small{min-height:44px!important}
  .f04-stage{grid-template-columns:minmax(0,1fr);padding:16px!important;gap:18px}
- .f04-stage .f04-dial{width:min(62vw,250px)}
+ .f04-stage .f04-dial{width:min(57vw,250px)}
  .f04-stage .f04-dial strong{font-size:52px!important}
  .f04-strip .f04-what{flex-wrap:wrap}
  .f04-strip .f04-what .fx-btn{flex:1 0 100%}

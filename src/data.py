@@ -81,14 +81,60 @@ DATA = r"""
         if (!records(rows)) return raw;
         const list = /** @param {any} value */ value => Array.isArray(value) ? value.filter(object) : [];
         const next = rows.map(/** @param {any} row */ row => {
-            // Totals that were never saved stay out, so Logs can say so.
-            const facts = object(row.facts) ? {...row.facts,...Array.isArray(row.facts.subjects) && {
+            // Totals that were never saved stay out, so Logs can say so. A draft holds null here, and older versions of the app rely on that.
+            const facts = !object(row.facts) || !row.savedAt && !Object.keys(row.facts).length ? null : {...row.facts,...Array.isArray(row.facts.subjects) && {
                 subjects:list(row.facts.subjects).map(/** @param {any} item */ item => ({...item,subject:String(item.subject ?? 'Other'),
-                    doneSec:Number.isFinite(item.doneSec) ? item.doneSec : 0,targetSec:Number.isFinite(item.targetSec) ? item.targetSec : 0}))}} : {};
+                    doneSec:Number.isFinite(item.doneSec) ? item.doneSec : 0,targetSec:Number.isFinite(item.targetSec) ? item.targetSec : 0}))}};
             return {...row,...(string(row.id) && !string(row.from) && {from:row.id}),facts,answers:object(row.answers) ? row.answers : {},versions:list(row.versions)};
         });
         const text = JSON.stringify(next);
         return text === JSON.stringify(rows) ? raw : text;
+    }
+    // Rows without a part that every section reads. Each is set aside by itself, so the rest of its list stays.
+    /** @type {Record<string,[string,string,(row:any)=>boolean]>} */
+    const whole = {
+        study_links_v1: ['link between records','links between records',row => object(row) && (!!row.off || [row.from,row.to].every(end => object(end) && string(end.kind)))],
+        dailyReviews_v1: ['daily review','daily reviews',row => object(row) && string(row.date) && !!row.date.trim()],
+        exams_v1: ['exam','exams',object],
+        study_sessions_v1: ['study session','study sessions',row => object(row) && string(row.id) && string(row.subject) && Number.isFinite(row.start) && Number.isFinite(row.durationSec)],
+        study_week_reviews_v1: ['weekly review','weekly reviews',row => object(row) && string(row.id)],
+        quickNotes_v1: ['note','notes',row => object(row) && string(row.text) && optional(row.subject,string)],
+        todosState_v4: ['task','tasks',object]
+    };
+    // The lists inside a row: its field, its names and what each entry needs.
+    /** @type {Record<string,[string,string,string,(entry:any)=>boolean]>} */
+    const inner = {
+        exams_v1: ['topics','exam topic','exam topics',topic => string(topic) || object(topic) && string(topic.name)],
+        todosState_v4: ['subtasks','subtask','subtasks',step => string(step) || object(step)]
+    };
+    /** @param {string} key @param {any} raw @returns {{raw:any,aside:any[]}} */
+    function sift(key, raw) {
+        const none = {raw,aside:[]}, rule = whole[key];
+        if (!rule || typeof raw !== 'string') return none;
+        /** @type {any} */
+        let stored;
+        try { stored = JSON.parse(raw); } catch (_) { return none; }
+        const held = key === 'todosState_v4', list = held ? stored?.todos : stored;
+        if (!Array.isArray(list)) return none;
+        /** @type {any[]} */
+        const aside = [];
+        const put = (rows,one,many,n) => { if (n) aside.push({key,raw:JSON.stringify(rows),one,many,n}); };
+        const [one,many,good] = rule, bad = list.filter(row => !good(row));
+        let rows = list.filter(good);
+        put(bad,one,many,bad.length);
+        if (inner[key]) {
+            const [field,single,plural,fits] = inner[key], lost = [];
+            let n = 0;
+            rows = rows.map(row => {
+                if (!Array.isArray(row[field]) || row[field].every(fits)) return row;
+                const off = row[field].filter(entry => !fits(entry));
+                n += off.length;
+                lost.push({...row,[field]:off});
+                return {...row,[field]:row[field].filter(fits)};
+            });
+            put(lost,single,plural,n);
+        }
+        return aside.length ? {raw:JSON.stringify(held ? {...stored,todos:rows} : rows),aside} : none;
     }
     function snapshot() {
         return Object.fromEntries(keys.map(key => [key,localStorage.getItem(key)]));
@@ -99,10 +145,24 @@ DATA = r"""
             return Array.isArray(data) ? data.filter(entry => object(entry) && keys.includes(entry.key) && typeof entry.raw === 'string') : [];
         } catch (_) { return []; }
     }
+    // Adds entries to recovery, each once. Returns false when the browser has no room for them.
+    /** @param {any[]} entries */
+    function keep(entries) {
+        const old = recovery(), next = [...old];
+        for (const {key,raw,at} of entries) if (!next.some(entry => entry.key === key && entry.raw === raw)) next.push({key,raw,at:at || new Date().toISOString()});
+        if (next.length === old.length) return true;
+        try { localStorage.setItem(quarantineKey,JSON.stringify(next)); return true; } catch (_) { return false; }
+    }
+    /** @type {any[]} */
+    let asideNow = [];
     function validateStored(changed = keys) {
+        asideNow = [];
         for (const key of changed) {
-            const raw = localStorage.getItem(key), whole = mend(key,raw);
-            if (whole !== raw) localStorage.setItem(key,whole);
+            const raw = localStorage.getItem(key), rows = sift(key,raw), next = mend(key,rows.raw);
+            // Rows leave their list only once recovery holds them.
+            if (rows.aside.length && !keep(rows.aside)) continue;
+            asideNow.push(...rows.aside);
+            if (next !== raw) localStorage.setItem(key,next);
         }
         const invalid = changed.filter(key => keys.includes(key)).flatMap(key => {
             const raw = localStorage.getItem(key);
@@ -110,18 +170,18 @@ DATA = r"""
         });
         if (!invalid.length) return [];
         // Keep the malformed input available for recovery before replacing it.
-        const old = recovery();
-        localStorage.setItem(quarantineKey,JSON.stringify([...old,...invalid.filter(item =>
-            !old.some(existing => existing.key === item.key && existing.raw === item.raw))]));
+        if (!keep(invalid)) throw new Error('No room to keep damaged records');
         invalid.forEach(item => localStorage.removeItem(item.key));
         return invalid.map(item => item.key);
     }
     window.validateStudyStorage = validateStored;
     try {
-        const removed = validateStored();
-        if (removed.length) window.addEventListener('load', () => setTimeout(() => {
+        const removed = validateStored(), rows = asideNow;
+        const said = rows.map(entry => entry.n + ' ' + (entry.n === 1 ? entry.one : entry.many)).join(', '), only = rows.length === 1 && rows[0].n === 1;
+        if (removed.length || rows.length) window.addEventListener('load', () => setTimeout(() => {
             if (typeof showToast === 'function') showToast(
-                'Some saved records were damaged. The originals are included in your next backup.', 'warning');
+                removed.length ? 'Some saved records were damaged. The originals are included in your next backup.' :
+                    'Incomplete and left out: ' + said + '. ' + (only ? 'It is' : 'They are') + ' included in your next backup.', 'warning');
         }, 1200), {once:true});
     } catch (error) {
         console.warn('Could not preserve invalid saved records',error);
@@ -189,7 +249,7 @@ DATA = r"""
             throw new Error('Unsupported backup version');
         }
         for (const [key,stored] of Object.entries(values)) {
-            const raw = values[key] = mend(key,stored);
+            const raw = values[key] = mend(key,sift(key,stored ?? null).raw);
             if (raw !== null && !valid(key,raw)) throw new Error('Invalid saved record: ' + key);
         }
         return values;
@@ -220,7 +280,16 @@ DATA = r"""
             throw Object.assign(new Error(error instanceof Error ? error.message : String(error)),{differs:differs()});
         }
     }
-    window.studyBackup = Object.freeze({payload,prepare,apply});
+    // The incomplete rows of a file, by kind and with their number.
+    /** @param {any} data @returns {any[]} */
+    const aside = data => {
+        const old = data?.version !== 6, stored = old ? legacy(data) : data.storage;
+        return Object.entries(stored || {}).flatMap(([key,raw]) => sift(key,raw).aside);
+    };
+    // What the file itself had set aside earlier.
+    /** @param {any} data @returns {any[]} */
+    const kept = data => (Array.isArray(data?.recovery) ? data.recovery : []).filter(/** @param {any} entry */ entry => object(entry) && keys.includes(String(entry.key)) && string(entry.raw));
+    window.studyBackup = Object.freeze({payload,prepare,apply,aside,kept,keep});
     window.studyExportData = function () {
         try {
             const name = 'study-app-backup-' + localDate() + '.json';

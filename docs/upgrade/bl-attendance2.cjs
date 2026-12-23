@@ -32,7 +32,7 @@ const { start, suite, assert, chromium, data, block } = require('./bl-fixture.cj
         await app.undo(); assert.deepEqual(await saved(), before);
     });
     await check('BL-D21 focus reaches Add course when the last course leaves, and a neighbour after a restore', async () => {
-        await seed({ [KEY]: { ...base[KEY], subjects: [subjects[2]] }, scheduleState_v4: null }); await click(F + '[data-expand="3"]'); await click(F + '[data-archive="3"]');
+        await seed({ [KEY]: { ...base[KEY], subjects: [subjects[2]] }, scheduleState_v4: null }); await click(F + '[data-expand="3"]'); await click(F + '[data-archive="3"]'); await press('Archive');
         assert.equal((await active()).do, 'add');
         await seed({ [KEY]: { ...base[KEY], subjects: subjects.map((c, i) => i ? { ...c, archived: true } : c) } });
         await click(F + 'details[data-key=archived] summary'); await click(F + '[data-restore="2"]'); assert.match(await lastToast(), /MTH401 restored/); assert.deepEqual((({ ref, key }) => [ref, key])(await active()), ['course:3', 'archived']);

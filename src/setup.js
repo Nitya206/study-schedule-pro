@@ -305,8 +305,9 @@ function addSubjectRow(){
  const code=state.add.code.trim()
  const hours=state.add.hours===''?4:+state.add.hours
  let problem=!code?'Enter a subject code':S.subjects.problem(code)
- if(!problem&&!(hours>=0&&hours<=60))problem='Use 0 to 60 hours'
- if(problem){state.errors.add=problem;return draw()}
+ state.add.bad=''
+ if(!problem&&!(hours>=0&&hours<=60)){problem='Use 0 to 60 hours';state.add.bad='hours'}
+ if(problem){state.errors.add=problem;state.focus='add:'+(state.add.bad||'code');return draw()}
  delete state.errors.add
  state.add={code:'',hours:''}
  S.subjects.add({code,weeklyHours:hours,targetSource:'student'})
@@ -413,21 +414,25 @@ function parseList(text){
  for(const raw of String(text).split(/\n/)){
   const line=raw.replace(/\t/g,' ').replace(/^[\s•*\-–]+/,'').trim()
   if(!line)continue
-  const tail=line.match(/^(.*?)(?:[\s,:=|]+(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|cr|credits?)?)$/i)
-  const body=(tail?tail[1]:line).trim(),number=tail?+tail[2]:null,kind=unit(tail?.[3])
+  // Numbers with a unit are read from the end, so credits and hours can stand in one line. A last number may stand alone.
+  const said={}
+  let body=line,number=null
+  for(;;){
+   const tail=body.match(/^(.*?)(?:[\s,;:=|(]+(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|cr|credits?)?(?:\s*(?:\/|per|a|each)\s*(?:wk|week))?\)?)$/i),kind=unit(tail?.[3])
+   if(!tail||!tail[1].trim()||(kind?said[kind]!=null:number!=null||Object.keys(said).length))break
+   if(kind)said[kind]=+tail[2];else number=+tail[2]
+   body=tail[1].trim()
+   if(!kind)break
+  }
+  body=body.replace(/[\s,;:=|(]+$/,'')
   const coded=body.match(CODE)
   if(coded){
    const name=body.slice(coded[0].length).replace(/^[\s:,\-–|]+/,'').trim()
    const row={code:(coded[1]+coded[2]).toUpperCase(),name,from:'Your list'}
-   if(number!=null){
-    if(kind==='hours')row.hours=number
-    else if(kind==='credits'||name)row.credits=number
-    else row.number=number
-   }
+   Object.assign(row,said,number!=null&&{[name?'credits':'number']:number})
    rows.push(row)
-  }else if(body.length<=24&&(number!=null||/^[A-Za-z][\w&+.]*$/.test(body))){
-   const row={code:body.replace(/[:,=]+$/,''),name:'',from:'Your list'}
-   if(number!=null)row[kind==='credits'?'credits':'hours']=number
+  }else if(body.length<=24&&(number!=null||Object.keys(said).length||/^[A-Za-z][\w&+.]*$/.test(body))){
+   const row={code:body,name:'',from:'Your list',...said,...(number!=null&&{hours:number})}
    rows.push(row)
   }else unread.push(line)
  }
@@ -648,6 +653,7 @@ const rowsIn=v=>Array.isArray(v)?v.filter(isObj):[]
 /** @param {any} o @param {(k:string,v:any)=>any} fn */
 const each=(o,fn)=>Object.entries(isObj(o)?o:{}).flatMap(([k,v])=>fn(k,v)??[])
 const low=text=>ui.fold(text).trim()
+const fullName=name=>low(name).replace(/\s*:\s*/,':').replace(/\s+/g,' ')
 const leadOf=name=>String(name??'').split(':')[0].trim()
 const canon=v=>JSON.stringify(v,(k,x)=>isObj(x)?Object.fromEntries(Object.entries(x).filter(([,y])=>y!=null).sort(([m],[n])=>m<n?-1:1)):x)
 // A row has the id and name of a record. alt finds the same record under another id, and who tells two records with one id apart.
@@ -663,9 +669,10 @@ const ROW={
  task:x=>R(x.id??low(x.task),x.task,x),
  exam:x=>R(x.id??canon(x),[x.subject,x.name||x.kind].filter(Boolean).join(' '),x,{alt:low([x.subject,x.name,x.date].join('|'))}),
  note:x=>R(x.id??canon(x),x.text,x,{alt:low(x.text)+'|'+x.createdAt}),
- course:x=>R(x.id??low(x.name),x.name,x,{alt:low(leadOf(x.name)),who:leadOf(x.name)}),
+ // Two courses can share a code, such as a lecture and its lab, so only the full name finds one without its id.
+ course:x=>R(x.id??low(x.name),x.name,x,{alt:fullName(x.name),who:leadOf(x.name)}),
  term:x=>R(x.id??low(x.name),x.name,{...x,subjects:null},{alt:low(x.name)}),
- mark:(x,term)=>R(x.id??low(x.name),leadOf(x.name)+(term?.name?' in '+term.name:''),x,{alt:low(leadOf(x.name)),who:leadOf(x.name)}),
+ mark:(x,term)=>R(x.id??low(x.name),x.name+(term?.name?' in '+term.name:''),x,{alt:fullName(x.name),who:leadOf(x.name)}),
  block:(x,day)=>R(day+'|'+(x.id??[x.time,x.activity,x.type].join('|')),day[0].toUpperCase()+day.slice(1)+' '+x.time+' '+(x.title||x.activity||''),x,{alt:day+'|'+[x.time,x.activity,x.type].join('|'),who:x.activity,own:x.id}),
  card:(x,deck)=>R(deck+'|'+x.id,x.front,x,{alt:deck+'|'+low(x.front),own:x.id}),
  template:x=>R(x.id??low(x.name),x.name,x,{alt:low(x.name)}),
@@ -752,14 +759,17 @@ const stranger=(m,t)=>{
  const a=born(m.value),b=born(t.value)
  return a&&b?a!==b:low(m.who??m.name)!==low(t.who??t.name)
 }
+// Finds the row here for each row of the file, first by id and then by what it says. A row here is used once, so a second row with the same name counts as new.
+function pairUp(mine,theirs,odd=(m,t)=>false){
+ const ids=new Map(mine.map(x=>[x.id,x])),alts=new Map(),used=new Set(),hits=new Map()
+ for(const t of theirs){const m=ids.get(t.id);if(m&&!used.has(m)&&!odd(m,t)){used.add(m);hits.set(t,m)}}
+ for(const m of mine)if(m.alt&&!used.has(m))alts.set(m.alt,[...(alts.get(m.alt)||[]),m])
+ for(const t of theirs){const m=!hits.has(t)&&t.alt&&alts.get(t.alt)?.shift();if(m){used.add(m);hits.set(t,m)}}
+ return{ids,used,hits}
+}
 function match(mine,theirs,own){
- const ids=new Map(mine.map(x=>[x.id,x])),alts=new Map(mine.filter(x=>x.alt).map(x=>[x.alt,x])),used=new Set(),out={fresh:[],pairs:[],gone:[]}
- for(const t of theirs){
-  const hit=ids.get(t.id),m=hit&&!(own&&stranger(hit,t))?hit:t.alt?alts.get(t.alt):null
-  if(m&&!used.has(m)){used.add(m);out.pairs.push([m,t])}else out.fresh.push(t)
- }
- out.gone=mine.filter(x=>!used.has(x))
- return out
+ const{used,hits}=pairUp(mine,theirs,own?stranger:undefined)
+ return{fresh:theirs.filter(t=>!hits.has(t)),pairs:theirs.filter(t=>hits.has(t)).map(t=>[hits.get(t),t]),gone:mine.filter(x=>!used.has(x))}
 }
 
 // ---------- Adding what is missing ----------
@@ -772,15 +782,15 @@ function align(now,theirs){
  let next=Date.now()
  const made=id=>typeof id==='number'?++next:S.uid('im-')
  const adopt=(kind,mine,list,row,at)=>{
-  const own=rowsIn(mine).map(x=>row(x,at)),ids=new Map(own.map(x=>[x.id,x])),alts=new Map(own.filter(x=>x.alt).map(x=>[x.alt,x]))
-  return rowsIn(list).map(x=>{
-   const t=row(x,at),hit=ids.get(t.id),odd=!!hit&&stranger(hit,t),same=hit&&!odd?hit:alts.get(t.alt)
+  const theirs=rowsIn(list).map(x=>row(x,at)),{ids,hits}=pairUp(rowsIn(mine).map(x=>row(x,at)),theirs,stranger)
+  return rowsIn(list).map((x,i)=>{
+   const t=theirs[i],hit=ids.get(t.id),same=hits.get(t)
    if(same){
     if(x.id==null||same.value.id==null||same.value.id===x.id)return x
     maps[kind]?.set(String(x.id),same.value.id)
     return{...x,id:same.value.id}
    }
-   if(!odd)return x
+   if(!hit)return x
    const id=made(x.id)
    maps[kind]?.set(String(x.id),id)
    renumbered.push([t.name,hit.name])
@@ -844,8 +854,8 @@ function align(now,theirs){
 }
 // Appends rows that are not here yet. Rows that are here stay exactly as they are.
 function union(mine,theirs,row=plain,at){
- const here=Array.isArray(mine)?mine:[],own=here.map(x=>row(x,at)),ids=new Set(own.map(x=>x.id)),alts=new Set(own.map(x=>x.alt).filter(Boolean))
- return[...here,...(Array.isArray(theirs)?theirs:[]).filter(x=>{const t=row(x,at);return!ids.has(t.id)&&!alts.has(t.alt)})]
+ const here=Array.isArray(mine)?mine:[],list=Array.isArray(theirs)?theirs:[],rows=list.map(x=>row(x,at)),{ids,hits}=pairUp(here.map(x=>row(x,at)),rows)
+ return[...here,...list.filter((x,i)=>!hits.has(rows[i])&&!ids.has(rows[i].id))]
 }
 const unionMap=(mine,theirs,join)=>{const out={...mine};for(const[k,v]of Object.entries(theirs||{}))out[k]=k in out?join?join(out[k],v,k):out[k]:v;return out}
 const ROWS={study_subjects_v1:ROW.subject,exams_v1:ROW.exam,quickNotes_v1:ROW.note,timerHistory_v1:plain,achievements_v1:plain,dailyReviews_v1:ROW.daily,customTemplates_v1:ROW.template,lobdellSessions_v1:plain,sessionRatings_v1:plain,studypro_v7_session_history:plain,studypro_v7_deadlines:ROW.deadline,study_sessions_v1:plain,study_links_v1:plain,study_recent_v1:plain,study_week_reviews_v1:plain,study_log_checks_v1:plain}
@@ -887,6 +897,16 @@ function growDays(raw,rows,only){
  }
  return JSON.stringify(analytics)
 }
+const META='study_ledger_meta_v1',OLD_LOGS={analyticsState_v4:v=>rowsIn(v?.currentWeekSessions),timerHistory_v1:rowsIn,studypro_v7_session_history:rowsIn}
+// A copy from before the session log holds its finished sessions in older lists only.
+const lacksLog=values=>!rowsIn(jsonOf(values.study_sessions_v1)).length&&Object.entries(OLD_LOGS).some(([key,rows])=>rows(jsonOf(values[key])).length>0)
+// Clears the mark that the log was built, so the next load builds it from those lists. Rows that are in the log stay single.
+function fillLog(out){
+ const all=S.subjects.list({archived:true}),now=code=>S.subjects.byCode(code)?code:all.find(x=>x.aliases?.some(a=>low(a)===low(code)))?.code??code
+ for(const key of Object.keys(OLD_LOGS)){const v=jsonOf(out[key]);if(v)try{out[key]=JSON.stringify(S.places[key](v,now))}catch{}}
+ out[META]=JSON.stringify({...jsonOf(localStorage.getItem(META)),v:undefined})
+ return out
+}
 function addMissing(values){
  const now=studyBackup.payload().storage,out={},here={},file={}
  for(const[key,raw]of Object.entries(values))if(raw!=null&&(ROWS[key]||NESTED[key])){file[key]=jsonOf(raw);here[key]=jsonOf(now[key])}
@@ -900,6 +920,7 @@ function addMissing(values){
   const had=new Set((here.study_sessions_v1||[]).map(x=>x.id)),days=new Set((jsonOf(now.analyticsState_v4).dailyHistory||[]).map(d=>d.date))
   out.analyticsState_v4=growDays(out.analyticsState_v4??now.analyticsState_v4,jsonOf(out.study_sessions_v1).filter(s=>!had.has(s.id)),days)
  }
+ if(lacksLog(values)&&Object.keys(OLD_LOGS).some(key=>key in out))fillLog(out)
  return{out,theirs,renumbered}
 }
 
@@ -948,6 +969,8 @@ function compare(found,verb='replace'){
 // ---------- Backup, restore points and storage ----------
 
 const POINTS=10
+// aside: the incomplete rows of a file. kept: the rows that the file had set aside before. keep: stores such rows for the next backup.
+const files=/** @type {any} */(studyBackup)
 /** @type {Promise<any>} */
 let chain=Promise.resolve()
 const hasData=()=>['study_subjects_v1','todosState_v4','exams_v1','study_sessions_v1','attendanceState_v1','marksState_v1','studypro_v7_srs','scheduleState_v4','quickNotes_v1'].some(k=>localStorage.getItem(k)!==null)
@@ -1006,24 +1029,25 @@ const asks=(title,html,action,{danger=false}={})=>new Promise(resolve=>{
  sheet.el.querySelector('footer button').focus()
 })
 // Writes the values, then reloads so every part of the app reads the same snapshot.
-function commit(values,message,point){
+function commit(values,message,point,aside=[]){
  try{studyBackup.apply(values)}
  catch(error){
   // The write is undone key by key and compared, so this says what was checked and not what was hoped.
   const differs=[...new Set((error.differs||[]).map(partName))],kept=point&&state.points?.find(p=>p.id===point)
   ui.sheet({title:differs.length?'Some data could not be put back':'Nothing was changed',kind:'ask',
    content:'<p>'+esc('The browser refused the write. '+(differs.length?'These parts differ from before: '+list(differs)+'. ':'Every record was compared, and your data is as it was. ')+error.message)+'</p>'+(differs.length?'<p>'+esc(kept?'The restore point of '+when(kept.at)+' holds all of it. Free some space in this browser, then restore it.':'The file you just saved holds all of it. Free some space in this browser, then import it.')+'</p>':''),
-   actions:[{label:'Close'},...(differs.length&&kept?[{label:'Restore '+when(kept.at),primary:true,run:s=>{s.close();commit(studyBackup.prepare(kept.data),'Restored '+when(kept.at),point)}}]:[])]})
+   actions:[{label:'Close'},...(differs.length&&kept?[{label:'Restore '+when(kept.at),primary:true,run:s=>{s.close();commit(studyBackup.prepare(kept.data),'Restored '+when(kept.at),point,setAside(kept.data))}}]:[])]})
   return false
  }
+ files.keep(aside)
  sessionStorage.setItem('f11-restored',JSON.stringify({message,point}))
  location.reload()
  return true
 }
-async function replaceAll(values,message,label){
+async function replaceAll(values,message,label,aside=[]){
  const kept=await protect(label,'study-before-restore-')
  if(!kept&&!(await fileIsSafe()))return showToast('Nothing was changed','info')
- commit(values,message,kept?state.points[0].id:null)
+ commit(values,message,kept?state.points[0].id:null,aside)
 }
 
 // The session on the clock, in words. null when nothing runs.
@@ -1052,27 +1076,31 @@ function carryRunning(values,choice){
  return true
 }
 const SYNCED='Devices that sync with this one get the same data.'
-function swap(sheet,read,message,label){
+const setAside=data=>[...files.aside(data),...files.kept(data)]
+function swap(sheet,read,message,label,aside=[]){
  const pick=sheet.body.querySelector('[data-running]')?.value||''
  sheet.close()
  let values
  try{values=read()}catch(error){return showToast('That copy could not be read: '+error.message,'error')}
  if(!carryRunning(values,pick))return ui.sheet({title:'Nothing was changed',kind:'ask',content:'<p>The running session could not be saved, so it is still on the clock. Finish it in Timer, then try again.</p>',actions:[{label:'Close'}]})
- replaceAll(values,message,label)
+ replaceAll(values,message,label,aside)
 }
 function reviewImport(data,file='the file'){
  const values=studyBackup.prepare(data),found=survey(values),old=+data.version<6,made=new Date(data.exported)
+ const aside=files.aside(data),left=aside.reduce((n,x)=>n+x.n,0),older=lacksLog(values)
  const came=found.kinds.filter(x=>x.came>0),n=Object.keys(found.add.out).length,differs=found.kinds.reduce((a,x)=>a+x.differs.length,0)
  const absent=old?[]:[...new Set(studyKeys.filter(k=>!Object.hasOwn(data.storage,k)&&localStorage.getItem(k)!==null).map(partName))]
  const added=()=>(came.length?'Added '+list(came.map(x=>ui.plural(x.came,x.kind[1],x.kind[2]))):'Missing records added')+(differs?'. '+(differs===1?'1 record that differs stays':differs+' records that differ stay')+' as here':'')
  ui.sheet({title:'Import a backup',kind:'sheet',
   content:'<dl class="f11-from"><dt>From</dt><dd>'+esc(file)+', made '+esc(isNaN(made.getTime())?String(data.exported):made.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+', version '+esc(data.version)+'</dd><dt>Into</dt><dd>This device. '+SYNCED+'</dd></dl>'+
+   (left?'<div class="f11-running f11-aside"><p><strong>'+esc(list(aside.map(x=>ui.plural(x.n,x.one,x.many)))+(left===1?' in this file is':' in this file are')+' incomplete.')+'</strong> '+(left===1?'It is left out and kept':'They are left out and kept')+' in your next backup file. The rest of the file is used.</p></div>':'')+
    runningHtml(LIVE in values?runningNow():null,'Replace')+compare(found)+
+   (older?'<p class="fx-note">This file is from before the session log. '+(old?'Its finished sessions that are not in your log are added to it.':'Replace builds a new log from its finished sessions, and Add missing adds the ones that are not in yours.')+'</p>':'')+
    '<p class="fx-note"><strong>Replace</strong> '+(old?'swaps only what this older file holds: '+esc(list([...new Set(Object.keys(values).map(partOrKind))]))+'. Everything else stays.':'makes this device match the file, settings included.'+(absent.length?' This file is from before these were kept, so they are removed or built again from it: '+esc(list(absent))+'.':''))+
    ' <strong>Add missing</strong> only adds records that are not here. It changes nothing you have, settings included, and leaves a running session alone.'+(n?'':' This file has nothing new to add.')+'</p><p class="fx-note">A restore point is saved first, and you can undo right after.</p>',
   actions:[{label:'Cancel'},
-   {label:'Add missing',run:s=>{if(!n)return showToast('Nothing new to add','info');s.close();replaceAll(addMissing(studyBackup.prepare(data)).out,added(),'Before adding from a backup')}},
-   {label:'Replace',primary:true,run:s=>swap(s,()=>studyBackup.prepare(data),'Backup imported from '+file,'Before importing a backup')}]})
+   {label:'Add missing',run:s=>{if(!n)return showToast('Nothing new to add','info');s.close();replaceAll(addMissing(studyBackup.prepare(data)).out,added(),'Before adding from a backup',aside)}},
+   {label:'Replace',primary:true,run:s=>swap(s,()=>older?fillLog(studyBackup.prepare(data)):studyBackup.prepare(data),'Backup imported from '+file,'Before importing a backup',setAside(data))}]})
 }
 const partOrKind=key=>{const k=KINDS.find(x=>x[0]===key);return k?k[2]:partName(key).toLowerCase()}
 function chooseFile(){
@@ -1095,7 +1123,7 @@ function reviewPoint(id){
  let found
  try{found=survey(studyBackup.prepare(point.data),false)}catch(error){return showToast('That restore point is damaged: '+error.message,'error')}
  ui.sheet({title:'Restore '+when(point.at)+'?',content:'<p>'+esc(point.label)+'. '+SYNCED+'</p>'+runningHtml(runningNow(),'Restore')+compare(found,'restore')+'<p class="fx-note">The current state is saved as a restore point first, and you can undo right after.</p>',
-  actions:[{label:'Cancel'},{label:'Restore',primary:true,run:s=>swap(s,()=>studyBackup.prepare(point.data),'Restored '+when(point.at),'Before restoring '+when(point.at))}]})
+  actions:[{label:'Cancel'},{label:'Restore',primary:true,run:s=>swap(s,()=>studyBackup.prepare(point.data),'Restored '+when(point.at),'Before restoring '+when(point.at),setAside(point.data))}]})
 }
 const when=at=>{const d=new Date(at);return isNaN(d.getTime())?'no date':ui.date(localDate(d))+', '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}
 async function clearAll(){
@@ -1219,18 +1247,19 @@ function moveSection(tab,id,index){
 
 // ---------- Page ----------
 
+const bad=(key,here=true)=>state.errors[key]&&here?' aria-invalid="true" aria-describedby="f11-e-'+esc(key)+'"':''
 const row=(key,label,control,{hint='',find='',id='f11-'+key,cls='',hintCls=''}={})=>'<div class="f11-row '+cls+'" data-row="'+key+'" data-find="'+esc((label+' '+find).toLowerCase())+'"><div class="f11-label"><label for="'+id+'">'+esc(label)+'</label>'+(hint?'<small'+(hintCls?' class="'+hintCls+'"':'')+'>'+esc(hint)+'</small>':'')+'</div><div class="f11-control">'+control+error(key)+'</div></div>'
-const error=key=>state.errors[key]?'<small class="f11-error" role="alert">'+esc(state.errors[key])+'</small>':''
+const error=key=>state.errors[key]?'<small class="f11-error" role="alert" id="f11-e-'+esc(key)+'">'+esc(state.errors[key])+'</small>':''
 const toggle=(key,on)=>'<input type="checkbox" role="switch" class="f11-switch" id="f11-'+key+'" data-k="on:'+key+'"'+(on?' checked':'')+'>'
 const select=(key,options,value)=>'<select class="fx-input" id="f11-'+key+'" data-k="set:'+key+'">'+options.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>'
-const number=(key,value,min,max,step,unitText)=>'<span class="f11-number"><input type="number" class="fx-input" id="f11-'+key+'" data-k="num:'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(state.typed['num:'+key]??value)+'">'+(unitText?'<span>'+unitText+'</span>':'')+'</span>'
+const number=(key,value,min,max,step,unitText)=>'<span class="f11-number"><input type="number" class="fx-input" id="f11-'+key+'" data-k="num:'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(state.typed['num:'+key]??value)+'"'+bad(key)+'>'+(unitText?'<span>'+unitText+'</span>':'')+'</span>'
 const seg=(key,items,value,label)=>'<div id="f11-'+key+'" tabindex="-1">'+kit.seg('seg-'+key,items.map(([id,l])=>({id,label:l})),value,label)+'</div>'
 const button=(label,act,opts={})=>kit.button(label,{...opts,attrs:{'data-act':act,'data-k':'act:'+act,...opts.attrs}})
 const group=(id,title,words,body,actions='')=>'<section class="fx-panel f11-group" id="f11-group-'+id+'" data-group="'+id+'" data-find="'+esc((title+' '+words).toLowerCase())+'"><header><h3 tabindex="-1">'+esc(title)+'</h3><div class="fx-actions">'+actions+'</div></header>'+body+'</section>'
 
 function subjectRow(x,i){
  const k=f=>f+':'+x.id,open=state.expanded.has(x.id)
- const input=(f,label,value,type='text',extra='')=>'<label class="f11-cell '+f+'"><span>'+label+'</span><input class="fx-input" type="'+type+'" data-k="'+k(f)+'" data-col="'+f+'" aria-label="'+esc(x.code+' '+label.toLowerCase())+'"'+extra+' value="'+esc(state.typed[k(f)]??value)+'"></label>'
+ const input=(f,label,value,type='text',extra='')=>'<label class="f11-cell '+f+'"><span>'+label+'</span><input class="fx-input" type="'+type+'" data-k="'+k(f)+'" data-col="'+f+'" aria-label="'+esc(x.code+' '+label.toLowerCase())+'"'+extra+bad(k(f))+' value="'+esc(state.typed[k(f)]??value)+'"></label>'
  const errors=['code','weeklyHours','credits'].map(f=>error(k(f))).join('')
  return'<li class="f11-subject'+(open?' open':'')+'" data-id="'+esc(x.id)+'" data-ref="subject:'+esc(x.id)+'">'+
   '<button type="button" class="f11-handle" data-handle data-k="'+k('handle')+'" aria-label="Move '+esc(x.code)+'. Alt and arrow keys also move it">⠿</button>'+
@@ -1246,7 +1275,7 @@ function subjectsHtml(){
  const load=total?'<div class="f11-load" role="img" aria-label="'+esc('Weekly hours by subject: '+rows.map(x=>x.code+' '+hrs(+x.weeklyHours||0)).join(', '))+'">'+rows.filter(x=>+x.weeklyHours>0).map(x=>'<i style="flex-grow:'+(+x.weeklyHours)+';--tone:'+esc(x.color)+'" title="'+esc(x.code+' · '+hrs(+x.weeklyHours))+'"></i>').join('')+'</div>':''
  const body='<div data-row="subjects" data-find="subjects courses curriculum colour color code name credits hours target rename merge archive remove order '+esc(S.subjects.list({archived:true}).map(x=>x.code+' '+(x.name||'')).join(' ').toLowerCase())+'">'+
   (rows.length?load+'<div class="f11-colHead" aria-hidden="true"><span></span><span></span><span>Code</span><span>Name</span><span>Credits</span><span>Hours</span></div><ul class="f11-subjects">'+rows.map(subjectRow).join('')+'</ul>':'<p class="fx-note">No subjects yet. Add the ones you study this term.</p>')+
-  '<div class="f11-addRow"><input class="fx-input" data-k="add:code" data-add="code" aria-label="New subject code" placeholder="New code, such as CSE205" maxlength="24" value="'+esc(state.add.code)+'"><input class="fx-input" type="number" min="0" max="60" step="0.5" data-k="add:hours" data-add="hours" aria-label="New subject hours a week" placeholder="4 h" value="'+esc(state.add.hours)+'">'+button('Add subject','add',{kind:'primary'})+'</div>'+error('add')+
+  '<div class="f11-addRow"><input class="fx-input" data-k="add:code" data-add="code" aria-label="New subject code" placeholder="New code, such as CSE205" maxlength="24" value="'+esc(state.add.code)+'"'+bad('add',!state.add.bad)+'><input class="fx-input" type="number" min="0" max="60" step="0.5" data-k="add:hours" data-add="hours" aria-label="New subject hours a week" placeholder="4 h" value="'+esc(state.add.hours)+'"'+bad('add',!!state.add.bad)+'>'+button('Add subject','add',{kind:'primary'})+'</div>'+error('add')+
   (state.pasteOpen&&rows.length?'<div class="f11-pasteBox">'+pasteHtml()+'</div>':'')+
   (archived.length?'<details data-key="archived"><summary>Archived ('+archived.length+')</summary><ul class="fx-list">'+archived.map(x=>'<li class="fx-row" data-ref="subject:'+esc(x.id)+'"><span class="f11-dot" style="--tone:'+esc(x.color)+'"></span><span class="grow title">'+esc(x.code+(x.name?' · '+x.name:''))+'</span>'+
    kit.button('Restore',{small:true,attrs:{'data-restore':x.id,'data-k':'restore:'+x.id}})+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-remove':x.id,'data-k':'remove:'+x.id}})+'</li>').join('')+'</ul></details>':'')+'</div>'
@@ -1264,15 +1293,21 @@ const streakMinHint=()=>{
  const min=+settings.streakMinMinutes||0
  return(min?min+' min a day.':'Uses your daily goal.')+' Choose what counts toward your streak in Today.'
 }
-const focusMethodText=()=>{
- const variant=localStorage.getItem('pomodoroVariant'),own=read('study_custom_timer',null)
- const raw=String(settings.focusMethod||(variant==='custom'&&own?.work?[own.work,own.process||0,own.break||0].join('/'):FOCUS_METHODS[variant])||'30/12/5')
+function methodText(raw){
  if(raw==='open')return'Open-ended'
- const usual=S.session?.methods?.().find(m=>m.usual)
- if(usual&&usual.id===raw)return usual.name+' '+(raw.includes('/')?usual.steps+', ':'')+usual.total+' minutes'
+ const known=S.session?.methods?.().find(m=>m.id===raw)
+ if(known)return known.name+' '+(raw.includes('/')?known.steps+', ':'')+known.total+' minutes'
  const steps=raw.split('/').filter(x=>+x),total=steps.reduce((n,x)=>n+ +x,0)
  const name=FOCUS_NAMES[Object.keys(FOCUS_METHODS).find(k=>FOCUS_METHODS[k]===raw)]||(steps.length>1?'Custom':'')
  return[name,steps.length>1?steps.join('/')+',':'',total+' minutes'].filter(Boolean).join(' ')
+}
+// The usual method, and the one that the Timer offers now when that is another.
+const focusMethodText=()=>{
+ const variant=localStorage.getItem('pomodoroVariant'),own=read('study_custom_timer',null),prefs=read('study_focus_prefs_v1',null)||{}
+ const usual=String(S.session?.methods?.().find(m=>m.usual)?.id||settings.focusMethod||(variant==='custom'&&own?.work?[own.work,own.process||0,own.break||0].join('/'):FOCUS_METHODS[variant])||'30/12/5')
+ const picked=prefs.pick?.day===today()&&prefs.pick.method,rules=Object.values(prefs.rules||{}),last=rules.length>3&&!rules.some(Boolean)&&prefs.last?.method,now=String(picked||last||usual)
+ if(now===usual)return'New sessions use '+methodText(usual)+'.'
+ return(picked?prefs.pick.once?'The next session uses ':'New sessions today use ':'New sessions use ')+methodText(now)+(picked?', picked on the Timer':', the same as your last one')+'. Your usual is '+methodText(usual)+'.'
 }
 function openTodayControl(name){
  S.open({feature:'today'})
@@ -1322,7 +1357,7 @@ function targetsHtml(){
   (own?number('weeklyGoal',settings.weeklyGoal,1,100,1,'h')+button(sum?'Use '+hrs(sum)+' from subjects':'Use subject hours','usesum',{small:true,attrs:{disabled:!sum}}):'<strong class="f11-big'+(sum?'':' none')+'" id="f11-weeklyTarget">'+esc(sum?hrs(sum):'No target set')+'</strong>'+button(sum?'Set a different target':'Set a target','own',{small:true})),
   {hint:own?'Your own number. '+(sum?'Subjects add to '+hrs(sum)+'.':'No subject has hours yet.'):sum?'The sum of your subject hours. Daily goals are separate.':'Give your subjects hours a week, or set one target here. Daily goals are separate.',find:'weekly goal hours week total',id:own?'f11-weeklyGoal':'f11-weeklyTarget',cls:'focal'})
  const days=row('goals','Daily goals','<div class="f11-days">'+ORDER.map(d=>{const rest=S.isRest(d);return'<div class="f11-day'+(d===now?' today':'')+(rest?' rest':'')+'"><label for="f11-goal-'+d+'">'+WEEKDAYS[d].slice(0,3)+(d===now?'<em> today</em>':'')+'</label>'+
-   (rest?'<span class="f11-restLabel">Rest</span>':'<input type="number" class="fx-input" id="f11-goal-'+d+'" data-k="goal:'+d+'" min="0" max="16" step="0.5" aria-label="'+WEEKDAYS[d]+' study hours" value="'+esc(state.typed['goal:'+d]??map[d])+'">')+
+   (rest?'<span class="f11-restLabel">Rest</span>':'<input type="number" class="fx-input" id="f11-goal-'+d+'" data-k="goal:'+d+'" min="0" max="16" step="0.5" aria-label="'+WEEKDAYS[d]+' study hours" value="'+esc(state.typed['goal:'+d]??map[d])+'"'+bad('goals','goal:'+d in state.typed)+'>')+
    '<button type="button" class="f11-restBtn" data-rest="'+d+'" data-k="rest:'+d+'" aria-pressed="'+rest+'" aria-label="'+WEEKDAYS[d]+' is a rest day">'+(rest?'Study':'Rest')+'</button>'+
    '<small>'+(rest?'':pinned.includes(d)?'Pinned':'Shared')+'</small></div>'}).join('')+'</div>'+
    '<div class="f11-after"><span class="fx-note">'+esc(hrs(goalTotal))+' across the week'+(week.hours&&Math.abs(goalTotal-week.hours)>=.5?', and the weekly target is '+esc(hrs(week.hours)):'')+'.</span>'+button('Split from target','split',{small:true,attrs:{disabled:!week.hours}})+'</div>',
@@ -1377,10 +1412,10 @@ function reviewSettings(){
 }
 function timerHtml(){
  return group('timer','Timer and schedule','focus pomodoro timetable week tasks',
-  (S.replaced.has('F04')?row('focusMethod','Timer lengths',button('Open in Timer','focusMethod',{small:true}),{hint:'New sessions use '+focusMethodText()+'. Timer lengths are set in Timer.',find:'focus method default length timer lobdell pomodoro break deep work ultradian sprint custom open ended session duration minutes',id:'f11-focusMethod'}):'')+
+  (S.replaced.has('F04')?row('focusMethod','Timer lengths',button('Open in Timer','focusMethod',{small:true}),{hint:focusMethodText()+' Timer lengths are set in Timer.',find:'focus method default length timer lobdell pomodoro break deep work ultradian sprint custom open ended session duration minutes',id:'f11-focusMethod'}):'')+
   row('weekStart','Week starts on',select('weekStart',[['monday','Monday'],['sunday','Sunday'],['saturday','Saturday']],settings.weekStart||'monday'),{find:'first day calendar'})+
   row('defaultBuffer','Empty buffer slots',select('defaultBuffer',[['','Ask every time'],['study','Study time'],['break','Break time'],['hobby','Free time']],settings.defaultBuffer||''),{find:'default buffer choice'})+
-  row('autoHideCompleted','Hide past blocks',toggle('autoHideCompleted',settings.autoHideCompleted),{find:'auto hide completed blocks schedule'})+
+  row('autoHideCompleted','Hide finished blocks',toggle('autoHideCompleted',settings.autoHideCompleted),{find:'auto hide completed past blocks schedule'})+
   row('showTimeRemaining','Show time remaining',toggle('showTimeRemaining',settings.showTimeRemaining!==false),{find:'countdown current block'})+
   row('autoHideCompletedTasks','Collapse finished tasks',toggle('autoHideCompletedTasks',smartFeatures.autoHideCompleted),{hint:'When three or more are done.',find:'auto hide completed todos'})+
   row('haptics','Haptic feedback',toggle('haptics',localStorage.getItem('hapticsEnabled')!=='false'),{hint:'Vibration on phones.',find:'vibrate vibration'})+
@@ -1391,13 +1426,13 @@ function timerHtml(){
 }
 function termHtml(){
  const t=P.term.current(),others=P.term.all().filter(x=>x.id!==t?.id)
- const field=(f,label,type)=>'<label class="f11-field">'+label+'<input class="fx-input" type="'+type+'" data-k="term:'+f+'" id="f11-term-'+f+'" value="'+esc(state.typed['term:'+f]??t?.[f]??'')+'">'+error('term:'+f)+'</label>'
+ const field=(f,label,type)=>'<label class="f11-field">'+label+'<input class="fx-input" type="'+type+'" data-k="term:'+f+'" id="f11-term-'+f+'" value="'+esc(state.typed['term:'+f]??t?.[f]??'')+'"'+bad('term:'+f)+'>'+error('term:'+f)+'</label>'
  let body='<div data-row="term" data-find="term semester dates start end holiday exam week follows"><div class="f11-fields">'+field('name','Term name','text')+field('start','First day','date')+field('end','Last day','date')+'</div>'
  if(!t)body+='<p class="fx-note">Without term dates, classes never stop. The term saves once all three are filled in.</p>'
  else{
   const left=P.term.weeksLeft(),days=daysLeft(t)
   body+='<p class="f11-stats">'+esc(ui.plural(left,'week')+' left · '+ui.plural(days,'study day')+' left')+'</p>'
-  const h=(x,f,label,type)=>'<input class="fx-input" type="'+type+'" data-k="hol:'+x.id+':'+f+'" aria-label="'+esc(x.name+' '+label)+'" value="'+esc(state.typed['hol:'+x.id+':'+f]??x[f])+'">'
+  const h=(x,f,label,type)=>'<input class="fx-input" type="'+type+'" data-k="hol:'+x.id+':'+f+'" aria-label="'+esc(x.name+' '+label)+'" value="'+esc(state.typed['hol:'+x.id+':'+f]??x[f])+'"'+bad('hol:'+x.id+':'+f)+'>'
   const kind=(value,key,label)=>'<select class="fx-input" data-k="'+key+'" aria-label="'+esc(label)+'">'+[['holiday','Holiday'],['exam','Exam week']].map(([v,l])=>'<option value="'+v+'"'+(v===value?' selected':'')+'>'+l+'</option>').join('')+'</select>'
   body+='<h4>Holidays and exam weeks</h4><ul class="f11-holidays">'+t.holidays.map(x=>'<li>'+h(x,'name','name','text')+h(x,'start','from','date')+h(x,'end','to','date')+kind(x.kind,'hol:'+x.id+':kind',x.name+' kind')+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-unholiday':x.id,'data-k':'unholiday:'+x.id,'aria-label':'Remove '+x.name}})+error('hol:'+x.id+':start')+error('hol:'+x.id+':end')+'</li>').join('')+
    '<li class="new"><input class="fx-input" data-k="newhol:name" aria-label="New holiday name" placeholder="Name" value="'+esc(state.typed['newhol:name']||'')+'"><input class="fx-input" type="date" data-k="newhol:start" aria-label="New holiday from" value="'+esc(state.typed['newhol:start']||'')+'"><input class="fx-input" type="date" data-k="newhol:end" aria-label="New holiday to, optional" value="'+esc(state.typed['newhol:end']||'')+'">'+kind(state.typed['newhol:kind']||'holiday','newhol:kind','New holiday kind')+button('Add','addholiday',{small:true})+'</li></ul>'+error('newhol')
@@ -1499,7 +1534,7 @@ function schedule(){
 addEventListener('pointerdown',()=>{pressed=true},true)
 for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>{pressed=false;if(waiting){waiting=false;setTimeout(schedule)}},true)
 const clear=key=>{if(state.errors[key]||key in state.typed){delete state.errors[key];delete state.typed[key];schedule()}}
-const fail=(key,problem,value)=>{state.errors[key]=problem;state.typed[key]=value;schedule()}
+const fail=(key,problem,value,field=key)=>{state.errors[key]=problem;state.typed[field]=value;schedule()}
 
 // ---------- Search ----------
 
@@ -1524,8 +1559,16 @@ function filter(){
  const none=host.querySelector('.f11-none');if(none)none.hidden=!words.length||count>0
  const status=host.querySelector('.f11-search small');if(status)status.textContent=words.length?count?ui.plural(count,'group'):'No match':''
 }
-// Opens the weekly target, or the hours of one subject, with the caret in it.
+// Opens the weekly target, the hours of one subject, or the goal of one day ('goal:3' is Wednesday), with the caret in it.
 function focusTarget(subjectId){
+ const day=/^goal:([0-6])$/.exec(String(subjectId??''))?.[1]
+ if(day){
+  focusSetting('goals')
+  // A rest day has no goal to type, so its button takes the focus.
+  const el=host.querySelector('[data-k="goal:'+day+'"]')||host.querySelector('[data-k="rest:'+day+'"]')
+  if(el instanceof HTMLElement){el.focus({preventScroll:true});if(el instanceof HTMLInputElement)el.select()}
+  return
+ }
  const x=subjectId&&S.subjects.get(subjectId)
  if(!x||x.reserved||x.archived)return focusSetting('weeklyTarget')
  if(!visible())jump('settings')
@@ -1552,7 +1595,7 @@ function focusSetting(key){
 // ---------- Events ----------
 
 const RANGE={weeklyGoal:[1,100],reminderBefore:[0,30],studyHoursPerCredit:[.25,5]}
-const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide past blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
+const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide finished blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
 const bounded=(el,min,max)=>el.value!==''&&Number.isFinite(+el.value)&&+el.value>=min&&+el.value<=max
 function change(el){
  const[type,...rest]=el.dataset.k.split(':'),key=rest.join(':')
@@ -1570,15 +1613,17 @@ function change(el){
  if(type==='set')return key==='timerSound'?sound(el.value):put(key,el.value,LABEL[key]+': '+el.selectedOptions[0].text)
  if(type==='num'){
   const[min,max]=RANGE[key]
-  if(!bounded(el,min,max))return fail(key,'Use a number from '+min+' to '+max,el.value)
+  if(!bounded(el,min,max))return fail(key,'Use a number from '+min+' to '+max,el.value,'num:'+key)
   delete state.errors[key];delete state.typed['num:'+key]
-  if(key==='weeklyGoal')return +el.value===+settings.weeklyGoal?undefined:useOwn(+el.value)
+  if(key==='weeklyGoal')return +el.value===+settings.weeklyGoal?schedule():useOwn(+el.value)
   if(+el.value===(settings[key]??(key==='studyHoursPerCredit'?1.5:DEFAULTS[key])))return schedule()
   return put(key,+el.value,LABEL[key]+': '+el.value+(key==='reminderBefore'?' minutes':' h'))
  }
  if(type==='goal'){
-  if(!bounded(el,0,16))return fail('goals','Use a number from 0 to 16',el.value)
+  if(!bounded(el,0,16))return fail('goals','Use a number from 0 to 16',el.value,'goal:'+key)
   delete state.errors.goals
+  for(const d of ORDER)delete state.typed['goal:'+d]
+  schedule()
   if(+el.value===0)return setRest(+key,true)
   if(+el.value!==+goals()[key])setGoal(+key,+el.value)
   return
@@ -1591,7 +1636,7 @@ function change(el){
    const max=type==='credits'?30:60
    if(value!==''&&!bounded(el,0,max))return fail(k,'Use a number from 0 to '+max,value)
   }
-  delete state.errors[k];delete state.typed[k]
+  clear(k)
   const next=type==='name'?value||undefined:value===''?(type==='credits'?null:0):+value
   if((x[type]??(type==='weeklyHours'?0:type==='credits'?null:undefined))===next)return
   return run(x.code+' updated',()=>{S.subjects.update(key,{[type]:next,...(type==='weeklyHours'&&{targetSource:'student'})});syncTarget()})
@@ -1732,6 +1777,8 @@ kit.on(host,'keydown','input',(el,e)=>{
  const col=el.dataset.col
  if(col){
   // Enter moves to the same field in the next row.
+  // A value that cannot be used keeps the caret, so it can be corrected.
+  if(el.type==='number'&&el.value!==''&&!bounded(el,0,+el.max))return change(el)
   const row=el.closest('[data-id]'),next=row.nextElementSibling?.querySelector('[data-col="'+col+'"]')
   if(col==='code'&&el.value.trim()!==S.subjects.get(row.dataset.id)?.code)return change(el)
   if(next){next.focus();if(next.type!=='number')next.select()}
@@ -1802,7 +1849,7 @@ S.setup={
 // ---------- Commands ----------
 
 const FIND=[['subjects','Subjects','courses add rename merge colour'],['weeklyTarget','Weekly target','goal hours week'],['goals','Daily goals','rest day study hours'],['theme','Theme','dark light system mode'],['accentColor','Accent colour','color highlight'],['fontSize','Text size','font'],['viewMode','Density','compact view'],['motion','Reduce motion','animations'],['highContrastMode','High contrast','accessibility'],
- ['permission','Notifications','reminders alerts bell permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide past blocks','completed'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
+ ['permission','Notifications','reminders alerts bell permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide finished blocks','completed past'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
  ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore json file'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
 if(S.replaced.has('F01'))FIND.push(['streakMin','Streak minimum','streak minimum minutes rule day counts today'],['todayTiers','Today tiers','today tiers order suggestions priority'])
 if(S.replaced.has('F04'))FIND.push(['focusMethod','Timer lengths','focus method default length lobdell pomodoro break length duration'])
@@ -1818,7 +1865,7 @@ for(const[key,title,words]of FIND){
 
 state.hadSubjects=!!read('study_subjects_v1',[]).length
 S.on(['study_subjects_v1'],()=>{syncTarget();schedule()})
-S.on(['settings_v4','study_term_v1','study_week_targets_v1','study_recent_v1','sectionLayout_v1','v8_nav_prefs','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','study_links_v1','study_sessions_v1','exams_v1','todosState_v4','attendanceState_v1','marksState_v1','scheduleState_v4','studypro_v7_srs','quickNotes_v1'],schedule)
+S.on(['settings_v4','study_focus_prefs_v1','study_custom_timer','pomodoroVariant','study_term_v1','study_week_targets_v1','study_recent_v1','sectionLayout_v1','v8_nav_prefs','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','study_links_v1','study_sessions_v1','exams_v1','todosState_v4','attendanceState_v1','marksState_v1','scheduleState_v4','studypro_v7_srs','quickNotes_v1'],schedule)
 S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','hapticsEnabled','timerSound','theme','viewMode','fontSize','sectionLayout_v1'],keys=>{
  if(keys.includes('sectionLayout_v1')){
   const layout=read('sectionLayout_v1',null)
@@ -1844,7 +1891,7 @@ if(after){
  sessionStorage.removeItem('f11-restored')
  addEventListener('load',()=>setTimeout(()=>showToast(after.message,'success',after.point?{label:'Undo',fn:async()=>{
   const point=(await S.device.get('points')||[]).find(p=>p.id===after.point)
-  if(point)replaceAll(studyBackup.prepare(point.data),'Undone · '+after.message,'Before undoing: '+after.message)
+  if(point)replaceAll(studyBackup.prepare(point.data),'Undone · '+after.message,'Before undoing: '+after.message,setAside(point.data))
  }}:undefined),600))
 }
 draw()

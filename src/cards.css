@@ -37,6 +37,7 @@ p.f08-next{display:grid;gap:2px;width:100%;padding:10px 14px!important;border-le
 .f08-pick select{min-width:0;max-width:220px;min-height:40px!important;margin:0!important;padding:0 6px!important;border:0!important;background:transparent!important;color:var(--ink)!important;font:560 14px InterPro,system-ui,sans-serif!important}
 .f08-pick option{background:var(--panel);color:var(--ink)}
 .f08-sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.f08-field{display:grid;gap:4px;align-content:start;min-width:0}
 .f08-under{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
 .f08-under>.fx-note{margin-right:auto!important}
 
@@ -107,7 +108,7 @@ p.f08-next{display:grid;gap:2px;width:100%;padding:10px 14px!important;border-le
 .f08-progress i{display:block;width:100%;height:100%;background:var(--blue);transform-origin:left;transform:scaleX(var(--p,0));animation:f08-grow var(--settle)}
 .st-body p.f08-why{margin:0!important;min-height:18px;font-size:13px!important}
 .st-body p.f08-hard{margin:0!important;font-size:13px!important;line-height:18px!important;min-height:18px;color:var(--warm)!important}
-.f08-card{flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-start;gap:20px;min-height:180px;padding:clamp(28px,12vh,96px) 28px 28px!important;border:1px solid var(--rim);border-radius:20px;background:var(--well);cursor:pointer;text-align:center}
+.f08-card{position:relative;flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-start;gap:20px;min-height:180px;padding:clamp(28px,12vh,96px) 28px 28px!important;border:1px solid var(--rim);border-radius:20px;background:var(--well);cursor:pointer;text-align:center}
 .f08-card:focus-visible{outline:var(--ring)!important;outline-offset:var(--ring-off)!important}
 .f08-card:hover{border-color:color-mix(in srgb,var(--blue) 40%,var(--rim))}
 .f08-card.fresh>.f08-face{animation:f08-arrive var(--settle)}

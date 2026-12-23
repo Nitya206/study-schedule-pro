@@ -35,15 +35,31 @@ const source=s=>s.fromPlan?'Confirmed from plan':({log:'Logged',backfill:'Earlie
 const startOn=s=>(dayKey(s.start)===S.sessions.day(s)?'':ui.date(dayKey(s.start))+', ')+time(s.start)
 const rangeOf=s=>startOn(s)+' to '+time(S.sessions.end(s))
 // The timer also writes each row to an older history, with the title the task had then.
-function timerRow(s,rows){
- const end=S.sessions.end(s),last=Math.max(end,s.createdAt||0)
- const near=rows.filter(h=>h.subject===s.subject&&Math.abs(h.duration-s.durationSec)<=1).map(h=>({h,at:new Date(h.timestamp).getTime()})).filter(x=>x.at>=end-5000&&x.at<=last+5000)
+// The history is indexed once for each stored text: by session id, and by subject and length for rows from before ids.
+const lengthKey=(subject,sec)=>subject+'|'+Math.round(sec)
+let timerIndex={raw:/** @type {string|null|undefined} */(undefined),all:[],bySid:new Map(),byLength:new Map()}
+function timerHistoryIndex(){
+ const raw=localStorage.getItem('timerHistory_v1')
+ if(raw===timerIndex.raw)return timerIndex
+ const all=list('timerHistory_v1').filter(Boolean),bySid=new Map(),byLength=new Map()
+ for(const h of all){
+  if(h.sid){bySid.set(h.sid,h);continue}
+  const key=lengthKey(h.subject,h.duration),near=byLength.get(key)
+  if(near)near.push({h,at:new Date(h.timestamp).getTime()});else byLength.set(key,[{h,at:new Date(h.timestamp).getTime()}])
+ }
+ return timerIndex={raw,all,bySid,byLength}
+}
+function timerRow(s,free=(/** @type {any} */_)=>true){
+ const{bySid,byLength}=timerHistoryIndex()
+ if(bySid.has(s.id))return bySid.get(s.id)
+ const end=S.sessions.end(s),last=Math.max(end,s.createdAt||0),near=[]
+ for(let n=-1;n<=1;n++)for(const x of byLength.get(lengthKey(s.subject,s.durationSec+n))||[])if(x.at>=end-5000&&x.at<=last+5000&&free(x))near.push(x)
  return near.sort((a,b)=>a.at-b.at)[0]?.h
 }
 const taskOf=s=>{
  const t=s.taskId!=null&&todos.find(t=>String(t.id)===String(s.taskId))
  if(t)return t.task
- const old=s.taskText||(s.taskId!=null&&timerRow(s,list('timerHistory_v1'))?.task)||''
+ const old=s.taskText||(s.taskId!=null&&timerRow(s)?.task)||''
  return s.taskId==null?old:old&&old!=='Focus session'?'Removed task: '+old:'Removed task'
 }
 const examName=x=>[x.subject,x.name].filter(Boolean).join(' ')
@@ -123,6 +139,8 @@ function checkRow(c){
  return'<li class="f10-check" data-id="'+esc(c.key)+'"><div class="grow">'+text+'</div>'+(actions?'<div class="fx-actions">'+actions+'</div>':'')+extra+'</li>'
 }
 let allChecks=false
+/** @type {HTMLElement|null} */
+let chooser=null
 function checkPanel(){
  const found=checks()
  if(!found.length)return''
@@ -434,10 +452,10 @@ function loadDrafts(){
 // ---------- Daily reviews ----------
 
 const dailyFor=date=>list(DAILY).filter(r=>r.date===date).at(-1)
+// The time of a day is the sum of its sessions, as in the timeline. A day from before sessions has only its stored total.
 const dayFacts=date=>{
- const rows=S.sessions.list({from:date,to:date})
- const sec=Math.max(rows.reduce((n,s)=>n+s.durationSec,0),(+dailyHistory.find(d=>d.date===date)?.hours||0)*3600)
- return dur(sec)+' studied, '+ui.plural(todos.filter(t=>t.completed&&t.completedAt&&localDate(new Date(t.completedAt))===date).length,'task')+' done, '+ui.plural(ledger.count({from:date,to:date}),'session')
+ const only=!S.sessions.list({from:date,to:date,removed:true}).length&&(+dailyHistory.find(d=>d.date===date)?.hours||0)*3600
+ return dur(only||S.sessions.total({from:date,to:date}))+' studied'+(only?' (day total only)':' in '+ui.plural(ledger.count({from:date,to:date}),'session'))+', '+ui.plural(todos.filter(t=>t.completed&&t.completedAt&&localDate(new Date(t.completedAt))===date).length,'task')+' done'
 }
 let daily=null
 const dailyName=date=>'Daily review for '+ui.date(date)
@@ -512,7 +530,9 @@ function promptDaily(){
 // ---------- Weekly review ----------
 
 const NONE={workedWell:'',improve:'',focus:''}
-const weekRows=()=>list(WEEKS).filter(r=>r?.id).map(r=>r.answers?r:{...r,answers:{}})
+// A row that was never saved holds no totals. An older reader could leave an empty object in their place.
+const isDraft=r=>r.savedAt===0&&!Number.isFinite(r.facts?.totalSec)
+const weekRows=()=>list(WEEKS).filter(r=>r?.id).map(r=>({...r,answers:r.answers||{},facts:isDraft(r)?null:r.facts}))
 const weekRow=from=>weekRows().find(r=>r.id===from)
 const hasText=a=>!!a&&ASK.some(([k])=>a[k]?.trim())
 function facts(from){
@@ -559,8 +579,8 @@ function proposals(from){
  return'<div class="f10-proposals"><h4>Target changes for '+esc(next===S.week().from?'this week':'next week')+'</h4>'+rows.map(x=>{
   const code=S.subjects.get(x.subjectId).code
   const why=x.rule==='exam'?'Exam on '+ui.date(x.data.date):'Last three weeks: '+x.data.weeks.map(h=>dur(Math.round(h*3600))).join(', ')
-  return'<div class="f10-proposal fx-proposed"><div><strong>Suggested: '+esc(code)+' '+esc(dur(x.from*3600))+' to '+esc(dur(x.to*3600))+'</strong><small>'+esc(why)+'</small></div><div class="fx-actions">'+
-   kit.button('Accept',{small:true,attrs:{'data-act':'accept','data-key':x.key,'data-week':next,'aria-label':'Accept '+code+' target'}})+kit.button('Not now',{kind:'quiet',small:true,attrs:{'data-act':'later','data-key':x.key,'aria-label':'Not now for '+code}})+'</div></div>'
+  return'<div class="f10-proposal fx-proposed" data-ref="'+esc(x.key)+'"><div><strong>Suggested: '+esc(code)+' '+esc(dur(x.from*3600))+' to '+esc(dur(x.to*3600))+'</strong><small>'+esc(why)+'</small></div><div class="fx-actions">'+
+   kit.button('Accept',{small:true,attrs:{'data-act':'accept','data-key':x.key,'data-week':next,'aria-label':'Accept '+code+' target'}})+kit.button('Not now',{kind:'quiet',small:true,attrs:{'data-act':'later','data-key':x.key,'data-week':next,'aria-label':'Not now for '+code}})+'</div></div>'
  }).join('')+'</div>'
 }
 const answerFields=(from,values)=>ASK.map(([k,label])=>field(label,'<textarea class="fx-input" name="'+k+'" data-draft="week" data-week="'+from+'" rows="2" maxlength="4000">'+esc(values?.[k]||'')+'</textarea>','f10-wide')).join('')
@@ -577,7 +597,8 @@ function reviewPanel(){
  const weeks=[{id:now,label:'This week'},{id:lastWeek(),label:'Last week'}]
  if(!weeks.some(w=>w.id===from))weeks.push({id:from,label:ui.date(from,{day:'numeric',month:'short'})})
  const f=saved?savedFacts(row):facts(from)
- let html=kit.seg('week',weeks,from,'Week to review')+'<p class="fx-note">'+esc(weekName(from))+(saved?' · saved'+(row.savedAt?' '+esc(ui.date(dayKey(row.savedAt))):''):'')+'</p>'+factsHtml(f)+(saved?sinceLine(row)+lackLine(row):'')+proposals(from)
+ let html=kit.seg('week',weeks,from,'Week to review')+'<p class="fx-note">'+esc(weekName(from))+(saved?' · saved'+(row.savedAt?' '+esc(ui.date(dayKey(row.savedAt))):''):'')+'</p>'+factsHtml(f)+(saved?sinceLine(row)+lackLine(row):'')+
+  '<p class="f10-more-links">'+(from===now?'<button type="button" class="f10-link" data-act="analytics">Charts in Analytics</button>':'')+(S.commands.get('f09-report')&&from>=P.addDays(now,-56)?'<button type="button" class="f10-link" data-act="report" data-week="'+from+'">Weekly report</button>':'')+'</p>'+proposals(from)
  if(S.backup?.due())html+='<p class="fx-note fx-warn">No recent backup. <button type="button" class="f10-link" data-open="feature:settings">Open settings</button></p>'
  html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+draftNote(from,saved)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">'+(saved?'Save changes':'Save review')+'</button>'+
   (saved&&S.replaced.has('F02')?kit.button('Plan next week',{attrs:{'data-act':'plan','data-week':P.addDays(from,7)}}):'')+kit.button('Clear answers',{kind:'quiet',attrs:{'data-act':'week-clear','data-week':from,hidden:!hasText(draftOf(from))}})+'</div></form>'
@@ -597,7 +618,7 @@ function saveWeek(from=reviewWeek(),answers=draftOf(from)){
  if(row?.facts&&!differs(answers,row.answers,ASK)){delete state.drafts[from];storeDrafts();return showToast('No answer has changed','info')}
  delete state.drafts[from]
  S.undo.run(!hasText(answers)&&hasText(row?.answers)?'Answers cleared for '+weekName(from):'Weekly review for '+weekName(from)+' saved',()=>{
-  putWeek({id:from,from,to:P.addDays(from,6),facts:row?.facts||facts(from),answers,savedAt:row?.facts?row.savedAt:at,versions:[...(row?.facts?row.versions||[]:[]),{at,answers}]})
+  putWeek({id:from,from,to:P.addDays(from,6),facts:row?.facts?savedFacts(row):facts(from),answers,savedAt:row?.facts&&row.savedAt||at,versions:[...(row?.versions||[]),{at,answers}]})
   mirror(from,answers)
   // Undo gives the text back as a draft.
  },{also:()=>{if(hasText(answers)){state.drafts[from]=answers;storeDrafts()}}})
@@ -634,7 +655,7 @@ function keepDraft(){
   for(const[from,answers]of Object.entries(state.drafts)){
    const row=weekRow(from)
    if(row?.facts||!row&&!hasText(answers))continue
-   putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:[]})
+   putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:row?.versions||[]})
    mirror(from,answers)
   }
   storeDrafts()
@@ -647,6 +668,13 @@ function showReview(from){
  const panel=host.querySelector('[data-review]')
  panel?.scrollIntoView({block:'start',behavior:studyReduced()?'auto':'smooth'})
  panel?.querySelector('textarea')?.focus({preventScroll:true})
+}
+// Analytics owns the report. It opens on the current week, so the week under review is picked there.
+function openReport(from){
+ S.commands.get('f09-report').run('')
+ const pick=/** @type {HTMLSelectElement|null} */(document.querySelector('dialog[open] .f09-report select'))
+ if(!pick||pick.value===from||![...pick.options].some(o=>o.value===from))return
+ pick.value=from;pick.dispatchEvent(new Event('change'))
 }
 function pastPanel(){
  const rows=weekRows().filter(r=>r.facts||r.id<S.week().from&&hasText(r.answers)).sort((a,b)=>a.id<b.id?1:-1)
@@ -776,7 +804,7 @@ function item(x,sessions){
  if(x.type==='session')return sessionItem(x.s)
  if(x.type==='note')return noteItem(x.n,sessions)
  if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review'+(state.daily[x.r.date]?kit.badge('Unsaved draft'):'')+'</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
- if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
+ if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+(x.r.facts?'':kit.badge('Draft'))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
  const d=x.d
  return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
   (d.id?'<div class="fx-meta"><button type="button" class="f10-link" data-edit="distraction:'+esc(d.id)+':reason" aria-label="'+(d.reason?esc('Change reason, now '+d.reason):'Add a reason')+'">'+esc(d.reason||'Add a reason')+'</button></div>':'')+'</div><div class="f10-acts">'+kit.button('Remove',{kind:'quiet danger',small:true,attrs:{'data-act':'dist-remove','data-id':d.id||'','data-time':d.time,'aria-label':'Remove distraction'}})+'</div></div></li>'
@@ -840,6 +868,14 @@ function timeline(){
 
 const MILESTONES=[...[1,5,10,25,50,100,200,300,500,1000,1500,2000].map((n,i)=>['hours',n,['First Hour','Dedicated Learner','Knowledge Seeker','Committed Scholar','Study Master','Expert Level','Academic Warrior','Knowledge Master','Study Legend','1000 Hour Club','Elite Scholar','Mastery Achieved'][i]]),
  ['streak',7,'7-Day Streak'],['streak',14,'14-Day Streak'],['streak',30,'30-Day Streak'],['tasks',10,'Task Champion'],['tasks',50,'Task Master'],['tasks',100,'Task Legend']]
+// The history can hold a thousand rows that never change, so each one is written once.
+const timerItems=new WeakMap()
+function timerItem(h){
+ if(!timerItems.has(h))timerItems.set(h,'<li class="fx-row"><div class="grow"><span class="title">'+esc(h.subject)+'</span><span class="fx-meta">'+esc([h.task,ui.date(String(h.timestamp).slice(0,10))+' at '+time(new Date(h.timestamp).getTime())].filter(Boolean).join(' · '))+'</span></div><span class="fx-num">'+esc(exact(h.duration))+'</span></li>')
+ return timerItems.get(h)
+}
+// A cycle counts while its session does.
+const cycleRows=(/** @type {any} */filter={})=>S.session?.cycles?.(filter)??list('lobdellSessions_v1').filter(c=>(!filter.from||c.date>=filter.from)&&(!filter.to||c.date<=filter.to))
 function recordsPanel(){
  const rows=S.sessions.list(),byDay={}
  for(const s of rows)byDay[S.sessions.day(s)]=(byDay[S.sessions.day(s)]||0)+s.durationSec/3600
@@ -852,21 +888,25 @@ function recordsPanel(){
   return{met,type,target,share:current/+target,line:name+', '+at+' of '+target+(type==='hours'?' h':type==='tasks'?' tasks':' days'),html:'<li class="f10-milestone'+(met?' met':'')+'"><div><strong>'+esc(name)+'</strong><small>'+esc(what)+'</small></div><span class="fx-num">'+(met?'Reached':esc(at+' / '+target))+'</span>'+kit.meter({value:met?target:current,max:target,label:name+', '+(met?'reached':'not reached')})+'</li>'}
  })
  const next=['hours','streak','tasks'].map(t=>marks.find(m=>m.type===t&&!m.met)).filter(Boolean),reached=marks.filter(m=>m.met),nearest=next.slice().sort((a,b)=>b.share-a.share)[0]
- const since=P.addDays(today(),-6),runs=ledger.runs(),rated=runs.map(r=>({rating:r.rows.find(s=>s.rating)?.rating})).filter(r=>r.rating),cycles=list('lobdellSessions_v1'),cr=cycles.filter(c=>c.rating)
+ const since=P.addDays(today(),-6),runs=ledger.runs(),rated=runs.map(r=>({rating:r.rows.find(s=>s.rating)?.rating})).filter(r=>r.rating),cycles=cycleRows(),cr=cycles.filter(c=>c.rating),full=filter=>cycleRows(filter).filter(c=>c.completed!==false).length
  const average=a=>a.length?(a.reduce((n,x)=>n+ +x.rating,0)/a.length).toFixed(1):'none'
  // The older history keeps a copy of each timed row. Copies of removed sessions are left out.
- const all=list('timerHistory_v1'),gone=new Set()
- for(const s of S.sessions.list({removed:true}))if(s.removed){
-  const first=Object.assign({...s},...(s.corrections||[]).map(c=>c.was).reverse()),copy=timerRow(first,all.filter(h=>!gone.has(h)&&!rows.some(x=>x.subject===h.subject&&x.durationSec===h.duration&&Math.abs(S.sessions.end(x)-new Date(h.timestamp).getTime())<5000)))
-  if(copy)gone.add(copy)
+ const all=timerHistoryIndex().all,gone=new Set(),ends=new Map()
+ if(all.length){
+  for(const x of rows){const key=lengthKey(x.subject,x.durationSec);if(!ends.has(key))ends.set(key,[]);ends.get(key).push(S.sessions.end(x))}
+  const free=({h,at})=>!gone.has(h)&&!(ends.get(lengthKey(h.subject,h.duration))||[]).some(end=>Math.abs(end-at)<5000)
+  for(const s of S.sessions.list({removed:true}))if(s.removed){
+   const copy=timerRow(Object.assign({...s},...(s.corrections||[]).map(c=>c.was).reverse()),free)
+   if(copy)gone.add(copy)
+  }
  }
  const timers=all.filter(h=>!gone.has(h)).reverse()
  return kit.panel('<details data-key="milestones"><summary><span><span>Milestones</span><small class="f10-next">'+esc(nearest?'Next: '+nearest.line:'All reached')+'</small></span><small class="fx-num">'+reached.length+' of '+marks.length+'</small></summary><ul class="f10-milestones">'+next.map(m=>m.html).join('')+'</ul>'+
    '<details data-key="all-milestones"><summary>All milestones</summary><ul class="f10-milestones">'+marks.map(m=>m.html).join('')+'</ul></details></details>'+
   '<details data-key="stats"><summary>Timer stats</summary><div class="f10-stats">'+kit.stat('Sessions, all time',String(runs.length))+kit.stat('Sessions today',String(ledger.count({from:today(),to:today()})))+kit.stat('Sessions, last 7 days',String(ledger.count({from:since,to:today()})))+kit.stat('Average rating, all time',rated.length?average(rated):'Not rated',rated.length?'from '+ui.plural(rated.length,'rated session'):'')+'</div>'+
    '<p class="fx-note">One session runs from start to finish, also when the subject changes or midnight passes. Logged time and card reviews count. Days follow the clock of this device.</p>'+
-   (cycles.length?'<p class="fx-note">30/12/5 cycles: '+cycles.length+' in all, '+cycles.filter(c=>c.date===today()).length+' today, '+cycles.filter(c=>new Date(c.date)>=S.parseDay(since)).length+' in the last 7 days, average rating '+average(cr)+'.</p>':'')+'</details>'+
-  (timers.length?'<details data-key="timers"><summary><span>Older timer history</span><small class="fx-num">'+timers.length+'</small></summary><p class="fx-note">A copy of each timed row as it was first recorded. It does not count toward your totals, and removed sessions are left out.</p><ul class="fx-list" data-scroll="timers">'+timers.map(h=>'<li class="fx-row"><div class="grow"><span class="title">'+esc(h.subject)+'</span><span class="fx-meta">'+esc([h.task,ui.date(String(h.timestamp).slice(0,10))+' at '+time(new Date(h.timestamp).getTime())].filter(Boolean).join(' · '))+'</span></div><span class="fx-num">'+esc(exact(h.duration))+'</span></li>').join('')+'</ul></details>':'')+
+   (cycles.length?'<p class="fx-note">30/12/5 cycles completed: '+full()+' in all, '+full({from:today(),to:today()})+' today, '+full({from:since,to:today()})+' in the last 7 days, average rating '+average(cr)+'.</p>':'')+'</details>'+
+  (timers.length?'<details data-key="timers"><summary><span>Older timer history</span><small class="fx-num">'+timers.length+'</small></summary><p class="fx-note">A copy of each timed row as it was first recorded. It does not count toward your totals, and removed sessions are left out.</p><ul class="fx-list" data-scroll="timers">'+timers.map(timerItem).join('')+'</ul></details>':'')+
   '<details data-key="switches"><summary>Record checks</summary>'+switchList()+'</details>',{title:'Records'})
 }
 
@@ -887,6 +927,7 @@ function draw(){
  kit.draw(host,kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
    actionsHtml:kit.button('Weekly review',{kind:'quiet',attrs:{'data-act':'review'}})+kit.button('Daily review',{kind:'quiet',attrs:{'data-act':'daily'}})+kit.button('Log time',{kind:'primary',attrs:{'data-act':'log'}})})+
   '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>')
+ if(chooser&&!chooser.isConnected)host.querySelector('[data-act=choose-checks]')?.replaceWith(chooser)
  if(state.flash){
   const el=host.querySelector('[data-ref="'+CSS.escape(state.flash)+'"]')
   if(el){
@@ -906,6 +947,8 @@ const toSearch=()=>host.querySelector('[name=query]')?.focus()
 
 // ---------- Events ----------
 
+// Focus goes to the next suggestion, else to the first answer below them.
+const toProposals=()=>{const next=host.querySelector('.f10-proposal button')||host.querySelector('[data-review] textarea');if(next instanceof HTMLElement)next.focus({preventScroll:true})}
 const noteId=el=>quickNotes.find(n=>String(n.id)===el.dataset.note)?.id
 const acts={
  log:()=>openLog(),
@@ -921,11 +964,32 @@ const acts={
  accept:el=>{
   const x=S.targets.suggest(el.dataset.week).find(s=>s.key===el.dataset.key);if(!x)return draw()
   S.undo.run(S.subjects.get(x.subjectId).code+' target accepted',()=>{S.targets.accept(x,el.dataset.week);S.links.dismiss(x.key)})
-  draw()
+  draw();toProposals()
  },
- later:el=>{const x=S.targets.suggest(el.dataset.week).find(s=>s.key===el.dataset.key);S.undo.run((x?S.subjects.get(x.subjectId).code+' target suggestion':'Suggestion')+' hidden for today',()=>S.links.dismiss(el.dataset.key,{until:today()}));draw()},
+ later:el=>{
+  const{key,week}=el.dataset,x=S.targets.suggest(week).find(s=>s.key===key);if(!x)return draw()
+  S.undo.run(S.subjects.get(x.subjectId).code+' target suggestion hidden for today',()=>S.links.dismiss(key,{until:today()}))
+  draw();toProposals()
+ },
+ analytics:()=>S.open({feature:'analytics'}),
+ report:el=>openReport(el.dataset.week),
  'all-checks':()=>{allChecks=true;draw()},
- 'choose-checks':el=>ui.popover(el,box=>{box.innerHTML=switchList();box.addEventListener('change',e=>flip(e.target))},{label:'Record checks'}),
+ 'choose-checks':el=>{
+  // A switch redraws the page, so the button that opened the list goes back in its place.
+  chooser=el
+  let byKey=false
+  const keys=e=>{byKey=e.key==='Escape'}
+  addEventListener('keydown',keys,true)
+  const{el:box}=ui.popover(el,box=>{box.innerHTML=switchList();box.addEventListener('change',e=>flip(e.target))},{label:'Record checks'})
+  const done=()=>{
+   removeEventListener('keydown',keys,true)
+   if(chooser===el)chooser=null
+   // Without checks left the button is gone, and the same switches are under Records.
+   if(byKey&&!el.isConnected)host.querySelector('details[data-key=switches]>summary')?.focus()
+  }
+  if(!box.isConnected)return done()
+  new MutationObserver((_,watch)=>{if(!box.isConnected){watch.disconnect();done()}}).observe(box.parentNode,{childList:true})
+ },
  logit:el=>{
   const c=checks().find(x=>x.key===el.dataset.key);if(!c)return draw()
   state.logIt={key:c.key,start:hm(c.from),minutes:String(Math.round((c.to-c.from)/6e4))}
@@ -1047,7 +1111,7 @@ S.actions.register('subject',x=>({id:'log',label:'Log time',letter:'L',run:()=>o
 S.commands.register({id:'log-time',title:'Log time',words:['log','study time','add session'],preview:()=>'Add a past study session',run:()=>openLog()})
 S.commands.register({id:'daily-review',title:'Daily review',words:['reflect','review today'],preview:()=>'Write today’s review',run:()=>openDaily()})
 S.commands.register({id:'weekly-review',title:'Weekly review',words:['review week'],preview:()=>'Open this week’s review',run:()=>showReview()})
-S.places[WEEKS]=(rows,map)=>rows.map(r=>r.facts?{...r,facts:{...r.facts,subjects:(r.facts.subjects||[]).map(x=>({...x,subject:map(x.subject)}))}}:r)
+S.places[WEEKS]=(rows,map)=>rows.map(r=>Array.isArray(r.facts?.subjects)?{...r,facts:{...r.facts,subjects:r.facts.subjects.map(x=>({...x,subject:map(x.subject)}))}}:r)
 
 // Older code calls these names. Each one forwards to the page above.
 Object.assign(window,{
