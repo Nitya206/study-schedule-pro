@@ -35,11 +35,11 @@
 :is(.st-field,.st-inline,[data-feature],.st-dialog) input[type=number]::-webkit-inner-spin-button,:is(.st-field,.st-inline,[data-feature],.st-dialog) input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
 .st-error,.st-field small.st-error{color:var(--warm)!important;font-size:12px!important}
 .st-error:empty{display:none!important}
-.st-popover{position:fixed!important;z-index:2147483000!important;max-width:min(340px,calc(100vw - 16px))!important;max-height:70dvh!important;overflow:auto!important;padding:14px!important;border-radius:var(--r-float)!important;border:1px solid var(--rim)!important;background:var(--panel)!important;color:var(--ink)!important;box-shadow:var(--float)!important;animation:st-rise var(--spring)}
-.st-popover.st-above{--rise:-6px}
+:is(.st-popover,.st-pop-ghost){position:fixed!important;z-index:2147483000!important;max-width:min(340px,calc(100vw - 16px))!important;max-height:70dvh!important;overflow:auto!important;padding:14px!important;border-radius:var(--r-float)!important;border:1px solid var(--rim)!important;background:var(--panel)!important;color:var(--ink)!important;box-shadow:var(--float)!important;animation:st-rise var(--spring)}
+:is(.st-popover,.st-pop-ghost).st-above{--rise:-6px}
 /* Actions at the foot of a tall popover stay in view while its body scrolls. */
-.st-popover>.fx-actions:last-child,.st-popover>:is(form,div)>.fx-actions:last-child{position:sticky;bottom:-14px;z-index:1;margin:12px -14px -14px!important;padding:10px 14px!important;background:var(--panel);border-top:1px solid var(--line)}
-.st-popover.st-menu{padding:6px!important;min-width:200px!important}
+:is(.st-popover,.st-pop-ghost)>.fx-actions:last-child,:is(.st-popover,.st-pop-ghost)>:is(form,div)>.fx-actions:last-child{position:sticky;bottom:-14px;z-index:1;margin:12px -14px -14px!important;padding:10px 14px!important;background:var(--panel);border-top:1px solid var(--line)}
+:is(.st-popover,.st-pop-ghost).st-menu{padding:6px!important;min-width:200px!important}
 .st-menu button{display:grid!important;width:100%!important;min-height:44px!important;padding:8px 12px!important;align-content:center!important;gap:1px;text-align:left!important;border:0!important;border-radius:calc(var(--r-float) - 7px)!important;background:transparent!important;color:var(--ink)!important;font:500 14px InterPro,system-ui,sans-serif!important;cursor:pointer}
 .st-menu button:is(:hover,:focus-visible){background:var(--wash)!important}
 .st-menu button.danger{color:var(--warm)!important}
@@ -87,3 +87,10 @@ body:is(.reduce-motion,.reduced-motion) :is(.st-dialog,.st-dialog::backdrop,.st-
 /* Undo notices sit above the buttons of an open sheet. */
 body.v8-active .st-dialog[open]:has(>footer:not([hidden])) #toastContainer{bottom:calc(92px + env(safe-area-inset-bottom))!important}
 }
+
+/* Exit copies of closed sheets and menus (surfaces.js ghost) */
+.st-ghost.st-dialog{display:flex!important;flex-direction:column!important;animation:st-leave 150ms ease-in forwards!important}
+.st-ghost.st-veil{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:#07101a99;backdrop-filter:blur(3px);animation:st-fade-out 150ms ease-in forwards}
+.st-ghost.st-pop-ghost{animation:st-leave 120ms ease-in forwards!important}
+@keyframes st-leave{to{opacity:0;translate:0 var(--leave,6px)}}
+@keyframes st-fade-out{to{opacity:0}}

@@ -19,7 +19,29 @@ ui.due=key=>{const n=ui.daysTo(key);return n===0?'today':n===1?'tomorrow':n===-1
 // ---------- Dialog and sheet ----------
 
 let serial=0
+// A closing surface leaves at once (focus, checks and keys see it gone); an inert, unnamed copy fades out in its place.
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.matches('.reduce-motion,.reduced-motion')
+const clearGhosts=()=>{for(const g of document.querySelectorAll('.st-ghost'))g.remove()}
+function ghost(el,cls,veil){
+ if(still()||!el.isConnected)return
+ const r=el.getBoundingClientRect()
+ if(!r.width||!r.height)return
+ const g=document.createElement('div')
+ g.className=cls+' st-ghost'
+ g.innerHTML=el.innerHTML
+ const from=el.querySelectorAll('input,select,textarea'),to=g.querySelectorAll('input,select,textarea')
+ from.forEach((f,i)=>{const t=/** @type {HTMLInputElement} */(to[i]),v=/** @type {HTMLInputElement} */(f);if(!t)return;if(v.type==='checkbox'||v.type==='radio')t.checked=v.checked;else t.value=v.value})
+ for(const n of g.querySelectorAll('[id],[name],[for]')){n.removeAttribute('id');n.removeAttribute('name');n.removeAttribute('for')}
+ g.setAttribute('aria-hidden','true');g.inert=true
+ const box={inset:'auto',position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px','max-height':'none',margin:'0',transform:'none','pointer-events':'none','z-index':'2147483001'}
+ for(const k in box)g.style.setProperty(k,box[k],'important')
+ const parts=[g]
+ if(veil){const v=document.createElement('div');v.className='st-ghost st-veil';v.setAttribute('aria-hidden','true');parts.unshift(v)}
+ document.body.append(...parts)
+ setTimeout(()=>{for(const n of parts)n.remove()},170)
+}
 ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
+ clearGhosts()
  const opener=document.activeElement,id='st-'+(++serial)
  const el=/** @type {HTMLDialogElement} */(make('dialog','st-dialog st-'+kind))
  el.setAttribute('aria-labelledby',id)
@@ -31,6 +53,7 @@ ui.sheet=({title,content,actions=[],kind='sheet',onClose,label})=>{
   closed=true
   const toasts=el.querySelector('#toastContainer')
   if(toasts)document.body.append(toasts)
+  ghost(el,el.className.split(/\s+/).filter(c=>/^st-(dialog|sheet|wide|panel|confirm|ask)$/.test(c)).join(' '),true)
   el.close();el.remove()
   onClose?.(value)
   if(opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true})
@@ -133,6 +156,7 @@ let popover
 ui.closePopover=()=>popover?.close()
 ui.popover=(anchor,content,{label='Options'}={})=>{
  popover?.close()
+ clearGhosts()
  const el=make('div','st-popover')
  el.setAttribute('role','dialog');el.setAttribute('aria-label',label)
  const away=e=>{if(!el.contains(e.target)&&!anchor.contains(e.target))close(false)}
@@ -142,6 +166,7 @@ ui.popover=(anchor,content,{label='Options'}={})=>{
   popover=null
   removeEventListener('pointerdown',away,true);removeEventListener('keydown',keys,true)
   removeEventListener('scroll',place,true);removeEventListener('resize',place)
+  ghost(el,el.className.replace(/\bst-popover\b/,'st-pop-ghost'))
   el.remove()
   if(refocus&&anchor.isConnected)anchor.focus({preventScroll:true})
  }
@@ -162,6 +187,8 @@ ui.popover=(anchor,content,{label='Options'}={})=>{
  }
  place()
  addEventListener('pointerdown',away,true);addEventListener('keydown',keys,true)
+ // Closes once focus moves on to something outside it and its control.
+ el.addEventListener('focusout',e=>{const t=e.relatedTarget;if(t instanceof Node&&!el.contains(t)&&!anchor.contains(t))close(false)})
  addEventListener('scroll',place,{capture:true,passive:true});addEventListener('resize',place)
  const first=el.querySelector('[autofocus],input,select,button')
  if(first instanceof HTMLElement)first.focus({preventScroll:true})
