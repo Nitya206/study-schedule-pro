@@ -37,7 +37,12 @@ button.f09-gap{min-height:32px!important;cursor:pointer;font-variant-numeric:tab
 .f09-figure>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .f09-figure h4{margin:0!important;font-size:15px!important;font-weight:600!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
 .f09-says{margin:0!important;font-size:14px!important;color:var(--muted)!important}
-.f09-blank{display:grid;place-items:center;min-height:150px;margin:0!important;border:1px dashed var(--line);border-radius:12px;text-align:center;padding:16px;color:var(--muted)!important}
+.f09-blank{display:grid;place-content:center;justify-items:center;gap:8px;min-height:150px;margin:0!important;border:1px dashed var(--line);border-radius:12px;text-align:center;padding:16px;color:var(--muted)!important}
+.f09-blank p{margin:0!important;color:var(--muted)!important}
+.f09-blank .fx-actions{margin:0!important}
+/* Beside a taller neighbour, the hour chart and empty chart areas grow so the pair ends level. */
+.f09-figure:has(>:is(.f09-bars-hours,.f09-blank)){grid-template-rows:auto auto minmax(0,1fr)}
+.f09-figure>.f09-bars-hours{height:auto;min-height:150px}
 .f09-bars{display:flex;gap:6px;height:190px;min-width:0}
 .f09-bars-hours{gap:2px;height:150px}
 .f09-bars-hours button{grid-template-rows:1fr 18px!important}
@@ -88,7 +93,7 @@ button.f09-stat:hover{border-color:var(--rim)!important}
 .f09-of .f09-link.fx-num{font:500 14px var(--instrument)!important}
 .f09-goal>.fx-meter{grid-column:1/-1}
 .f09-deadline .fx-meta{gap:0 12px}
-:is([data-feature],.st-popover,.st-dialog) :is(.f09-figure,.f09-subject,.f09-catch,.f09-group,.f09-bars,.f09-calendar,.f09-heat) button:focus-visible{outline:var(--ring)!important;outline-offset:var(--ring-off)!important}
+:is([data-feature],.st-popover,.st-pop-ghost,.st-dialog) :is(.f09-figure,.f09-subject,.f09-catch,.f09-group,.f09-bars,.f09-calendar,.f09-heat) button:focus-visible{outline:var(--ring)!important;outline-offset:var(--ring-off)!important}
 .f09-expand{border-radius:10px!important}
 .f09-expand:hover .title{text-decoration:underline;text-decoration-color:var(--rim);text-underline-offset:3px}
 .f09-expand:hover::after{border-color:var(--ink)}
@@ -105,7 +110,7 @@ button.f09-stat:hover{border-color:var(--rim)!important}
 .f09-scale i.l2{background:color-mix(in srgb,var(--blue) 30%,var(--well))}
 .f09-scale i.l3{background:color-mix(in srgb,var(--blue) 46%,var(--well))}
 .f09-scale i.l4{background:var(--blue)}
-.st-popover.f09-export{display:grid!important;gap:8px;min-width:240px}
+:is(.st-popover,.st-pop-ghost).f09-export{display:grid!important;gap:8px;min-width:240px}
 .f09-pop{min-width:250px}
 .f09-pop h3{margin:0 0 8px!important;font-size:15px!important}
 .f09-pop ul{list-style:none!important;margin:0!important;padding:0!important}

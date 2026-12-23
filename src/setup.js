@@ -1074,7 +1074,8 @@ function draw(){
   '<div class="f11-layout"><nav class="f11-index" aria-label="Settings groups">'+GROUPS.map(([id,l])=>'<button type="button" data-go="'+id+'" data-k="go:'+id+'">'+l+'</button>').join('')+'</nav><div class="f11-main">'+
   cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet flush',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
   subjectsHtml()+targetsHtml()+appearanceHtml()+alertsHtml()+timerHtml()+termHtml()+dataHtml()+sectionsHtml()+
-  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p></div></div>')
+  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p><i class="f11-end" aria-hidden="true"></i></div></div>')
+ watchIndex()
  for(const el of host.querySelectorAll('.f11-subjects'))ui.reorder(el,{onMove:reorder})
  for(const el of host.querySelectorAll('.f11-sections'))ui.reorder(el,{onMove:(id,index)=>moveSection(el.dataset.tab,id,index)})
  filter()
@@ -1083,6 +1084,39 @@ function draw(){
   next?.focus()
  }
 }
+// The index marks the group in view. A group picked in the index stays marked until the reader scrolls on.
+let bandWatch=null,endWatch=null,atEnd=false,wanted=null
+function markIndex(){
+ const groups=[...host.querySelectorAll('.f11-group:not([hidden])')]
+ if(!groups.length)return
+ // A group counts as current once its top passes the reading line, 30% down the window.
+ const line=innerHeight*.3
+ const shows=g=>{const r=g.getBoundingClientRect();return r.top<innerHeight&&r.bottom>80}
+ let cur=groups.findLast(g=>g.getBoundingClientRect().top<=line)||groups[0]
+ if(atEnd&&shows(groups.at(-1)))cur=groups.at(-1)
+ const pick=wanted&&host.querySelector('#f11-group-'+CSS.escape(wanted))
+ if(pick&&!pick.hidden&&shows(pick))cur=pick
+ const id=cur.id.replace('f11-group-','')
+ const index=host.querySelector('.f11-index')
+ for(const b of host.querySelectorAll('.f11-index button'))b.dataset.go===id?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current')
+ // On narrow screens the index is a row that scrolls sideways. The marked group is kept in that row's view without moving the page.
+ const now=index?.querySelector('[aria-current]')
+ if(now&&index.scrollWidth>index.clientWidth){
+  const left=now.offsetLeft-index.offsetLeft,right=left+now.offsetWidth
+  if(left<index.scrollLeft||right>index.scrollLeft+index.clientWidth)index.scrollTo({left:Math.max(0,left-12),behavior:studyReduced()?'auto':'smooth'})
+ }
+}
+function watchIndex(){
+ bandWatch?.disconnect();endWatch?.disconnect()
+ if(!('IntersectionObserver' in window))return
+ bandWatch=new IntersectionObserver(markIndex,{rootMargin:'0px 0px -70% 0px'})
+ endWatch=new IntersectionObserver(([e])=>{atEnd=e.isIntersecting;markIndex()})
+ for(const g of host.querySelectorAll('.f11-group'))bandWatch.observe(g)
+ const end=host.querySelector('.f11-end');if(end)endWatch.observe(end)
+ markIndex()
+}
+for(const type of ['wheel','touchmove'])addEventListener(type,()=>{wanted=null},{passive:true})
+addEventListener('keydown',e=>{if(/^(Arrow|Page|Home|End| )/.test(e.key))wanted=null})
 // A redraw waits for a press to finish, so the button under the pointer stays in place.
 let pressed=false,waiting=false,timer=0
 const visible=()=>document.body.dataset.activeSub==='settings'
@@ -1224,7 +1258,7 @@ const ACTIONS={
 function click(b){
  const d=b.dataset
  if(d.act)return ACTIONS[d.act]?.()
- if(d.go){const el=host.querySelector('#f11-group-'+d.go);el.scrollIntoView({block:'start',behavior:studyReduced()?'auto':'smooth'});el.querySelector('h3').focus({preventScroll:true});return}
+ if(d.go){wanted=d.go;markIndex();const el=host.querySelector('#f11-group-'+d.go);el.scrollIntoView({block:'start',behavior:studyReduced()?'auto':'smooth'});el.querySelector('h3').focus({preventScroll:true});return}
  if(d.colour)return colourMenu(b,d.colour)
  if(d.draftcolour){
   const key=d.draftcolour

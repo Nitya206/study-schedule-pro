@@ -385,7 +385,8 @@ function drawRun(){
  }).join('')
  body.innerHTML=bar+(why||run.practice?'<p class="f08-why">'+esc([run.practice?'Practice':'',why].filter(Boolean).join(' · '))+'</p>':'<p class="f08-why"></p>')+
   '<div class="f08-card'+(run.shown?' shown':'')+(fresh?' fresh':'')+'" role="button" tabindex="0" data-flip draggable="'+run.shown+'" aria-label="'+(run.shown?'Hide answer':'Show answer')+'"><div class="f08-face">'+esc(card.front)+'</div>'+(run.shown?'<div class="f08-face f08-answer" aria-live="polite">'+esc(card.back)+'</div>':'')+'</div>'+
-  (card.lapses>=HARD_LAPSES?'<p class="f08-hard">Hard to hold. Press E and make the question smaller.</p>':'')+
+  // The line keeps its space on every card, so the card above it keeps one height from card to card.
+  '<p class="f08-hard">'+(card.lapses>=HARD_LAPSES?'Hard to hold. Press E and make the question smaller.':'')+'</p>'+
   '<div class="f08-dock">'+(run.shown?'<div class="f08-rates">'+rates()+'</div>':K.button('Show answer',{kind:'primary',attrs:{'data-flip':true,'aria-keyshortcuts':'Space'}}))+
   '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length,'aria-keyshortcuts':'z'}})+K.button('Edit card',{kind:'quiet',small:true,attrs:{'data-editcard':true,'aria-keyshortcuts':'e'}})+'</div></div>'
  body.querySelector('.f08-card').focus({preventScroll:true})
