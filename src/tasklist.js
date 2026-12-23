@@ -480,12 +480,13 @@ const waitChip=t=>{
  return e.state==='removed'?'<span class="f03-wait">'+K.badge('Earlier task was removed','warn')+btn('clearafter','Clear',{kind:'quiet'})+'</span>':K.badge('After '+titleOf(e.task).slice(0,40))
 }
 // A usual priority explains little, so it shows only when nothing else does.
-const reasonsOf=r=>{
- const list=r?[...r.factors].sort((a,b)=>b.points-a.points):[],told=list.filter(f=>!/^(medium|low) priority$/i.test(f.text))
+// Where the row shows its own priority field (wide screens, own tasks), the priority reason stays out.
+const reasonsOf=(r,shown=false)=>{
+ const list=r?[...r.factors].sort((a,b)=>b.points-a.points).filter(f=>!(shown&&/priority$/i.test(f.text))):[],told=list.filter(f=>!/^(medium|low) priority$/i.test(f.text))
  return(told.length?told:list).slice(0,2)
 }
 // Reasons are suggestions, so they use the dashed chip. Overdue takes the warm tone.
-const reasonHtml=r=>reasonsOf(r).map(f=>K.chip(f.text,{tone:'auto f03-reason'+(/^Overdue/.test(f.text)?' warn':''),attrs:{'data-act':'why','data-factor':f.name},html:'<span>'+esc(f.text)+'</span>'})).join('')
+const reasonHtml=(r,shown)=>reasonsOf(r,shown).map(f=>K.chip(f.text,{tone:'auto f03-reason'+(/^Overdue/.test(f.text)?' warn':''),attrs:{'data-act':'why','data-factor':f.name},html:'<span>'+esc(f.text)+'</span>'})).join('')
 function rowHtml(t,r,lead){
  const inline=wide.matches,lock=hub(t),title=titleOf(t),on=nowRunning&&String(nowRunning.id)===String(t.id),chosen=selectedTodos.has(t.id),open=inline&&String(openId)===String(t.id),done=!!t.completed
  const est=Math.round(+t.estimatedMinutes||0),rep=repeatOf(t),n=steps(t).length,plan=planned.get(String(t.id))
@@ -508,10 +509,10 @@ function rowHtml(t,r,lead){
  return'<li class="fx-row f03-row'+(lead?' f03-lead':'')+(open?' open':'')+(done?' done':'')+(chosen?' chosen':'')+'" tabindex="0" data-id="'+esc(t.id)+'" data-ref="task:'+esc(t.id)+'" aria-label="'+esc(title)+'">'+
   (movable?'<button type="button" class="f03-grip" data-handle aria-label="Move '+esc(title)+'. Drag, or press Alt and an arrow key">'+K.icon('equal')+'</button>':inline&&!lead?'<i class="f03-grip" aria-hidden="true"></i>':'')+check+
   '<div class="grow">'+(lock||!inline?'<span class="title">'+esc(title)+'</span>':'<button type="button" class="title f03-title" data-edit="task:'+esc(t.id)+':title">'+esc(title)+'</button>')+
-  '<div class="fx-meta">'+meta.join('')+'</div>'+(tags?'<div class="f03-tags">'+tags+'</div>':'')+(r&&!bulkMode&&reasonsOf(r).length?'<div class="f03-reasons">'+reasonHtml(r)+'</div>':'')+'</div>'+
+  '<div class="fx-meta">'+meta.join('')+'</div>'+(tags?'<div class="f03-tags">'+tags+'</div>':'')+(r&&!bulkMode&&reasonsOf(r,inline&&!lock).length?'<div class="f03-reasons">'+reasonHtml(r,inline&&!lock)+'</div>':'')+'</div>'+
   (bulkMode?'':'<div class="f03-side">'+(done||lock?'':'<span class="f03-play">'+btn('play',lead?(on?nowRunning.paused?'Resume':'Pause':'Start'):'',{iconName:on&&!nowRunning.paused?'timer':'play',kind:lead?'primary':'quiet',attrs:{'aria-label':(on?nowRunning.paused?'Resume ':'Pause ':'Start ')+title}})+
    (inline?btn('timers','',{iconName:'chevron-down',kind:'quiet',attrs:{'aria-label':'Timer choices for '+title}}):'')+'</span>')+
-   '<button type="button" class="fx-btn quiet small f03-more-btn" data-more="task:'+esc(t.id)+'" aria-label="More actions for '+esc(title)+'"><span>More</span></button></div>')+
+   '<button type="button" class="fx-btn quiet small only f03-more-btn" data-more="task:'+esc(t.id)+'" aria-label="More actions for '+esc(title)+'">'+K.icon('ellipsis')+'</button></div>')+
   (open?'<div class="f03-open">'+detailHtml(t)+'</div>':'')+'</li>'
 }
 const cell=(label,html)=>'<div class="f03-cell"><small>'+esc(label)+'</small>'+html+'</div>'
@@ -534,7 +535,7 @@ function detailHtml(t,inSheet){
   cell('After',action('after',!e?'Nothing':e.state==='removed'?'Earlier task was removed':titleOf(e.task)+(e.state==='done'?' (done)':''),'Earlier task')+(e?btn('clearafter','Clear',{kind:'quiet'}):''))+
   '</div>'+
   '<section class="f03-block"><header><h3>Steps</h3>'+(list.length?'<span class="fx-note">'+pct+'%</span>':'')+'</header>'+
-  (list.length?'<ul class="f03-steps" data-steps="'+esc(t.id)+'">'+list.map((x,i)=>'<li data-id="'+esc(x.id||i)+'" data-step="'+i+'"><button type="button" class="f03-grip" data-handle aria-label="Move '+esc(x.text)+'. Drag, or press Alt and an arrow key">'+K.icon('equal')+'</button><button type="button" class="f03-check small'+(x.completed?' on':'')+'" data-act="step" aria-label="'+(x.completed?'Reopen ':'Finish ')+esc(x.text)+'">'+K.icon('check')+'</button><button type="button" class="f03-steptext'+(x.completed?' done':'')+'" data-edit="step:'+esc(t.id)+'~'+i+':text">'+esc(x.text)+'</button>'+btn('stepmenu','More',{kind:'quiet',attrs:{'aria-label':'More actions for '+x.text}})+'</li>').join('')+'</ul>':'')+
+  (list.length?'<ul class="f03-steps" data-steps="'+esc(t.id)+'">'+list.map((x,i)=>'<li data-id="'+esc(x.id||i)+'" data-step="'+i+'"><button type="button" class="f03-grip" data-handle aria-label="Move '+esc(x.text)+'. Drag, or press Alt and an arrow key">'+K.icon('equal')+'</button><button type="button" class="f03-check small'+(x.completed?' on':'')+'" data-act="step" aria-label="'+(x.completed?'Reopen ':'Finish ')+esc(x.text)+'">'+K.icon('check')+'</button><button type="button" class="f03-steptext'+(x.completed?' done':'')+'" data-edit="step:'+esc(t.id)+'~'+i+':text">'+esc(x.text)+'</button>'+btn('stepmenu','',{kind:'quiet',iconName:'ellipsis',attrs:{'aria-label':'More actions for '+x.text}})+'</li>').join('')+'</ul>':'')+
   '<input class="fx-input" data-newstep="'+esc(t.id)+'" aria-label="Add a step" placeholder="+ Step" enterkeyhint="done">'+
   (list.length?K.meter({value:pct,max:100,label:pct+'% of steps done'}):'<label class="f03-slide"><span>Progress</span><input type="range" min="0" max="100" step="5" value="'+pct+'" data-progress="'+esc(t.id)+'"><output>'+pct+'%</output></label>')+
   (pct===100&&!t.completed?'<p class="fx-note">Everything is ticked. '+btn('tick','Mark done',{kind:'primary'})+'</p>':'')+'</section>'+
@@ -580,7 +581,7 @@ function paint(){
 function paintHead(fresh){
  const today=localDate(),due=fresh.filter(r=>r.task.dueDate&&r.task.dueDate<=today),work=due.reduce((n,r)=>n+P.left(r.task),0),room=P.capacity(today,today).minutes
  put(part('head'),K.head('Tasks',{sub:due.length?plural(due.length,'task')+' due by tonight, '+span(work)+' of work, '+span(room)+' free':'Nothing is due today. '+span(room)+' free',
-  actionsHtml:K.button('Fit today',{iconName:'calendar-check',attrs:{'data-act':'fit'}})+K.button('Tools',{kind:'quiet',iconName:'settings-2',attrs:{'data-act':'tools'}})}))
+  actionsHtml:K.button('Fit today',{iconName:'calendar-check',attrs:{'data-act':'fit'}})+'<button type="button" class="fx-btn quiet f03-tools" data-act="tools" aria-haspopup="menu"><span>Tools</span>'+K.icon('chevron-down')+'</button>'}))
 }
 const clock=sec=>{const n=Math.max(0,Math.floor(sec)),two=x=>String(x).padStart(2,'0');return(n>=3600?Math.floor(n/3600)+':':'')+two(Math.floor(n/60)%60)+':'+two(n%60)}
 function paintLive(){

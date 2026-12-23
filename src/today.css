@@ -33,6 +33,7 @@
 .f01-clock:not(:has(.f04-done,.f04-strip:not([data-state="ready"]))){display:none!important}
 .f01-clock .f04-minitext{display:none!important}
 .f01-clock .f04-main{gap:14px!important}
+/* A paused session leads with Resume and keeps Finish as the default button, as the Timer does (.f04-main). */
 #v8Today .f01-clock .f04-mini{flex:1 0 100%;font-size:clamp(64px,8vw,104px)!important;font-weight:480!important;line-height:1!important;letter-spacing:-.065em!important;color:var(--ink)!important}
 .f01-hero:has(.f04-done) .f01-main{border-top:1px solid var(--line);padding-top:18px!important}
 .f01-hero:has(.f04-done) .f01-main :is(.f01-chips,.f01-links){display:none!important}
@@ -49,14 +50,13 @@
 #v8Today .f01-row button.title:hover,#v8Today .f01-block button.title:hover{text-decoration:underline;text-underline-offset:3px}
 .f01-row .fx-meta{margin-top:3px!important;gap:2px 10px!important}
 .f01-verb{display:flex;align-items:center;justify-content:flex-end;gap:2px!important}
-.f01-verb .fx-btn.quiet{font-size:18px!important}
 .f01-verb>.fx-btn:not(.only),.f01-slot{min-width:84px!important}
 .f01-slot{display:block;flex:none}
 .f01-gone{color:var(--muted)}
 .f01-row.gone .title{color:var(--muted)!important;text-decoration:line-through}
 .f01-rest{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));justify-items:start;margin:6px 0 0 -12px!important;gap:0!important}
-#v8Today .f01-rest [data-do="fresh"]{color:var(--blue)!important}
-#v8Today .f01-rest [data-do="fresh"] svg{width:16px;height:16px}
+#v8Today .f01-bar [data-do="fresh"]{color:var(--blue)!important}
+#v8Today .f01-bar [data-do="fresh"] svg{width:16px;height:16px}
 .f01-clear{padding:10px 0!important}
 .f01-row.st-dragging{z-index:3;background:var(--panel);box-shadow:var(--lift);border-radius:12px}
 

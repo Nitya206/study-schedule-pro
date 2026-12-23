@@ -19,6 +19,11 @@
 .f02-strip small{font-size:13px!important;color:var(--muted)!important}
 .f02-strip strong{font-size:21px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .f02-strip [aria-current=date] :is(small,strong){color:var(--blue)!important}
+/* Today keeps a dot under its date, so it still shows once another day is picked. */
+.f02-strip button>span:first-child strong{position:relative}
+.f02-strip [aria-current=date]>span:first-child strong::after{content:'';position:absolute;left:50%;bottom:-2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--blue)}
+/* Tools opens a menu, so its chevron follows the label, as on Tasks. */
+.f02-tools{padding-right:12px!important}
 .f02-strip em{margin-left:auto!important;font-style:normal;font-size:12px;font-weight:560;color:var(--warm)}
 .f02-map{position:relative;display:block;height:8px;border-radius:4px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .f02-map i{position:absolute;top:0;bottom:0;background:var(--muted);opacity:.55;box-shadow:inset -1px 0 var(--panel)}

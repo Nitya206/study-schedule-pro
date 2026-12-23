@@ -592,7 +592,7 @@ function row(date,b,carry){
   (on?'<div class="f02-left"><span class="f02-track"><i style="width:'+(elapsed*100).toFixed(1)+'%"></i></span>'+(settings.showTimeRemaining===false?'':'<strong>'+dur(left)+' left</strong>')+'</div>':'')+'</div><div class="f02-acts">'+
   (own?(on&&P.studies(b)?K.button('Start',{kind:'primary',iconName:'play',attrs:{'data-start':ref}}):'')+
    (b.suspended?K.button('Class is on',{small:true,attrs:{'data-on':ref}}):b.state==='skipped'?K.button(weeklySkip(date,b)?'Restore '+lower(everyOf(date,b)):'Restore',{small:true,attrs:{'data-skip':ref}}):o?(o.source==='session'?K.badge('Followed, from a session','good'):outcomeSeg(ref,o)):!done&&b.skippable!==false&&!carry?K.button('Skip',{small:true,kind:'quiet',attrs:{'data-skip':ref}}):'')+
-   K.button('',{kind:'quiet',small:true,iconName:'settings-2',attrs:{'data-pop':ref,'aria-label':'Options for '+name(b)}})
+   K.button('',{kind:'quiet',small:true,iconName:'ellipsis',attrs:{'data-pop':ref,'aria-label':'Options for '+name(b)}})
   :K.button(b.origin==='exam'?'Open exam':'Open attendance',{small:true,kind:'quiet',attrs:{'data-open':open}}))+'</div></li>'
 }
 const outcomeSeg=(ref,o)=>'<div class="fx-seg f02-outcome" role="group" aria-label="Did you follow this block?">'+[[1,'Followed'],[0,'Missed']].map(([v,l])=>'<button type="button" data-outcome="'+v+'" data-for="'+esc(ref)+'" aria-pressed="'+(o.followed===!!v)+'">'+l+'</button>').join('')+'</div>'
@@ -736,7 +736,7 @@ function draw(){
  if(!host.closest('.v8-show')&&document.body.dataset.activeSub!=='schedule'){st.dirty=true;return}
  st.dirty=false
  const days=weekDays(st.date),study=days.reduce((n,d)=>n+hours(d,P.studies),0),n=days.reduce((n,d)=>n+P.on(d).blocks.filter(b=>isClass(b)&&P.busy(b)).length,0)
- const ok=K.draw(host,K.head('Schedule',{sub:n||study?ui.plural(n,'class','classes')+' and '+dur(study)+' of study blocks this week':'Build your week once. It repeats until you change it.',actionsHtml:K.button('Plan my week',{kind:'primary',iconName:'sparkle',attrs:{'data-do':'plan',disabled:weekOver()}})+K.button('Copy day',{attrs:{'data-do':'copy'}})+K.button('Tools',{iconName:'chevron-down',attrs:{'data-do':'tools','aria-haspopup':'menu'}})})+notices()+strip()+
+ const ok=K.draw(host,K.head('Schedule',{sub:n||study?ui.plural(n,'class','classes')+' and '+dur(study)+' of study blocks this week':'Build your week once. It repeats until you change it.',actionsHtml:K.button('Plan my week',{kind:'primary',iconName:'sparkle',attrs:{'data-do':'plan',disabled:weekOver()}})+K.button('Copy day',{attrs:{'data-do':'copy'}})+'<button type="button" class="fx-btn quiet f02-tools" data-do="tools" aria-haspopup="menu"><span>Tools</span>'+K.icon('chevron-down')+'</button>'})+notices()+strip()+
   '<div class="f02-main"><div class="f02-day">'+entry()+'<section class="fx-panel f02-dayPanel" aria-label="Day">'+dayHead()+(st.view==='hours'?grid():agenda())+(!P.term.current()&&S.replaced.has('F11')&&P.hasTimetable()?'<p class="fx-note f02-term">Classes repeat with no end date. '+K.button('Add term dates',{small:true,kind:'quiet',attrs:{'data-do':'term'}})+'</p>':'')+'</section></div><aside>'+planPanel()+balance()+'</aside></div>')
  if(!ok)return
  preview();pop?.paint()

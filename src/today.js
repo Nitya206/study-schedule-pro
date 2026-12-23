@@ -111,7 +111,10 @@ if(tide)hero.prepend(tide)
 S.session?.strip?.(part('clock'),{origin:''})
 
 const act=(name,label,options={})=>K.button(label,{...options,attrs:{'data-do':name,...options.attrs}})
-const chip=r=>K.chip(r.text,{tone:'auto f01-chip',attrs:r.open?{'data-open':r.open}:undefined})
+// A plain fact (a time, a date, a due day) draws solid; the planner's own judgement stays dashed.
+const FACT=/^(Planned until|Starts at|Class\b|Due\b|Overdue\b|Pinned$)|\b(today|tomorrow|yesterday|days ago|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|\d{1,2} [A-Z][a-z]{2}|[A-Z][a-z]{2} \d{1,2})$/
+const judged=text=>/\b(left|free|behind|short|need|needs|of)\b/i.test(text)
+const chip=r=>K.chip(r.text,{tone:(FACT.test(r.text)&&!judged(r.text)?'':'auto ')+(/^Overdue/.test(r.text)?'warn ':'')+'f01-chip',attrs:r.open?{'data-open':r.open}:undefined})
 // The hero's one action and its partner use the large button.
 const big=(name,label,options={})=>act(name,label,{...options,kind:((options.kind||'')+' large').trim()})
 const taskOf=r=>r.kind==='task'?todos.find(t=>String(t.id)===String(r.id)):null
@@ -197,7 +200,7 @@ function queueRow(r,m){
  return'<li class="fx-row f01-row'+(r.gone?' gone':'')+'" tabindex="-1" data-id="'+esc(r.key)+'"><button type="button" class="f01-grip" data-handle tabindex="-1" aria-hidden="true"></button><div class="grow">'+
   (place?'<button type="button" class="title" data-open="'+esc(place)+'">'+esc(r.title)+'</button>':'<span class="title">'+esc(r.title)+'</span>')+
   '<span class="fx-meta">'+(code?'<span>'+esc(code)+'</span>':'')+(r.gone?'<span class="f01-gone">'+esc(goneWord(r))+'</span>':reason?'<span'+(/^Overdue|behind/.test(reason.text)?' class="fx-warn"':'')+'>'+esc(reason.text)+'</span>':'')+(length?'<span>'+esc(length)+'</span>':'')+'</span></div>'+
-  '<div class="f01-verb">'+verbOf(r,m)+'<button type="button" class="fx-btn quiet small only f01-more" data-do="more" aria-label="More for '+esc(r.title)+'"'+(r.gone?' disabled':'')+'>⋯</button></div></li>'
+  '<div class="f01-verb">'+verbOf(r,m)+'<button type="button" class="fx-btn quiet small only f01-more" data-do="more" aria-label="More for '+esc(r.title)+'"'+(r.gone?' disabled':'')+'>'+K.icon('ellipsis')+'</button></div></li>'
 }
 function restLinks(m){
  const n=m.left,out=[],shown=new Set([m.lead,...m.queue].map(r=>r.key)),hidden=new Set(m.state.notNow.map(x=>x.id))
@@ -212,10 +215,12 @@ function restLinks(m){
 const FAILED={Schedule:'schedule',Tasks:'todos',Exams:'exams',Flashcards:'srs',Targets:'analytics'}
 function drawQueue(m){
  const on=Object.values(tiers()).some(Boolean)
- put('queue-head','<header class="f01-bar"><h3>Up next</h3><div class="fx-actions">'+(m.state.pins.length&&!m.changed?act('unorder','Suggested order',{kind:'quiet',small:true}):'')+act('why','Why this order',{kind:'quiet',small:true})+'</div></header>')
+ // While the list is out of date, its one header action refreshes it. It takes the place of the order actions,
+ // so neither the header nor the footer gains a line.
+ put('queue-head','<header class="f01-bar"><h3>Up next</h3><div class="fx-actions">'+(m.changed?act('fresh','New suggestions',{kind:'quiet',small:true,iconName:'sparkle'}):
+  (m.state.pins.length?act('unorder','Suggested order',{kind:'quiet',small:true}):'')+act('why','Why this order',{kind:'quiet',small:true}))+'</div></header>')
  K.draw(list,m.queue.map(r=>queueRow(r,m)).join(''))
- // New suggestions sits with the footer links, so the header never gains a line.
- const links=(m.changed?act('fresh','New suggestions',{kind:'quiet',small:true,iconName:'sparkle'}):'')+restLinks(m)
+ const links=restLinks(m)
  put('queue-foot',(m.queue.length?'':'<p class="fx-note f01-clear">'+(!on?'Suggestions are off.':m.lead.kind==='new'?'Your tasks, classes and exams will show here.':'Nothing else needs you today.')+'</p>')+
   (links?'<div class="fx-actions f01-rest">'+links+'</div>':'')+(m.failed.length?'<p class="fx-note fx-warn">Some items could not load. '+m.failed.map(x=>'<button type="button" class="f01-link" data-open="feature:'+FAILED[x]+'">Open '+esc(S.featureName(FAILED[x]))+'</button>').join(' ')+'</p>':''))
 }
@@ -320,7 +325,8 @@ function hold(m){
  if(!shown||force||!!shown.live!==!!m.live||!busy())return m
  const now=new Map(m.all.map(r=>[r.key,r])),queue=shown.queue.map(r=>now.get(r.key)||{...r,gone:true}),kept=new Set(queue.map(r=>r.key))
  const lead=now.get(shown.lead.key)||(m.all.includes(shown.lead)||shown.lead.key===m.lead.key?m.lead:m.all.find(r=>!kept.has(r.key))||(kept.has(m.lead.key)?fallback():m.lead))
- return{...m,lead,queue,changed:lead.key!==m.lead.key||!same(queue,m.queue)||queue.some(r=>r.gone)}
+ // The footer counts stay with the held rows, so the footer keeps its lines until the list refreshes.
+ return{...m,lead,queue,left:shown.left,changed:lead.key!==m.lead.key||!same(queue,m.queue)||queue.some(r=>r.gone)}
 }
 function badges(){
  const urgent=window.getTodoSummary?.().urgent||0,due=/** @type {any} */(window).f08?.dueCount?.()??window.getDueCardsCount?.()??0

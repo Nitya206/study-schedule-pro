@@ -47,6 +47,7 @@
 /* A just-finished row keeps its tick bright while the rest fades and strikes through. */
 .f03-row.f03-done>:not(.f03-check){opacity:.55;transition:opacity var(--settle)}
 .f03-row.f03-done .title{text-decoration:line-through;text-decoration-color:var(--muted)}
+/* White sits only on --action here, the kit's own pairing for primary buttons (.fx-btn.primary). */
 .f03-row.f03-done .f03-check{background:var(--action)!important;color:#fff!important}
 .f03-lead{padding:20px 8px!important;margin-bottom:10px!important;border:1px solid var(--rim)!important;border-radius:20px;background:var(--panel)!important;box-shadow:var(--lift)}
 .f03-lead .title{font-size:21px!important;font-weight:600!important;letter-spacing:-.02em!important}
@@ -73,6 +74,8 @@
 .f03-grip svg{width:16px;height:16px}
 button.f03-grip:is(:hover,:focus-visible){opacity:1}
 .f03-side{display:flex;align-items:center;gap:2px;flex:none}
+/* Tools opens a menu, so its chevron follows the label, as on Schedule. */
+.f03-tools{padding-right:12px!important}
 .f03-play{display:inline-flex;gap:0}
 /* Start and its length menu read as one split control. */
 .f03-play:has(>.fx-btn+.fx-btn){border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
@@ -150,6 +153,14 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
  .f03-side{gap:0}
  .f03-side .fx-btn{padding:0 10px!important;min-height:44px!important}
  .f03-row:not(.f03-lead) .f03-reason:nth-child(n+2){display:none!important}
+ /* Phone rows: the title and its facts sit beside Play and More, and the reasons line takes the whole width under them. */
+ .f03-row:not(.f03-lead):not(.open){display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:0;align-items:start}
+ .f03-row:not(.f03-lead):not(.open)>.grow{display:contents}
+ .f03-row:not(.f03-lead):not(.open)>.f03-check{grid-column:1;grid-row:1/span 2}
+ .f03-row:not(.f03-lead):not(.open)>.grow>*{grid-column:2;min-width:0}
+ .f03-row:not(.f03-lead):not(.open)>.grow>.title{padding-top:4px!important}
+ .f03-row:not(.f03-lead):not(.open)>.f03-side{grid-column:3;grid-row:1/span 2}
+ .f03-row:not(.f03-lead):not(.open)>.grow>.f03-reasons{grid-column:2/-1}
  .f03-pick,.f03-time,.f03-title,.f03-cell .f03-value,.f03-hint{min-height:44px!important}
  [data-feature="F03"] .fx-btn.small,.f03-sheet .fx-btn.small,.f03-pop .fx-btn.small,.f03-sheet .st-chip button,[data-feature="F03"] .st-chip button{min-height:44px!important}
  .f03-steptext{min-height:44px!important}

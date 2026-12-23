@@ -797,16 +797,23 @@ const mounts=new Set()
 /** @type {HTMLElement|null} */
 let scene=null
 const live2=l=>{const v=view(l);return{...v,state:mine(l)?v.l.state:'away'}}
-const compact=l=>'<div class="f04-strip" data-state="'+l.state+'">'+(l.state==='ended'&&mine(l)&&!fault?question(l,'strip'):'<div class="f04-main"><strong class="f04-mini" data-f04-out="clock">'+esc(view(l).clock)+'</strong><span class="f04-minitext">'+esc(taskOf(tail(l).taskId)?.task||subjectName(tail(l).subjectId))+'</span>'+(mine(l)?act('toggle',l.state==='paused'?'Resume':'Pause')+act('finish','Finish',{kind:'primary'}):act('takeover','Take over'))+'</div>')+'</div>'
+const compact=l=>'<div class="f04-strip" data-state="'+l.state+'">'+(l.state==='ended'&&mine(l)&&!fault?question(l,'strip'):'<div class="f04-main"><strong class="f04-mini" data-f04-out="clock">'+esc(view(l).clock)+'</strong><span class="f04-minitext">'+esc(taskOf(tail(l).taskId)?.task||subjectName(tail(l).subjectId))+'</span>'+(mine(l)?act('toggle',l.state==='paused'?'Resume':'Pause',{kind:l.state==='paused'?'primary':''})+act('finish','Finish',{kind:l.state==='paused'?'':'primary'}):act('takeover','Take over'))+'</div>')+'</div>'
+// Views that are not on screen are marked stale and drawn when they are shown, so writes elsewhere stay fast.
+const VIEW={lobdellSection:'timer',v8Today:'today'}
+const away=el=>{const sub=VIEW[el.closest('section[id]')?.id];return !!sub&&document.body.dataset.activeSub!==sub}
+let stale=false
 function render(){
  const l=live()
- if(host){
+ stale=false
+ if(host&&away(host)&&!focusMode)stale=true
+ else if(host){
   const v=l?live2(l):readyView()
-  K.draw(host,K.head('Timer',{sub:countText(),actionsHtml:act('focus','Open Focus',{iconName:'maximize',attrs:{'aria-keyshortcuts':'F'}})})+doneHtml()+
-   '<section class="fx-panel f04-stage" aria-label="Session">'+dial(v)+'<div class="f04-side">'+(l?runningHtml(v,'page'):strip()+'<div class="f04-extra">'+goalField(null)+sounds()+'</div>')+'</div></section>'+detailHtml(l)+optionsHtml())
+  // The result opens beside the dial (below it on phones), so finishing never moves the dial.
+  K.draw(host,K.head('Timer',{sub:countText(),actionsHtml:act('focus','Open Focus',{iconName:'maximize',attrs:{'aria-keyshortcuts':'F'}})})+
+   '<section class="fx-panel f04-stage" aria-label="Session">'+dial(v)+'<div class="f04-side">'+doneHtml()+(l?runningHtml(v,'page'):strip()+'<div class="f04-extra">'+goalField(null)+sounds()+'</div>')+'</div></section>'+detailHtml(l)+optionsHtml())
   host.classList.add('f04')
  }
- for(const m of mounts){if(!m.isConnected){mounts.delete(m);continue}m.classList.add('f04');K.draw(m,l?compact(l):doneHtml()+strip())}
+ for(const m of mounts){if(!m.isConnected){mounts.delete(m);continue}if(away(m)){stale=true;continue}m.classList.add('f04');K.draw(m,l?compact(l):doneHtml()+strip())}
  if(focusMode)drawFocus()
 }
 let painted=''
@@ -1157,7 +1164,7 @@ else document.addEventListener('DOMContentLoaded',()=>{if(!booted)boot()})
 S.on([LIVE],()=>{sync();render();for(const fn of [...watchers])try{fn(current())}catch(error){console.warn('[Study] session watcher failed',error)}})
 S.on([PREFS,LEDGER,'todosState_v4','settings_v4','study_subjects_v1','scheduleState_v4','study_schedule_dates_v1','study_today_v1','exams_v1','distractions_v1','study_custom_timer'],()=>render())
 S.onRefresh([LIVE,PREFS,OLD,'settings_v4','distractions_v1','timerSound'],()=>{timerSound=localStorage.getItem('timerSound')||'beep';fault=null;sync();render()})
-document.addEventListener('studyview',()=>{if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
+document.addEventListener('studyview',()=>{if(stale)render();if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();wake()})
 addEventListener('pageshow',()=>tick())
 S.tick(()=>{tick();if(!live()||live().state!=='running')render()})
