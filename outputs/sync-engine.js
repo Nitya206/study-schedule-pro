@@ -14,6 +14,10 @@
  * localStorage through the *native* (unpatched) setter, and then trigger the
  * host app's own re-render function.
  *
+ * Two devices can edit the same data at once. Each device remembers the copy
+ * it last shared, so it knows what changed on each side, and lists are merged
+ * item by item. Only keys that changed are downloaded.
+ *
  * That means:
  *   • Reads stay synchronous and native — zero behaviour change, zero risk.
  *   • Offline still works. Everything queues and flushes on reconnect.
@@ -143,7 +147,9 @@
     queueCount: 0,
     bootOnly: Object.create(null),    // key -> true, dirty only from the app's own startup saves
     bootCreated: Object.create(null), // key -> true, didn't exist until the app created it on startup
-    replaced: Object.create(null),    // key -> { old, at }: the copy the last remote update overwrote
+    replaced: Object.create(null),    // key -> { old, at, seen }: the copy the last remote update overwrote
+    full: false,                      // the browser had no room for a newer copy
+    resolve: resolve,                 // the merge rules, for the checks
     reconciled: false                 // no uploads until the first compare with the server is done
   };
 
@@ -187,6 +193,16 @@
     // update that just arrived — with no input from you since — is not an
     // edit either. Keep the update and have the page reload it instead.
     var rep = watch && !same && state.replaced[k];
+    // A page that keeps its data in memory has not loaded the last update yet.
+    // Its save is merged with that update.
+    if (rep && !rep.seen && MERGED[k] && prev !== null && typeof window.TRACKERS_SYNC_RERENDER === 'function') {
+      var both = resolve(k, rep.old, String(v), prev, 'local', true);
+      if (both !== prev) { nativeSet.call(this, k, both); markDirty(k); }
+      rep.old = String(v);
+      state.pendingKeys[k] = true;
+      scheduleRerender();
+      return;
+    }
     if (rep && String(v) === rep.old && lastInputAt < rep.at) {
       warn('blocked stale write-back of', k);
       state.pendingKeys[k] = true;
@@ -227,12 +243,12 @@
     schedulePush();
   }
 
-  function schedulePush() {
+  function schedulePush(wait) {
     if (state.pushTimer) clearTimeout(state.pushTimer);
     state.pushTimer = setTimeout(function () {
       state.pushTimer = null;
       push();
-    }, DEBOUNCE_MS);
+    }, Math.max(DEBOUNCE_MS, wait || 0));
   }
 
   /* ══════════════════════════════════════════════════════════════════
@@ -255,28 +271,371 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════
-     5 · APPLYING REMOTE DATA
+     5a · MERGING
+     Three copies of a key meet here: `base` is what this device last shared
+     with the server, `local` is what it has now, `remote` is the server's.
+     A side that still equals the base has not changed, so the other side is
+     taken. When both changed, record lists are merged item by item.
+  ══════════════════════════════════════════════════════════════════ */
+
+  // Keys that hold records. Every other key (timers, single values, unknown
+  // shapes) is always taken whole from one side.
+  var MERGED = {};
+  ['study_subjects_v1', 'settings_v4', 'scheduleState_v4', 'study_schedule_dates_v1', 'study_term_v1',
+   'attendanceState_v1', 'todosState_v4', 'exams_v1', 'marksState_v1', 'studypro_v7_srs', 'study_reviews_v1',
+   'study_sessions_v1', 'study_links_v1', 'quickNotes_v1', 'studypro_v7_deadlines', 'distractions_v1',
+   'dailyReviews_v1', 'study_week_reviews_v1', 'study_log_checks_v1', 'study_week_targets_v1',
+   'customTemplates_v1', 'timerHistory_v1', 'lobdellSessions_v1', 'sessionRatings_v1', 'subjectColors_v1',
+   'study_today_v1', 'study_task_prefs_v1', 'budget_v1', 'shopping_list_v1', 'rituals_v1',
+   'zen_garden_data', 'zen_sleep_data', 'phub_library', 'phub_tasks', 'phub_log', 'phub_schedule',
+   'phub_queued_eps', 'phub_budget', 'phub_settings'
+  ].forEach(function (k) { MERGED[k] = true; });
+
+  // Totals that grow on both devices. Each device's own share is added.
+  var SUMS = {
+    todosState_v4: ['accumulatedSeconds', 'studied', 'tasksDone'], distractions_v1: ['count'],
+    phub_library: ['timerMinutes'], phub_tasks: ['timerMinutes'], phub_budget: ['usedMinutes'],
+    budget_v1: ['saved', 'savedOut']
+  };
+  // Records about one day. The later day replaces the earlier one.
+  var DAY_FIELD = { distractions_v1: 'date', study_today_v1: 'date', phub_budget: 'resetDate' };
+  // One review sets all of these together, so they stay together.
+  var REVIEW_FIELDS = ['s', 'd', 'ef', 'interval', 'reps', 'lapses', 'due', 'baseDue', 'lastAt'];
+  var LATEST_FIELDS = ['lastActivityAt', 'updatedAt'];
+  var ID_FIELDS = ['id', 'number', 'date', 'week', 'key'];
+
+  function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function num(x) { return Number(x) || 0; }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function same(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    var ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every(function (k) { return has(b, k) && same(a[k], b[k]); });
+  }
+
+  // `undefined` stands for "not there".
+  function mergeValue(b, l, r, ctx, name) {
+    if (same(l, r)) return l;
+    if (b !== undefined) { if (same(b, l)) return r; if (same(b, r)) return l; }
+    if (l === undefined) return r;        // an edit or a new item beats a removal
+    if (r === undefined) return l;
+    if (Array.isArray(l) && Array.isArray(r)) return mergeList(Array.isArray(b) ? b : undefined, l, r, ctx, name);
+    if (isObj(l) && isObj(r)) return mergeObject(isObj(b) ? b : undefined, l, r, ctx, name);
+    return ctx.prefer === 'remote' ? r : l;
+  }
+
+  function mergeObject(b, l, r, ctx, name) {
+    var dayField = name === 'todayStats' ? 'date' : name === undefined && DAY_FIELD[ctx.key];
+    if (dayField && l[dayField] !== r[dayField]) {
+      return (Date.parse(l[dayField]) || 0) > (Date.parse(r[dayField]) || 0) ? l : r;
+    }
+    var out = {}, sums = SUMS[ctx.key] || [];
+    Object.keys(l).concat(Object.keys(r).filter(function (k) { return !has(l, k); })).forEach(function (k) {
+      var v;
+      if (b && sums.indexOf(k) !== -1 && [b[k], l[k], r[k]].every(function (n) { return typeof n === 'number'; })) {
+        // A page writing over an update may already hold that update's share.
+        v = ctx.rewrite ? (l[k] === b[k] ? r[k] : r[k] === b[k] ? l[k] : Math.max(l[k], r[k]))
+                        : Math.max(0, Math.round((l[k] + r[k] - b[k]) * 1e6) / 1e6);
+      } else {
+        v = mergeValue(b && has(b, k) ? b[k] : undefined, has(l, k) ? l[k] : undefined, has(r, k) ? r[k] : undefined, ctx, k);
+      }
+      if (v !== undefined) out[k] = v;
+    });
+    if (ctx.key === 'studypro_v7_srs' && (has(l, 'ef') || has(r, 'ef'))) {
+      var latest = num(l.lastAt) > num(r.lastAt) ? l : r;
+      REVIEW_FIELDS.forEach(function (f) { if (has(latest, f)) out[f] = latest[f]; else delete out[f]; });
+    }
+    LATEST_FIELDS.forEach(function (f) {
+      if (typeof l[f] === 'string' && typeof r[f] === 'string') out[f] = l[f] > r[f] ? l[f] : r[f];
+    });
+    return out;
+  }
+
+  // Finds what tells the items of these lists apart.
+  function keyOf(lists) {
+    var all = [].concat.apply([], lists);
+    if (all.every(isObj)) {
+      for (var i = 0; i < ID_FIELDS.length; i++) {
+        var f = ID_FIELDS[i];
+        var unique = lists.every(function (list) {
+          var seen = Object.create(null);
+          return list.every(function (x) {
+            var id = x[f];
+            if (id == null || typeof id === 'object' || seen[id]) return false;
+            return (seen[id] = true);
+          });
+        });
+        if (unique) return (function (field) { return function (x) { return String(x[field]); }; })(f);
+      }
+    }
+    return function (x) { return JSON.stringify(x); };
+  }
+
+  function mergeList(b, l, r, ctx, name) {
+    // A short list of numbers is one setting, such as the steps of a timer.
+    if (name !== 'watchedEpisodes' && l.concat(r).length && l.concat(r).every(function (x) { return typeof x === 'number'; })) {
+      return ctx.prefer === 'remote' ? r : l;
+    }
+    var key = keyOf([b || [], l, r]);
+    function index(list) {
+      var map = new Map(), seen = Object.create(null);
+      (list || []).forEach(function (x) {
+        var k = key(x); seen[k] = (seen[k] || 0) + 1;
+        map.set(seen[k] > 1 ? k + '#' + seen[k] : k, x);
+      });
+      return map;
+    }
+    var B = index(b), L = index(l), R = index(r);
+    function order(m) { return Array.from(m.keys()); }
+    // The side that moved its items sets the order. New items of the other
+    // side go after the item they followed there.
+    var moved = b && order(L).filter(function (k) { return B.has(k); }).join('\n') !== order(B).filter(function (k) { return L.has(k); }).join('\n');
+    var lead = order(moved ? L : R), other = order(moved ? R : L), taken = new Set(lead);
+    var follow = new Map(), prev = null;
+    other.forEach(function (k) {
+      if (!taken.has(k)) { if (!follow.has(prev)) follow.set(prev, []); follow.get(prev).push(k); }
+      else prev = k;
+    });
+    var keys = (follow.get(null) || []).slice();
+    lead.forEach(function (k) { keys.push(k); (follow.get(k) || []).forEach(function (n) { keys.push(n); }); });
+    var out = [];
+    keys.forEach(function (k) {
+      var v = mergeValue(B.get(k), L.get(k), R.get(k), ctx, 'item');
+      if (v !== undefined) out.push(v);
+    });
+    return out;
+  }
+
+  // Both devices can make the same record by themselves, each with its own id:
+  // the next copy of a repeating task, or the charge of a subscription.
+  // `mark` names such a record. Returns the ids to leave out.
+  function twins(b, l, r, mark, pick) {
+    var old = {}, mine = {}, gone = {};
+    (b || []).forEach(function (x) { old[x.id] = true; });
+    (l || []).forEach(function (x) { var m = !old[x.id] && mark(x); if (m) mine[m] = x; });
+    (r || []).forEach(function (x) {
+      var m = !old[x.id] && mark(x), y = m && mine[m];
+      if (y && y.id !== x.id) { var drop = pick(y, x); if (drop) gone[drop.id] = true; }
+    });
+    return gone;
+  }
+  function without(list, gone) { return list.filter(function (x) { return !gone[x.id]; }); }
+  function higherId(x, y) { return String(x.id) > String(y.id) ? x : y; }
+  function byId(list, id) { return (list || []).filter(function (x) { return x && x.id === id; })[0]; }
+
+  var AFTER = {
+    todosState_v4: function (out, b, l, r, ctx) {
+      if (!Array.isArray(out.todos)) return;
+      out.todos = without(out.todos, twins(b.todos, l.todos, r.todos,
+        function (t) { return t.previousRecurringId != null && String(t.previousRecurringId); },
+        function (mine, theirs) {
+          var drop = ctx.prefer === 'remote' ? mine : theirs, keep = drop === mine ? theirs : mine;
+          return !drop.completed ? drop : !keep.completed ? keep : null;
+        }));
+    },
+
+    // The counts follow from the marked classes, plus what was typed by hand.
+    attendanceState_v1: function (out, b, l, r, ctx) {
+      if (!Array.isArray(out.subjects)) return;
+      var dropMine = ctx.prefer === 'remote';
+      function slot(x, day) { return day && (x.blockId != null || x.slot != null) ? day + '|' + (x.blockId != null ? x.blockId : x.slot) : ''; }
+      function drop(x, y) { return dropMine ? x : y; }
+      // One mark can count for two classes, so rows of one slot are compared as a group.
+      function doubled(B, L, R) {
+        var old = {}, mine = {}, theirs = {}, gone = {};
+        (B || []).forEach(function (h) { old[h.id] = true; });
+        function group(list, into) { (list || []).forEach(function (h) { var s = !old[h.id] && slot(h, h.day); if (s) (into[s] = into[s] || []).push(h); }); }
+        group(L, mine); group(R, theirs);
+        Object.keys(mine).forEach(function (s) {
+          if (!theirs[s]) return;
+          var ids = {}; (dropMine ? theirs : mine)[s].forEach(function (h) { ids[h.id] = true; });
+          drop(mine, theirs)[s].forEach(function (h) { if (!ids[h.id]) gone[h.id] = true; });
+        });
+        return gone;
+      }
+      function counts(c) {
+        var old = c.currentPresent === undefined || c.currentTotal === undefined;
+        return { currentPresent: num(old ? c.present : c.currentPresent), currentTotal: num(old ? c.total : c.currentTotal), futureTotal: old ? 0 : num(c.futureTotal) };
+      }
+      var weigh = {
+        currentPresent: function (h) { return h.type === 'present' ? 1 : 0; },
+        currentTotal: function (h) { return h.type === 'cancelled' ? 0 : 1; },
+        futureTotal: function (h) { return h.fut ? -1 : 0; }
+      };
+      function marked(c, f) { return (c.history || []).reduce(function (n, h) { return n + weigh[f](h); }, 0); }
+
+      out.subjects = out.subjects.map(function (c) {
+        var B = byId(b.subjects, c.id), L = byId(l.subjects, c.id), R = byId(r.subjects, c.id);
+        if (!L || !R || same(L, R)) return c;
+        if (!B) return dropMine ? R : L;
+        if (same(B, L) || same(B, R)) return c;
+        c.history = without(c.history || [], doubled(B.history, L.history, R.history));
+        Object.keys(weigh).forEach(function (f) {
+          function typed(x) { return counts(x)[f] - marked(x, f); }
+          c[f] = Math.max(0, mergeValue(typed(B), typed(L), typed(R), ctx) + marked(c, f));
+        });
+        c.currentTotal = Math.max(c.currentTotal, c.currentPresent);
+        c.present = c.currentPresent;
+        c.total = c.currentTotal + c.futureTotal;
+        return c;
+      });
+      Object.keys(out.dayLog || {}).forEach(function (day) {
+        function classes(s) { return ((s.dayLog || {})[day] || {}).classes; }
+        var log = out.dayLog[day];
+        if (!log || !Array.isArray(log.classes)) return;
+        log.classes = without(log.classes, twins(classes(b), classes(l), classes(r),
+          function (x) { var s = slot(x, day); return s && x.subjectId + '|' + s; }, drop));
+      });
+    },
+
+    budget_v1: function (out, b, l, r, ctx) {
+      if (Array.isArray(out.expenses)) {
+        // Every device drops the same twin, so a bought item keeps its charge.
+        out.expenses = without(out.expenses, twins(b.expenses, l.expenses, r.expenses,
+          function (e) { return e.shopId ? 'shop|' + e.shopId : e.subId ? 'sub|' + e.subId + '|' + e.subYM : ''; }, higherId));
+      }
+      // Both devices can move the same month's leftover into a goal.
+      if (ctx.rewrite) return;
+      var before = b.rolled || {}, twice = 0;
+      Object.keys(l.rolled || {}).forEach(function (ym) {
+        if (!has(before, ym) && has(r.rolled || {}, ym)) twice += Math.min(num(l.rolled[ym]), num(r.rolled[ym]));
+      });
+      var g = twice && byId(out.goals, out.leftoverTo), was = g && byId(b.goals, g.id);
+      if (was) {
+        var a = byId(l.goals, g.id), z = byId(r.goals, g.id);
+        if (a && z) g.saved = Math.max(num(was.saved), num(g.saved) - Math.min(twice, Math.max(0, a.saved - num(was.saved)), Math.max(0, z.saved - num(was.saved))));
+      }
+    },
+
+    shopping_list_v1: function (out, b, l, r) {
+      out.forEach(function (x) {
+        var L = byId(l, x.id), R = byId(r, x.id), B = byId(b, x.id);
+        if (L && R && L.expenseId && R.expenseId && !(B && B.expenseId)) x.expenseId = L.expenseId < R.expenseId ? L.expenseId : R.expenseId;
+      });
+    },
+
+    zen_garden_data: function (out) {
+      Object.keys(out.days || {}).forEach(function (d) { if (out.days[d] && out.skipped) delete out.skipped[d]; });
+    }
+  };
+  AFTER.zen_sleep_data = AFTER.zen_garden_data;
+
+  /** `base` is undefined when it is not known, and null when the key was absent. */
+  function resolve(k, base, local, remote, prefer, rewrite) {
+    if (local === remote) return local;
+    if (base !== undefined) { if (local === base) return remote; if (remote === base) return local; }
+    // Without a base, a missing value was never here rather than removed.
+    else if (local === null) return remote;
+    else if (remote === null) return local;
+    var pick = prefer === 'remote' ? remote : local;
+    if (!MERGED[k]) return pick;
+    if (local === null) return remote;
+    if (remote === null) return local;
+    try {
+      var l = JSON.parse(local), r = JSON.parse(remote), b = base == null ? undefined : JSON.parse(base);
+      if (!l || !r || typeof l !== 'object' || typeof r !== 'object' || Array.isArray(l) !== Array.isArray(r)) return pick;
+      if (b !== undefined && (!b || typeof b !== 'object' || Array.isArray(b) !== Array.isArray(l))) b = undefined;
+      var ctx = { key: k, prefer: prefer, rewrite: !!rewrite };
+      // Copies keep the three sides apart while the result is adjusted.
+      var out = JSON.parse(JSON.stringify(mergeValue(b, l, r, ctx)));
+      if (AFTER[k]) AFTER[k](out, b || (Array.isArray(l) ? [] : {}), l, r, ctx);
+      return same(out, r) ? remote : same(out, l) ? local : JSON.stringify(out);
+    } catch (e) {
+      warn('merge failed for', k, e);
+      return pick;
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     5b · THE LAST SHARED COPY OF EACH KEY
+     Kept in IndexedDB, because localStorage has no room for a second copy.
+     Without IndexedDB the copies live as long as the page, and the next page
+     downloads everything once.
+  ══════════════════════════════════════════════════════════════════ */
+  var CURSOR = '\u0000cursor';
+  var bases = (function () {
+    var memory = new Map(), opening = null;
+    function open() {
+      return opening || (opening = new Promise(function (done) {
+        try {
+          var req = indexedDB.open('trackers_sync_v1', 1);
+          req.onupgradeneeded = function () { req.result.createObjectStore('base'); };
+          req.onsuccess = function () { done(req.result); };
+          req.onerror = req.onblocked = function () { done(null); };
+        } catch (_) { done(null); }
+      }));
+    }
+    async function run(mode, fn) {
+      var db = await open();
+      if (!db) return undefined;
+      return new Promise(function (done, fail) {
+        var tx = db.transaction('base', mode), req = fn(tx.objectStore('base'));
+        tx.oncomplete = function () { done(req.result); };
+        tx.onerror = tx.onabort = function () { fail(tx.error || new Error('storage failed')); };
+      });
+    }
+    function id(k) { return state.userId + '|' + k; }
+    return {
+      get: async function (k) {
+        if (memory.has(id(k))) return memory.get(id(k));
+        try { return await run('readonly', function (s) { return s.get(id(k)); }); } catch (_) { return undefined; }
+      },
+      put: async function (k, rec) {
+        try { if (await open()) { await run('readwrite', function (s) { return s.put(rec, id(k)); }); memory.delete(id(k)); return; } } catch (_) {}
+        memory.set(id(k), rec);
+        // An outdated copy is worse than none.
+        try { await run('readwrite', function (s) { return s.delete(id(k)); }); } catch (_) {}
+      },
+      all: async function () {
+        var out = new Map(), start = id('');
+        try {
+          var keys = await run('readonly', function (s) { return s.getAllKeys(); }) || [];
+          var values = await run('readonly', function (s) { return s.getAll(); }) || [];
+          keys.forEach(function (k, i) { if (k.indexOf(start) === 0) out.set(k.slice(start.length), values[i]); });
+        } catch (_) {}
+        memory.forEach(function (v, k) { if (k.indexOf(start) === 0) out.set(k.slice(start.length), v); });
+        out.delete(CURSOR);
+        return out;
+      },
+      remove: async function (k) { memory.delete(id(k)); try { await run('readwrite', function (s) { return s.delete(id(k)); }); } catch (_) {} },
+      clear: async function () { memory.clear(); try { await run('readwrite', function (s) { return s.clear(); }); } catch (_) {} }
+    };
+  })();
+
+  // Server times carry microseconds, and two edits can share a millisecond.
+  function micro(t) {
+    var f = (/\.(\d+)/.exec(t) || [])[1] || '';
+    return Math.floor(Date.parse(t) / 1000) * 1e6 + Number((f + '000000').slice(0, 6));
+  }
+
+  // One tab of this browser syncs at a time.
+  var chain = Promise.resolve();
+  function locked(fn) {
+    function run() { meta = loadMeta(); return fn(); }
+    if (navigator.locks && window.isSecureContext && location.origin !== 'null') return navigator.locks.request('trackers-sync', run);
+    var turn = chain.then(run);
+    chain = turn.catch(function () {});
+    return turn;
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     5c · WRITING REMOTE DATA
      Writes go through the NATIVE setter with `applying` set, so they are not
      mistaken for local edits and echoed straight back to the server.
   ══════════════════════════════════════════════════════════════════ */
-  function applyRemote(k, v, tsMs) {
-    if (!isSyncable(k)) return false;
-    // A key the user has edited locally but we haven't uploaded yet wins —
-    // their in-flight change must not be clobbered by an older server row.
-    if (state.dirty[k]) { log('skip remote (locally dirty):', k); return false; }
-
-    var cur = rawGet(k);
-    var next = (v === null || v === undefined) ? null : String(v);
-    if (cur === next) { meta[k] = tsMs; return false; }
-
+  function writeLocal(k, next, cur) {
+    var ok = true;
     state.applying = true;
     try {
-      if (next === null) rawDel(k); else rawSet(k, next);
+      if (next === null) rawDel(k); else ok = rawSet(k, next);
     } finally {
       state.applying = false;
     }
-    if (cur !== null) state.replaced[k] = { old: cur, at: Date.now() };
-    meta[k] = tsMs;
+    if (!ok) return false;
+    // The page may still hold an even older copy from before the last update.
+    var rep = state.replaced[k];
+    if (cur !== null) state.replaced[k] = { old: rep && !rep.seen ? rep.old : cur, at: Date.now() };
     state.pendingKeys[k] = true;
 
     // Let same-page listeners react. Native `storage` events only fire in
@@ -287,7 +646,6 @@
         storageArea: window.localStorage, url: location.href
       }));
     } catch (_) {}
-
     return true;
   }
 
@@ -321,6 +679,7 @@
     if (busy()) { scheduleRerender(); return; }   // try again shortly
     var changed = Object.keys(state.pendingKeys);
     state.pendingKeys = Object.create(null);
+    changed.forEach(function (k) { if (state.replaced[k]) state.replaced[k].seen = true; });
     // Nothing actually arrived from another device — don't redraw. The first
     // sync after every page load used to redraw unconditionally, which in the
     // Procrastination Hub means re-navigating to the page you're already on.
@@ -468,69 +827,143 @@
     }, retryDelay);
   }
 
+  /* ── Requests ────────────────────────────────────────────────────── */
+  async function ask(query) {
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 25000);
+    try {
+      var r = await query.abortSignal(stop.signal);
+      if (r.error) throw r.error;
+      return r.data || [];
+    } finally { clearTimeout(timer); }
+  }
+  async function askAll(build) {
+    var out = [], size = 1000;
+    for (;;) {
+      var page = await ask(build().order('updated_at').range(out.length, out.length + size - 1));
+      out = out.concat(page);
+      if (page.length < size) return out;
+    }
+  }
+  var COLUMNS = 'k,v,updated_at,device';
+  async function fetchKeys(keys) {
+    var out = [];
+    for (var i = 0; i < keys.length; i += 40) {
+      out = out.concat(await ask(state.client.from(TABLE).select(COLUMNS).in('k', keys.slice(i, i + 40))));
+    }
+    return out;
+  }
+
+  /* ── Taking in one server row ────────────────────────────────────── */
+  // `mode` is 'take' (the server wins whole) or 'first' (first pairing).
+  // Returns false when the browser had no room for the value.
+  async function takeRow(row, mode) {
+    var k = row.k;
+    if (!isSyncable(k)) return true;
+    var rec = await bases.get(k);
+    if (rec && mode !== 'take' && micro(row.updated_at) <= micro(rec.u)) return true;
+
+    // No waiting from here to the write, so no edit can slip in between.
+    var remote = row.v == null ? null : String(row.v), local = rawGet(k), time = new Date(row.updated_at).getTime();
+    var base = row.device === deviceId ? remote : rec ? rec.v : undefined;
+    if (mode === 'take' || state.bootCreated[k]) base = local;
+    else if (base === undefined && mode !== 'first' && meta[k] != null) {
+      // Synced by an older version of this file, which kept only the time.
+      if (time <= meta[k]) base = remote;
+      else if (!state.dirty[k] || state.bootOnly[k]) base = local;
+    }
+    var next = resolve(k, base, local, remote, mode === 'first' || state.bootOnly[k] ? 'remote' : 'local');
+    if (next !== local && !writeLocal(k, next, local)) return false;
+
+    meta[k] = time;
+    if (next === remote) { delete state.dirty[k]; delete state.bootOnly[k]; delete state.bootCreated[k]; }
+    else state.dirty[k] = true;
+    state.queueCount = Object.keys(state.dirty).length;
+    await bases.put(k, { v: remote, u: row.updated_at });
+    return true;
+  }
+
+  async function takeRows(rows, mode) {
+    var room = true, n = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var before = Object.keys(state.pendingKeys).length;
+      if (!(await takeRow(rows[i], mode))) room = false;
+      if (Object.keys(state.pendingKeys).length > before) n++;
+    }
+    saveMeta(meta);
+    if (n) scheduleRerender();
+    if (!room) { state.full = true; warn('no room in this browser for newer data'); }
+    else state.full = false;
+    return { room: room, count: n };
+  }
+
+  // Asks which keys changed since the last time, then downloads only those.
+  async function pull(mode) {
+    var cursor = mode ? undefined : await bases.get(CURSOR), rows, seen;
+    if (!cursor) {
+      rows = seen = await askAll(function () { return state.client.from(TABLE).select(COLUMNS); });
+    } else {
+      // A minute of overlap covers server writes that finished out of order.
+      var since = new Date(cursor.at / 1000 - 60000).toISOString(), need = [];
+      seen = await askAll(function () { return state.client.from(TABLE).select('k,updated_at').gte('updated_at', since); });
+      for (var i = 0; i < seen.length; i++) {
+        var rec = await bases.get(seen[i].k);
+        if (seen[i].k === CTL_LOGOUT || (isSyncable(seen[i].k) && !(rec && micro(rec.u) >= micro(seen[i].updated_at)))) need.push(seen[i].k);
+      }
+      rows = need.length ? await fetchKeys(need) : [];
+    }
+    if (rows.some(checkKick)) return null;
+    var done = await takeRows(rows, mode);
+    if (done.room) {
+      var at = seen.reduce(function (n, r) { return Math.max(n, micro(r.updated_at)); }, cursor ? cursor.at : 0);
+      if (at) await bases.put(CURSOR, { at: at });
+    }
+    state.lastPullAt = Date.now();
+    return done;
+  }
+
   /* ── Initial reconcile ───────────────────────────────────────────── */
   async function initialSync() {
-    var r = await state.client.from(TABLE).select('k,v,updated_at');
-    if (r.error) throw r.error;
-    if ((r.data || []).some(checkKick)) return;
-
-    var remote = Object.create(null);
-    (r.data || []).forEach(function (row) {
-      remote[row.k] = { v: row.v, t: new Date(row.updated_at).getTime() };
-    });
-
-    var localKeys = rawKeys().filter(isSyncable);
-    // Starter data the app created on this very load isn't "your data on this
-    // device" — a fresh phone meeting a full cloud should just download.
-    var hasLocal  = localKeys.some(function (k) { return !state.bootCreated[k]; });
-    var hasRemote = Object.keys(remote).length > 0;
-
-    // A device with real local data meeting a cloud that also has data is the
-    // one case we must not silently guess at — it risks destroying months of
-    // tracking. Ask, once, and remember the answer.
-    var firstReconcile = !rawGet(META_KEY);
-    if (firstReconcile && hasLocal && hasRemote) {
-      var choice = await askReconcile(localKeys.length, Object.keys(remote).length);
-      if (choice === 'upload')      { finishReconcile(); await uploadAll(localKeys); return; }
-      if (choice === 'download')    { finishReconcile(); downloadAll(remote, localKeys); return; }
-      // 'merge' falls through to the newest-wins path below
+    var mode;
+    // A browser that lost its data starts over. Old copies must not make the
+    // missing keys look like deletions.
+    if (!rawGet(META_KEY)) {
+      var remote = await askAll(function () { return state.client.from(TABLE).select('k'); });
+      remote = remote.filter(function (r) { return isSyncable(r.k); });
+      var here = rawKeys().filter(isSyncable);
+      // Starter data the app created on this very load isn't "your data on
+      // this device" — a fresh phone meeting a full cloud should just download.
+      var hasLocal = here.some(function (k) { return !state.bootCreated[k]; });
+      mode = hasLocal && remote.length ? await askReconcile(here.length, remote.length) : 'merge';
     }
 
-    // Newest-per-key wins. A key we have never seen from the server before is
-    // treated as a local edit and uploaded, so a fresh cloud gets seeded.
-    var toPush = [];
-    localKeys.forEach(function (k) {
-      var rem = remote[k];
-      var known = meta[k];
-      // Our only "edit" is the app saving on its own at startup, and the
-      // server has something newer — or the app just created this key from
-      // scratch (starter data) while the cloud already has the real thing.
-      // The server wins. On the very first sync of a device that already had
-      // real data, the reconcile prompt above has decided instead.
-      if (rem && state.bootOnly[k] &&
-          (known == null ? (state.bootCreated[k] || !firstReconcile) : rem.t > known)) {
-        delete state.dirty[k]; delete state.bootOnly[k];
-        applyRemote(k, rem.v, rem.t);
-        log('startup save superseded by the server copy:', k);
-        return;
+    await locked(async function () {
+      var first = !rawGet(META_KEY), localKeys = rawKeys().filter(isSyncable);
+      if (first) {
+        await bases.clear();
+        if (mode === 'upload') await overwrite(localKeys);
       }
-      if (!rem)                       { toPush.push(k); return; }  // not in cloud yet
-      if (known == null)              { toPush.push(k); return; }  // never reconciled → keep local
-      if (rem.t > known)              { applyRemote(k, rem.v, rem.t); return; }
-      if (rawGet(k) !== rem.v)        { toPush.push(k); }
-    });
-    Object.keys(remote).forEach(function (k) {
-      if (localKeys.indexOf(k) === -1 && remote[k].v !== null) {
-        applyRemote(k, remote[k].v, remote[k].t);
-      }
-    });
+      var done = await pull(first ? (mode === 'download' ? 'take' : mode === 'upload' ? undefined : 'first') : undefined);
+      if (!done) return;
 
-    saveMeta(meta);
-    state.lastPullAt = Date.now();
-    finishReconcile();
-    if (toPush.length) { toPush.forEach(function (k) { state.dirty[k] = true; }); await push(); }
+      // Whatever differs from the last shared copy was changed here, also
+      // when the page closed before it could be sent.
+      var known = await bases.all();
+      rawKeys().filter(isSyncable).forEach(function (k) {
+        if (known.has(k)) return;
+        if (first && mode === 'download' && !state.bootCreated[k]) { writeLocal(k, null, rawGet(k)); delete state.dirty[k]; }
+        else state.dirty[k] = true;
+      });
+      if (!state.full) known.forEach(function (rec, k) {
+        if (isSyncable(k) && rawGet(k) !== rec.v) state.dirty[k] = true;
+        else delete state.dirty[k];
+      });
+      saveMeta(meta);
+      finishReconcile();
+      emit('pull', { count: done.count });
+    });
+    if (state.kicked) return;
+    if (Object.keys(state.dirty).length) await push();
     scheduleRerender();
-    emit('pull', { count: Object.keys(remote).length });
   }
 
   // From here on every write is a real edit, and uploads may flow.
@@ -540,58 +973,99 @@
     state.reconciled = true;
   }
 
-  async function uploadAll(localKeys) {
-    localKeys.forEach(function (k) { state.dirty[k] = true; });
-    await push();
-    scheduleRerender();
+  function outgoing(k, v) {
+    return { user_id: state.userId, k: k, v: v, device: deviceId, updated_at: new Date().toISOString() };
   }
 
-  function downloadAll(remote, localKeys) {
-    // Drop local keys the cloud doesn't have, then take every cloud value.
-    localKeys.forEach(function (k) {
-      if (!(k in remote)) { state.applying = true; try { rawDel(k); } finally { state.applying = false; } state.pendingKeys[k] = true; }
-    });
-    Object.keys(remote).forEach(function (k) { applyRemote(k, remote[k].v, remote[k].t); });
-    saveMeta(meta);
-    scheduleRerender();
+  // The person chose this device over the cloud.
+  async function overwrite(keys) {
+    for (var i = 0; i < keys.length; i += 100) {
+      var rows = keys.slice(i, i + 100).map(function (k) { return outgoing(k, rawGet(k)); });
+      var sent = await ask(state.client.from(TABLE).upsert(rows, { onConflict: 'user_id,k' }).select('k,updated_at'));
+      for (var j = 0; j < sent.length; j++) {
+        var row = rows.filter(function (x) { return x.k === sent[j].k; })[0];
+        await stored(row.k, row.v, sent[j].updated_at);
+      }
+    }
   }
 
   /* ── Upload ──────────────────────────────────────────────────────── */
-  var pushing = false;
+  async function stored(k, v, time) {
+    await bases.put(k, { v: v, u: time });
+    meta[k] = new Date(time).getTime();
+    // An edit made during the upload still has to be sent.
+    if (rawGet(k) === v) delete state.dirty[k];
+  }
+
+  var pushing = false, pushWait = 0;
   async function push() {
     if (pushing) { schedulePush(); return; }
     if (!state.client || !state.userId) return;
     // Before the first compare, a pending key may be a stale startup save that
     // the server is about to supersede — initialSync pushes what's really new.
     if (!state.reconciled) return;
-    var keys = Object.keys(state.dirty);
-    if (!keys.length) return;
+    if (!Object.keys(state.dirty).length) return;
 
     pushing = true;
-    var batch = keys.slice(0, 200);
-    var rows = batch.map(function (k) {
-      return { user_id: state.userId, k: k, v: rawGet(k), device: deviceId, updated_at: new Date().toISOString() };
-    });
-
     try {
-      var r = await state.client.from(TABLE).upsert(rows, { onConflict: 'user_id,k' }).select('k,updated_at');
-      if (r.error) throw r.error;
-      (r.data || []).forEach(function (row) { meta[row.k] = new Date(row.updated_at).getTime(); });
-      batch.forEach(function (k) { delete state.dirty[k]; });
-      saveMeta(meta);
+      var sent = await locked(sendDirty);
+      pushWait = 0;
       state.lastPushAt = Date.now();
       state.queueCount = Object.keys(state.dirty).length;
       if (state.status !== 'online') setStatus('online');
-      emit('push', { count: batch.length });
-      log('pushed', batch.length, 'key(s)');
-      if (Object.keys(state.dirty).length) schedulePush();   // more waiting
+      emit('push', { count: sent });
+      log('pushed', sent, 'key(s)');
+      if (state.queueCount) schedulePush();   // more waiting
     } catch (e) {
       warn('push failed', e);
       setStatus('offline', (e && e.message) || 'Upload failed');
-      schedulePush();
+      pushWait = Math.min(60000, pushWait * 2 || 2000);
+      schedulePush(pushWait);
     } finally {
       pushing = false;
     }
+  }
+
+  // An upload names the server copy it was made from. If another device was
+  // faster, the server refuses it, and both changes are merged first.
+  async function sendDirty() {
+    var keys = Object.keys(state.dirty).slice(0, 100), fresh = [], changed = [], lost = [], sent = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], rec = await bases.get(k), v = rawGet(k);
+      if (rec && rec.v === v) delete state.dirty[k];
+      else if (rec) changed.push({ row: outgoing(k, v), from: rec.u });
+      else fresh.push(outgoing(k, v));
+    }
+    if (fresh.length) {
+      var made = await ask(state.client.from(TABLE).upsert(fresh, { onConflict: 'user_id,k', ignoreDuplicates: true }).select('k,updated_at'));
+      for (var f = 0; f < fresh.length; f++) {
+        var mine = made.filter(function (r) { return r.k === fresh[f].k; })[0];
+        if (mine) { await stored(mine.k, fresh[f].v, mine.updated_at); sent++; }
+        else lost.push({ k: fresh[f].k });
+      }
+    }
+    async function worker() {
+      for (var x; (x = changed.shift());) {
+        var got = await ask(state.client.from(TABLE)
+          .update({ v: x.row.v, device: deviceId, updated_at: x.row.updated_at })
+          .eq('user_id', state.userId).eq('k', x.row.k).eq('updated_at', x.from).select('k,updated_at'));
+        if (got.length) { await stored(x.row.k, x.row.v, got[0].updated_at); sent++; }
+        else lost.push({ k: x.row.k, from: x.from });
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+
+    if (lost.length) {
+      var rows = await fetchKeys(lost.map(function (x) { return x.k; }));
+      for (var n = 0; n < lost.length; n++) {
+        var row = rows.filter(function (r) { return r.k === lost[n].k; })[0];
+        if (!row) await bases.remove(lost[n].k);
+        else if (row.updated_at === lost[n].from) throw new Error('The server refused an upload');
+      }
+      if (!(await takeRows(rows)).room) throw new Error('This browser has no room for newer data');
+    }
+    saveMeta(meta);
+    return sent;
   }
 
   /* ── Realtime ────────────────────────────────────────────────────── */
@@ -645,19 +1119,18 @@
           if (!row || !row.k) return;
           if (checkKick(row)) return;
           if (row.device === deviceId) return;              // our own echo
-          var applied;
-          if (payload.eventType === 'DELETE') applied = applyRemote(row.k, null, Date.now());
-          else applied = applyRemote(row.k, row.v, new Date(row.updated_at).getTime());
-          if (applied) {
-            saveMeta(meta);
-            log('applied remote change:', row.k);
-            scheduleRerender();
-            emit('remote', { key: row.k });
-          }
+          if (payload.eventType === 'DELETE') return;       // removals arrive as rows without a value
+          // The server leaves out a value that is too large for a live message.
+          if (row.v === undefined) { pullOnce(); return; }
+          locked(function () { return takeRows([row]); }).then(function (done) {
+            if (done.count) emit('remote', { key: row.k });
+            if (Object.keys(state.dirty).length) schedulePush();
+          }).catch(function (e) { warn('live change failed', e); });
         })
       .subscribe(function (st) {
         log('realtime:', st);
-        if (st === 'SUBSCRIBED') setStatus('online');
+        // Changes made while the live connection was opening are fetched now.
+        if (st === 'SUBSCRIBED') { setStatus('online'); pullOnce(); }
         else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { setStatus('offline', 'Realtime dropped'); retryLater(); }
       });
   }
@@ -668,23 +1141,20 @@
   window.addEventListener('online', function () { retryDelay = 4000; if (state.client) { pullOnce(); push(); } else connect(); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && state.client) { pullOnce(); push(); }
+    // A phone may stop the page soon after this, so edits leave now.
+    else if (Object.keys(state.dirty).length) push();
   });
   window.addEventListener('pagehide', function () { if (Object.keys(state.dirty).length) push(); });
 
   async function pullOnce() {
-    if (!state.client || !state.userId) return;
+    if (!state.client || !state.userId || !state.reconciled) return;
     try {
-      var since = new Date(Math.max(0, state.lastPullAt - 60000)).toISOString();
-      var r = await state.client.from(TABLE).select('k,v,updated_at').gt('updated_at', since);
-      if (r.error) throw r.error;
-      var n = 0;
-      if ((r.data || []).some(checkKick)) return;
-      (r.data || []).forEach(function (row) {
-        if (applyRemote(row.k, row.v, new Date(row.updated_at).getTime())) n++;
-      });
-      state.lastPullAt = Date.now();
-      if (n) { saveMeta(meta); scheduleRerender(); log('catch-up pull applied', n); }
-      if (state.status !== 'online') setStatus('online');
+      var done = await locked(function () { return pull(); });
+      if (!done) return;
+      if (done.count) log('catch-up pull applied', done.count);
+      if (Object.keys(state.dirty).length) schedulePush();
+      if (state.full) setStatus('offline', 'This browser has no room for newer data');
+      else if (state.status !== 'online') setStatus('online');
     } catch (e) { warn('pull failed', e); }
   }
 
@@ -712,11 +1182,11 @@
           ', and the cloud has <b>' + remoteCount + '</b>. Choose once — the answer is remembered.' +
         '</div>' +
         '<div class="tsync-btns">' +
-          '<button class="tsync-btn tsync-primary" data-a="merge">Merge — keep the newest of each</button>' +
+          '<button class="tsync-btn tsync-primary" data-a="merge">Merge — keep the items of both</button>' +
           '<button class="tsync-btn" data-a="upload">Use this device — overwrite the cloud</button>' +
           '<button class="tsync-btn" data-a="download">Use the cloud — overwrite this device</button>' +
         '</div>' +
-        '<div class="tsync-note">Merge is safest. It never deletes anything; for any single item that differs, the more recent edit wins.</div>',
+        '<div class="tsync-note">Merge is safest. It never deletes an item. Where the same item differs, the cloud copy is kept.</div>',
         function (root) {
           root.querySelectorAll('[data-a]').forEach(function (b) {
             b.addEventListener('click', function () { finish(b.dataset.a); });
@@ -1026,7 +1496,8 @@ margin-left:8px;cursor:pointer;padding:3px;order:1}\
         // what produced "invalid token" right after pairing again.
         try { await state.client.auth.signOut({ scope: 'local' }); } catch (_) {}
       }
-      state.client = null; state.userId = null; meta = {};
+      await bases.clear();
+      state.client = null; state.userId = null; state.reconciled = false; meta = {};
       setStatus('unpaired', 'Device unpaired');
     },
     /** scope:'others' — every session on the account except this one. Handy

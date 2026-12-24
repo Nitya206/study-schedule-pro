@@ -1,5 +1,12 @@
 # Handover: Study Schedule Pro
 
+## Sync (24 December)
+
+- `outputs/sync-engine.js` is edited by hand. `build.py` does not write it.
+- A new key that holds records needs its name in `MERGED`, and in `SUMS` when it holds totals. Other keys are taken whole.
+- Bump `VERSION` in `outputs/sw.js` with every change, or installed copies keep the older file.
+- Check: `docs/upgrade/sync.cjs`. Details are in `REPORT.md`.
+
 ## Pass 4, issue backlog (finished 24 December)
 
 Branch `backlog/pass-4`, started from `polish/pass-3.5` at `0f7c98e`. The brief is `BACKLOG_BRIEF.md`. `BACKLOG.md` lists all 59 items, and all are verified. `BACKLOG_REPORT.md` is the result: 96 of 96 checks pass on build `46eb5c5`.

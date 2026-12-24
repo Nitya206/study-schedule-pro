@@ -1,5 +1,28 @@
 # Study Schedule Pro · Upgrade report
 
+## Sync between devices
+
+`outputs/sync-engine.js` merges edits from two devices and downloads only what changed. The server needs no change.
+
+### How it works
+- Each device keeps the copy it last shared, in IndexedDB `trackers_sync_v1`. That copy shows what changed on each side.
+- An upload names the server copy it was made from. The server refuses it when another device was faster, and the engine merges and sends again.
+- Lists merge item by item, and items merge field by field. An edit beats a removal.
+- When both devices change the same field, the device that syncs last keeps its value.
+- Attendance counts follow the marked classes, and a class marked on both devices counts once.
+- A flashcard keeps its latest review whole. Repeating tasks, subscriptions and bought items are not doubled.
+- Timers and single values are taken whole from one device.
+- First pairing with Merge keeps the items of both sides. The cloud copy wins where one item differs.
+
+### Limits
+- Every device needs the new file. A device with the older file still replaces whole lists.
+- An item made separately on two devices before pairing has two ids and appears twice.
+
+### Check
+- `node docs/upgrade/sync.cjs` runs 27 cases on made-up devices and a made-up server. `SYNC_ENGINE=path` tests another engine.
+- The older engine failed 13 of the first 23 cases.
+- Requests were compared with supabase-js 2.45.4. No real account was used.
+
 ## Issue backlog (pass 4)
 
 Pass 4 fixes the 59 items of `BACKLOG_BRIEF.md`. All are verified, and 96 of 96 checks pass. Details are in `BACKLOG_REPORT.md`.

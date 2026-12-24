@@ -28,3 +28,4 @@ Local dates, weekday slot arrays and adjustments live in scheduleState_v4 and cu
 - `study_reviews_v1.runs[].last` holds what the latest rating changed, for Undo after a reload.
 - Weekly blocks may hold `since`, the first date they apply to.
 - IndexedDB `askDownload`: the question whether a backup file was saved.
+- IndexedDB `trackers_sync_v1` (object store `base`): the last shared copy of each synced key, and the time of the last download. It belongs to the device, and unpairing clears it.
