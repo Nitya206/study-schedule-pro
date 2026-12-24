@@ -67,6 +67,7 @@ css='@font-face{font-family:InterPro;src:url(data:font/woff2;base64,'+base64.b64
 parts=['vision','connect','surfaces','kit','planner'] if os.environ.get('STUDY_FOUNDATION') else ['vision','connect','surfaces','kit','planner','daily','records','journal','desk','preferences','focus','ledger','taskfinish','chartfinish','plannercraft','academiccraft','reviewcraft']
 if not os.environ.get('STUDY_FOUNDATION'):parts+=fresh
 else:live=[]
+parts.append('picker')
 css+='\n'.join(p.read_text() for p in [S/'foundation.css',S/'home.css',S/'polish.css',*[S/(part+'.css') for part in parts]] if p.exists())
 # Text sizes in these styles follow the Text size setting through --fs.
 css=re.sub(r'(?<![\w-])(font(?:-size)?:)([^;}]+)',lambda m:m[1]+re.sub(r'(?<![\w.-])(\d*\.?\d+)px',r'calc(\1px*var(--fs,1))',m[2]) if '@font-face' not in m[0] else m[0],css)

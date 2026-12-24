@@ -1298,7 +1298,7 @@ addEventListener('beforeprint',()=>{sheet.innerHTML=document.body.dataset.active
 const KEYS=['scheduleState_v4',DATES,'study_term_v1','exams_v1','attendanceState_v1','todosState_v4','study_sessions_v1',LINKS,'settings_v4','study_subjects_v1','study_week_targets_v1','study_today_v1']
 S.on(KEYS,queue);S.onRefresh(KEYS,queue)
 document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='schedule'&&(st.dirty||!host.firstChild))draw()})
-S.tick(()=>{const el=document.activeElement;if(!(host.contains(el)&&el?.matches('input,select,textarea')))queue()})
+S.tick(()=>{const el=document.activeElement;if(!(host.contains(el)&&el?.matches('input,select,option,textarea')))queue()})
 phone.addEventListener('change',queue)
 const ready=()=>setTimeout(()=>{st.ready=true;currentDay=key(weekday(st.date));try{migrate()}catch(error){console.warn('[Study] planned tasks were left as they are',error)}st.dirty=true;draw()},0)
 if(document.readyState==='complete')ready();else addEventListener('load',ready)

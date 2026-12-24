@@ -1,0 +1,33 @@
+/* Every dropdown opens a menu in the look of the app where the browser allows it. Others keep their own menu. */
+@layer reset{
+@supports(appearance:base-select){
+ body.v8-active select:not([multiple],[size]),body.v8-active select:not([multiple],[size])::picker(select){appearance:base-select!important}
+ /* The field draws its own arrow, so a long name ends before it. */
+ body.v8-active select:not([multiple],[size]){align-items:center;padding-block:0!important;padding-right:38px!important;line-height:1.4!important;white-space:nowrap!important;overflow:clip!important;overflow-clip-margin:content-box;cursor:pointer;--arm:transparent 42%,var(--muted) 43% 57%,transparent 58%;background-image:linear-gradient(45deg,var(--arm)),linear-gradient(-45deg,var(--arm))!important;background-position:right 21px center,right 15px center!important;background-size:7px 7px!important;background-repeat:no-repeat!important}
+}
+}
+@layer vision{
+@supports(appearance:base-select){
+ body.v8-active select:not([multiple],[size])::picker-icon{display:none}
+ body.v8-active select::picker(select){box-sizing:border-box;width:anchor-size(width);min-width:200px;max-width:calc(100vw - 24px);max-height:min(340px,56dvh);margin-block:8px;padding:6px;overflow:auto;scrollbar-width:thin;border:1px solid color-mix(in srgb,var(--line) 62%,transparent);border-radius:16px;background:color-mix(in srgb,var(--panel) 84%,transparent);backdrop-filter:blur(26px) saturate(1.35);color:var(--ink);box-shadow:0 18px 48px #00101c73;font:450 14.5px/1.35 InterPro,system-ui,sans-serif}
+ body.v8-active select option{display:block;min-height:36px;margin:1px 0;padding:8px 10px;border-radius:10px;color:var(--ink);background:none;white-space:normal;overflow-wrap:anywhere;outline:none}
+ body.v8-active select option:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ink) 9%,transparent)}
+ body.v8-active select option:focus-visible{outline:1.5px solid color-mix(in srgb,var(--rim,var(--line)) 80%,transparent)!important;outline-offset:-1.5px!important}
+ body.v8-active select option[value^=__]{margin-top:9px;overflow:visible;position:relative}
+ body.v8-active select option[value^=__]::before{content:'';position:absolute;inset:-5px 4px auto;height:1px;background:color-mix(in srgb,var(--line) 55%,transparent)}
+ body.v8-active select option:checked{background:color-mix(in srgb,var(--blue) 17%,transparent)}
+ body.v8-active select option:checked:is(:hover,:focus-visible){background:color-mix(in srgb,var(--blue) 25%,transparent)}
+ body.v8-active select option:disabled{color:var(--muted);opacity:.7}
+ body.v8-active select option::checkmark{display:none}
+ body.v8-active select optgroup{color:var(--muted);font-size:12.5px;padding-top:6px}
+ body.v8-active select optgroup option{font-size:14.5px}
+ body.v8-active.high-contrast select::picker(select){background:var(--panel);border-color:var(--line)}
+ body.v8-active.high-contrast select option:checked{outline:2px solid var(--ink);outline-offset:-2px}
+ body.v8-active.high-contrast select option:focus-visible{outline:3px solid var(--blue)!important;outline-offset:-3px!important}
+ @media(pointer:coarse){body.v8-active select option{min-height:44px;padding-block:12px}}
+ @media(prefers-reduced-motion:no-preference){
+  body.v8-active:not(.reduce-motion,.reduced-motion) select::picker(select){transition:opacity 140ms ease-out,transform 140ms ease-out}
+  @starting-style{body.v8-active:not(.reduce-motion,.reduced-motion) select:open::picker(select){opacity:0;transform:translateY(-4px)}}
+ }
+}
+}

@@ -366,7 +366,7 @@ function refreshPage(){
  const p=state.page;if(!p)return
  const x=S.subjects.get(p.id)
  if(!x)return closePage()
- if(p.sheet.body.contains(document.activeElement)&&document.activeElement.matches('input,select'))return
+ if(p.sheet.body.contains(document.activeElement)&&document.activeElement.matches('input,select,option'))return
  p.sheet.body.innerHTML=pageHtml(x)
 }
 const closePage=()=>state.page?.sheet.close()

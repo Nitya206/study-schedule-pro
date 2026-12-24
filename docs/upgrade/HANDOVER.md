@@ -16,7 +16,7 @@ Branch `backlog/pass-4`, started from `polish/pass-3.5` at `0f7c98e`. The brief 
 - Checks corrected, with no assertion loosened: `bl-logs2`, `bl-settings3` and `bl-shared2` pressed Control+A, which does not select text on a Mac. `bl-logs2` and `bl-logs4` clicked Clear answers inside the 0.8 second double-click guard. One part of `bl-shared2` used a subject that an earlier part had left behind.
 - Focus at laptop size (owner's report, screen 1280 by 800):
   - Focus had to scroll. The dial and the controls now stand side by side, and nothing scrolls from 1024 by 700 and 1090 by 525 up to 1728 by 1000.
-  - The menus of Focus and the Timer card follow the look of the app in Chrome. Other browsers keep their own menu.
+  - Every dropdown in the app opens a menu in the app's look in Chrome (`src/picker.css`, asked by the owner). Other browsers keep their own menu. A list edited in place stays open while its menu is used (`surfaces.js`). Checked by `bl-picker`.
   - Keys pressed in an open menu stay in the menu (`kit.js`), so Escape no longer leaves Focus and a letter runs no shortcut.
 - `bl-timer4` waits for the browser to report a scroll, and has five new parts for the points above. `bl-cards3` opens the Deck list with letters on a Mac.
 - Next: the full run on this build, then the notes (step 6).
