@@ -53,8 +53,10 @@ async function suite(browser, width, theme){
       await route('plan','schedule')
       await click('[data-feature=F02] [data-do=add]:visible')
       await page.locator('#f02-name').fill('Revision workshop')
-      await page.locator('#f02-start').fill('13:00')
-      await page.locator('#f02-end').fill('14:30')
+      // The block stays away from the present hour. Just before a block Today offers a shorter session than Quick 25.
+      const near=[11,12,13,14].includes(new Date().getHours())
+      await page.locator('#f02-start').fill(near?'18:00':'13:00')
+      await page.locator('#f02-end').fill(near?'19:30':'14:30')
       await page.locator('#f02-end').press('Enter')
       await page.locator('[data-feature=F02] .f02-row .title').filter({hasText:'Revision workshop'}).first().waitFor()
     })
