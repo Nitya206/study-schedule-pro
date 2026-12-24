@@ -517,7 +517,7 @@ body #mast #v8Nav button.active .v8-nav-icon svg{fill:color-mix(in srgb,var(--bl
 }
 @layer vision {
 /* Without blur on phones the mast is near solid, so scrolled text stays out of the brand and icons. */
-@media(max-width:800px){body #mast{background:color-mix(in srgb,var(--panel) 96%,transparent)!important}}
+@media(max-width:800px){body #mast{background:var(--panel)!important}}
 /* Header icons are 44 px targets on phones. The wordmark shortens to make room: no "Pro" at 440, "Study" at 410. */
 @media(max-width:760px){body #mast #utilities>button{min-width:44px!important;min-height:44px!important}}
 @media(max-width:440px){body #mast button.brand b{display:none!important}}

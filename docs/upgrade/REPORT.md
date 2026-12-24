@@ -5,6 +5,7 @@
 ### Touch layout
 - `.has-touch button` in the original gives every button a 44 px minimum width. Controls that are smaller by design set `min-width:0`.
 - Fixed on Tasks, Attendance, Analytics and Settings.
+- The top and bottom bars are solid on a phone. Page text showed through them before.
 
 ### Accent colour
 - `applyVisual` in `src/setup.js` sets `data-accent` on the root. `src/looks.css` holds the colours.
@@ -24,7 +25,10 @@
 - `f11.cjs` compared stored data before the Hub had written its search index. It now waits for that index.
 
 ### Limits
-- These checks use Chromium. The iPhone test is still open.
+- The two checks above use Chromium.
+- WebKit on macOS, at 393 px with the touch rules on, found 0 faults in every Study section, after 175 button presses, and on the opening screens of the other apps. Switching apps in `app.html` worked there too.
+- A real iPhone is still untested. That covers the notch, the keyboard, scrolling and the Home Screen version.
+- The Hub, Procrastination, Zen, Rituals and Shopping pages show nothing until Google Fonts answers. With fonts 4 seconds late, their first picture took 4.2 to 5.1 seconds. Study took 0.3 seconds.
 
 ## Speed
 
