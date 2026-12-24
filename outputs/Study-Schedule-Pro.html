@@ -18481,7 +18481,7 @@ body:is(.reduce-motion,.reduced-motion) :is(.f08-answer,.f08-card.fresh>.f08-fac
 .f11-subject .fx-input{min-width:0}
 .f11-subject .code .fx-input{font-weight:600!important}
 .f11-subject .name .fx-input:not(:focus){text-overflow:ellipsis}
-[data-feature] .f11-handle{width:28px;min-height:44px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;cursor:grab;touch-action:none}
+[data-feature] .f11-handle{width:28px;min-width:0!important;min-height:44px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;cursor:grab;touch-action:none}
 [data-feature] .f11-handle{border-radius:8px!important;transition:color var(--settle)}
 [data-feature] .f11-handle:hover{color:var(--ink)!important}
 [data-feature] .f11-expand{display:none}
@@ -18630,6 +18630,7 @@ body:is(.reduce-motion,.reduced-motion) :is(.f08-answer,.f08-card.fresh>.f08-fac
 @media(pointer:coarse) and (not (any-pointer:fine)){[data-feature=F11] .fx-head [data-act=shortcuts]{display:none!important}}
 @media(prefers-reduced-motion:reduce){[data-feature] input.f11-switch,[data-feature] input.f11-switch::after{transition:none!important}}
 body:is(.reduce-motion,.reduced-motion) [data-feature] input.f11-switch::after{transition:none!important}
+@media(max-width:380px){.f11-sections .fx-row{gap:4px}.f11-sections .f11-toggleLine{gap:8px}}
 }
 
 @layer vision {
@@ -18701,7 +18702,7 @@ body:is(.reduce-motion,.reduced-motion) [data-feature] input.f11-switch::after{t
 /* Reasons are .fx-chip.auto. Long ones stay on one line; the full text opens in the reason popover. */
 .f03-reason>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .f03-wait{display:inline-flex;align-items:center;gap:2px}
-.f03-check{position:relative;display:grid!important;place-items:center;flex:none;width:28px!important;height:28px!important;min-height:0!important;margin:4px 6px!important;padding:0!important;border:2px solid var(--muted)!important;border-radius:50%!important;background:transparent!important;color:transparent!important;cursor:pointer;box-shadow:none!important}
+.f03-check{position:relative;display:grid!important;place-items:center;flex:none;width:28px!important;min-width:0!important;height:28px!important;min-height:0!important;margin:4px 6px!important;padding:0!important;border:2px solid var(--muted)!important;border-radius:50%!important;background:transparent!important;color:transparent!important;cursor:pointer;box-shadow:none!important}
 .f03-check::after{content:'';position:absolute;inset:-10px}
 .f03-check svg{width:16px;height:16px}
 /* Hover tints the ring and shows a faint tick, so only a finished task reads as checked. */
@@ -18758,7 +18759,7 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
 .f03-progress{display:grid;gap:10px;margin-top:10px!important}
 .f03-progress>div{display:grid;grid-template-columns:90px 1fr 120px;gap:14px;align-items:center}
 .f03-factors{display:grid;gap:10px;margin:0!important;padding:0!important;list-style:none!important}
-.f03-factors li{display:grid;grid-template-columns:minmax(0,1fr) 80px 40px 44px;gap:10px;align-items:center}
+.f03-factors li{display:grid;grid-template-columns:minmax(0,1fr) 80px 40px 48px;gap:10px;align-items:center}
 .f03-factors span small{display:block;color:var(--muted);font-size:calc(12.5px*var(--fs,1))}
 .f03-factors b{text-align:right}
 .f03-factors li>small{color:var(--muted)}
@@ -18847,7 +18848,7 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
  .f03-progress>div{grid-template-columns:70px 1fr 96px;gap:8px}
  [data-feature="F03"] .fx-head{align-items:center}
  [data-feature="F03"]{padding-bottom:90px!important}
- .f03-factors li{grid-template-columns:minmax(0,1fr) 50px 34px 40px}
+ .f03-factors li{grid-template-columns:minmax(0,1fr) 50px 34px 44px}
 }
 @media(prefers-reduced-motion:reduce){.f03-row,.f03-done,.f03-done>*,.f03-row::before{transition:none!important}}
 }
@@ -19132,6 +19133,7 @@ body:is(.reduce-motion,.reduced-motion) :is(.f05-topics,.f05-notice,.f05-bump){a
 .f06-class .fx-meta{align-items:center}
 .f06-why{font-style:normal;color:var(--blue)}
 .f06-set,.f06-ask{grid-column:1/-1}
+.f06-class>[data-ison]{grid-column:2/-1;justify-self:start}
 .f06-set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px!important;border:1px solid var(--line);border-radius:12px;background:var(--well)}
 .f06-set button{min-height:40px!important;width:auto!important;margin:0!important;padding:0 2px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:var(--muted)!important;font:560 calc(13px*var(--fs,1)) InterPro,system-ui,sans-serif!important;white-space:nowrap}
 .f06-set button:not([aria-pressed=true]):hover{color:var(--ink)!important;background:var(--panel)!important}
@@ -19154,7 +19156,7 @@ body:is(.reduce-motion,.reduced-motion) :is(.f05-topics,.f05-notice,.f05-bump){a
 .f06-course{padding:16px 0!important;border-top:1px solid var(--line)!important}
 .f06-course:first-child{border-top:0!important;padding-top:4px!important}
 .f06-line{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"grip name pct tools" "grip budget budget tools";gap:2px 12px;align-items:center;margin-bottom:10px!important}
-.f06-grip{grid-area:grip;display:grid!important;place-items:center;width:26px!important;min-height:44px!important;margin:0 -6px 0 -8px!important;padding:0!important;border:0!important;background:none!important;color:var(--muted)!important;cursor:grab;touch-action:none}
+.f06-grip{grid-area:grip;display:grid!important;place-items:center;width:26px!important;min-width:0!important;min-height:44px!important;margin:0 -6px 0 -8px!important;padding:0!important;border:0!important;background:none!important;color:var(--muted)!important;cursor:grab;touch-action:none}
 .f06-grip svg{width:16px;height:16px}
 .f06-grip:hover{color:var(--ink)!important}
 .f06-name{grid-area:name;display:flex!important;flex-direction:column;align-items:start;gap:1px;width:100%!important;min-height:32px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--ink)!important;font:400 calc(15px*var(--fs,1)) InterPro,system-ui,sans-serif!important;text-align:left}
@@ -19343,6 +19345,7 @@ button.f09-gap{min-height:32px!important;cursor:pointer;font-variant-numeric:tab
 .f09-key span::before{content:'';display:inline-block;width:12px;height:10px;margin-right:6px;border-radius:2px;background:var(--blue)}
 .f09-key .hatch::before{background:repeating-linear-gradient(135deg,var(--blue) 0 1.5px,transparent 1.5px 4px);outline:1px solid var(--rim)}
 .f09-key .notch::before{height:2px;vertical-align:middle;background:var(--ink)}
+.f09-figure{grid-template-columns:minmax(0,1fr)}
 .f09-table{max-width:100%;overflow-x:auto}
 .f09-table table{width:100%;border-collapse:collapse;font-size:calc(13px*var(--fs,1));color:var(--ink)}
 .f09-table :is(th,td){padding:6px 8px!important;border-bottom:1px solid var(--line)!important;text-align:left!important;vertical-align:top;background:transparent!important;color:var(--ink)!important;font-variant-numeric:tabular-nums}
@@ -20021,6 +20024,74 @@ body:is(.reduce-motion,.reduced-motion) :is(dialog#commandOverlay,dialog#command
   body.v8-active:not(.reduce-motion,.reduced-motion) select::picker(select){transition:opacity 140ms ease-out,transform 140ms ease-out}
   @starting-style{body.v8-active:not(.reduce-motion,.reduced-motion) select:open::picker(select){opacity:0;transform:translateY(-4px)}}
  }
+}
+}
+
+@layer vision {
+/* Accent colours. Without data-accent the page keeps the mint of vision.css. High contrast keeps its own colours. */
+:root[data-accent=azure] body:not(.high-contrast){--blue:#a3c4ff!important;--wash:#22365a!important;--action:#2c5cbf!important;--brim:#a3c4ff;--turn:48deg}
+:root[data-accent=green] body:not(.high-contrast){--blue:#97e39c!important;--wash:#223f26!important;--action:#236c2d!important;--brim:#97e39c;--turn:-42deg}
+:root[data-accent=purple] body:not(.high-contrast){--blue:#c8b6ff!important;--wash:#362d5a!important;--action:#6843c4!important;--brim:#c8b6ff;--turn:96deg}
+:root[data-accent=orange] body:not(.high-contrast){--blue:#ffbc8f!important;--wash:#4a2f1e!important;--action:#a4470f!important;--brim:#ffbc8f;--turn:-138deg}
+:root[data-accent=pink] body:not(.high-contrast){--blue:#ffafd0!important;--wash:#4b2639!important;--action:#ad2c69!important;--brim:#ffafd0;--turn:166deg}
+:root[data-mode=light][data-accent=azure] body:not(.high-contrast){--blue:#1d4fae!important;--wash:#e0eaff!important;--brim:#2c5cbf}
+:root[data-mode=light][data-accent=green] body:not(.high-contrast){--blue:#1d6126!important;--wash:#def3df!important;--brim:#236c2d}
+:root[data-mode=light][data-accent=purple] body:not(.high-contrast){--blue:#5a35b0!important;--wash:#ebe4ff!important;--brim:#6843c4}
+:root[data-mode=light][data-accent=orange] body:not(.high-contrast){--blue:#8a3b0a!important;--wash:#ffe8d8!important;--brim:#a4470f}
+:root[data-mode=light][data-accent=pink] body:not(.high-contrast){--blue:#992259!important;--wash:#ffe2ed!important;--brim:#ad2c69}
+:root[data-accent] body:not(.high-contrast){
+ --chart-actual:var(--blue)!important;
+ --rim:color-mix(in srgb,var(--blue) 35%,var(--line));--ring:2px solid var(--blue);
+ --hero:linear-gradient(108deg,var(--panel) 6%,color-mix(in srgb,var(--blue) 30%,var(--panel)) 65%,color-mix(in srgb,var(--blue) 18%,var(--well)))
+}
+:root[data-accent] body:not(.high-contrast) :is(.glassSample,.vision-shell){filter:hue-rotate(var(--turn))!important}
+
+/* Compact density. Text keeps its size, and touch screens keep 44 px controls. */
+body.compact-mode{--gap:10px!important}
+body.compact-mode .fx-head h2{font-size:calc(28px*var(--fs,1))!important}
+body.compact-mode .fx-head p{margin-top:3px!important}
+body.compact-mode .fx-panel{padding:14px!important}
+body.compact-mode .fx-panel>header{margin-bottom:8px!important}
+body.compact-mode :is(.f01-top,.f02-main,.f05-grid,.f06-main,.f08-grid,.f10-cols,.f11-main,.f11-page){gap:10px!important}
+body.compact-mode .fx-row{min-height:46px;padding-block:4px}
+body.compact-mode .f01-head{padding-top:8px!important}
+body.compact-mode .f01-row{padding-block:5px!important}
+body.compact-mode .f03-row{padding-block:6px!important}
+body.compact-mode .f03-lead{padding-block:10px!important}
+body.compact-mode .f05-exam{padding:10px 14px!important;row-gap:6px}
+body.compact-mode .f06-class{padding:8px 10px!important;row-gap:4px}
+body.compact-mode :is(.f06-course,.f07-course){padding-block:8px!important;row-gap:6px}
+body.compact-mode .f08-item{padding-block:3px!important}
+body.compact-mode .f10-item{padding-block:4px!important}
+body.compact-mode .f11-row{min-height:48px;padding-block:3px}
+body.compact-mode [data-feature],body.compact-mode [data-feature]>div:not([class]){row-gap:10px!important}
+body.compact-mode .section.card-section{margin-bottom:8px!important}
+body.compact-mode .fx-input:not(textarea){padding-block:5px!important}
+body.compact-mode :is(.f01-main,.f04,.f04-strip,.f04-side,.f04-what,.f05-main,.f05-composer,.f07-now,.f07-goal,.f08-hero-copy,.f10-days,.f10-form){row-gap:8px!important}
+body.compact-mode :is(.f07-line,.f10-stats,.f10-proposals,.f07-figures){padding-block:5px!important;margin-block:0 6px!important}
+body.compact-mode .f10-days{padding-bottom:6px!important}
+body.compact-mode .f07-goal{padding-top:8px!important}
+body.compact-mode .f08-strip{padding-block:10px!important}
+body.compact-mode .f09-group{row-gap:8px}
+body.compact-mode :is(.f09-bars-hours,.f09-pair,.f09-figure){row-gap:8px!important}
+body.compact-mode .f04-stage{row-gap:10px!important}
+body.compact-mode .f04-stage .fx-dial{max-width:220px}
+@media(max-width:760px){
+ body.compact-mode .fx-panel{padding:10px 12px!important}
+ body.compact-mode [data-feature],body.compact-mode [data-feature]>div:not([class]){row-gap:8px!important}
+ body.compact-mode .fx-head h2{font-size:calc(24px*var(--fs,1))!important}
+ body.compact-mode :is(.f03-add,.f03-block){row-gap:6px;padding-block:6px!important}
+ body.compact-mode .f03-row{padding-block:3px!important}
+ body.compact-mode .f03-lead{padding-block:6px!important}
+ body.compact-mode .f05-exam{padding:7px 12px!important;row-gap:3px}
+ body.compact-mode .f05-topics{gap:6px;padding-top:6px!important}
+ body.compact-mode .f09-bars{height:150px}
+ body.compact-mode .f09-bars-hours{height:120px;min-height:120px!important}
+ body.compact-mode .f09-pair{gap:14px;margin-top:6px}
+}
+@media(pointer:fine){
+ body.compact-mode .fx-btn:not(.large,.small){min-height:36px!important}
+ body.compact-mode .fx-btn.only{width:36px!important}
 }
 }
 </style></head>
@@ -33808,12 +33879,6 @@ function recoverableAction(name){
 }
 for(const name of ['deleteSemester','deleteMarksSubject','deleteComponent','deleteExam','removeExamTopic','marksScenarioDelete','v7DeleteDeadline','ttRemoveClass','ttRemoveMakeup','attRemoveResult','deleteSubject','deleteArchivedSubject','archiveSubject','deleteCustomTemplate','deleteSubtask','clearArchive','removeLink','confirmWeeklyReset','resetSettings','executeCopyDay'])recoverableAction(name)
 function updatePreferences(){
- const accent=document.getElementById('accentColor').value
- const palette={purple:['#7041bf','#beabff'],green:['#087655','#62dbab'],pink:['#ab295d','#ff94c9'],orange:['#ad460a','#ffb681']}
- const colors=palette[accent]
- const style=document.body.style
- if(colors){style.setProperty('--blue',colors[+(document.documentElement.dataset.mode==='dark')]);style.setProperty('--action',colors[0])}
- else{style.removeProperty('--blue');style.removeProperty('--action')}
  document.body.classList.toggle('reduce-motion',!!(accessibilitySettings.reduceMotion||document.getElementById('reducedMotion')?.checked))
 }
 addEventListener('load',updatePreferences)
@@ -45081,7 +45146,8 @@ if(!S.replaced.has('F11'))return
 const host=S.host('F11')
 const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],ORDER=[1,2,3,4,5,6,0]
 const COLOURS=[['#5b8def','Blue'],['#4ecdc4','Teal'],['#f0a05a','Orange'],['#ef6b6b','Coral'],['#ffd166','Yellow'],['#f472b6','Pink'],['#38bdf8','Sky'],['#e0915a','Clay'],['#a78bfa','Violet'],['#8bc34a','Green'],['#ff7eb6','Rose'],['#94a3b8','Slate']]
-const ACCENTS=[['blue','Blue','#5b8def'],['green','Green','#1fa37a'],['purple','Purple','#8b5cf6'],['orange','Orange','#e8731f'],['pink','Pink','#db4f8b']]
+// 'blue' is the stored value of the default look, which is mint.
+const ACCENTS=[['blue','Mint','#2f9c86'],['azure','Blue','#4a7fe0'],['green','Green','#1fa37a'],['purple','Purple','#8b5cf6'],['orange','Orange','#e8731f'],['pink','Pink','#db4f8b']]
 const TYPES=[['','Not set'],['theory','Theory'],['theory_practical','Theory and practical'],['practical','Practical only']]
 const SECTIONS={plan:['schedule','todos','timer','exams','attendance','marks'],review:['srs','analytics','logs']}
 const legacyKey=id=>({timer:'lobdell',exams:'exam'})[id]||id
@@ -45130,12 +45196,16 @@ function applyVisual(){
  if(size!=='medium')document.body.classList.add('font-size-'+size)
  const still=settings.reducedMotion||accessibilitySettings.reduceMotion
  for(const[name,ms]of[['--duration-fast',150],['--duration-normal',300],['--duration-slow',500]])root.style.setProperty(String(name),(still?0:ms)+'ms')
+ if(settings.accentColor&&settings.accentColor!=='blue'&&ACCENTS.some(a=>a[0]===settings.accentColor))root.dataset.accent=settings.accentColor
+ else delete root.dataset.accent
  window.paintMode?.()
  syncLegacy()
  try{updatePreferences()}catch{}
 }
 // Older code still reads these hidden fields.
 function syncLegacy(){
+ const accents=document.getElementById('accentColor')
+ if(accents instanceof HTMLSelectElement&&!accents.querySelector('[value=azure]'))accents.add(new Option('Blue','azure'))
  for(const id of ['weeklyGoal','pomodoroDuration','breakDuration','defaultBuffer','weekStart','reminderBefore','accentColor','fontSize']){
   const el=document.getElementById(id),v=settings[id]??DEFAULTS[id]
   if(el instanceof HTMLInputElement||el instanceof HTMLSelectElement){if(v!==undefined)el.value=String(v)}
@@ -46475,7 +46545,7 @@ function appearanceHtml(){
  const theme=preferredMode(),accent=settings.accentColor||'blue'
  return group('look','Appearance','theme display comfort accessibility',
   row('theme','Theme',seg('theme',[['dark','Dark'],['light','Light'],['auto','System']],theme,'Theme'),{find:'dark light mode night day system colour scheme'})+
-  row('accentColor','Accent colour','<div class="f11-accents" id="f11-accentColor" tabindex="-1" role="group" aria-label="Accent colour">'+ACCENTS.map(([v,l,c])=>'<button type="button" data-accent="'+v+'" data-k="accent:'+v+'" style="--tone:'+c+'" aria-pressed="'+(accent===v)+'" aria-label="'+l+'" title="'+l+'"></button>').join('')+'</div>',{find:'color highlight blue green purple orange pink'})+
+  row('accentColor','Accent colour','<div class="f11-accents" id="f11-accentColor" tabindex="-1" role="group" aria-label="Accent colour">'+ACCENTS.map(([v,l,c])=>'<button type="button" data-accent="'+v+'" data-k="accent:'+v+'" style="--tone:'+c+'" aria-pressed="'+(accent===v)+'" aria-label="'+l+'" title="'+l+'"></button>').join('')+'</div>',{find:'color highlight mint blue green purple orange pink'})+
   row('fontSize','Text size',seg('fontSize',[['small','Small'],['medium','Medium'],['large','Large']],settings.fontSize||'medium','Text size'),{find:'font bigger smaller readability zoom'})+
   row('viewMode','Density',seg('viewMode',[['normal','Normal'],['compact','Compact']],currentViewMode,'Density'),{find:'view mode compact spacing'})+
   row('motion','Reduce motion',toggle('motion',!!(settings.reducedMotion||accessibilitySettings.reduceMotion)),{find:'animation animations movement'})+
@@ -46826,7 +46896,7 @@ function click(b){
  }
  if(d.weekclear)return run(codeFor(d.weekclear)+' uses its usual target this week',()=>T.clearWeek(S.week().from,d.weekclear))
  if(d.rule)return undoRule(d.rule)
- if(d.accent)return put('accentColor',d.accent,'Accent colour: '+cap(d.accent))
+ if(d.accent)return put('accentColor',d.accent,'Accent colour: '+(ACCENTS.find(a=>a[0]===d.accent)?.[1]||cap(d.accent)))
  for(const name of ['theme','fontSize','viewMode']){
   const value=b.getAttribute('data-seg-'+name.toLowerCase());if(value===null)continue
   if(name==='theme')return theme(value)

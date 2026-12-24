@@ -6,12 +6,6 @@ function recoverableAction(name){
 }
 for(const name of ['deleteSemester','deleteMarksSubject','deleteComponent','deleteExam','removeExamTopic','marksScenarioDelete','v7DeleteDeadline','ttRemoveClass','ttRemoveMakeup','attRemoveResult','deleteSubject','deleteArchivedSubject','archiveSubject','deleteCustomTemplate','deleteSubtask','clearArchive','removeLink','confirmWeeklyReset','resetSettings','executeCopyDay'])recoverableAction(name)
 function updatePreferences(){
- const accent=document.getElementById('accentColor').value
- const palette={purple:['#7041bf','#beabff'],green:['#087655','#62dbab'],pink:['#ab295d','#ff94c9'],orange:['#ad460a','#ffb681']}
- const colors=palette[accent]
- const style=document.body.style
- if(colors){style.setProperty('--blue',colors[+(document.documentElement.dataset.mode==='dark')]);style.setProperty('--action',colors[0])}
- else{style.removeProperty('--blue');style.removeProperty('--action')}
  document.body.classList.toggle('reduce-motion',!!(accessibilitySettings.reduceMotion||document.getElementById('reducedMotion')?.checked))
 }
 addEventListener('load',updatePreferences)

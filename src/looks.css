@@ -1,0 +1,67 @@
+@layer vision {
+/* Accent colours. Without data-accent the page keeps the mint of vision.css. High contrast keeps its own colours. */
+:root[data-accent=azure] body:not(.high-contrast){--blue:#a3c4ff!important;--wash:#22365a!important;--action:#2c5cbf!important;--brim:#a3c4ff;--turn:48deg}
+:root[data-accent=green] body:not(.high-contrast){--blue:#97e39c!important;--wash:#223f26!important;--action:#236c2d!important;--brim:#97e39c;--turn:-42deg}
+:root[data-accent=purple] body:not(.high-contrast){--blue:#c8b6ff!important;--wash:#362d5a!important;--action:#6843c4!important;--brim:#c8b6ff;--turn:96deg}
+:root[data-accent=orange] body:not(.high-contrast){--blue:#ffbc8f!important;--wash:#4a2f1e!important;--action:#a4470f!important;--brim:#ffbc8f;--turn:-138deg}
+:root[data-accent=pink] body:not(.high-contrast){--blue:#ffafd0!important;--wash:#4b2639!important;--action:#ad2c69!important;--brim:#ffafd0;--turn:166deg}
+:root[data-mode=light][data-accent=azure] body:not(.high-contrast){--blue:#1d4fae!important;--wash:#e0eaff!important;--brim:#2c5cbf}
+:root[data-mode=light][data-accent=green] body:not(.high-contrast){--blue:#1d6126!important;--wash:#def3df!important;--brim:#236c2d}
+:root[data-mode=light][data-accent=purple] body:not(.high-contrast){--blue:#5a35b0!important;--wash:#ebe4ff!important;--brim:#6843c4}
+:root[data-mode=light][data-accent=orange] body:not(.high-contrast){--blue:#8a3b0a!important;--wash:#ffe8d8!important;--brim:#a4470f}
+:root[data-mode=light][data-accent=pink] body:not(.high-contrast){--blue:#992259!important;--wash:#ffe2ed!important;--brim:#ad2c69}
+:root[data-accent] body:not(.high-contrast){
+ --chart-actual:var(--blue)!important;
+ --rim:color-mix(in srgb,var(--blue) 35%,var(--line));--ring:2px solid var(--blue);
+ --hero:linear-gradient(108deg,var(--panel) 6%,color-mix(in srgb,var(--blue) 30%,var(--panel)) 65%,color-mix(in srgb,var(--blue) 18%,var(--well)))
+}
+:root[data-accent] body:not(.high-contrast) :is(.glassSample,.vision-shell){filter:hue-rotate(var(--turn))!important}
+
+/* Compact density. Text keeps its size, and touch screens keep 44 px controls. */
+body.compact-mode{--gap:10px!important}
+body.compact-mode .fx-head h2{font-size:28px!important}
+body.compact-mode .fx-head p{margin-top:3px!important}
+body.compact-mode .fx-panel{padding:14px!important}
+body.compact-mode .fx-panel>header{margin-bottom:8px!important}
+body.compact-mode :is(.f01-top,.f02-main,.f05-grid,.f06-main,.f08-grid,.f10-cols,.f11-main,.f11-page){gap:10px!important}
+body.compact-mode .fx-row{min-height:46px;padding-block:4px}
+body.compact-mode .f01-head{padding-top:8px!important}
+body.compact-mode .f01-row{padding-block:5px!important}
+body.compact-mode .f03-row{padding-block:6px!important}
+body.compact-mode .f03-lead{padding-block:10px!important}
+body.compact-mode .f05-exam{padding:10px 14px!important;row-gap:6px}
+body.compact-mode .f06-class{padding:8px 10px!important;row-gap:4px}
+body.compact-mode :is(.f06-course,.f07-course){padding-block:8px!important;row-gap:6px}
+body.compact-mode .f08-item{padding-block:3px!important}
+body.compact-mode .f10-item{padding-block:4px!important}
+body.compact-mode .f11-row{min-height:48px;padding-block:3px}
+body.compact-mode [data-feature],body.compact-mode [data-feature]>div:not([class]){row-gap:10px!important}
+body.compact-mode .section.card-section{margin-bottom:8px!important}
+body.compact-mode .fx-input:not(textarea){padding-block:5px!important}
+body.compact-mode :is(.f01-main,.f04,.f04-strip,.f04-side,.f04-what,.f05-main,.f05-composer,.f07-now,.f07-goal,.f08-hero-copy,.f10-days,.f10-form){row-gap:8px!important}
+body.compact-mode :is(.f07-line,.f10-stats,.f10-proposals,.f07-figures){padding-block:5px!important;margin-block:0 6px!important}
+body.compact-mode .f10-days{padding-bottom:6px!important}
+body.compact-mode .f07-goal{padding-top:8px!important}
+body.compact-mode .f08-strip{padding-block:10px!important}
+body.compact-mode .f09-group{row-gap:8px}
+body.compact-mode :is(.f09-bars-hours,.f09-pair,.f09-figure){row-gap:8px!important}
+body.compact-mode .f04-stage{row-gap:10px!important}
+body.compact-mode .f04-stage .fx-dial{max-width:220px}
+@media(max-width:760px){
+ body.compact-mode .fx-panel{padding:10px 12px!important}
+ body.compact-mode [data-feature],body.compact-mode [data-feature]>div:not([class]){row-gap:8px!important}
+ body.compact-mode .fx-head h2{font-size:24px!important}
+ body.compact-mode :is(.f03-add,.f03-block){row-gap:6px;padding-block:6px!important}
+ body.compact-mode .f03-row{padding-block:3px!important}
+ body.compact-mode .f03-lead{padding-block:6px!important}
+ body.compact-mode .f05-exam{padding:7px 12px!important;row-gap:3px}
+ body.compact-mode .f05-topics{gap:6px;padding-top:6px!important}
+ body.compact-mode .f09-bars{height:150px}
+ body.compact-mode .f09-bars-hours{height:120px;min-height:120px!important}
+ body.compact-mode .f09-pair{gap:14px;margin-top:6px}
+}
+@media(pointer:fine){
+ body.compact-mode .fx-btn:not(.large,.small){min-height:36px!important}
+ body.compact-mode .fx-btn.only{width:36px!important}
+}
+}

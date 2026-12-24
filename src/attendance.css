@@ -45,6 +45,7 @@
 .f06-class .fx-meta{align-items:center}
 .f06-why{font-style:normal;color:var(--blue)}
 .f06-set,.f06-ask{grid-column:1/-1}
+.f06-class>[data-ison]{grid-column:2/-1;justify-self:start}
 .f06-set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px!important;border:1px solid var(--line);border-radius:12px;background:var(--well)}
 .f06-set button{min-height:40px!important;width:auto!important;margin:0!important;padding:0 2px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:var(--muted)!important;font:560 13px InterPro,system-ui,sans-serif!important;white-space:nowrap}
 .f06-set button:not([aria-pressed=true]):hover{color:var(--ink)!important;background:var(--panel)!important}
@@ -67,7 +68,7 @@
 .f06-course{padding:16px 0!important;border-top:1px solid var(--line)!important}
 .f06-course:first-child{border-top:0!important;padding-top:4px!important}
 .f06-line{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"grip name pct tools" "grip budget budget tools";gap:2px 12px;align-items:center;margin-bottom:10px!important}
-.f06-grip{grid-area:grip;display:grid!important;place-items:center;width:26px!important;min-height:44px!important;margin:0 -6px 0 -8px!important;padding:0!important;border:0!important;background:none!important;color:var(--muted)!important;cursor:grab;touch-action:none}
+.f06-grip{grid-area:grip;display:grid!important;place-items:center;width:26px!important;min-width:0!important;min-height:44px!important;margin:0 -6px 0 -8px!important;padding:0!important;border:0!important;background:none!important;color:var(--muted)!important;cursor:grab;touch-action:none}
 .f06-grip svg{width:16px;height:16px}
 .f06-grip:hover{color:var(--ink)!important}
 .f06-name{grid-area:name;display:flex!important;flex-direction:column;align-items:start;gap:1px;width:100%!important;min-height:32px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--ink)!important;font:400 15px InterPro,system-ui,sans-serif!important;text-align:left}

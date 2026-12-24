@@ -90,7 +90,7 @@ part('a hidden app rests, and an app opened ahead of time does not take the focu
     const x = await start(browser); await x.shown('hub'); await x.page.waitForFunction(() => document.querySelectorAll('iframe').length === 2, null, { timeout: 8000 });
     await x.page.waitForTimeout(2500); assert.equal(await x.page.evaluate(() => document.activeElement.className), 'on'); assert.ok(await x.page.evaluate(() => document.querySelector('iframe:not(.on)').inert));
     const frames = await x.frame('study').evaluate(async () => { let n = 0; const f = () => { n++; requestAnimationFrame(f); }; f(); await new Promise(r => setTimeout(r, 400)); return n; }); assert.ok(frames <= 1, frames + ' frames while hidden');
-    await x.go('hub', 'study'); await x.page.waitForTimeout(300); assert.ok(await x.frame('study').evaluate(async () => { let n = 0; const f = () => { n++; requestAnimationFrame(f); }; f(); await new Promise(r => setTimeout(r, 400)); return n > 5; }), 'it moves again on screen');
+    await x.go('hub', 'study'); await x.page.waitForTimeout(300); assert.ok(await x.frame('study').evaluate(async () => { let n = 0; const f = () => { n++; requestAnimationFrame(f); }; f(); for (let i = 0; i < 50 && n < 6; i++) await new Promise(r => setTimeout(r, 100)); return n > 5; }), 'it moves again on screen');
 });
 part('switching to an open app is quick', async browser => {
     const x = await start(browser, {}, '#study'); await x.shown('study'); await x.go('study', 'hub'); await x.go('hub', 'study');

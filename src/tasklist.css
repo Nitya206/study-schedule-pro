@@ -67,7 +67,7 @@
 /* Reasons are .fx-chip.auto. Long ones stay on one line; the full text opens in the reason popover. */
 .f03-reason>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .f03-wait{display:inline-flex;align-items:center;gap:2px}
-.f03-check{position:relative;display:grid!important;place-items:center;flex:none;width:28px!important;height:28px!important;min-height:0!important;margin:4px 6px!important;padding:0!important;border:2px solid var(--muted)!important;border-radius:50%!important;background:transparent!important;color:transparent!important;cursor:pointer;box-shadow:none!important}
+.f03-check{position:relative;display:grid!important;place-items:center;flex:none;width:28px!important;min-width:0!important;height:28px!important;min-height:0!important;margin:4px 6px!important;padding:0!important;border:2px solid var(--muted)!important;border-radius:50%!important;background:transparent!important;color:transparent!important;cursor:pointer;box-shadow:none!important}
 .f03-check::after{content:'';position:absolute;inset:-10px}
 .f03-check svg{width:16px;height:16px}
 /* Hover tints the ring and shows a faint tick, so only a finished task reads as checked. */
@@ -124,7 +124,7 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
 .f03-progress{display:grid;gap:10px;margin-top:10px!important}
 .f03-progress>div{display:grid;grid-template-columns:90px 1fr 120px;gap:14px;align-items:center}
 .f03-factors{display:grid;gap:10px;margin:0!important;padding:0!important;list-style:none!important}
-.f03-factors li{display:grid;grid-template-columns:minmax(0,1fr) 80px 40px 44px;gap:10px;align-items:center}
+.f03-factors li{display:grid;grid-template-columns:minmax(0,1fr) 80px 40px 48px;gap:10px;align-items:center}
 .f03-factors span small{display:block;color:var(--muted);font-size:12.5px}
 .f03-factors b{text-align:right}
 .f03-factors li>small{color:var(--muted)}
@@ -213,7 +213,7 @@ button.f03-grip:is(:hover,:focus-visible){opacity:1}
  .f03-progress>div{grid-template-columns:70px 1fr 96px;gap:8px}
  [data-feature="F03"] .fx-head{align-items:center}
  [data-feature="F03"]{padding-bottom:90px!important}
- .f03-factors li{grid-template-columns:minmax(0,1fr) 50px 34px 40px}
+ .f03-factors li{grid-template-columns:minmax(0,1fr) 50px 34px 44px}
 }
 @media(prefers-reduced-motion:reduce){.f03-row,.f03-done,.f03-done>*,.f03-row::before{transition:none!important}}
 }

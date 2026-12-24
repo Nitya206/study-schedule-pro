@@ -77,8 +77,10 @@ const go = async (p, tab, sub) => {
         let s = await settingsNow();
         assert.deepEqual([s.weeklyTargetMode, s.weeklyGoal], ['override', 56]);
         assert.deepEqual(s.dailyGoalByDay, fixture.settings_v4.dailyGoalByDay);
-        const first = await raw();
-        await page.reload(); await wait(1200);
+        // hub-nav.js stores its search index once, 1.2 seconds after a load.
+        const indexed = () => page.waitForFunction(() => localStorage.getItem('hub-idx-study'));
+        await indexed(); const first = await raw();
+        await page.reload(); await wait(1200); await indexed();
         const second = await raw();
         const { isDeepStrictEqual: alike } = require('node:util');
         const readVal = v => { try { return JSON.parse(v || 'null'); } catch { return v; } };

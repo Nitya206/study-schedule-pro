@@ -1,5 +1,31 @@
 # Study Schedule Pro · Upgrade report
 
+## Touch layout, accent colour and density
+
+### Touch layout
+- `.has-touch button` in the original gives every button a 44 px minimum width. Controls that are smaller by design set `min-width:0`.
+- Fixed on Tasks, Attendance, Analytics and Settings.
+
+### Accent colour
+- `applyVisual` in `src/setup.js` sets `data-accent` on the root. `src/looks.css` holds the colours.
+- The stored value `blue` is the default look and is now named Mint. The new value `azure` is Blue.
+- High contrast and the Focus scene keep their own colours.
+
+### Density
+- Compact tightens spacing, headings and rows. Text size stays the same, and touch controls stay 44 px high.
+
+### Late sessions
+- The question about a session that ended on another day now names the day.
+
+### Checks
+- `node docs/upgrade/touch.cjs` presses one button of each kind in every section on a touch screen. `COMPACT=1` repeats it in Compact.
+- `node docs/upgrade/looks.cjs` tests both settings in every section.
+- `merged.cjs` waited a fixed 400 ms for six animation frames, which failed on a busy Mac. It now waits until they arrive.
+- `f11.cjs` compared stored data before the Hub had written its search index. It now waits for that index.
+
+### Limits
+- These checks use Chromium. The iPhone test is still open.
+
 ## Speed
 
 ### Study

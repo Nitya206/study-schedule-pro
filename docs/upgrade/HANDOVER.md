@@ -1,5 +1,11 @@
 # Handover: Study Schedule Pro
 
+## Touch, accent and density (24 December)
+
+- Test new controls with `docs/upgrade/touch.cjs`. A plain window does not show the touch rules.
+- A new accent needs dark and light values in `src/looks.css`, an entry in `ACCENTS`, and 4.5:1 contrast.
+- A new section with its own spacing needs a `body.compact-mode` rule in `src/looks.css`.
+
 ## Speed and merged app (24 December)
 
 - A new section that is slow to build calls `ui.prepare`, and `ui.prepareLayout` for its first layout.

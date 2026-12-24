@@ -63,6 +63,7 @@ button.f09-gap{min-height:32px!important;cursor:pointer;font-variant-numeric:tab
 .f09-key span::before{content:'';display:inline-block;width:12px;height:10px;margin-right:6px;border-radius:2px;background:var(--blue)}
 .f09-key .hatch::before{background:repeating-linear-gradient(135deg,var(--blue) 0 1.5px,transparent 1.5px 4px);outline:1px solid var(--rim)}
 .f09-key .notch::before{height:2px;vertical-align:middle;background:var(--ink)}
+.f09-figure{grid-template-columns:minmax(0,1fr)}
 .f09-table{max-width:100%;overflow-x:auto}
 .f09-table table{width:100%;border-collapse:collapse;font-size:13px;color:var(--ink)}
 .f09-table :is(th,td){padding:6px 8px!important;border-bottom:1px solid var(--line)!important;text-align:left!important;vertical-align:top;background:transparent!important;color:var(--ink)!important;font-variant-numeric:tabular-nums}

@@ -82,7 +82,7 @@
 .f11-subject .fx-input{min-width:0}
 .f11-subject .code .fx-input{font-weight:600!important}
 .f11-subject .name .fx-input:not(:focus){text-overflow:ellipsis}
-[data-feature] .f11-handle{width:28px;min-height:44px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;cursor:grab;touch-action:none}
+[data-feature] .f11-handle{width:28px;min-width:0!important;min-height:44px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;cursor:grab;touch-action:none}
 [data-feature] .f11-handle{border-radius:8px!important;transition:color var(--settle)}
 [data-feature] .f11-handle:hover{color:var(--ink)!important}
 [data-feature] .f11-expand{display:none}
@@ -231,4 +231,5 @@
 @media(pointer:coarse) and (not (any-pointer:fine)){[data-feature=F11] .fx-head [data-act=shortcuts]{display:none!important}}
 @media(prefers-reduced-motion:reduce){[data-feature] input.f11-switch,[data-feature] input.f11-switch::after{transition:none!important}}
 body:is(.reduce-motion,.reduced-motion) [data-feature] input.f11-switch::after{transition:none!important}
+@media(max-width:380px){.f11-sections .fx-row{gap:4px}.f11-sections .f11-toggleLine{gap:8px}}
 }
