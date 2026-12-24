@@ -7,6 +7,7 @@ const faults = () => {
     const out = new Set(), name = e => e.tagName.toLowerCase() + '.' + String(e.getAttribute('class') || '').trim().split(/\s+/).slice(0, 2).join('.') + ' "' + (e.innerText || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 28) + '"';
     const scope = [...document.querySelectorAll('dialog[open],.st-menu,.st-popover')].pop() || document.body, clipped = e => { for (let p = e; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p); if (/auto|scroll|hidden|clip/.test(o.overflowX) || o.position === 'fixed') return true; } return false; };
     if (document.documentElement.scrollWidth > innerWidth + 1) out.add('page is ' + (document.documentElement.scrollWidth - innerWidth) + ' px too wide');
+    for (const e of scope.querySelectorAll('input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea')) if (e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && parseFloat(getComputedStyle(e).fontSize) < 16) out.add('an iPhone zooms in on the ' + getComputedStyle(e).fontSize + ' text of ' + name(e));
     for (const e of scope.querySelectorAll('*')) {
         if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('svg')) continue;
         const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (r.width < 4 || r.height < 4) continue;

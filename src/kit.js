@@ -97,6 +97,12 @@ let mark=null
 // keys: the last thing used was the keyboard. loose: a sheet was opened by a key while nothing had focus.
 let keys=false,loose=false
 addEventListener('pointerdown',()=>{keys=false},true)
+
+// The phone menu leaves while the keyboard is open, so it cannot float over the page.
+
+const keyboardOpen=()=>{const v=window.visualViewport,a=document.activeElement;document.body.classList.toggle('st-typing',!!v&&!!a?.matches('input,textarea,select,[contenteditable=true]')&&innerHeight*v.scale-v.height*v.scale>150)}
+window.visualViewport?.addEventListener('resize',keyboardOpen);addEventListener('focusout',()=>setTimeout(keyboardOpen,60))
+
 addEventListener('focusin',e=>{
  // An option in an open menu stands for its field.
  const el=e.target instanceof HTMLElement&&e.target.matches('option')?e.target.closest('select'):e.target

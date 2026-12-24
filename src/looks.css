@@ -64,4 +64,13 @@ body.compact-mode .f04-stage .fx-dial{max-width:220px}
  body.compact-mode .fx-btn:not(.large,.small){min-height:36px!important}
  body.compact-mode .fx-btn.only{width:36px!important}
 }
+
+/* iPhones zoom the page when a field with text under 16px takes the focus. 12pt is 16px, and Text size does not scale pt. */
+
+@media(pointer:coarse){
+ :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not(#_#_#_){font-size:max(12pt,16px)!important}
+}
+@media(max-width:760px){
+ body.st-typing #mast nav#v8Nav{visibility:hidden!important}
+}
 }

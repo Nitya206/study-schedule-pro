@@ -20093,6 +20093,15 @@ body.compact-mode .f04-stage .fx-dial{max-width:220px}
  body.compact-mode .fx-btn:not(.large,.small){min-height:36px!important}
  body.compact-mode .fx-btn.only{width:36px!important}
 }
+
+/* iPhones zoom the page when a field with text under 16px takes the focus. 12pt is 16px, and Text size does not scale pt. */
+
+@media(pointer:coarse){
+ :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not(#_#_#_){font-size:max(12pt,calc(16px*var(--fs,1)))!important}
+}
+@media(max-width:760px){
+ body.st-typing #mast nav#v8Nav{visibility:hidden!important}
+}
 }
 </style></head>
 <body class="v8-active" data-active-tab="today">
@@ -35619,6 +35628,12 @@ let mark=null
 // keys: the last thing used was the keyboard. loose: a sheet was opened by a key while nothing had focus.
 let keys=false,loose=false
 addEventListener('pointerdown',()=>{keys=false},true)
+
+// The phone menu leaves while the keyboard is open, so it cannot float over the page.
+
+const keyboardOpen=()=>{const v=window.visualViewport,a=document.activeElement;document.body.classList.toggle('st-typing',!!v&&!!a?.matches('input,textarea,select,[contenteditable=true]')&&innerHeight*v.scale-v.height*v.scale>150)}
+window.visualViewport?.addEventListener('resize',keyboardOpen);addEventListener('focusout',()=>setTimeout(keyboardOpen,60))
+
 addEventListener('focusin',e=>{
  // An option in an open menu stands for its field.
  const el=e.target instanceof HTMLElement&&e.target.matches('option')?e.target.closest('select'):e.target
