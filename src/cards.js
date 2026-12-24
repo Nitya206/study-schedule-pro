@@ -119,7 +119,13 @@ const recallOn=(card,date)=>{const state=model.convert(card);return state?model.
 const examName=x=>S.records.exam.title(x)
 const comingUp=x=>x.date&&x.date>=today()&&!x.rating
 const comingExams=()=>exams.filter(comingUp).sort((a,b)=>a.date<b.date?-1:1)
-const deckKey=code=>S.subjects.byCode(code)?.id||code
+// Every card asks for its deck. The answers stay until the stored subjects change.
+let deckText=null,deckKeys=new Map()
+const deckKey=code=>{
+ const raw=localStorage.getItem('study_subjects_v1');if(raw!==deckText){deckText=raw;deckKeys=new Map()}
+ if(!deckKeys.has(code))deckKeys.set(code,S.subjects.byCode(code)?.id||code)
+ return deckKeys.get(code)
+}
 const topicExam=id=>exams.find(x=>x.topics?.some(t=>String(t.id)===String(id)))
 const topicName=id=>topicExam(id)?.topics.find(t=>String(t.id)===String(id))?.name
 function linkIndex(extra=[]){

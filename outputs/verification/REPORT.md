@@ -27,8 +27,33 @@
 ### Limits
 - The two checks above use Chromium.
 - WebKit on macOS, at 393 px with the touch rules on, found 0 faults in every Study section, after 175 button presses, and on the opening screens of the other apps. Switching apps in `app.html` worked there too.
-- A real iPhone is still untested. That covers the notch, the keyboard, scrolling and the Home Screen version.
-- The Hub, Procrastination, Zen, Rituals and Shopping pages show nothing until Google Fonts answers. With fonts 4 seconds late, their first picture took 4.2 to 5.1 seconds. Study took 0.3 seconds.
+- Safari in the iPhone simulator (iOS 27.3) showed 0 layout faults in every Study section. App switching in `app.html` worked there.
+- A physical iPhone and the Home Screen version are still untested.
+
+## Typing, fonts and load
+
+### Typing on an iPhone
+- Safari zooms in on a field with text under 16 px. Fields on touch screens are now at least 16 px, at every Text size.
+- The bottom menu hides while the keyboard is open (`st-typing` in `src/kit.js`).
+- The Zen journal box (12 px) and two Shopping quick-add fields (14.5 px) still cause the zoom.
+
+### Fonts
+- The Hub, Procrastination, Zen, Rituals and Shopping pages draw at once and take the Google fonts when they arrive.
+- With the fonts held back, their first picture took 0.3 to 0.8 seconds. It took 4.2 to 5.1 seconds before, with fonts 4 seconds late.
+
+### Four years of data
+- Session rows, subject lookups and deck lookups are parsed once and kept until the stored text changes (`src/connect.js`, `src/cards.js`). Callers still get copies.
+- Session date filters compare times. Logs builds search text only during a search.
+- A second tap on Save correction or Remove session after the sheet has closed does nothing. It raised an error before.
+
+### Checks
+- `load.cjs` opens every section with a busy term and with four years of data, at quarter speed, and compares the amounts after a reload.
+- `monkey.cjs` presses and types at random from fixed seeds. It looks for page errors, native dialogs and broken stored data.
+- `sync-load.cjs` syncs four years of data between two devices and edits both while the server is out of reach.
+- `fonts.cjs` holds the fonts back and requires a first picture from every app.
+
+### Limits
+- Study is 939 KB compressed. On slow internet with a slow phone, it took 6.2 seconds to load fully and 2.7 seconds to show its first picture. The other apps showed theirs in about 1 second.
 
 ## Speed
 

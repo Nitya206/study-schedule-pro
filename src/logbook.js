@@ -300,10 +300,10 @@ let sheetFor=null
 function startCorrect(id){
  const s=S.sessions.get(id);if(!s)return showToast('This item was removed','info')
  if(narrow()){
-  sheetFor=ui.sheet({title:'Correct session',content:correctForm(s,valuesOf(s)),onClose:()=>sheetFor=null,actions:[{label:'Remove session',danger:true,run:()=>{sheetFor.close();removeSession(id)}}]})
+  sheetFor=ui.sheet({title:'Correct session',content:correctForm(s,valuesOf(s)),onClose:()=>sheetFor=null,actions:[{label:'Remove session',danger:true,run:()=>{if(!sheetFor)return;sheetFor.close();removeSession(id)}}]})
   const form=sheetFor.body.querySelector('form')
-  form.addEventListener('submit',e=>{e.preventDefault();const r=saveCorrection(form);if(r.ok){sheetFor.close();draw()}else form.querySelector('[data-error]').textContent=r.problem})
-  form.querySelector('[data-act]').onclick=()=>sheetFor.close()
+  form.addEventListener('submit',e=>{e.preventDefault();if(!sheetFor)return;const r=saveCorrection(form);if(r.ok){sheetFor.close();draw()}else form.querySelector('[data-error]').textContent=r.problem})
+  form.querySelector('[data-act]').onclick=()=>sheetFor?.close()
   form.elements.minutes.focus();form.elements.minutes.select()
   return
  }
@@ -803,7 +803,7 @@ function buildDays(){
  const match=text=>!q||finds(text,q)
  const code=state.subject
  if(want('sessions'))for(const s of S.sessions.list()){
-  if(code&&s.subject!==code||!match([s.subject,taskOf(s),examText(s),s.note,source(s),s.subjectText].join(' ')))continue
+  if(code&&s.subject!==code||q&&!match([s.subject,taskOf(s),examText(s),s.note,source(s),s.subjectText].join(' ')))continue
   add(S.sessions.day(s),{type:'session',at:s.start,s})
  }
  if(state.kind!=='notes'&&want('sessions')&&!q)for(const s of S.sessions.list({removed:true}))if(s.removed&&(!code||s.subject===code))add(S.sessions.day(s),{type:'removed',at:0,s})

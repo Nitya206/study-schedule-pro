@@ -501,11 +501,19 @@ const codeProblem=(code,list,id)=>{
  if(['other','constructor','__proto__','prototype'].includes(text.toLowerCase()))return text+' is a reserved name'
  return list.some(x=>x.id!==id&&norm(x.code)===norm(text))?text+' already exists':''
 }
+// Lists resolve the same few codes many times. Answers stay until the stored subjects change, and callers get copies.
+let resolvedText=null,resolved=new Map()
 const subjects=S.subjects={
  list:({archived=false,other=false}={})=>[...withIds(rows()).filter(x=>archived||!x.archived),...(other?[OTHER]:[])],
  get:id=>id===OTHER.id?OTHER:subjects.list({archived:true}).find(x=>x.id===id)||null,
  byCode:code=>norm(code)==='other'?OTHER:subjects.list({archived:true}).find(x=>norm(x.code)===norm(code))||null,
  resolve(text){
+  const raw=localStorage.getItem(SUBJECTS);if(raw!==resolvedText){resolvedText=raw;resolved=new Map()}
+  if(!resolved.has(text))resolved.set(text,subjects.look(text))
+  const hit=resolved.get(text)
+  return{...hit,subject:hit.subject&&hit.subject!==OTHER?structuredClone(hit.subject):hit.subject}
+ },
+ look(text){
   const all=subjects.list({archived:true}),exact=subjects.byCode(text)
   if(exact)return{id:exact.id,subject:exact,match:'exact'}
   const alias=all.find(x=>x.aliases?.some(a=>norm(a)===norm(text))||x.name&&norm(x.name)===norm(text))
@@ -641,6 +649,11 @@ S.week=(date=new Date())=>{
 S.parseDay=parseDay
 const allRows=()=>read(LEDGER,[])
 
+// Screens ask for sessions many times. The parsed rows stay until the stored text changes, and callers get copies.
+let ledgerText=null,ledgerRows=[]
+const heldRows=()=>{const raw=localStorage.getItem(LEDGER);if(raw!==ledgerText){ledgerRows=parse(raw,[]);ledgerText=raw}return ledgerRows}
+const copyRow=s=>{const c={...s};for(const k in c)if(c[k]&&typeof c[k]==='object')c[k]=structuredClone(c[k]);return c}
+
 // The older stores are views of the ledger. Hub apps and charts still read them.
 function project(old,now){
  const today=localDate(),week=S.week()
@@ -775,9 +788,11 @@ const sessions=S.sessions={
  get:id=>allRows().find(s=>s.id===id)||null,
  /** @param {StudySessionFilter} [filter] */
  list({from,to,subject,subjectId,taskId,examId,source,removed=false}={}){
-  return allRows().filter(s=>(removed||!s.removed)&&(!subject||s.subject===subject)&&(!subjectId||s.subjectId===subjectId)&&
+  const first=from?parseDay(from).getTime():0,last=to?parseDay(to):null
+  if(last)last.setDate(last.getDate()+1)
+  return heldRows().filter(s=>(removed||!s.removed)&&(!subject||s.subject===subject)&&(!subjectId||s.subjectId===subjectId)&&
    (taskId==null||s.taskId===taskId)&&(!examId||s.examId===examId)&&(!source||s.source===source)&&
-   (!from||dayOf(s)>=from)&&(!to||dayOf(s)<=to)).sort((a,b)=>endOf(b)-endOf(a))
+   (!from||!(endOf(s)<first))&&(!last||endOf(s)<last.getTime())).sort((a,b)=>endOf(b)-endOf(a)).map(copyRow)
  },
  /** @param {StudySessionFilter} [filter] */
  totals({by='subject',...filter}={}){
