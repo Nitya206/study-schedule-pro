@@ -1,5 +1,14 @@
 # Study Schedule Pro · Upgrade report
 
+## Issue backlog (pass 4)
+
+Pass 4 fixes the 59 items of `BACKLOG_BRIEF.md`. All are verified, and 96 of 96 checks pass. Details are in `BACKLOG_REPORT.md`.
+
+- Data keys and shapes are kept.
+- Focus fits a laptop screen without scrolling.
+- Every dropdown opens a menu in the look of the app, where the browser allows it.
+- On a Mac with an x86 build of Node, run the checks with `PYTHON=/opt/homebrew/bin/python3`.
+
 ## Micro polish (pass 3.5)
 
 Pass 3.5 changes how existing things look, line up, respond and read. Features, flows, data, keys and shortcuts are unchanged. Work happened on the `polish/pass-3.5` branch of a clone, with made-up data only.

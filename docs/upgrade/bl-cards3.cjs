@@ -100,10 +100,12 @@ const { assert, chromium, start, suite, card, at } = require('./bl-fixture.cjs')
 
         await check('BL-D33 arrow keys on the Deck list keep focus there', async () => {
             await seed(); await p.locator('.f08-composer [name=deck]').focus(); const seen = [];
-            // On a Mac an arrow key opens the menu of a closed list, and a letter changes its value.
-            for (const k of process.platform === 'darwin' ? ['m', 'p', 'm'] : ['ArrowDown', 'ArrowDown', 'ArrowUp']) { await press(k); await tick(400); seen.push(await run(() => document.activeElement.name + ':' + document.activeElement.value)); }
-            assert.deepEqual(seen, ['deck:MTH401', 'deck:PHY110', 'deck:MTH401']);
-            await p.locator('[data-paste]').click(); await p.locator('.st-body [name=deck]').focus(); await press('ArrowDown'); assert.equal(await run(() => document.activeElement.name), 'deck'); await press('Escape');
+            // A letter changes a closed list. An arrow key opens its menu, Enter chooses there, and Escape changes nothing.
+            const at = () => run(() => { const e = document.activeElement, s = e.closest('select'); return (s?.name || e.tagName) + ':' + s?.value + (s?.matches(':open') ? ' open' : ''); });
+            for (const k of ['m', 'p', 'm', 'ArrowDown', 'ArrowDown', 'Enter', 'ArrowDown', 'ArrowUp', 'Enter', 'ArrowDown', 'ArrowDown', 'Escape']) { await press(k); await tick(400); seen.push(await at()); }
+            assert.deepEqual(seen, ['deck:MTH401', 'deck:PHY110', 'deck:MTH401', 'deck:MTH401 open', 'deck:MTH401 open', 'deck:PHY110', 'deck:PHY110 open', 'deck:PHY110 open', 'deck:MTH401', 'deck:MTH401 open', 'deck:MTH401 open', 'deck:MTH401']);
+            await p.locator('[data-paste]').click(); await p.locator('.st-body [name=deck]').focus(); const was = await at();
+            await press('ArrowDown'); assert.equal(await at(), was + ' open'); await press('Escape'); assert.equal(await at(), was); assert.equal(await p.locator('.st-body [name=deck]').count(), 1); await press('Escape');
         });
         finish(...apps);
     } finally { await browser.close(); }

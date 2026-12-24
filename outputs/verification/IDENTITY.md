@@ -17,3 +17,14 @@ Local dates, weekday slot arrays and adjustments live in scheduleState_v4 and cu
 
 ### Added `settings_v4` fields
 - `planning` (including `hideExams`), `todayTiers`, `streakMinMinutes`, `focusMethod`, `weeklyTargetMode`, `studyHoursPerCredit`, `goalPins`, `restDays`, `smartRules`, `cards`, `logChecks`, `hideCatchUp`, `learnPlaces`, and `setup` (`{started?, skipped?}`).
+
+## Pass 4 additions (additive; older builds open this data)
+
+- New key `study_log_drafts_v1` (`{week, daily}`): unsaved text of the weekly and daily review. It stays on the device, outside sync and backup, and goes away once empty.
+- `attendanceState_v1.scheduleLinkV: 1` and `subjects[].scheduleLink` (`on` or `off`; absent means that the student has not chosen).
+- `marksState_v1`: attempts may hold `kindSet`, courses `unlinkedFrom`, and `importLog` rows `added`, `names`, `restoredAt` and fuller `previous` rows.
+- `todosState_v4.todos[]`: `missed` (passed repeat dates), `examPlanJoined`, `examPlanTitle`, and more `category` values. `todosState_v4.studyStreak.before` remembers days that an older version cut from the history.
+- `study_focus_prefs_v1`: `pick` and `once` (method chosen for the day or for one session) and `custom` (typed steps). `timerHistory_v1` rows hold `sid`, and `lobdellSessions_v1` rows may hold `open`.
+- `study_reviews_v1.runs[].last` holds what the latest rating changed, for Undo after a reload.
+- Weekly blocks may hold `since`, the first date they apply to.
+- IndexedDB `askDownload`: the question whether a backup file was saved.
