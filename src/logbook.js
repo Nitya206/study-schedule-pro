@@ -985,13 +985,18 @@ function schedule(){
  queued=true
  queueMicrotask(()=>{queued=false;if(stale)draw()})
 }
-function draw(){
+let drawn=''
+/** @param {boolean} [arriving] */
+function draw(arriving){
  stale=false
  const week=S.week(),sec=S.sessions.total({from:week.from,to:week.to}),count=ledger.count({from:week.from,to:week.to})
  const top=ui.daysTo(week.to)<=1,review=reviewPanel()
- kit.draw(host,kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
+ const html=kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
    actionsHtml:kit.button('Weekly review',{kind:'quiet',attrs:{'data-act':'review'}})+kit.button('Daily review',{kind:'quiet',attrs:{'data-act':'daily'}})+kit.button('Log time',{kind:'primary',attrs:{'data-act':'log'}})})+
-  '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>')
+  '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>'
+ // Opening the section again keeps the page when nothing has changed.
+ if(arriving&&html===drawn&&!host.dataset.stale&&!state.flash)return
+ if(kit.draw(host,html))drawn=html
  if(chooser&&!chooser.isConnected)host.querySelector('[data-act=choose-checks]')?.replaceWith(chooser)
  if(state.flash){
   const el=host.querySelector('[data-ref="'+CSS.escape(state.flash)+'"]')
@@ -1236,8 +1241,8 @@ addEventListener('storage',e=>{
 
 // The settings loader merges, so an undone switch would otherwise stay in memory.
 S.onRefresh(['settings_v4'],()=>{if(!S.read('settings_v4',{}).logChecks)delete settings.logChecks})
-document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='logs')draw()})
-new MutationObserver(()=>{if(stale&&visible())draw()}).observe(document.getElementById('logsSection'),{attributes:true,attributeFilter:['class']})
+document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='logs')draw(true)})
+new MutationObserver(()=>{if(stale&&visible())draw(true)}).observe(document.getElementById('logsSection'),{attributes:true,attributeFilter:['class']})
 let minute=''
 S.tick(now=>{
  // Planned blocks end and days turn over while the page is open.

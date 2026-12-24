@@ -41,7 +41,7 @@ function cloud() {
         rows, log, live: true, down: false, delay: 0,
         put(k, v, device = 'other') { const row = { user_id: USER, k, v: v === null || typeof v === 'string' ? v : JSON.stringify(v), device, updated_at: now() }; rows.set(k, row); me.tell(row); return row; },
         get: k => rows.has(k) && rows.get(k).v !== null ? JSON.parse(rows.get(k).v) : null,
-        tell(row) { if (me.live) for (const p of pages) if (!p.isClosed()) p.evaluate(r => window.__cloudEvent?.(r), row).catch(() => {}); },
+        tell(row) { if (me.live) for (const p of pages) if (!p.isClosed()) for (const f of p.frames()) f.evaluate(r => window.__cloudEvent?.(r), row).catch(() => {}); },
         bytes: () => log.reduce((n, x) => n + x.bytes, 0),
         async answer(route) {
             const q = route.request(), u = new URL(q.url()), m = q.method(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };

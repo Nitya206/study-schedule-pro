@@ -172,7 +172,7 @@ function capturedReading(kind){
  let pending=false
  function observeGroup(){
   pending=false
-  if(document.body.dataset.activeSub!=='settings'||innerWidth<970)return
+  if(STUDY_REPLACED.includes('F11')||document.body.dataset.activeSub!=='settings'||innerWidth<970)return
   const current=Math.max(0,items.filter(el=>el.getBoundingClientRect().top<=155).length-1)
   if(current===selected)return
   links[selected]?.removeAttribute('aria-current')

@@ -261,7 +261,7 @@ function habitsGroup(c){
 
  const grid=Array.from({length:7},()=>Array(8).fill(0));for(const x of cut)grid[x.weekday][Math.floor(x.hour/BAND)]+=x.sec
  const order=range(c.week.from).map(d=>S.parseDay(d).getDay()),most=Math.max(1,...grid.flat())
- const weekdayName=w=>new Date(2023,0,1+w).toLocaleDateString(undefined,{weekday:'short'})
+ const weekdayName=w=>ui.date('2023-01-0'+(1+w),{weekday:'short'})
  const picked=f?.type==='cell'?f.weekday+'-'+f.band:''
  const heat=figure('Heatmap',list.length?'Weekday against time of day, last 8 weeks. Stronger colour means more time.':'The heatmap fills in as you finish sessions.',
   '<div class="f09-heat" role="group" aria-label="Study time by weekday and time of day"><span></span>'+Array.from({length:8},(_,b)=>'<small aria-hidden="true">'+esc(hourTick(b*BAND))+'</small>').join('')+
@@ -764,26 +764,30 @@ host.addEventListener('focusout',()=>setTimeout(()=>{if(host.dataset.stale)draw(
 
 // ---------- Drawing ----------
 
-function draw(){
+let drawn=''
+/** @param {boolean} [changedOnly] */
+function draw(changedOnly){
  const c=current(),rows=subjectRows(c)
  // An empty page keeps its one step in the panel below.
  const actions=(logSheet()&&L.list().length?K.button('Log time',{iconName:'plus',attrs:{'data-f09':'log-head'}}):'')+K.button('Report',{iconName:'arrow-up-right',attrs:{'data-f09':'export','aria-haspopup':'dialog'}})
- K.draw(host,K.head('Analytics',{sub:'Week of '+dayName(c.week.from)+' to '+dayName(c.week.to),actionsHtml:actions})+answerHtml(c,rows)+
-  weekGroup(c)+habitsGroup(c)+group('goals','Goals',goalsFigure(c)+deadlineFigure(c)))
+ const html=K.head('Analytics',{sub:'Week of '+dayName(c.week.from)+' to '+dayName(c.week.to),actionsHtml:actions})+answerHtml(c,rows)+
+  weekGroup(c)+habitsGroup(c)+group('goals','Goals',goalsFigure(c)+deadlineFigure(c))
+ if(changedOnly&&html===drawn&&!host.dataset.stale)return
+ if(K.draw(host,html))drawn=html
 }
 const visible=()=>document.body.dataset.activeSub==='analytics'
-let waiting=false,drawnDay=''
-function redraw(){
- if(waiting)return
- waiting=true
- queueMicrotask(()=>{waiting=false;try{drawnDay=localDate();draw()}catch(error){console.warn('[Study] analytics failed to draw',error)}})
-}
+let waiting=false
 // Hidden Analytics is drawn when it is shown (the observer below), not on every write.
-const shownRedraw=()=>{if(visible())redraw()}
-S.on(null,shownRedraw)
-S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],shownRedraw)
-new MutationObserver(()=>{if(visible())redraw()}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
-S.tick(()=>{if(visible()||drawnDay!==localDate())redraw()})
+// Many parts of the app ask for a redraw, so an unchanged page is kept.
+function redraw(){
+ if(waiting||!visible())return
+ waiting=true
+ queueMicrotask(()=>{waiting=false;try{draw(true)}catch(error){console.warn('[Study] analytics failed to draw',error)}})
+}
+S.on(null,redraw)
+S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],redraw)
+new MutationObserver(()=>{redraw()}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
+S.tick(redraw)
 matchMedia('(max-width:760px)').addEventListener('change',redraw)
 S.onOpen('analytics',({kind,id})=>{
  if(kind==='deadline'){view.groups.goals=true;if(deadlines().find(d=>d.id===id)?.date<add(localDate(),-7))view.pastDeadlines=true}
@@ -831,5 +835,6 @@ window.saveWeeklyGoalsFromModal=()=>{
 window.v7AddDeadline=()=>deadlineForm()
 window.v7DeleteDeadline=deleteDeadline
 S.f09={report,csv:reportCsv,text:reportText}
-draw()
+if(visible())draw()
+else ui.prepare(()=>{if(!drawn)draw()})
 })()

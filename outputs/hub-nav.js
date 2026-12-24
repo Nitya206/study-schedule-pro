@@ -68,6 +68,19 @@
   ];
 
   /* ─────────────────────────────────────────
+     MERGED APP
+     app.html keeps several apps open, each in its own frame. Inside it a
+     switch is a message to app.html. Opened alone, a page navigates as usual.
+  ───────────────────────────────────────── */
+  const inShell = window.parent !== window && /^hub-app/.test(window.name);
+  const toShell = (message) => window.parent.postMessage(message, '*');
+  function goTo(href) {
+    if (inShell) toShell({ hub: 'open', href });
+    else location.href = href;
+  }
+  const fileOf = (href) => decodeURIComponent(href.split(/[?#]/)[0].replace(/^\.\//, ''));
+
+  /* ─────────────────────────────────────────
      DETECT CURRENT APP
   ───────────────────────────────────────── */
   function detectApp() {
@@ -639,7 +652,7 @@
       <span class="hn-app-name">${app.label}</span>
       <span class="hn-app-tag">${isCur ? 'HERE' : app.short}</span>
     `;
-    if (!isCur) row.addEventListener('click', () => { location.href = app.file; });
+    if (!isCur) row.addEventListener('click', () => { if (!inShell) location.href = app.file; });
     swPopup.appendChild(row);
   });
 
@@ -1002,7 +1015,7 @@
     } else {
       // ── CROSS-APP ────────────────────────────────────────────────────
       // href already encodes #hn-call~func~arg or #hn-id — just navigate
-      location.href = href;
+      goTo(href);
     }
   }
 
@@ -1343,12 +1356,12 @@ return btn;
   /* ─────────────────────────────────────────
      AUTO-INDEX THIS APP (after paint)
   ───────────────────────────────────────── */
+  let executeHashNav = null;
   if (currentId !== 'hub') {
     // ── NAVIGATION: fire early so it feels instant, not like a "robot click" ──
     // Apps finish their own DOMContentLoaded init in <100ms; 200ms is safe for all.
     // A retry at 600ms catches any app that needs extra setup time.
-    (function executeHashNav() {
-      const hash = location.hash;
+    executeHashNav = function (hash) {
       if (!hash) return;
 
       function tryNav(attempt) {
@@ -1379,10 +1392,74 @@ return btn;
       }
 
       setTimeout(() => tryNav(1), 200); // first attempt: feels near-instant
-    })();
+    };
+    executeHashNav(location.hash);
 
     // ── INDEX BUILDING: separate, runs later so it never blocks navigation ──
     setTimeout(() => saveIndex(), 1200);
+  }
+
+  if (inShell) {
+    const look = (hub) => toShell({ hub, app: currentId, title: document.title, color: document.querySelector('meta[name=theme-color]')?.content });
+
+    document.addEventListener('click', (e) => {
+      const a = e.target instanceof Element && e.target.closest('a[href]');
+      if (!a || a.target || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const href = a.getAttribute('href');
+      if (!APPS.some((app) => app.file === fileOf(href) && app.id !== currentId)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      goTo(href);
+    }, true);
+
+    // A hidden app rests. Its frames wait until it is on screen again.
+    const frame = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window);
+    let away = false, waiting = new Map(), nextId = -1;
+    window.requestAnimationFrame = (fn) => {
+      if (!away) return frame(fn);
+      waiting.set(nextId, fn);
+      return nextId--;
+    };
+    window.cancelAnimationFrame = (id) => { if (!waiting.delete(id)) cancel(id); };
+    let paused = [], pauseTimer = 0;
+    const pause = () => {
+      paused = document.getAnimations().filter((a) => a.playState === 'running');
+      paused.forEach((a) => a.pause());
+    };
+
+    window.addEventListener('message', (e) => {
+      if (e.source !== window.parent || !e.data) return;
+      if (e.data.hub === 'hide') {
+        away = true;
+        closeSwitcher();
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        pauseTimer = setTimeout(pause, 400);
+      }
+      if (e.data.hub === 'show') {
+        away = false;
+        clearTimeout(pauseTimer);
+        paused.forEach((a) => { try { a.play(); } catch (_) {} });
+        paused = [];
+        const held = waiting;
+        waiting = new Map();
+        held.forEach((fn) => frame(fn));
+        const hash = String(e.data.hash || '');
+        if (hash.startsWith('#hn-')) executeHashNav?.(hash);
+        else if (hash) location.hash = hash;
+      }
+    });
+
+    const title = document.querySelector('title');
+    if (title) new MutationObserver(() => look('title')).observe(title, { childList: true });
+    const color = document.querySelector('meta[name=theme-color]');
+    if (color) new MutationObserver(() => look('title')).observe(color, { attributes: true });
+
+    // The app is ready to show once its first picture is drawn.
+    let said = false;
+    const ready = () => { if (!said) { said = true; look('ready'); } };
+    const drawn = () => { frame(() => frame(ready)); setTimeout(ready, 400); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', drawn);
+    else drawn();
   }
 
 })();

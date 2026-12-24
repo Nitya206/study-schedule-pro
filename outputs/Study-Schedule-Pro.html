@@ -33653,7 +33653,7 @@ document.addEventListener('keydown',e=>{if(!(e.target instanceof HTMLElement))re
 })
 function accessibleFields(root){
  for(const el of root.querySelectorAll('input:not([type=hidden]),select,textarea')){
-  if(el.labels?.length||el.hasAttribute('aria-label')||el.hasAttribute('aria-labelledby'))continue
+  if(el.hasAttribute('aria-label')||el.hasAttribute('aria-labelledby')||el.labels?.length)continue
   const label=el.closest('.setting-item,.form-group')?.querySelector('label')
   if(label&&el.id&&!label.htmlFor){label.htmlFor=el.id;continue}
   const hint=el.placeholder||el.title||el.id.replace(/([A-Z])/g,' $1')||el.name||el.classList[0]
@@ -33684,7 +33684,7 @@ new MutationObserver(changes=>{
  for(const change of changes){
   if(change.type==='attributes'){if(change.target===modal||(change.target instanceof Element && change.target.matches(dialogSelector)))check=true;continue}
   for(const node of change.addedNodes)if(node instanceof Element){
-   accessibleFields(node)
+   if(node.isConnected)accessibleFields(node)
    if(node.matches(dialogSelector)||node.querySelector(dialogSelector))check=true
   }
  }
@@ -34914,8 +34914,32 @@ ui.plural=plural
 // Search compares text without case or accents, so resume finds résumé.
 ui.fold=text=>String(text??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 ui.hours=sec=>{const m=Math.round(sec/60);return sec>0&&!m?'under 1m':m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
+/** @type {Map<string,Intl.DateTimeFormat>} */
+const dateFormats=new Map()
 /** @param {string} key @param {Intl.DateTimeFormatOptions} [options] */
-ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>Study.parseDay(key).toLocaleDateString(undefined,options)
+ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>{
+ const date=Study.parseDay(key);if(isNaN(date.getTime()))return date.toLocaleDateString(undefined,options)
+ // Making a formatter is slow, so each kind is kept. The offset covers a change of time zone while the page is open.
+ const kind=JSON.stringify(options)+date.getTimezoneOffset(),kept=dateFormats.get(kind)||new Intl.DateTimeFormat(undefined,options)
+ dateFormats.set(kind,kept);return kept.format(date)
+}
+
+// Sections with times on them are drawn again when they were built in an earlier minute.
+ui.minute=()=>Math.floor(Date.now()/6e4)
+// Builds sections that are not on screen while the page rests, one at a time, so a tap finds them ready.
+const later=[]
+const rest=()=>{if(!later.length)return;const next=()=>{const fn=later.shift();try{fn?.()}catch(error){console.warn('[Study] a section was not prepared',error)}rest()};window.requestIdleCallback?window.requestIdleCallback(next,{timeout:4000}):setTimeout(next,120)}
+/** @param {()=>void} fn */
+ui.prepare=fn=>{later.push(fn);if(later.length===1&&document.readyState==='complete')rest()}
+// The first layout of a section is the slowest, because its text is measured then.
+/** @param {HTMLElement|null} el */
+ui.prepareLayout=el=>ui.prepare(()=>{
+ const section=/** @type {HTMLElement|null} */(el?.closest('.section'));if(!section||section.classList.contains('v8-show'))return
+ const style=section.getAttribute('style')
+ section.style.setProperty('display','block','important');void section.offsetHeight
+ if(style===null)section.removeAttribute('style');else section.setAttribute('style',style)
+})
+addEventListener('load',()=>setTimeout(rest,300))
 ui.daysTo=key=>Math.round((Study.parseDay(key).getTime()-Study.parseDay(localDate()).getTime())/864e5)
 ui.due=key=>{const n=ui.daysTo(key);return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n<0?-n+' days ago':n<7?ui.date(key,{weekday:'long'}):ui.date(key,{day:'numeric',month:'short'})}
 
@@ -37581,7 +37605,7 @@ function capturedReading(kind){
  let pending=false
  function observeGroup(){
   pending=false
-  if(document.body.dataset.activeSub!=='settings'||innerWidth<970)return
+  if(STUDY_REPLACED.includes('F11')||document.body.dataset.activeSub!=='settings'||innerWidth<970)return
   const current=Math.max(0,items.filter(el=>el.getBoundingClientRect().top<=155).length-1)
   if(current===selected)return
   links[selected]?.removeAttribute('aria-current')
@@ -39921,12 +39945,13 @@ function dayHead(){
  const facts=[classes&&'Classes '+dur(classes),load.sum&&studyText(load),free&&'Free '+dur(free)].filter(Boolean).join(' · ')
  return'<header class="f02-dayHead"><div><h3>'+(date===today()?'Today, ':'')+esc(ui.date(date,{weekday:'long',day:'numeric',month:'long'}))+'</h3><p class="fx-meta">'+(off?K.badge(off,'warn'):'')+(follow?K.badge('Uses '+DAY[d.classWeekday]+'’s classes'):'')+'<span>'+esc(facts||'No time planned')+'</span></p></div>'+K.seg('view',[{id:'list',label:'List'},{id:'hours',label:'Hours'}],st.view)+'</header>'
 }
-function draw(){
+/** @param {boolean} [ahead] draws the hidden section, so it is ready for a tap */
+function draw(ahead){
  if(!st.ready||st.dragging)return
  if(st.day!==today()){if(st.date===st.day)st.date=today();st.day=today()}
  currentDay=key(weekday(st.date))
- if(!host.closest('.v8-show')&&document.body.dataset.activeSub!=='schedule'){st.dirty=true;return}
- st.dirty=false
+ if(!onScreen()&&ahead!==true){st.dirty=true;return}
+ st.dirty=false;st.minute=ui.minute()
  const days=weekDays(st.date),loads=days.map(P.load),study=loads.reduce((n,x)=>n+x.sum,0),shared=loads.reduce((n,x)=>n+x.overlap,0),n=days.reduce((n,d)=>n+P.on(d).blocks.filter(b=>isClass(b)&&P.busy(b)).length,0)
  const ok=K.draw(host,K.head('Schedule',{sub:n||study?ui.plural(n,'class','classes')+' and '+dur(study)+' of study blocks '+inWeekText()+(shared?', '+dur(shared)+' overlaps':''):'Build your week once. It repeats until you change it.',actionsHtml:K.button('Plan my week',{kind:'primary',iconName:'sparkle',attrs:{'data-do':'plan',disabled:weekOver()}})+K.button('Copy day',{attrs:{'data-do':'copy'}})+'<button type="button" class="fx-btn quiet f02-tools" data-do="tools" aria-haspopup="menu"><span>Tools</span>'+K.icon('chevron-down')+'</button>'})+notices()+strip()+
   '<div class="f02-main"><div class="f02-day">'+entry()+'<section class="fx-panel f02-dayPanel" aria-label="Day">'+dayHead()+(st.view==='hours'?grid():agenda())+(!P.term.current()&&S.replaced.has('F11')&&P.hasTimetable()?'<p class="fx-note f02-term">Classes repeat with no end date. '+K.button('Add term dates',{small:true,kind:'quiet',attrs:{'data-do':'term'}})+'</p>':'')+'</section></div><aside>'+planPanel()+balance()+'</aside></div>')
@@ -39935,9 +39960,13 @@ function draw(){
  const button=pop&&host.querySelector('[data-pop="'+CSS.escape(pop.ref)+'"]')
  if(button&&button!==pop.anchor&&pop.anchor.matches('[data-pop]')){pop.anchor.setAttribute('aria-label',button.getAttribute('aria-label'));button.replaceWith(pop.anchor)}
  preview();pop?.paint()
- const on=host.querySelector('.f02-strip [aria-pressed=true]')
- if(on instanceof HTMLElement&&st.shown!==st.date){st.shown=st.date;const s=on.parentElement;s.scrollLeft=on.offsetLeft-s.clientWidth/2+on.offsetWidth/2}
+ centreDay()
  if(st.pulse){const el=host.querySelector('[data-ref="'+CSS.escape(st.pulse)+'"]');st.pulse='';if(el&&!studyReduced())studyPulse(el,4,230)}
+}
+const onScreen=()=>!!host.closest('.v8-show')||document.body.dataset.activeSub==='schedule'
+function centreDay(){
+ const on=onScreen()&&st.shown!==st.date&&host.querySelector('.f02-strip [aria-pressed=true]')
+ if(on instanceof HTMLElement){st.shown=st.date;const s=on.parentElement;s.scrollLeft=on.offsetLeft-s.clientWidth/2+on.offsetWidth/2}
 }
 let queued=false
 function queue(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;draw()})}
@@ -40224,10 +40253,10 @@ addEventListener('beforeprint',()=>{sheet.innerHTML=document.body.dataset.active
 
 const KEYS=['scheduleState_v4',DATES,'study_term_v1','exams_v1','attendanceState_v1','todosState_v4','study_sessions_v1',LINKS,'settings_v4','study_subjects_v1','study_week_targets_v1','study_today_v1']
 S.on(KEYS,queue);S.onRefresh(KEYS,queue)
-document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='schedule'&&(st.dirty||!host.firstChild))draw()})
+document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail!=='schedule')return;if(st.dirty||!host.firstChild||st.minute!==ui.minute())draw();else centreDay()})
 S.tick(()=>{const el=document.activeElement;if(!(host.contains(el)&&el?.matches('input,select,option,textarea')))queue()})
 phone.addEventListener('change',queue)
-const ready=()=>setTimeout(()=>{st.ready=true;currentDay=key(weekday(st.date));try{migrate()}catch(error){console.warn('[Study] planned tasks were left as they are',error)}st.dirty=true;draw()},0)
+const ready=()=>setTimeout(()=>{st.ready=true;currentDay=key(weekday(st.date));try{migrate()}catch(error){console.warn('[Study] planned tasks were left as they are',error)}st.dirty=true;draw();if(st.dirty)ui.prepare(()=>{if(st.dirty)draw(true)})},0)
 if(document.readyState==='complete')ready();else addEventListener('load',ready)
 })()
 
@@ -41204,7 +41233,7 @@ function readyView(){
 }
 const endText=l=>{
  const end=tail(l).end,open=!l.plan[tail(l).p]?.sec,late=Date.now()-end
- return late<6e4?(open?'You reached '+long(limit(l,tail(l).p))+'. Still studying?':'Session complete at '+timeOf(end)+'.'):(open?'Check-in was due ':'Planned end ')+timeOf(end)+'. It is now '+timeOf(Date.now())+'.'
+ return late<6e4?(open?'You reached '+long(limit(l,tail(l).p))+'. Still studying?':'Session complete at '+timeOf(end)+'.'):(open?'Check-in was due ':'Planned end ')+(localDate(new Date(end))===localDate()?'':ui.date(localDate(new Date(end)))+' at ')+timeOf(end)+'. It is now '+timeOf(Date.now())+'.'
 }
 let setting=false
 function question(l,where){
@@ -43882,6 +43911,7 @@ Object.assign(window,{
 load();paint()
 S.on([KEY,'exams_v1','attendanceState_v1','study_subjects_v1','study_links_v1','study_term_v1'],draw)
 S.onRefresh(['exams_v1','attendanceState_v1','study_subjects_v1','study_links_v1'],draw)
+ui.prepareLayout(host)
 })()
 
 // Flashcards: card timing, exam fit, the composer, decks and review runs.
@@ -46534,14 +46564,19 @@ function dataHtml(){
 }
 const GROUPS=[['subjects','Subjects'],['targets','Study targets'],['look','Appearance'],['alerts','Reminders and sounds'],['timer','Timer and schedule'],['term','Term'],['data','Backup and data'],['sections','Sections']]
 
-function draw(){
+let drawn=''
+/** @param {boolean} [arriving] */
+function draw(arriving){
  if(!host)return
  const search='<div class="f11-search">'+icon('search')+'<input type="search" class="fx-input" data-k="search" aria-label="Find a setting" placeholder="Find a setting" autocomplete="off" value="'+esc(state.query)+'"><small role="status"></small></div>'
- kit.draw(host,kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
+ const html=kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
   '<div class="f11-layout"><nav class="f11-index" aria-label="Settings groups">'+GROUPS.map(([id,l])=>'<button type="button" data-go="'+id+'" data-k="go:'+id+'">'+l+'</button>').join('')+'</nav><div class="f11-main">'+
   cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet flush',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
   subjectsHtml()+targetsHtml()+appearanceHtml()+alertsHtml()+timerHtml()+termHtml()+dataHtml()+sectionsHtml()+
-  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p><i class="f11-end" aria-hidden="true"></i></div></div>')
+  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p><i class="f11-end" aria-hidden="true"></i></div></div>'
+ // Opening the section again keeps the page when nothing has changed.
+ if(arriving&&html===drawn&&!host.dataset.stale){const box=/** @type {HTMLInputElement|null} */(host.querySelector('[data-k=search]'));if(box)box.value='';watchIndex();filter();return}
+ if(kit.draw(host,html))drawn=html
  watchIndex()
  for(const el of host.querySelectorAll('.f11-subjects'))ui.reorder(el,{onMove:reorder})
  for(const el of host.querySelectorAll('.f11-sections'))ui.reorder(el,{onMove:(id,index)=>moveSection(el.dataset.tab,id,index)})
@@ -46553,7 +46588,7 @@ function draw(){
  }
 }
 // The index marks the group in view. A group picked in the index stays marked until the reader scrolls on.
-let bandWatch=null,endWatch=null,atEnd=false,wanted=null
+let marked='subjects',bandWatch=null,endWatch=null,atEnd=false,wanted=null
 function markIndex(){
  const groups=[...host.querySelectorAll('.f11-group:not([hidden])')]
  if(!groups.length)return
@@ -46564,7 +46599,7 @@ function markIndex(){
  if(atEnd&&shows(groups.at(-1)))cur=groups.at(-1)
  const pick=wanted&&host.querySelector('#f11-group-'+CSS.escape(wanted))
  if(pick&&!pick.hidden&&shows(pick))cur=pick
- const id=cur.id.replace('f11-group-','')
+ const id=marked=cur.id.replace('f11-group-','')
  const index=host.querySelector('.f11-index')
  for(const b of host.querySelectorAll('.f11-index button'))b.dataset.go===id?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current')
  // On narrow screens the index is a row that scrolls sideways. The marked group is kept in that row's view without moving the page.
@@ -46576,12 +46611,13 @@ function markIndex(){
 }
 function watchIndex(){
  bandWatch?.disconnect();endWatch?.disconnect()
+ // The observers read the layout once the page is on screen. Until then the last mark stays.
+ for(const b of host.querySelectorAll('.f11-index button'))b.dataset.go===marked?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current')
  if(!('IntersectionObserver' in window))return
  bandWatch=new IntersectionObserver(markIndex,{rootMargin:'0px 0px -70% 0px'})
  endWatch=new IntersectionObserver(([e])=>{atEnd=e.isIntersecting;markIndex()})
  for(const g of host.querySelectorAll('.f11-group'))bandWatch.observe(g)
  const end=host.querySelector('.f11-end');if(end)endWatch.observe(end)
- markIndex()
 }
 for(const type of ['wheel','touchmove'])addEventListener(type,()=>{wanted=null},{passive:true})
 addEventListener('keydown',e=>{if(/^(Arrow|Page|Home|End| )/.test(e.key))wanted=null})
@@ -46951,10 +46987,10 @@ S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','haptic
 })
 document.addEventListener('studyview',e=>{
  if(/** @type {CustomEvent} */(e).detail!=='settings'){closePage();return}
- state.query='';draw()
+ state.query='';marked='subjects';draw(true)
 })
 // Stored settings are in memory only once the page has loaded.
-addEventListener('load',()=>{syncTarget();applyPrefs();loadDevice()})
+addEventListener('load',()=>{syncTarget();applyPrefs();loadDevice();if(!visible())ui.prepare(()=>{if(!drawn)draw()})})
 S.tick(()=>{if(state.deviceReady&&hasData())savePoint('Start of the day',true)})
 const after=jsonOf(sessionStorage.getItem('f11-restored'))
 if(after){
@@ -49674,9 +49710,9 @@ function toDay(date){
  for(const b of /** @type {NodeListOf<HTMLElement>} */(host.querySelectorAll('.f05-days [data-day]'))){b.tabIndex=b.dataset.day===date?0:-1;if(!b.tabIndex){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}}
 }
 let shown='',dirty=true,waiting=0
-function render(force=false){
+function render(force=false,ahead=false){
  memo=new Map()
- if(document.body.dataset.activeSub!=='exams'){dirty=true;return}
+ if(!ahead&&document.body.dataset.activeSub!=='exams'){dirty=true;return}
  const html=page()
  if(!force&&html===shown&&!dirty){drawSheet();return}
  if(K.draw(host,html)){shown=html;dirty=false;reorder(host);drawReading()}
@@ -49860,6 +49896,8 @@ document.addEventListener('studyview',e=>{
  else view.sheet?.sheet.close()
 })
 render()
+if(dirty)ui.prepare(()=>{if(dirty)render(false,true)})
+ui.prepareLayout(host)
 })()
 
 // F06. Attendance. Classes come from the planner for linked courses, and nothing counts until the student confirms it.
@@ -50453,19 +50491,20 @@ function lower(){
 
 // ---------- Drawing ----------
 
-let queued=false,stale=true,panel=/** @type {any} */(null)
+let drawnAt=0,queued=false,stale=true,panel=/** @type {any} */(null)
 const visible=()=>document.body.dataset.activeSub==='attendance'
 function queue(){stale=true;if(queued)return;queued=true;queueMicrotask(()=>{queued=false;if(visible()||panel)draw()})}
 const EDITS=new Set(['Goal','Code','Title','Attended before these marks','Held before these marks','Classes left','Class time','Class type','Class room','Class course','Extra class time','Extra class type','Extra class room','Goal for new courses'].map(x=>x+' changed'))
 const lastMine=()=>S.undo.list().find(e=>mine.has(stamp(e))||EDITS.has(e.label))
-function draw(){
+/** @param {boolean} [ahead] */
+function draw(ahead){
  if(panel)K.draw(panel.root,checkIn('-sheet'))
- if(!visible()){stale=true;return}
+ if(!visible()&&ahead!==true){stale=true;return}
  const list=courses(),all=list.map(numbers),h=sum(all.map(n=>n.H)),p=sum(all.map(n=>n.P)),risks=list.filter(c=>outlook(c).risk).length,back=lastMine()
  const ok=K.draw(host,K.head('Attendance',{sub:list.length?(h?pctText(percent(p,h))+' overall, '+p+' of '+h+' classes':'No classes yet')+' in '+plural(list.length,'course')+(risks?'. '+risks+' at risk':''):'Mark each day once and see what you can still miss.',
   actionsHtml:(back?K.button('Undo',{kind:'quiet',attrs:{'data-do':'undo',title:'Undo '+back.label}}):'')+(list.length?K.button('Plan absence',{attrs:{'data-do':'plan'}})+K.button('Sync with portal',{attrs:{'data-do':'syncall'}}):'')})+
   (list.length||dayOf(today()).some(c=>c.courseId!=null)?'<div class="f06-main">'+checkIn()+courseList()+'</div>':courseList())+(courses(true).length?lower():''))
- stale=!ok
+ stale=!ok;drawnAt=ui.minute()
  const rows=host.querySelector('[data-courses]')
  if(rows)ui.reorder(rows,{onMove:(id,to)=>moveCourse(id,to)})
 }
@@ -50907,8 +50946,9 @@ const WATCH=[KEY,'scheduleState_v4','study_schedule_dates_v1','study_term_v1','s
 S.on(WATCH,queue)
 S.onRefresh(WATCH,keys=>{if(keys.includes(KEY))linkSubjects();queue()})
 let lastDay=today();S.tick(()=>{if(lastDay!==today()){lastDay=today();view.date='';queue()}})
-document.addEventListener('studyview',()=>{if(visible()&&stale)draw()})
+document.addEventListener('studyview',()=>{if(visible()&&(stale||drawnAt!==ui.minute()))draw()})
 draw()
+if(!visible())ui.prepare(()=>{if(stale)draw(true)})
 })()
 
 // F09 Analytics. Pace first, a catch-up draft when a subject is behind, then charts as evidence.
@@ -51174,7 +51214,7 @@ function habitsGroup(c){
 
  const grid=Array.from({length:7},()=>Array(8).fill(0));for(const x of cut)grid[x.weekday][Math.floor(x.hour/BAND)]+=x.sec
  const order=range(c.week.from).map(d=>S.parseDay(d).getDay()),most=Math.max(1,...grid.flat())
- const weekdayName=w=>new Date(2023,0,1+w).toLocaleDateString(undefined,{weekday:'short'})
+ const weekdayName=w=>ui.date('2023-01-0'+(1+w),{weekday:'short'})
  const picked=f?.type==='cell'?f.weekday+'-'+f.band:''
  const heat=figure('Heatmap',list.length?'Weekday against time of day, last 8 weeks. Stronger colour means more time.':'The heatmap fills in as you finish sessions.',
   '<div class="f09-heat" role="group" aria-label="Study time by weekday and time of day"><span></span>'+Array.from({length:8},(_,b)=>'<small aria-hidden="true">'+esc(hourTick(b*BAND))+'</small>').join('')+
@@ -51677,26 +51717,30 @@ host.addEventListener('focusout',()=>setTimeout(()=>{if(host.dataset.stale)draw(
 
 // ---------- Drawing ----------
 
-function draw(){
+let drawn=''
+/** @param {boolean} [changedOnly] */
+function draw(changedOnly){
  const c=current(),rows=subjectRows(c)
  // An empty page keeps its one step in the panel below.
  const actions=(logSheet()&&L.list().length?K.button('Log time',{iconName:'plus',attrs:{'data-f09':'log-head'}}):'')+K.button('Report',{iconName:'arrow-up-right',attrs:{'data-f09':'export','aria-haspopup':'dialog'}})
- K.draw(host,K.head('Analytics',{sub:'Week of '+dayName(c.week.from)+' to '+dayName(c.week.to),actionsHtml:actions})+answerHtml(c,rows)+
-  weekGroup(c)+habitsGroup(c)+group('goals','Goals',goalsFigure(c)+deadlineFigure(c)))
+ const html=K.head('Analytics',{sub:'Week of '+dayName(c.week.from)+' to '+dayName(c.week.to),actionsHtml:actions})+answerHtml(c,rows)+
+  weekGroup(c)+habitsGroup(c)+group('goals','Goals',goalsFigure(c)+deadlineFigure(c))
+ if(changedOnly&&html===drawn&&!host.dataset.stale)return
+ if(K.draw(host,html))drawn=html
 }
 const visible=()=>document.body.dataset.activeSub==='analytics'
-let waiting=false,drawnDay=''
-function redraw(){
- if(waiting)return
- waiting=true
- queueMicrotask(()=>{waiting=false;try{drawnDay=localDate();draw()}catch(error){console.warn('[Study] analytics failed to draw',error)}})
-}
+let waiting=false
 // Hidden Analytics is drawn when it is shown (the observer below), not on every write.
-const shownRedraw=()=>{if(visible())redraw()}
-S.on(null,shownRedraw)
-S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],shownRedraw)
-new MutationObserver(()=>{if(visible())redraw()}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
-S.tick(()=>{if(visible()||drawnDay!==localDate())redraw()})
+// Many parts of the app ask for a redraw, so an unchanged page is kept.
+function redraw(){
+ if(waiting||!visible())return
+ waiting=true
+ queueMicrotask(()=>{waiting=false;try{draw(true)}catch(error){console.warn('[Study] analytics failed to draw',error)}})
+}
+S.on(null,redraw)
+S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],redraw)
+new MutationObserver(()=>{redraw()}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
+S.tick(redraw)
 matchMedia('(max-width:760px)').addEventListener('change',redraw)
 S.onOpen('analytics',({kind,id})=>{
  if(kind==='deadline'){view.groups.goals=true;if(deadlines().find(d=>d.id===id)?.date<add(localDate(),-7))view.pastDeadlines=true}
@@ -51744,7 +51788,8 @@ window.saveWeeklyGoalsFromModal=()=>{
 window.v7AddDeadline=()=>deadlineForm()
 window.v7DeleteDeadline=deleteDeadline
 S.f09={report,csv:reportCsv,text:reportText}
-draw()
+if(visible())draw()
+else ui.prepare(()=>{if(!drawn)draw()})
 })()
 
 // F10 Logs. The record checks sit above a searchable day-by-day timeline.
@@ -52734,13 +52779,18 @@ function schedule(){
  queued=true
  queueMicrotask(()=>{queued=false;if(stale)draw()})
 }
-function draw(){
+let drawn=''
+/** @param {boolean} [arriving] */
+function draw(arriving){
  stale=false
  const week=S.week(),sec=S.sessions.total({from:week.from,to:week.to}),count=ledger.count({from:week.from,to:week.to})
  const top=ui.daysTo(week.to)<=1,review=reviewPanel()
- kit.draw(host,kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
+ const html=kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
    actionsHtml:kit.button('Weekly review',{kind:'quiet',attrs:{'data-act':'review'}})+kit.button('Daily review',{kind:'quiet',attrs:{'data-act':'daily'}})+kit.button('Log time',{kind:'primary',attrs:{'data-act':'log'}})})+
-  '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>')
+  '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>'
+ // Opening the section again keeps the page when nothing has changed.
+ if(arriving&&html===drawn&&!host.dataset.stale&&!state.flash)return
+ if(kit.draw(host,html))drawn=html
  if(chooser&&!chooser.isConnected)host.querySelector('[data-act=choose-checks]')?.replaceWith(chooser)
  if(state.flash){
   const el=host.querySelector('[data-ref="'+CSS.escape(state.flash)+'"]')
@@ -52985,8 +53035,8 @@ addEventListener('storage',e=>{
 
 // The settings loader merges, so an undone switch would otherwise stay in memory.
 S.onRefresh(['settings_v4'],()=>{if(!S.read('settings_v4',{}).logChecks)delete settings.logChecks})
-document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='logs')draw()})
-new MutationObserver(()=>{if(stale&&visible())draw()}).observe(document.getElementById('logsSection'),{attributes:true,attributeFilter:['class']})
+document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='logs')draw(true)})
+new MutationObserver(()=>{if(stale&&visible())draw(true)}).observe(document.getElementById('logsSection'),{attributes:true,attributeFilter:['class']})
 let minute=''
 S.tick(now=>{
  // Planned blocks end and days turn over while the page is open.

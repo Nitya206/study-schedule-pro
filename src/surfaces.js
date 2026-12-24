@@ -13,8 +13,32 @@ ui.plural=plural
 // Search compares text without case or accents, so resume finds résumé.
 ui.fold=text=>String(text??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 ui.hours=sec=>{const m=Math.round(sec/60);return sec>0&&!m?'under 1m':m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
+/** @type {Map<string,Intl.DateTimeFormat>} */
+const dateFormats=new Map()
 /** @param {string} key @param {Intl.DateTimeFormatOptions} [options] */
-ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>Study.parseDay(key).toLocaleDateString(undefined,options)
+ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>{
+ const date=Study.parseDay(key);if(isNaN(date.getTime()))return date.toLocaleDateString(undefined,options)
+ // Making a formatter is slow, so each kind is kept. The offset covers a change of time zone while the page is open.
+ const kind=JSON.stringify(options)+date.getTimezoneOffset(),kept=dateFormats.get(kind)||new Intl.DateTimeFormat(undefined,options)
+ dateFormats.set(kind,kept);return kept.format(date)
+}
+
+// Sections with times on them are drawn again when they were built in an earlier minute.
+ui.minute=()=>Math.floor(Date.now()/6e4)
+// Builds sections that are not on screen while the page rests, one at a time, so a tap finds them ready.
+const later=[]
+const rest=()=>{if(!later.length)return;const next=()=>{const fn=later.shift();try{fn?.()}catch(error){console.warn('[Study] a section was not prepared',error)}rest()};window.requestIdleCallback?window.requestIdleCallback(next,{timeout:4000}):setTimeout(next,120)}
+/** @param {()=>void} fn */
+ui.prepare=fn=>{later.push(fn);if(later.length===1&&document.readyState==='complete')rest()}
+// The first layout of a section is the slowest, because its text is measured then.
+/** @param {HTMLElement|null} el */
+ui.prepareLayout=el=>ui.prepare(()=>{
+ const section=/** @type {HTMLElement|null} */(el?.closest('.section'));if(!section||section.classList.contains('v8-show'))return
+ const style=section.getAttribute('style')
+ section.style.setProperty('display','block','important');void section.offsetHeight
+ if(style===null)section.removeAttribute('style');else section.setAttribute('style',style)
+})
+addEventListener('load',()=>setTimeout(rest,300))
 ui.daysTo=key=>Math.round((Study.parseDay(key).getTime()-Study.parseDay(localDate()).getTime())/864e5)
 ui.due=key=>{const n=ui.daysTo(key);return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n<0?-n+' days ago':n<7?ui.date(key,{weekday:'long'}):ui.date(key,{day:'numeric',month:'short'})}
 

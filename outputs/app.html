@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trackers Hub</title>
+<meta name="theme-color" content="#060810">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trackers">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #060810; }
+  body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  #apps { position: relative; width: 100%; height: 100%; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; opacity: 0; }
+  iframe.on { visibility: visible; opacity: 1; z-index: 1; transition: opacity .14s ease-out; }
+  iframe.under { visibility: visible; opacity: 1; }
+  #bar { position: fixed; top: env(safe-area-inset-top); left: 0; z-index: 2; width: 100%; height: 2px; background: #5b8def;
+    transform: scaleX(0); transform-origin: left; opacity: 0; }
+  #bar.busy { opacity: 1; transform: scaleX(.85); transition: transform 2.5s cubic-bezier(.1,.7,.2,1), opacity .1s .1s; }
+  @media (prefers-reduced-motion: reduce) { iframe.on, #bar.busy { transition: none; } }
+</style>
+</head>
+<body>
+<div id="apps"></div>
+<div id="bar" role="progressbar" aria-label="Opening app" hidden></div>
+<noscript>Trackers Hub needs JavaScript.</noscript>
+<script>
+/* Keeps the apps open side by side and shows one at a time, so a switch does
+   not start an app again. Each app is the same page that opens on its own. */
+(function () {
+  'use strict';
+  var FILES = {
+    hub: 'index.html', study: 'Study-Schedule-Pro.html', proc: 'Procrastination-Hub.html',
+    zen: 'zen-garden-tracker.html', rituals: 'rituals-tracker.html', shopping: 'Shopping-List.html'
+  };
+  var NAMES = { hub: 'Trackers Hub', study: 'Study Schedule Pro', proc: 'Procrastination Tracker', zen: 'Zen Garden', rituals: 'Rituals', shopping: 'Budget' };
+  var KEEP = 3;               // apps kept open, the one on screen included
+  var GIVE_UP = 8000;         // an app that never reports is shown anyway
+  var apps = {};              // id -> { frame, ready, title, color, used, hash }
+  var current = null, wanted = null, uses = 0, pulse = 0;
+  var box = document.getElementById('apps'), bar = document.getElementById('bar');
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+  // Takes an address from an app apart. Only the apps above can be opened.
+  function target(href) {
+    var m = /^(?:\.?\/)?([^\/?#]*)(#.*)?$/.exec(String(href));
+    if (!m) return null;
+    var file;
+    try { file = decodeURIComponent(m[1]); } catch (_) { return null; }
+    for (var id in FILES) if (FILES[id] === file) return { id: id, hash: m[2] || '' };
+    return null;
+  }
+  function tell(app, message) { try { app.frame.contentWindow.postMessage(message, '*'); } catch (_) {} }
+
+  function load(id, hash) {
+    var frame = document.createElement('iframe');
+    frame.name = 'hub-app' + (standalone ? '-standalone' : '');
+    frame.title = NAMES[id];
+    frame.allow = 'autoplay; clipboard-read; clipboard-write; fullscreen; screen-wake-lock; web-share';
+    frame.inert = true;
+    var app = apps[id] = { frame: frame, ready: false, used: ++uses, hash: '' };
+    frame.src = FILES[id] + (hash || '');
+    box.appendChild(frame);
+    setTimeout(function () { if (apps[id] === app && !app.ready) { app.ready = true; if (wanted === id) show(id); } }, GIVE_UP);
+    return app;
+  }
+
+  function open(id, hash, fromHistory) {
+    var app = apps[id];
+    if (!fromHistory && id !== (wanted || current)) history.pushState({ app: id }, '', '#' + id);
+    wanted = id;
+    if (!app) { app = load(id, hash); }
+    else if (hash) app.hash = hash;
+    if (app.ready) show(id);
+    else { bar.hidden = false; void bar.offsetWidth; bar.className = 'busy'; }
+  }
+
+  function show(id) {
+    var app = apps[id], old = current && apps[current];
+    wanted = null;
+    bar.className = ''; bar.hidden = true;
+    app.used = ++uses;
+    if (old !== app) {
+      if (old) { old.frame.className = 'under'; old.frame.inert = true; tell(old, { hub: 'hide' }); }
+      current = id;
+      app.frame.inert = false;
+      app.frame.className = 'on';
+      var turn = ++pulse;
+      setTimeout(function () {
+        if (turn === pulse) for (var k in apps) if (k !== current) apps[k].frame.className = '';
+        trim();
+      }, 180);
+    }
+    tell(app, { hub: 'show', hash: app.hash });
+    app.hash = '';
+    dress(app);
+    app.frame.focus({ preventScroll: true });
+    later();
+  }
+  function dress(app) {
+    document.title = app.title || app.frame.title;
+    if (app.color) document.querySelector('meta[name=theme-color]').content = app.color;
+  }
+
+  // The app that was used longest ago closes. It saved its data as it went.
+  function trim() {
+    var open = Object.keys(apps).filter(function (k) { return k !== current && k !== wanted; })
+      .sort(function (a, b) { return apps[a].used - apps[b].used; });
+    while (Object.keys(apps).length > KEEP && open.length) {
+      var k = open.shift(); apps[k].frame.remove(); delete apps[k];
+    }
+  }
+
+  // Opens the heaviest app ahead of time, once the first one is in use.
+  var ahead = false;
+  function later() {
+    if (ahead || (navigator.connection && navigator.connection.saveData)) return;
+    ahead = true;
+    setTimeout(function () {
+      var id = apps.study ? 'hub' : 'study';
+      if (!wanted && !apps[id] && Object.keys(apps).length < KEEP) load(id).used = 0;
+    }, 2500);
+  }
+
+  addEventListener('message', function (e) {
+    var id = Object.keys(apps).filter(function (k) { return apps[k].frame.contentWindow === e.source; })[0], m = e.data;
+    if (!id || !m || typeof m !== 'object') return;
+    var app = apps[id];
+    if (m.hub === 'open') { var to = target(m.href); if (to) open(to.id, to.hash); }
+    if (m.hub === 'ready' || m.hub === 'title') { app.title = String(m.title || ''); app.color = /^#[0-9a-f]{3,8}$/i.test(m.color) ? m.color : ''; }
+    if (m.hub === 'title' && id === current) dress(app);
+    if (m.hub === 'ready') {
+      // A link that the apps did not hand over took this frame to another app.
+      if (FILES[m.app] && m.app !== id) {
+        if (apps[m.app]) apps[m.app].frame.remove();
+        delete apps[id]; apps[m.app] = app; app.frame.title = NAMES[m.app];
+        if (current === id) { current = m.app; history.replaceState({ app: m.app }, '', '#' + m.app); }
+        id = m.app;
+      }
+      app.ready = true;
+      if (wanted === id) show(id);
+      else if (current === id) { tell(app, { hub: 'show', hash: '' }); dress(app); }
+      else tell(app, { hub: 'hide' });
+    }
+  });
+  addEventListener('popstate', function (e) {
+    var id = e.state && e.state.app || location.hash.slice(1);
+    if (FILES[id] && id !== current) open(id, '', true);
+  });
+  // A tapped notification names the page it belongs to.
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var to = e.data && e.data.type === 'hub-open' && target(String(e.data.url).replace(/^.*\//, ''));
+      if (to) open(to.id, to.hash);
+    });
+    addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {}); });
+  }
+
+  var first = FILES[location.hash.slice(1)] ? location.hash.slice(1) : 'hub';
+  history.replaceState({ app: first }, '', '#' + first);
+  open(first, '', true);
+})();
+</script>
+</body>
+</html>

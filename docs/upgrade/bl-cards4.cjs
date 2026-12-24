@@ -89,7 +89,7 @@ const { assert, chromium, start, suite, card, at } = require('./bl-fixture.cjs')
                 await clear(); await fill(room); await press('3'); await tick();
                 const now = await app.store(LOG), notes = await app.toast();
                 if (now.rows.length > was[1].rows.length) { passed++; assert.notEqual(await p.locator('.f08-face').first().innerText(), face); assert.deepEqual(notes, []); }
-                else { kept++; assert.equal(await p.locator('.f08-face').first().innerText(), face, 'card at room ' + room); assert.equal(await p.locator('[data-rate]').count(), 4); assert.deepEqual([await app.store(SRS), now], was, 'data at room ' + room); assert.equal(notes.length, 1, JSON.stringify(notes)); }
+                else { kept++; assert.equal(await p.locator('.f08-face').first().innerText(), face, 'card at room ' + room); assert.equal(await p.locator('.st-f08-run [data-rate]').count(), 4); assert.deepEqual([await app.store(SRS), now], was, 'data at room ' + room); assert.equal(notes.length, 1, JSON.stringify(notes)); }
                 await free(); if (now.rows.length === was[1].rows.length) { await press('3'); assert.equal((await app.store(LOG)).rows.length, was[1].rows.length + 1); }
                 await press('Escape'); await tick();
             }

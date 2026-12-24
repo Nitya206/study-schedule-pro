@@ -589,19 +589,20 @@ function lower(){
 
 // ---------- Drawing ----------
 
-let queued=false,stale=true,panel=/** @type {any} */(null)
+let drawnAt=0,queued=false,stale=true,panel=/** @type {any} */(null)
 const visible=()=>document.body.dataset.activeSub==='attendance'
 function queue(){stale=true;if(queued)return;queued=true;queueMicrotask(()=>{queued=false;if(visible()||panel)draw()})}
 const EDITS=new Set(['Goal','Code','Title','Attended before these marks','Held before these marks','Classes left','Class time','Class type','Class room','Class course','Extra class time','Extra class type','Extra class room','Goal for new courses'].map(x=>x+' changed'))
 const lastMine=()=>S.undo.list().find(e=>mine.has(stamp(e))||EDITS.has(e.label))
-function draw(){
+/** @param {boolean} [ahead] */
+function draw(ahead){
  if(panel)K.draw(panel.root,checkIn('-sheet'))
- if(!visible()){stale=true;return}
+ if(!visible()&&ahead!==true){stale=true;return}
  const list=courses(),all=list.map(numbers),h=sum(all.map(n=>n.H)),p=sum(all.map(n=>n.P)),risks=list.filter(c=>outlook(c).risk).length,back=lastMine()
  const ok=K.draw(host,K.head('Attendance',{sub:list.length?(h?pctText(percent(p,h))+' overall, '+p+' of '+h+' classes':'No classes yet')+' in '+plural(list.length,'course')+(risks?'. '+risks+' at risk':''):'Mark each day once and see what you can still miss.',
   actionsHtml:(back?K.button('Undo',{kind:'quiet',attrs:{'data-do':'undo',title:'Undo '+back.label}}):'')+(list.length?K.button('Plan absence',{attrs:{'data-do':'plan'}})+K.button('Sync with portal',{attrs:{'data-do':'syncall'}}):'')})+
   (list.length||dayOf(today()).some(c=>c.courseId!=null)?'<div class="f06-main">'+checkIn()+courseList()+'</div>':courseList())+(courses(true).length?lower():''))
- stale=!ok
+ stale=!ok;drawnAt=ui.minute()
  const rows=host.querySelector('[data-courses]')
  if(rows)ui.reorder(rows,{onMove:(id,to)=>moveCourse(id,to)})
 }
@@ -1043,6 +1044,7 @@ const WATCH=[KEY,'scheduleState_v4','study_schedule_dates_v1','study_term_v1','s
 S.on(WATCH,queue)
 S.onRefresh(WATCH,keys=>{if(keys.includes(KEY))linkSubjects();queue()})
 let lastDay=today();S.tick(()=>{if(lastDay!==today()){lastDay=today();view.date='';queue()}})
-document.addEventListener('studyview',()=>{if(visible()&&stale)draw()})
+document.addEventListener('studyview',()=>{if(visible()&&(stale||drawnAt!==ui.minute()))draw()})
 draw()
+if(!visible())ui.prepare(()=>{if(stale)draw(true)})
 })()

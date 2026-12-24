@@ -1,5 +1,29 @@
 # Study Schedule Pro · Upgrade report
 
+## Speed
+
+### Study
+- Sections that are not on screen are built while the page rests, one at a time (`ui.prepare` in `src/surfaces.js`).
+- Analytics, Logs and Settings keep their page when nothing changed.
+- Schedule and Attendance draw again when they were built in an earlier minute.
+- Date formatters are kept and reused.
+
+### Merged app (trial)
+- `outputs/app.html` keeps up to three apps open, each in its own frame, and shows one at a time. `index.html` is unchanged.
+- A switch is a message from `hub-nav.js` to `app.html`. Pages opened alone navigate as before.
+- A change made in one app reaches the other open apps through the `storage` event in `sync-engine.js`.
+- Hidden apps pause their animations and animation frames.
+- The app that was used longest ago closes first. Another open app sends its unsent edits.
+- It has its own manifest, `app.webmanifest`, and stores no new keys.
+
+### Limits
+- It was tested in Chromium. It was not tested on an iPhone or in Safari.
+- Text typed in an app that closes is lost, as it is when a page is left.
+
+### Check
+- `node docs/upgrade/merged.cjs` runs the cases of the merged app.
+- Two checks looked for controls in the whole page and also found those of hidden sections. `bl-cards4` and `bl-exams3` now look in their own section.
+
 ## Sync between devices
 
 `outputs/sync-engine.js` merges edits from two devices and downloads only what changed. The server needs no change.

@@ -1,5 +1,13 @@
 # Handover: Study Schedule Pro
 
+## Speed and merged app (24 December)
+
+- A new section that is slow to build calls `ui.prepare`, and `ui.prepareLayout` for its first layout.
+- `app.html`, `app.webmanifest`, `hub-nav.js`, `push-client.js` and `sw.js` are edited by hand.
+- Code for the merged app runs only when `window.name` starts with `hub-app`.
+- Playwright waits need `polling: 100` in a hidden app, because its animation frames are paused.
+- Check: `docs/upgrade/merged.cjs`. Details are in `REPORT.md`.
+
 ## Sync (24 December)
 
 - `outputs/sync-engine.js` is edited by hand. `build.py` does not write it.

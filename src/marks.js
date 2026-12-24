@@ -1600,4 +1600,5 @@ Object.assign(window,{
 load();paint()
 S.on([KEY,'exams_v1','attendanceState_v1','study_subjects_v1','study_links_v1','study_term_v1'],draw)
 S.onRefresh(['exams_v1','attendanceState_v1','study_subjects_v1','study_links_v1'],draw)
+ui.prepareLayout(host)
 })()

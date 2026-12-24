@@ -971,7 +971,7 @@ function readyView(){
 }
 const endText=l=>{
  const end=tail(l).end,open=!l.plan[tail(l).p]?.sec,late=Date.now()-end
- return late<6e4?(open?'You reached '+long(limit(l,tail(l).p))+'. Still studying?':'Session complete at '+timeOf(end)+'.'):(open?'Check-in was due ':'Planned end ')+timeOf(end)+'. It is now '+timeOf(Date.now())+'.'
+ return late<6e4?(open?'You reached '+long(limit(l,tail(l).p))+'. Still studying?':'Session complete at '+timeOf(end)+'.'):(open?'Check-in was due ':'Planned end ')+(localDate(new Date(end))===localDate()?'':ui.date(localDate(new Date(end)))+' at ')+timeOf(end)+'. It is now '+timeOf(Date.now())+'.'
 }
 let setting=false
 function question(l,where){

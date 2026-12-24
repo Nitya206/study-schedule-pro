@@ -1101,9 +1101,9 @@ function toDay(date){
  for(const b of /** @type {NodeListOf<HTMLElement>} */(host.querySelectorAll('.f05-days [data-day]'))){b.tabIndex=b.dataset.day===date?0:-1;if(!b.tabIndex){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}}
 }
 let shown='',dirty=true,waiting=0
-function render(force=false){
+function render(force=false,ahead=false){
  memo=new Map()
- if(document.body.dataset.activeSub!=='exams'){dirty=true;return}
+ if(!ahead&&document.body.dataset.activeSub!=='exams'){dirty=true;return}
  const html=page()
  if(!force&&html===shown&&!dirty){drawSheet();return}
  if(K.draw(host,html)){shown=html;dirty=false;reorder(host);drawReading()}
@@ -1287,4 +1287,6 @@ document.addEventListener('studyview',e=>{
  else view.sheet?.sheet.close()
 })
 render()
+if(dirty)ui.prepare(()=>{if(dirty)render(false,true)})
+ui.prepareLayout(host)
 })()

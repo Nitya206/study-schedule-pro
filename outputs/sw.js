@@ -24,7 +24,7 @@
  * Google Fonts (see CDN_ALLOW).
  */
 
-const VERSION = 'sync-merge-2026-12-24';   // bump to ship a new worker; the cache itself survives
+const VERSION = 'merged-app-2026-12-24';   // bump to ship a new worker; the cache itself survives
 const CACHE   = 'trackers-hub';      // stable on purpose — see above
 // Must match the ?v= on the pages' <script> tags, so precached copies are the
 // exact URLs the pages ask for (a different query string is a different entry).
@@ -39,6 +39,8 @@ const CORE = [
   './rituals-tracker.html',
   './Shopping-List.html',
   './manifest.webmanifest',
+  './app.html',
+  './app.webmanifest',
   './icons/icon-192.png',
   './icons/apple-touch-icon.png'
 ].concat(VERSIONED.map((f) => './' + f + '?v=' + ASSET_V));
@@ -66,7 +68,7 @@ const REVALIDATE_DELAY = 4000;                 // let the page start before refr
 // the device. Otherwise the app kept showing the old build until a second open.
 const PAGES = ['./', './index.html', './rituals-tracker.html', './Study-Schedule-Pro.html',
                './Procrastination-Hub.html', './zen-garden-tracker.html', './Shopping-List.html',
-               './manifest.webmanifest'];
+               './manifest.webmanifest', './app.html', './app.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -225,6 +227,9 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // The merged app switches to the right app by itself. Its frames are clients too.
+    const shell = wins.find((w) => w.frameType !== 'nested' && /\/app\.html$/.test(new URL(w.url).pathname));
+    if (shell) { shell.postMessage({ type: 'hub-open', url: target }); return shell.focus(); }
     // Reuse an open window when there is one, rather than piling up copies.
     for (const w of wins) {
       if ('focus' in w) {

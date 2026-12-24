@@ -1488,14 +1488,19 @@ function dataHtml(){
 }
 const GROUPS=[['subjects','Subjects'],['targets','Study targets'],['look','Appearance'],['alerts','Reminders and sounds'],['timer','Timer and schedule'],['term','Term'],['data','Backup and data'],['sections','Sections']]
 
-function draw(){
+let drawn=''
+/** @param {boolean} [arriving] */
+function draw(arriving){
  if(!host)return
  const search='<div class="f11-search">'+icon('search')+'<input type="search" class="fx-input" data-k="search" aria-label="Find a setting" placeholder="Find a setting" autocomplete="off" value="'+esc(state.query)+'"><small role="status"></small></div>'
- kit.draw(host,kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
+ const html=kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
   '<div class="f11-layout"><nav class="f11-index" aria-label="Settings groups">'+GROUPS.map(([id,l])=>'<button type="button" data-go="'+id+'" data-k="go:'+id+'">'+l+'</button>').join('')+'</nav><div class="f11-main">'+
   cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet flush',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
   subjectsHtml()+targetsHtml()+appearanceHtml()+alertsHtml()+timerHtml()+termHtml()+dataHtml()+sectionsHtml()+
-  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p><i class="f11-end" aria-hidden="true"></i></div></div>')
+  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p><i class="f11-end" aria-hidden="true"></i></div></div>'
+ // Opening the section again keeps the page when nothing has changed.
+ if(arriving&&html===drawn&&!host.dataset.stale){const box=/** @type {HTMLInputElement|null} */(host.querySelector('[data-k=search]'));if(box)box.value='';watchIndex();filter();return}
+ if(kit.draw(host,html))drawn=html
  watchIndex()
  for(const el of host.querySelectorAll('.f11-subjects'))ui.reorder(el,{onMove:reorder})
  for(const el of host.querySelectorAll('.f11-sections'))ui.reorder(el,{onMove:(id,index)=>moveSection(el.dataset.tab,id,index)})
@@ -1507,7 +1512,7 @@ function draw(){
  }
 }
 // The index marks the group in view. A group picked in the index stays marked until the reader scrolls on.
-let bandWatch=null,endWatch=null,atEnd=false,wanted=null
+let marked='subjects',bandWatch=null,endWatch=null,atEnd=false,wanted=null
 function markIndex(){
  const groups=[...host.querySelectorAll('.f11-group:not([hidden])')]
  if(!groups.length)return
@@ -1518,7 +1523,7 @@ function markIndex(){
  if(atEnd&&shows(groups.at(-1)))cur=groups.at(-1)
  const pick=wanted&&host.querySelector('#f11-group-'+CSS.escape(wanted))
  if(pick&&!pick.hidden&&shows(pick))cur=pick
- const id=cur.id.replace('f11-group-','')
+ const id=marked=cur.id.replace('f11-group-','')
  const index=host.querySelector('.f11-index')
  for(const b of host.querySelectorAll('.f11-index button'))b.dataset.go===id?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current')
  // On narrow screens the index is a row that scrolls sideways. The marked group is kept in that row's view without moving the page.
@@ -1530,12 +1535,13 @@ function markIndex(){
 }
 function watchIndex(){
  bandWatch?.disconnect();endWatch?.disconnect()
+ // The observers read the layout once the page is on screen. Until then the last mark stays.
+ for(const b of host.querySelectorAll('.f11-index button'))b.dataset.go===marked?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current')
  if(!('IntersectionObserver' in window))return
  bandWatch=new IntersectionObserver(markIndex,{rootMargin:'0px 0px -70% 0px'})
  endWatch=new IntersectionObserver(([e])=>{atEnd=e.isIntersecting;markIndex()})
  for(const g of host.querySelectorAll('.f11-group'))bandWatch.observe(g)
  const end=host.querySelector('.f11-end');if(end)endWatch.observe(end)
- markIndex()
 }
 for(const type of ['wheel','touchmove'])addEventListener(type,()=>{wanted=null},{passive:true})
 addEventListener('keydown',e=>{if(/^(Arrow|Page|Home|End| )/.test(e.key))wanted=null})
@@ -1905,10 +1911,10 @@ S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','haptic
 })
 document.addEventListener('studyview',e=>{
  if(/** @type {CustomEvent} */(e).detail!=='settings'){closePage();return}
- state.query='';draw()
+ state.query='';marked='subjects';draw(true)
 })
 // Stored settings are in memory only once the page has loaded.
-addEventListener('load',()=>{syncTarget();applyPrefs();loadDevice()})
+addEventListener('load',()=>{syncTarget();applyPrefs();loadDevice();if(!visible())ui.prepare(()=>{if(!drawn)draw()})})
 S.tick(()=>{if(state.deviceReady&&hasData())savePoint('Start of the day',true)})
 const after=jsonOf(sessionStorage.getItem('f11-restored'))
 if(after){

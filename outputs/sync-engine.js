@@ -213,6 +213,24 @@
     if (watch && !same) { delete state.replaced[k]; markDirty(k, prev === null); }
     return r;
   };
+  // app.html keeps several apps open. A change made in one of them reaches the
+  // others here, and they redraw as they do for a change from another device.
+  if (window.parent !== window && /^hub-app/.test(window.name)) {
+    window.addEventListener('storage', function (e) {
+      if (!e.isTrusted || !e.key || e.storageArea !== window.localStorage || !isSyncable(e.key)) return;
+      var rep = state.replaced[e.key];
+      if (e.oldValue !== null) state.replaced[e.key] = { old: rep && !rep.seen ? rep.old : e.oldValue, at: Date.now() };
+      state.pendingKeys[e.key] = true;
+      scheduleRerender();
+      // The app that made the change may close before it is sent. An upload
+      // that is no longer needed is skipped.
+      setTimeout(function () {
+        if (!state.reconciled) return;
+        state.dirty[e.key] = true;
+        schedulePush();
+      }, 4000);
+    });
+  }
   SP.removeItem = function (k) {
     var watch = this === window.localStorage && !state.applying && isSyncable(k);
     var existed = watch && rawGet(k) !== null;

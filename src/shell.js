@@ -92,7 +92,7 @@ document.addEventListener('keydown',e=>{
 })
 function accessibleFields(root){
  for(const el of root.querySelectorAll('input:not([type=hidden]),select,textarea')){
-  if(el.labels?.length||el.hasAttribute('aria-label')||el.hasAttribute('aria-labelledby'))continue
+  if(el.hasAttribute('aria-label')||el.hasAttribute('aria-labelledby')||el.labels?.length)continue
   const label=el.closest('.setting-item,.form-group')?.querySelector('label')
   if(label&&el.id&&!label.htmlFor){label.htmlFor=el.id;continue}
   const hint=el.placeholder||el.title||el.id.replace(/([A-Z])/g,' $1')||el.name||el.classList[0]
@@ -123,7 +123,7 @@ new MutationObserver(changes=>{
  for(const change of changes){
   if(change.type==='attributes'){if(change.target===modal||change.target.matches(dialogSelector))check=true;continue}
   for(const node of change.addedNodes)if(node.nodeType===1){
-   accessibleFields(node)
+   if(node.isConnected)accessibleFields(node)
    if(node.matches(dialogSelector)||node.querySelector(dialogSelector))check=true
   }
  }

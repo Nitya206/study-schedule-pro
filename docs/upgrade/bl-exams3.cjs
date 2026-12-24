@@ -115,10 +115,10 @@ const OLY = 'MTH401 Olympiad Qualifier';
         await check('BL-D33 arrow keys move between the days of the calendar, and one day is a Tab stop', async () => {
             await seed(); const day = () => run(() => document.activeElement.dataset.day), days = '.f05-days [data-day]';
             assert.deepEqual(await page.locator(days + '[tabindex="0"]').evaluateAll(l => l.map(e => e.dataset.day)), ['2027-01-13']);
-            await page.locator('[data-day="2027-01-13"]').focus();
+            await page.locator('.f05-days [data-day="2027-01-13"]').focus();
             for (const [key, to] of [['ArrowRight', '2027-01-14'], ['ArrowDown', '2027-01-21'], ['ArrowLeft', '2027-01-20'], ['ArrowUp', '2027-01-13']]) { await app.press(key); assert.equal(await day(), to); }
             assert.equal(await run(() => document.body.dataset.activeSub), 'exams');
-            await page.locator('[data-day="2027-01-31"]').focus(); await app.press('ArrowRight'); assert.equal(await day(), '2027-02-01'); assert.match(await words(page.locator('.f05-cal h3')), /February 2027/);
+            await page.locator('.f05-days [data-day="2027-01-31"]').focus(); await app.press('ArrowRight'); assert.equal(await day(), '2027-02-01'); assert.match(await words(page.locator('.f05-cal h3')), /February 2027/);
             await tick(60000); assert.equal(await day(), '2027-02-01'); await app.press('ArrowLeft'); assert.equal(await day(), '2027-01-31');
             assert.equal(await page.locator(days + '[tabindex="0"]').count(), 1); await app.press('Enter'); assert.match(await words(page.locator('.f05-date')), /Jan 31|31 Jan/);
             await run(() => document.querySelector('.f05-cal').scrollIntoView()); await page.locator('.f05-cal [data-month="1"]').click(); await tick(); assert.equal(await page.locator(days + '[tabindex="0"]').count(), 1);

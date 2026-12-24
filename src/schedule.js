@@ -994,12 +994,13 @@ function dayHead(){
  const facts=[classes&&'Classes '+dur(classes),load.sum&&studyText(load),free&&'Free '+dur(free)].filter(Boolean).join(' · ')
  return'<header class="f02-dayHead"><div><h3>'+(date===today()?'Today, ':'')+esc(ui.date(date,{weekday:'long',day:'numeric',month:'long'}))+'</h3><p class="fx-meta">'+(off?K.badge(off,'warn'):'')+(follow?K.badge('Uses '+DAY[d.classWeekday]+'’s classes'):'')+'<span>'+esc(facts||'No time planned')+'</span></p></div>'+K.seg('view',[{id:'list',label:'List'},{id:'hours',label:'Hours'}],st.view)+'</header>'
 }
-function draw(){
+/** @param {boolean} [ahead] draws the hidden section, so it is ready for a tap */
+function draw(ahead){
  if(!st.ready||st.dragging)return
  if(st.day!==today()){if(st.date===st.day)st.date=today();st.day=today()}
  currentDay=key(weekday(st.date))
- if(!host.closest('.v8-show')&&document.body.dataset.activeSub!=='schedule'){st.dirty=true;return}
- st.dirty=false
+ if(!onScreen()&&ahead!==true){st.dirty=true;return}
+ st.dirty=false;st.minute=ui.minute()
  const days=weekDays(st.date),loads=days.map(P.load),study=loads.reduce((n,x)=>n+x.sum,0),shared=loads.reduce((n,x)=>n+x.overlap,0),n=days.reduce((n,d)=>n+P.on(d).blocks.filter(b=>isClass(b)&&P.busy(b)).length,0)
  const ok=K.draw(host,K.head('Schedule',{sub:n||study?ui.plural(n,'class','classes')+' and '+dur(study)+' of study blocks '+inWeekText()+(shared?', '+dur(shared)+' overlaps':''):'Build your week once. It repeats until you change it.',actionsHtml:K.button('Plan my week',{kind:'primary',iconName:'sparkle',attrs:{'data-do':'plan',disabled:weekOver()}})+K.button('Copy day',{attrs:{'data-do':'copy'}})+'<button type="button" class="fx-btn quiet f02-tools" data-do="tools" aria-haspopup="menu"><span>Tools</span>'+K.icon('chevron-down')+'</button>'})+notices()+strip()+
   '<div class="f02-main"><div class="f02-day">'+entry()+'<section class="fx-panel f02-dayPanel" aria-label="Day">'+dayHead()+(st.view==='hours'?grid():agenda())+(!P.term.current()&&S.replaced.has('F11')&&P.hasTimetable()?'<p class="fx-note f02-term">Classes repeat with no end date. '+K.button('Add term dates',{small:true,kind:'quiet',attrs:{'data-do':'term'}})+'</p>':'')+'</section></div><aside>'+planPanel()+balance()+'</aside></div>')
@@ -1008,9 +1009,13 @@ function draw(){
  const button=pop&&host.querySelector('[data-pop="'+CSS.escape(pop.ref)+'"]')
  if(button&&button!==pop.anchor&&pop.anchor.matches('[data-pop]')){pop.anchor.setAttribute('aria-label',button.getAttribute('aria-label'));button.replaceWith(pop.anchor)}
  preview();pop?.paint()
- const on=host.querySelector('.f02-strip [aria-pressed=true]')
- if(on instanceof HTMLElement&&st.shown!==st.date){st.shown=st.date;const s=on.parentElement;s.scrollLeft=on.offsetLeft-s.clientWidth/2+on.offsetWidth/2}
+ centreDay()
  if(st.pulse){const el=host.querySelector('[data-ref="'+CSS.escape(st.pulse)+'"]');st.pulse='';if(el&&!studyReduced())studyPulse(el,4,230)}
+}
+const onScreen=()=>!!host.closest('.v8-show')||document.body.dataset.activeSub==='schedule'
+function centreDay(){
+ const on=onScreen()&&st.shown!==st.date&&host.querySelector('.f02-strip [aria-pressed=true]')
+ if(on instanceof HTMLElement){st.shown=st.date;const s=on.parentElement;s.scrollLeft=on.offsetLeft-s.clientWidth/2+on.offsetWidth/2}
 }
 let queued=false
 function queue(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;draw()})}
@@ -1297,9 +1302,9 @@ addEventListener('beforeprint',()=>{sheet.innerHTML=document.body.dataset.active
 
 const KEYS=['scheduleState_v4',DATES,'study_term_v1','exams_v1','attendanceState_v1','todosState_v4','study_sessions_v1',LINKS,'settings_v4','study_subjects_v1','study_week_targets_v1','study_today_v1']
 S.on(KEYS,queue);S.onRefresh(KEYS,queue)
-document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='schedule'&&(st.dirty||!host.firstChild))draw()})
+document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail!=='schedule')return;if(st.dirty||!host.firstChild||st.minute!==ui.minute())draw();else centreDay()})
 S.tick(()=>{const el=document.activeElement;if(!(host.contains(el)&&el?.matches('input,select,option,textarea')))queue()})
 phone.addEventListener('change',queue)
-const ready=()=>setTimeout(()=>{st.ready=true;currentDay=key(weekday(st.date));try{migrate()}catch(error){console.warn('[Study] planned tasks were left as they are',error)}st.dirty=true;draw()},0)
+const ready=()=>setTimeout(()=>{st.ready=true;currentDay=key(weekday(st.date));try{migrate()}catch(error){console.warn('[Study] planned tasks were left as they are',error)}st.dirty=true;draw();if(st.dirty)ui.prepare(()=>{if(st.dirty)draw(true)})},0)
 if(document.readyState==='complete')ready();else addEventListener('load',ready)
 })()

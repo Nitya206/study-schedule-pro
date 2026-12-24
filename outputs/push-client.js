@@ -79,7 +79,7 @@
     return d;
   }
   function isStandalone() {
-    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || window.name === 'hub-app-standalone';
   }
   function isIOS() {
     return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
