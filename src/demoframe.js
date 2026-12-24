@@ -29,6 +29,8 @@ if(window!==window.top&&window.name.startsWith('tidy-demo:'))(()=>{
  let state=null
  define(history,'pushState',s=>{state=s});define(history,'replaceState',s=>{state=s});define(history,'back',()=>{});define(history,'go',()=>{})
  try{Object.defineProperty(history,'state',{get:()=>state,configurable:true})}catch{}
+ // Reminders read as allowed, and none is ever shown.
+ define(window,'Notification',Object.assign(function(){},{permission:'granted',requestPermission:async()=>'granted'}))
  window.open=()=>null
  const meta=document.createElement('meta');meta.httpEquiv='Content-Security-Policy'
  meta.content="default-src 'unsafe-inline' 'unsafe-eval' data: blob:; img-src data: blob: 'self'; connect-src 'none'; form-action 'none'"

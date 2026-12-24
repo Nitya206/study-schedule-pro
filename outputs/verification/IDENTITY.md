@@ -1,4 +1,4 @@
-# Study Schedule Pro
+# Tidy (files and storage keys keep the old name, Study Schedule Pro)
 A local-first academic planner for students managing coursework, exams, grades and attendance. Today answers what to study next. Plan combines a weekly timetable, tasks and timed study with academic records. Review closes the loop with retrieval practice and measured progress. Preserve the four destinations, fast text capture, flexible subjects and weekly targets, 30/12/5 Lobdell cycle, detailed academic calculators and Hub interoperability. A student should be able to study immediately with no account or setup.
 
 The submitted file is a browser-saved HTML snapshot. Inline CSS, classic JavaScript, DOM templates and event handlers layer v8 routing over v7 ranking and SRS and earlier scheduling, settings and logging engines. Local Chart.js loads on demand. Adjacent Hub scripts provide navigation, shared task sources, optional sync, notifications and service worker caching. These sibling apps are integration dependencies, outside the redesign.

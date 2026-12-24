@@ -2,14 +2,16 @@
 .st-demo-title{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:4px}
 .st-demo-title>:not(h2,.st-demo-d){grid-column:1/-1}
 .st-demo-d{display:grid!important;place-items:center;justify-self:start;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;margin:-6px 0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;cursor:pointer}
-.st-demo-d i{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;font:600 11px/1 InterPro,system-ui,sans-serif;transition:color var(--settle),border-color var(--settle)}
+.st-demo-d i{display:block!important;width:22px!important;height:22px!important;margin:0!important;padding:0!important;text-align:center;box-sizing:border-box;border:1px solid var(--line);border-radius:50%;font:600 11px/20px InterPro,system-ui,sans-serif;transition:color var(--settle),border-color var(--settle)}
 .st-demo-d:hover i,.st-demo-d:focus-visible i{color:var(--ink);border-color:var(--muted)}
+#v8Today .f01-head.st-demo-title{align-items:center!important}
+#v8Today .st-demo-d{margin:-6px auto -6px -12px!important}
 .st-demo-foot{margin:18px 0 0!important;text-align:center}
 .st-demo-foot button{min-height:44px!important;padding:0 14px!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font:400 13px/1.4 InterPro,system-ui,sans-serif!important;cursor:pointer}
 .st-demo-foot button:hover{color:var(--ink)!important;text-decoration:underline}
 
 .st-demo-sheet{width:min(780px,calc(100vw - 32px))!important;max-width:none!important}
-.st-demo-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 12px}
+.st-demo-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px 6px 12px;margin:-4px -4px 0}
 .st-demo-tabs button{flex:none;width:auto!important;min-height:44px!important;padding:0 13px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font:500 13px/1 InterPro,system-ui,sans-serif!important;cursor:pointer}
 .st-demo-tabs button[aria-pressed=true]{background:var(--wash)!important;border-color:var(--rim)!important;color:var(--ink)!important}
 .st-demo-tabs .seen::after{content:'✓';margin-left:6px;color:var(--blue)}
@@ -28,8 +30,10 @@
 .st-demo-do{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-height:44px}
 @media(max-width:560px){
  .st-demo-sheet{width:100vw!important}
- .st-demo-stage{height:min(460px,50dvh)}
+ .st-demo-stage{height:min(460px,46dvh)}
+ .st-demo-say{min-height:4.5em}
  .st-demo-do .fx-btn{flex:1 1 auto}
+ .st-demo-do{min-height:96px;align-content:end}
 }
 
 /* Inside the practice copy only the section shows. */

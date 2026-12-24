@@ -18,5 +18,5 @@ Study.demos.add('logs','Logs',[
  {id:'logs-weekly',title:'Weekly review',steps:[
   ['The weekly review suggests next week’s targets from how this one went.','look [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
   ['Accept one if it feels right.','tap [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
-  ['Then name one thing to focus on and save.','type textarea[name=focus] | Physics before Friday','tap [data-save="week"]','look [data-save="week"]']]}
+  ['Then name one thing to focus on and save.','type textarea[name=focus] | Physics before Friday','wait 1200','tap [data-save="week"]','look [data-save="week"] ~ Save changes']]}
 ])

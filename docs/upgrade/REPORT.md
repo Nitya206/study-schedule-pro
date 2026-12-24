@@ -53,6 +53,20 @@
 - Each block gives one alert, the earliest reminder that is on. A break is announced when it starts.
 - Settings, Reminders and sounds, Alerts for each block, All brings back one alert for every switch.
 
+### Demos
+- Every section has 4 to 6 short demos, 57 in all. A small D beside the title opens them.
+- A demo plays in a practice copy of the real app with made-up data. After it, "Try it yourself" lets the user use the copy.
+- The copy runs in a sandboxed frame. It keeps its data in memory, has no network and cannot reach the user's own data.
+- Once a section's demos were closed, the D leaves the title. "How Tasks works" at the end of the section opens them again, and search finds them under "Demos".
+- With reduced motion on, the demo waits for Next step.
+- Demos are lists of steps in `src/demo-<section>.js`. `src/demos.js` explains the actions.
+
+### Checks
+| Check | What it covers |
+| --- | --- |
+| `notify.cjs` | One message for each moment, short text, every switch, nothing sent when there is nothing to say |
+| `demos.cjs` | Plays every demo to its end, own data unchanged, the D moves after first use. `REAL=1` plays at normal speed and checks the length. |
+
 ## Typing, fonts and load
 
 ### Typing on an iPhone

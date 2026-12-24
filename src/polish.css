@@ -28,7 +28,7 @@
 body.v8-active .toast-container{top:calc(78px + env(safe-area-inset-top))!important;right:14px!important;max-width:calc(100vw - 28px)!important}
 #toastContainer .toast{background:var(--panel)!important;color:var(--ink)!important;box-shadow:0 6px 30px #13275921!important;border:1px solid var(--line)!important;border-left:4px solid var(--blue)!important}
 #toastContainer .toast-message{color:var(--ink)!important;overflow-wrap:anywhere}
-#toastContainer .toast-action{background:var(--wash)!important;color:var(--blue)!important;min-height:36px}
+#toastContainer .toast-action{background:var(--wash)!important;color:var(--blue)!important;min-height:36px;padding:6px 12px!important;border:0!important;border-radius:8px!important;font:600 12px/1.2 InterPro,system-ui,sans-serif!important}
 #main-content .card-section .section-content .btn-primary{color:#fff!important}
 body .auth-modal-content,body .sched-modal,body .srs-modal-inner,body .shortcuts-content,body .modal-content{background:var(--panel)!important;color:var(--ink)!important;max-height:88dvh!important;overflow:auto!important}
 #mast .brand i{flex-shrink:0}

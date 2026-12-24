@@ -64,6 +64,8 @@ function ghost(el,cls,veil){
  if(!r.width||!r.height)return
  const g=document.createElement('div')
  g.className=cls+' st-ghost'
+ // A page inside the surface would load again in the copy.
+ for(const f of el.querySelectorAll('iframe'))f.remove()
  g.innerHTML=el.innerHTML
  const from=el.querySelectorAll('input,select,textarea'),to=g.querySelectorAll('input,select,textarea')
  from.forEach((f,i)=>{const t=/** @type {HTMLInputElement} */(to[i]),v=/** @type {HTMLInputElement} */(f);if(!t)return;if(v.type==='checkbox'||v.type==='radio')t.checked=v.checked;else t.value=v.value})

@@ -1,7 +1,7 @@
 // ---------- Demos ----------
 
 // Each section holds short demos. A demo is a list of steps, and a step is [caption, ...actions].
-// Actions: 'tap SEL', 'look SEL', 'type SEL | text', 'pick SEL | value', 'key NAME', 'wait MS'. 'SEL ~ words' takes the control that shows those words.
+// Actions: 'tap SEL', 'look SEL', 'type SEL | text', 'pick SEL | value', 'key NAME', 'wait MS', 'open search'. 'SEL ~ words' takes the control that shows those words.
 ;(()=>{
 const S=Study,inside=!!/** @type {any} */(window).STUDY_DEMO,ui=S.ui,esc=S.esc||(t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')),KEY='study_demos_v1'
 const PLACE={today:'v8Today',schedule:'scheduleSection',todos:'todosSection',timer:'lobdellSection',exams:'examSection',attendance:'attendanceSection',marks:'marksSection',srs:'srsSection',analytics:'analyticsSection',logs:'logsSection',settings:'settingsSection'}
@@ -15,7 +15,7 @@ const demo=id=>Object.values(sections).flatMap(s=>s.list).find(d=>d.id===id)
 
 if(inside){
  const tell=m=>window.parent.postMessage({tidyDemo:m},'*')
- let held=false,manual=false,next=null
+ let held=false,manual=false,next=null,last=null
  const pause=async ms=>{for(let left=ms;left>0||held;){await nap(40);if(!held)left-=40}}
  const dot=document.createElement('i');dot.className='st-demo-dot';dot.setAttribute('aria-hidden','true')
  const shown=e=>e instanceof HTMLElement&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'
@@ -38,21 +38,25 @@ if(inside){
   const r=el.getBoundingClientRect(),x=r.left+Math.min(r.width/2,r.width>260?120:r.width/2),y=r.top+Math.min(r.height/2,60)
   dot.hidden=false;dot.style.transform='translate('+x+'px,'+y+'px)'
   await pause(manual?60:560)
-  return el
+  // The page may have redrawn while the dot moved.
+  return el.isConnected?el:find(target)
  }
  const ring=async(el,ms)=>{el.classList.add('st-demo-ring');await pause(ms);el.classList.remove('st-demo-ring')}
  const changed=(el,type)=>el.dispatchEvent(new Event(type,{bubbles:true}))
  async function act(line){
   const cut=line.indexOf(' '),verb=line.slice(0,cut),[target,value='']=line.slice(cut+1).split(' | ')
   if(verb==='wait')return pause(+target)
-  if(verb==='key'){(document.activeElement||document.body).dispatchEvent(new window.KeyboardEvent('keydown',{key:target,bubbles:true,cancelable:true}));return pause(350)}
-  const el=await reach(target)
+  // Search is opened from the menu, which the copy leaves out.
+  if(verb==='open'){window.openCommandPalette();return pause(600)}
+  if(verb==='key'){// The copy cannot hold the focus while it plays, so a key goes to the control used last.
+   ;(last?.isConnected?last:document.body).dispatchEvent(new window.KeyboardEvent('keydown',{key:target,bubbles:true,cancelable:true}));return pause(350)}
+  let el=await reach(target);last=el
   if(verb==='look')return ring(el,1100)
   if(verb==='pick'){el.focus({preventScroll:true});el.value=value;if(el.value!==value)throw new Error('No choice '+value);changed(el,'input');changed(el,'change');return pause(500)}
   dot.classList.add('press');await pause(140);dot.classList.remove('press')
   if(verb==='tap'){el.focus({preventScroll:true});el.click();return pause(500)}
   el.focus({preventScroll:true});if('value'in el)el.value=''
-  for(const c of value){if('value'in el)el.value+=c;else el.textContent+=c;changed(el,'input');await pause(manual?0:42)}
+  for(const c of value){if(!el.isConnected){last=el=await find(target);el.focus({preventScroll:true})}if('value'in el)el.value+=c;else el.textContent+=c;changed(el,'input');await pause(manual?0:42)}
   changed(el,'change')
   return pause(450)
  }
