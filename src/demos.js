@@ -152,6 +152,7 @@ D.open=(section,id)=>{
 // ---------- The D button and where it goes afterwards ----------
 
 // The button sits beside the section title until its demos were opened once. After that a quiet line at the end of the section keeps them.
+D.place=place
 function place(){
  if(inside)return
  const shut=read().shut
@@ -169,6 +170,6 @@ if(!inside){
  // Sections redraw their title, so the button is put back in the same frame.
  for(const id of Object.values(PLACE)){const host=document.getElementById(id);if(host)new MutationObserver(list=>{if(list.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n instanceof Element&&!n.matches('.st-demo-d,.st-demo-foot'))))place()}).observe(host,{childList:true,subtree:true})}
  for(const[id,name]of Object.entries({today:'Today',schedule:'Schedule',todos:'Tasks',timer:'Timer',exams:'Exams',attendance:'Attendance',marks:'Marks',srs:'Flashcards',analytics:'Analytics',logs:'Logs',settings:'Settings'}))
-  S.commands.register({id:'demo-'+id,title:'Demos: '+name,words:['demo','how to use '+name,'help '+name,'tutorial','guide'],icon:'play',preview:()=>'See how '+name+' works',run:()=>D.open(id)})
+  S.commands.register({id:'demo-'+id,title:'How '+name+' works',words:['demo','demos','how to use '+name,'help '+name,'tutorial','guide'],icon:'play',preview:()=>'See how '+name+' works',run:()=>D.open(id)})
 }
 })()

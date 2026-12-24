@@ -43,6 +43,8 @@ const K=S.kit={
   const hush=e=>e.stopImmediatePropagation()
   addEventListener('change',hush,true)
   try{host.innerHTML=html}finally{removeEventListener('change',hush,true)}
+  // The demo button comes back before the focus does.
+  S.demos?.place?.()
   delete host.dataset.stale
   for(const k of open)host.querySelector('details[data-key="'+CSS.escape(k)+'"]')?.setAttribute('open','')
   for(const[k,x,y]of scrolls){const n=host.querySelector('[data-scroll="'+CSS.escape(k)+'"]');if(n){n.scrollLeft=x;n.scrollTop=y}}

@@ -29,6 +29,8 @@ if(window!==window.top&&window.name.startsWith('tidy-demo:'))(()=>{
  let state=null
  define(history,'pushState',s=>{state=s});define(history,'replaceState',s=>{state=s});define(history,'back',()=>{});define(history,'go',()=>{})
  try{Object.defineProperty(history,'state',{get:()=>state,configurable:true})}catch{}
+ // Reminders read as allowed, and none is ever shown.
+ define(window,'Notification',Object.assign(function(){},{permission:'granted',requestPermission:async()=>'granted'}))
  window.open=()=>null
  const meta=document.createElement('meta');meta.httpEquiv='Content-Security-Policy'
  meta.content="default-src 'unsafe-inline' 'unsafe-eval' data: blob:; img-src data: blob: 'self'; connect-src 'none'; form-action 'none'"
@@ -12906,6 +12908,8 @@ function ghost(el,cls,veil){
  if(!r.width||!r.height)return
  const g=document.createElement('div')
  g.className=cls+' st-ghost'
+ // A page inside the surface would load again in the copy.
+ for(const f of el.querySelectorAll('iframe'))f.remove()
  g.innerHTML=el.innerHTML
  const from=el.querySelectorAll('input,select,textarea'),to=g.querySelectorAll('input,select,textarea')
  from.forEach((f,i)=>{const t=/** @type {HTMLInputElement} */(to[i]),v=/** @type {HTMLInputElement} */(f);if(!t)return;if(v.type==='checkbox'||v.type==='radio')t.checked=v.checked;else t.value=v.value})
@@ -13441,6 +13445,8 @@ const K=S.kit={
   const hush=e=>e.stopImmediatePropagation()
   addEventListener('change',hush,true)
   try{host.innerHTML=html}finally{removeEventListener('change',hush,true)}
+  // The demo button comes back before the focus does.
+  S.demos?.place?.()
   delete host.dataset.stale
   for(const k of open)host.querySelector('details[data-key="'+CSS.escape(k)+'"]')?.setAttribute('open','')
   for(const[k,x,y]of scrolls){const n=host.querySelector('[data-scroll="'+CSS.escape(k)+'"]');if(n){n.scrollLeft=x;n.scrollTop=y}}
@@ -32757,7 +32763,7 @@ function demoData(){
 // ---------- Demos ----------
 
 // Each section holds short demos. A demo is a list of steps, and a step is [caption, ...actions].
-// Actions: 'tap SEL', 'look SEL', 'type SEL | text', 'pick SEL | value', 'key NAME', 'wait MS'. 'SEL ~ words' takes the control that shows those words.
+// Actions: 'tap SEL', 'look SEL', 'type SEL | text', 'pick SEL | value', 'key NAME', 'wait MS', 'open search'. 'SEL ~ words' takes the control that shows those words.
 ;(()=>{
 const S=Study,inside=!!/** @type {any} */(window).STUDY_DEMO,ui=S.ui,esc=S.esc||(t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')),KEY='study_demos_v1'
 const PLACE={today:'v8Today',schedule:'scheduleSection',todos:'todosSection',timer:'lobdellSection',exams:'examSection',attendance:'attendanceSection',marks:'marksSection',srs:'srsSection',analytics:'analyticsSection',logs:'logsSection',settings:'settingsSection'}
@@ -32771,7 +32777,7 @@ const demo=id=>Object.values(sections).flatMap(s=>s.list).find(d=>d.id===id)
 
 if(inside){
  const tell=m=>window.parent.postMessage({tidyDemo:m},'*')
- let held=false,manual=false,next=null
+ let held=false,manual=false,next=null,last=null
  const pause=async ms=>{for(let left=ms;left>0||held;){await nap(40);if(!held)left-=40}}
  const dot=document.createElement('i');dot.className='st-demo-dot';dot.setAttribute('aria-hidden','true')
  const shown=e=>e instanceof HTMLElement&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'
@@ -32794,21 +32800,25 @@ if(inside){
   const r=el.getBoundingClientRect(),x=r.left+Math.min(r.width/2,r.width>260?120:r.width/2),y=r.top+Math.min(r.height/2,60)
   dot.hidden=false;dot.style.transform='translate('+x+'px,'+y+'px)'
   await pause(manual?60:560)
-  return el
+  // The page may have redrawn while the dot moved.
+  return el.isConnected?el:find(target)
  }
  const ring=async(el,ms)=>{el.classList.add('st-demo-ring');await pause(ms);el.classList.remove('st-demo-ring')}
  const changed=(el,type)=>el.dispatchEvent(new Event(type,{bubbles:true}))
  async function act(line){
   const cut=line.indexOf(' '),verb=line.slice(0,cut),[target,value='']=line.slice(cut+1).split(' | ')
   if(verb==='wait')return pause(+target)
-  if(verb==='key'){(document.activeElement||document.body).dispatchEvent(new window.KeyboardEvent('keydown',{key:target,bubbles:true,cancelable:true}));return pause(350)}
-  const el=await reach(target)
+  // Search is opened from the menu, which the copy leaves out.
+  if(verb==='open'){window.openCommandPalette();return pause(600)}
+  if(verb==='key'){// The copy cannot hold the focus while it plays, so a key goes to the control used last.
+   ;(last?.isConnected?last:document.body).dispatchEvent(new window.KeyboardEvent('keydown',{key:target,bubbles:true,cancelable:true}));return pause(350)}
+  let el=await reach(target);last=el
   if(verb==='look')return ring(el,1100)
   if(verb==='pick'){el.focus({preventScroll:true});el.value=value;if(el.value!==value)throw new Error('No choice '+value);changed(el,'input');changed(el,'change');return pause(500)}
   dot.classList.add('press');await pause(140);dot.classList.remove('press')
   if(verb==='tap'){el.focus({preventScroll:true});el.click();return pause(500)}
   el.focus({preventScroll:true});if('value'in el)el.value=''
-  for(const c of value){if('value'in el)el.value+=c;else el.textContent+=c;changed(el,'input');await pause(manual?0:42)}
+  for(const c of value){if(!el.isConnected){last=el=await find(target);el.focus({preventScroll:true})}if('value'in el)el.value+=c;else el.textContent+=c;changed(el,'input');await pause(manual?0:42)}
   changed(el,'change')
   return pause(450)
  }
@@ -32904,6 +32914,7 @@ D.open=(section,id)=>{
 // ---------- The D button and where it goes afterwards ----------
 
 // The button sits beside the section title until its demos were opened once. After that a quiet line at the end of the section keeps them.
+D.place=place
 function place(){
  if(inside)return
  const shut=read().shut
@@ -32921,35 +32932,189 @@ if(!inside){
  // Sections redraw their title, so the button is put back in the same frame.
  for(const id of Object.values(PLACE)){const host=document.getElementById(id);if(host)new MutationObserver(list=>{if(list.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n instanceof Element&&!n.matches('.st-demo-d,.st-demo-foot'))))place()}).observe(host,{childList:true,subtree:true})}
  for(const[id,name]of Object.entries({today:'Today',schedule:'Schedule',todos:'Tasks',timer:'Timer',exams:'Exams',attendance:'Attendance',marks:'Marks',srs:'Flashcards',analytics:'Analytics',logs:'Logs',settings:'Settings'}))
-  S.commands.register({id:'demo-'+id,title:'Demos: '+name,words:['demo','how to use '+name,'help '+name,'tutorial','guide'],icon:'play',preview:()=>'See how '+name+' works',run:()=>D.open(id)})
+  S.commands.register({id:'demo-'+id,title:'How '+name+' works',words:['demo','demos','how to use '+name,'help '+name,'tutorial','guide'],icon:'play',preview:()=>'See how '+name+' works',run:()=>D.open(id)})
 }
 })()
+
+Study.demos.add('today','Today',[
+ {id:'today-next',title:'Start what’s next',steps:[
+  ['The top card is your next move. Not now sets it aside and brings up another.','tap [data-do="later"]','look #f01-title'],
+  ['The small tags say why it was picked. Start runs the timer and counts your time.','tap .f01-go [data-do="start"]','look [data-f04-do="toggle"]']]},
+ {id:'today-capture',title:'Jot it down',steps:[
+  ['Type a thought in one line, so it is out of your head in seconds.','type #v8CaptureInput | cse205 stacks 45m'],
+  ['Run saves it as a task, and it joins the list above.','tap #v8CaptureGo','look [data-open^="task:"] ~ stacks','wait 2500']]},
+ {id:'today-subject',title:'Pick another subject',steps:[
+  ['Not in the mood for this one? Change subject shows how far you are in each.','tap [data-do="change"]','wait 600'],
+  ['Pick one and the top card switches to it.','tap .st-popover button ~ PHY110','look #f01-title'],
+  ['Quick 25 starts a short round when a long one feels like too much.','tap [data-do="quick"]','look [data-f04-do="toggle"]']]},
+ {id:'today-why',title:'Why this order',steps:[
+  ['This button shows the rules behind the suggestions.','look [data-do="why"]'],
+  ['Untick anything you don’t want suggested, such as Flashcards.','tap [data-do="why"]','tap .st-popover label ~ Flashcards','wait 500','look .st-popover label ~ Flashcards','wait 1800']]},
+ {id:'today-log',title:'Log missed time',steps:[
+  ['Studied away from your phone? Log it so your totals stay right.','tap .f01-links [data-do="log"]','tap [data-min="45"]','pick select[name="subject"] | PHY110'],
+  ['Save, and the time counts for that subject.','tap button ~ Save','look [data-open="subject:s-phy110"]']]},
+ {id:'today-search',title:'Find anything',steps:[
+  ['Search is in the menu on every screen. A few letters are enough.','open search','type #commandInput | matr'],
+  ['It looks through tasks, topics, exams, cards and notes together. Tap one to go there.','look #commandResults','tap #commandResults [data-row] ~ Matrices worksheet','wait 900']]}
+])
+
+Study.demos.add('schedule','Schedule',[
+ {id:'schedule-line',title:'Type your blocks',steps:[
+  ['Type days and time in one line. It shows how it read them before saving.','type #f02-line | cse205 thu sat 4-5pm study','look [data-chip="1"]'],
+  ['One tap adds the block to every day you named.','tap [data-do="lines"]','look [data-day="2027-01-16"]']]},
+ {id:'schedule-plan',title:'Plan my week',steps:[
+  ['Don’t know when to study? This fills your free time, most urgent work first.','tap [data-do="plan"]','look [data-accept="0"]'],
+  ['Nothing is saved until you accept, so change what you like first.','tap button ~ Accept all','look [data-open="task:1"]','wait 1800']]},
+ {id:'schedule-fit',title:'Use a gap',steps:[
+  ['A free gap offers a task that fits in it.','look [data-fit="1"]'],
+  ['One tap books it, so the gap doesn’t slip away.','tap [data-fit="1"]','look [data-open="task:1"]','wait 4000']]},
+ {id:'schedule-move',title:'Skip or move',steps:[
+  ['Class cancelled? Skip frees that time for today, and you can restore it.','tap [data-skip="2027-01-13~w3"]','look [data-skip="2027-01-13~w3"]'],
+  ['Running late? The three dots push a block back without typing times.','tap [data-pop="2027-01-13~w4"]','tap [data-p="by:30"]','tap button ~ Close','look [data-edit="block:2027-01-13~w4:time"]']]},
+ {id:'schedule-copy',title:'Copy a day',steps:[
+  ['Same routine on another day? Copy it instead of typing it again.','tap [data-do="copy"]','tap dialog label ~ Sat'],
+  ['Saturday now has Wednesday’s blocks.','tap button ~ Copy','look [data-day="2027-01-16"]','wait 3200']]}
+])
 
 Study.demos.add('todos','Tasks',[
  {id:'todos-add',title:'Add a task',steps:[
   ['Type a task the way you would say it. Subject, day and length are read for you.','type #todoInput | cse205 stack lab fri 90m'],
-  ['Press Enter to save it.','tap .task-add','look .f03-row ~ stack lab']]}
+  ['Tap Add or press Enter, and it finds its place in the list.','tap .task-add','look .f03-row ~ stack lab']]},
+ {id:'todos-fit',title:'Fit today',steps:[
+  ['Fit today finds free time for the work that is due.','tap [data-act="fit"]','wait 800'],
+  ['Check the times, then add them to your schedule in one tap.','tap button ~ Add 3 blocks','look [data-act="why"][data-factor="Due later"]','wait 3000']]},
+ {id:'todos-start',title:'Start from here',steps:[
+  ['Press play on a task, and the time you spend is saved to it.','tap [data-act="play"]'],
+  ['Pause or stop it here without leaving your list.','look [data-act="stop"]','wait 4000']]},
+ {id:'todos-edit',title:'Fix any detail',steps:[
+  ['Open a task to see and change every detail.','tap [data-more="task:4"]','tap .st-popover button ~ See and change'],
+  ['More urgent now? Tap the priority and pick a new one. The other details work too.','tap [data-edit="task:4:priority"]','pick #st-edit | High','wait 600','look [data-edit="task:4:priority"]','wait 1500']]},
+ {id:'todos-steps',title:'Break it down',steps:[
+  ['A big task feels easier in small steps. Open it first.','tap [data-more="task:4"]','tap .st-popover button ~ See and change'],
+  ['Type a step and press Enter. Then tick them off one by one.','type [data-newstep="4"] | Read pages 40 to 52','key Enter','type [data-newstep="4"] | Do the examples','key Enter','tap [data-act="step"] ~ Read pages','look [data-act="step"] ~ Do the examples']]},
+ {id:'todos-select',title:'Change many',steps:[
+  ['Select lets you pick several tasks at once.','tap [data-act="select"]','tap .f03-row ~ Linked list','tap .f03-row ~ Read chapter'],
+  ['One tap finishes them all, and Undo brings them back.','tap [data-act="bulkdone"]','look button ~ Undo','wait 2200']]}
+])
+
+Study.demos.add('timer','Timer',[
+ {id:'timer-start',title:'Start studying',steps:[
+  ['Pick the subject and the minutes, so your study time lands in the right place.','pick select[data-f04="subject"] | MTH174','tap [data-f04-do="method:25"]'],
+  ['Press Start. Finish saves what you did, even if you stop early.','tap [data-f04-do="begin"]','look [data-f04-do="finish"]','wait 2800']]},
+ {id:'timer-distract',title:'Catch distractions',steps:[
+  ['Start a session as usual.','tap [data-f04-do="begin"]'],
+  ['Phone buzzed? Tap Distraction and carry on. The clock keeps running.','tap [data-f04-do="distract"]','look [data-f04-do="distract"]'],
+  ['Each one is listed, so you can see what keeps pulling you away.','look [data-edit^="distraction:"]']]},
+ {id:'timer-methods',title:'Other methods',steps:[
+  ['Long or short, there are ready study and break patterns.','tap summary ~ More methods','look [data-f04-do="method:25/0/5"]'],
+  ['Pick one, and its name and total time show under Start.','tap [data-f04-do="method:50/0/10"]','look [data-f04-do="begin"]','wait 2200']]},
+ {id:'timer-break',title:'Take a break',steps:[
+  ['Tired halfway through? Start the session first.','tap [data-f04-do="begin"]'],
+  ['Break gives you five minutes, then your study carries on.','tap [data-f04-do="break"]','look [data-f04-do="toggle"]','wait 4200']]},
+ {id:'timer-goal',title:'Set a goal',steps:[
+  ['Write one thing to finish, so you know what this session is for.','type [data-f04="goal"] | Solve 5 stack questions'],
+  ['Start, and your goal stays on the timer while you work.','tap [data-f04-do="begin"]','look [data-f04="goal"]','wait 1800']]}
+])
+
+Study.demos.add('exams','Exams',[
+ {id:'exams-add',title:'Add an exam',steps:[
+  ['Type the subject, exam, date and time in one line. Each part is picked out for you.','type #f05-line | phy110 mte 28 jan 10am'],
+  ['Add it, and the days left start counting, so the exam cannot sneak up on you.','tap [data-add]','look button[data-edit] ~ Jan 28']]},
+ {id:'exams-plan',title:'Plan study time',steps:[
+  ['Tap Plan to fit the work left into your free time before the exam.','tap [data-plan="21"]'],
+  ['Check the steps, then apply them. They go into your days, so you know what to do when.','tap dialog button ~ Apply','look button ~ plan tasks']]},
+ {id:'exams-topics',title:'Track your topics',steps:[
+  ['Open the topics to see what you still have to study.','tap [data-topics="21"]'],
+  ['Say how sure you feel. A shaky topic gets more time.','tap [data-conf="x2"]','tap button ~ Medium'],
+  ['Add any topic you missed, so the time left is honest.','type input[data-newtopic="21"] | Vector spaces','tap [data-addtopic="21"]','look button ~ Vector spaces']]},
+ {id:'exams-paste',title:'Paste a datesheet',steps:[
+  ['Got a whole datesheet? Open this and save yourself the typing.','tap [data-sheet]'],
+  ['Paste it with one exam on each line, and check what was read.','pick #f05-paste | PHY110 Mid Term 28 Jan 2027 10:00\nCSE205 Mid Term 30 Jan 2027 14:00'],
+  ['Add them all together.','tap dialog button ~ Add 2','look button[data-edit] ~ Jan 30']]},
+ {id:'exams-why',title:'Are you ready',steps:[
+  ['Not sure you have enough time? Tap the line under the exam.','tap [data-why="21"]'],
+  ['It sets the work left against your free time, so you can see early if you are cutting it close.','look button ~ Close']]}
+])
+
+Study.demos.add('attendance','Attendance',[
+ {id:'attendance-today',title:'Mark today',steps:[
+  ['Missed one? Tap Absent on that class first.','tap [data-set="absent"]'],
+  ['Then confirm the rest as present, all in one tap.','tap [data-do="confirm"]'],
+  ['Your percentage and the classes you can miss update at once, so you always know where you stand.','look [data-expand="1"]']]},
+ {id:'attendance-skip',title:'Skip a day',steps:[
+  ['Thinking of missing classes? Open this before you decide.','tap [data-do="plan"]'],
+  ['See what it costs you before anything is saved.','look dialog [data-pick]'],
+  ['Save it if you are sure. You can still undo it.','tap dialog button ~ Save plan','look [data-do="undo"]']]},
+ {id:'attendance-sync',title:'Match the portal',steps:[
+  ['Numbers differ from the portal? Open sync.','tap [data-do="syncall"]'],
+  ['Type what the portal shows, and see the change before saving.','type input[name=present][data-sy="2"] | 17','type input[name=held][data-sy="2"] | 22'],
+  ['Save, and your count now matches.','tap dialog button ~ Save sync','look [data-expand="2"]']]},
+ {id:'attendance-goal',title:'Set your goal',steps:[
+  ['Some courses matter more to you. Tap one to open it.','tap [data-expand="2"]'],
+  ['Each goal shows how many classes you could still miss. Pick the one you want to hold on to.','tap [data-goal="2|85"]','look [data-goal="2|85"]']]},
+ {id:'attendance-past',title:'Catch up days',steps:[
+  ['Forgot to mark a day? It waits here for you, so nothing gets lost.','tap button[data-day="2027-01-12"] ~ unmarked'],
+  ['Your timetable has filled it in, so one tap confirms it and your count is right again.','tap [data-do="confirm"]','look [data-do="undo"]']]}
+])
+
+Study.demos.add('marks','Marks',[
+ {id:'marks-score',title:'Enter a mark',steps:[
+  ['Type a mark as soon as you get it, while you still remember it.','type input[data-score="comp:222"] | 16','key Enter'],
+  ['The plan shows how much less you now need in the end term, so you can plan your effort.','look button[data-do="why"][data-id="22"]']]},
+ {id:'marks-aim',title:'Aim for a grade',steps:[
+  ['Raise the aim to see what a better grade would take from you.','tap [data-do="aim:up"][data-id="23"]'],
+  ['The end term mark you need changes with it, so you know the target before you start studying.','tap #toastContainer .toast button:not(.toast-action)','look button[data-do="why"][data-id="23"]']]},
+ {id:'marks-why',title:'See the sum',steps:[
+  ['Wondering where a number on your plan comes from? Tap Why next to it.','tap [data-do="why"][data-id="22"]'],
+  ['Here is the working, one line at a time, so you can trust it and check it yourself.','look button ~ Change rules']]},
+ {id:'marks-goal',title:'Set a goal',steps:[
+  ['Type the TGPA you want this term.','type input[data-goalvalue] | 8','key Enter'],
+  ['Each course gets an aim that works towards it.','look button[data-do="why"][data-id="22"]'],
+  ['Save the plan to compare it with another one later.','tap [data-do="savePlan"]','tap dialog button ~ Save plan','look summary ~ Saved plans']]},
+ {id:'marks-paste',title:'Paste portal marks',steps:[
+  ['Skip the typing. Your portal marks can be pasted here.','tap [data-do="paste"]'],
+  ['Every mark it read is listed for you to check.','pick textarea[data-i="text"] | CSE205 : Data Structures\nMid Term\nMarks Obtained : 16 / 20\nWeighted Marks : 16 / 20\nMTH174 : Engineering Maths\nMid Term\nMarks Obtained : 12 / 20\nWeighted Marks : 12 / 20'],
+  ['Apply, and the plan works out what is left to get.','tap dialog button ~ Apply','look button[data-do="why"][data-id="22"]']]}
+])
+
+Study.demos.add('srs','Flashcards',[
+ {id:'srs-review',title:'Review due cards',steps:[
+  ['Start your review. Only the cards due today show up.','tap [data-review]'],
+  ['Answer in your head first, then check.','tap [data-flip]'],
+  ['Rate how it felt. Each button shows when the card comes back.','look [data-rate="3"]','tap [data-rate="3"]']]},
+ {id:'srs-add',title:'Make a card',steps:[
+  ['Write a question and its answer.','type textarea[name=front] | What does FIFO mean?','type textarea[name=back] | First in, first out'],
+  ['Add it, and it joins the cards to review.','tap [data-add]','look [data-review]']]},
+ {id:'srs-paste',title:'Paste many cards',steps:[
+  ['Already have notes? Add many cards at once.','tap [data-paste]'],
+  ['Put one card on each line, with a dash before the answer.','pick textarea[name=list] | Root of a tree - The top node\nLeaf node - A node with no children'],
+  ['Add them, and your review grows.','tap dialog button ~ Add','look [data-review]']]},
+ {id:'srs-deck',title:'Study one subject',steps:[
+  ['Open a deck to see its cards. You can search and fix any of them here.','tap [data-deck="CSE205"]','look input[name=search]'],
+  ['Review just this subject when its exam is close and you have no time for the rest.','tap [data-deckrun="CSE205"]','look dialog [data-flip]']]}
 ])
 
 Study.demos.add('analytics','Analytics',[
  {id:'analytics-catchup',title:'Catch up fast',steps:[
-  ['The top line says how far behind you are, and in which subject.','look .f09-catch'],
+  ['The top line says how far behind you are, and in which subject.','look .f09-sentence'],
   ['One tap puts a catch-up block into a free slot, so you need not plan it.','tap [data-f09="accept"]'],
   ['Changed your mind? Undo takes the block out again.','look .toast-action']]},
  {id:'analytics-why',title:'Why behind',steps:[
   ['Tap a subject’s gap to see how it was worked out.','tap [data-f09="formula"][data-id="s-phy110"]'],
-  ['Your weekly target and daily goals decide what should be done by now.','look .f09-pop']]},
+  ['Your weekly target and daily goals decide what should be done by now.','look .f09-pop'],
+  ['So the number is never a mystery, and you can fix whichever part feels wrong.','wait 1800']]},
  {id:'analytics-day',title:'Check one day',steps:[
   ['Each bar is one day. Tap Monday to see what you did then.','tap [data-chart="week"][data-id="2027-01-11"]'],
   ['The list below now shows only that day’s sessions.','look .f09-session'],
-  ['Switch to Tasks to see how much you finished each day.','tap [data-measure="tasks"]','look [data-measure="tasks"]']]},
+  ['Switch to Sessions to count how often you sat down each day.','tap [data-measure="sessions"]','look [data-measure="sessions"]']]},
  {id:'analytics-report',title:'Weekly report',steps:[
   ['Report turns your week into something you can save or send.','tap [data-f09="export"]'],
   ['Preview lets you read it first.','tap [data-export="preview"]'],
   ['Copy it, print it or save a file, whichever you need.','look [data-export="copy"]']]},
  {id:'analytics-hours',title:'Your best hours',steps:[
   ['Habits shows when you really study. Tap a tall bar to check that hour.','tap [data-chart="hours"][data-id="18"]'],
-  ['Put your hardest subject near the hours that already work for you.','look [data-chart="hours"][data-id="18"]']]}
+  ['Put your hardest subject near the hours that already work for you.','look [data-chart="hours"][data-id="18"]'],
+  ['The more you time or log, the truer this picture gets.','wait 1500']]}
 ])
 
 Study.demos.add('logs','Logs',[
@@ -32972,7 +33137,7 @@ Study.demos.add('logs','Logs',[
  {id:'logs-weekly',title:'Weekly review',steps:[
   ['The weekly review suggests next week’s targets from how this one went.','look [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
   ['Accept one if it feels right.','tap [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
-  ['Then name one thing to focus on and save.','type textarea[name=focus] | Physics before Friday','tap [data-save="week"]','look [data-save="week"]']]}
+  ['Then name one thing to focus on and save.','type textarea[name=focus] | Physics before Friday','wait 1200','tap [data-save="week"]','look [data-save="week"] ~ Save changes']]}
 ])
 
 Study.demos.add('settings','Settings',[
@@ -32989,9 +33154,10 @@ Study.demos.add('settings','Settings',[
   ['One alert for each study block means your phone buzzes less.','tap [data-seg-blockalerts="one"]','look [data-row="blockAlerts"]'],
   ['Choose how many minutes early you want the warning.','type #f11-reminderBefore | 10','look #f11-reminderBefore']]},
  {id:'settings-sections',title:'Tidy the sections',steps:[
-  ['Move the sections you use most to the front.','tap [aria-label="Move Tasks up"]'],
-  ['Switch off one you never use. You can bring it back here.','tap .f11-toggleLine ~ Exams','look .f11-toggleLine ~ Exams']]},
+  ['Move the sections you use most to the front.','tap [aria-label="Move Tasks up"]','look [aria-label="Move Tasks down"]'],
+  ['Switch off one you never use, so the menu stays short. You can bring it back here.','tap .f11-toggleLine ~ Exams','look .f11-toggleLine ~ Exams']]},
  {id:'settings-backup',title:'Back up data',steps:[
   ['Your data lives on this device, so keep a copy somewhere safe.','type [data-k="search"] | backup'],
-  ['This saves everything in one file. Do it every couple of weeks.','look [data-act="download"]']]}
+  ['The search takes you to the backup rows.','look [data-row="download"]'],
+  ['This button saves everything in one file. Do it every couple of weeks.','look [data-act="download"]']]}
 ])

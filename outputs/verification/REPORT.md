@@ -57,7 +57,7 @@
 - Every section has 4 to 6 short demos, 57 in all. A small D beside the title opens them.
 - A demo plays in a practice copy of the real app with made-up data. After it, "Try it yourself" lets the user use the copy.
 - The copy runs in a sandboxed frame. It keeps its data in memory, has no network and cannot reach the user's own data.
-- Once a section's demos were closed, the D leaves the title. "How Tasks works" at the end of the section opens them again, and search finds them under "Demos".
+- Once a section's demos were closed, the D leaves the title. "How Tasks works" at the end of the section opens them again, and search finds them under "demo".
 - With reduced motion on, the demo waits for Next step.
 - Demos are lists of steps in `src/demo-<section>.js`. `src/demos.js` explains the actions.
 
