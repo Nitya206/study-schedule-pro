@@ -136,7 +136,9 @@ const PART = process.env.PART || '1';
             });
             await check('BL-D34 each reminder says when it fires, that it works alone, and what a closed app cannot do', async () => {
                 await app.fresh();
-                const text = (await app.host().locator('#f11-group-alerts').innerText()).replace(/\s+/g, ' ');
+                const said = async () => (await app.host().locator('#f11-group-alerts').innerText()).replace(/\s+/g, ' '), one = await said();
+                assert.match(one, /You get the earliest reminder below that is on, and nothing more for that block/); assert.doesNotMatch(one, /Each switch works alone/); assert.match(one, /When it is closed, or the computer sleeps, they do not/);
+                await app.host().locator('[data-seg-blockalerts=all]').click(); await app.settle(); assert.equal((await run(() => JSON.parse(localStorage.settings_v4).blockAlerts)), 'all'); const text = await said();
                 for (const re of [/Each switch works alone/, /you get one alert/, /When it is closed, or the computer sleeps, they do not/, /At the minute a class, study block or exam starts/, /Once, 5 minutes before each block/, /10 and 5 minutes before a class or block, and 5 minutes before it ends/, /after 45, 90 and 120 minutes of study time in the day/, /from 21:00/]) assert.match(text, re);
                 await app.k('act:timerSound').click(); await app.settle(); assert.equal(await run(() => document.activeElement.dataset.f04), 'tone');
                 await app.view('settings'); await app.k('set:timerSound').selectOption('chime'); await app.settle();

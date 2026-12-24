@@ -44,9 +44,12 @@ s=s.replace("function applyTheme(options = {}) {","function applyTheme(options =
 s=s.replace("const saved = localStorage.getItem('theme');\n            if (saved) setTheme(saved);","window.paintMode?.();")
 s=s.replace('function setTheme(theme) {','function setTheme(theme) {\n            if(window.chooseMode)return chooseMode(theme);')
 s=s.replace('Current: Dark mode','Choose a theme or follow your device')
-s=s.replace('Study Schedule Pro version 6.0 loaded and ready','Study Schedule Pro ready')
+s=s.replace('Study Schedule Pro version 6.0 loaded and ready','Tidy ready')
+# The name on screen. File names, storage keys and links keep the old one.
+for a,b in [('<title>Study Schedule Pro</title>','<title>Tidy</title>'),('content="Study Schedule Pro - Enhanced Edition"','content="Tidy, a study planner that keeps your day in order"'),('content="Study Pro"','content="Tidy"')]:
+    assert s.count(a)==1,a;s=s.replace(a,b)
 s=s.replace('<body class=', '<body class=',1)
-s=s.replace('<head>', '''<head><style>@layer reset, vision;</style><script>
+s=s.replace('<head>', '''<head><style>@layer reset, vision;</style><script>'''+(S/'demoframe.js').read_text()+'''</script><script>
 function preferredMode(){try{return localStorage.getItem('theme')||JSON.parse(localStorage.getItem('settings_v4')||'{}').themeMode||'auto'}catch{return 'auto'}}
 function syncMode(){const mode=preferredMode();document.documentElement.dataset.mode=mode==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode}
 syncMode()
@@ -68,6 +71,7 @@ parts=['vision','connect','surfaces','kit','planner'] if os.environ.get('STUDY_F
 if not os.environ.get('STUDY_FOUNDATION'):parts+=fresh
 else:live=[]
 parts+=['picker','looks']
+if not os.environ.get('STUDY_FOUNDATION'):parts+=['demodata','demos']+['demo-'+n for n in 'today schedule todos timer exams attendance marks srs analytics logs settings'.split()]
 css+='\n'.join(p.read_text() for p in [S/'foundation.css',S/'home.css',S/'polish.css',*[S/(part+'.css') for part in parts]] if p.exists())
 # Text sizes in these styles follow the Text size setting through --fs.
 css=re.sub(r'(?<![\w-])(font(?:-size)?:)([^;}]+)',lambda m:m[1]+re.sub(r'(?<![\w.-])(\d*\.?\d+)px',r'calc(\1px*var(--fs,1))',m[2]) if '@font-face' not in m[0] else m[0],css)

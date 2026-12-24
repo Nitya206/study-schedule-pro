@@ -10,7 +10,7 @@ const ACCENTS=[['blue','Mint','#2f9c86'],['azure','Blue','#4a7fe0'],['green','Gr
 const TYPES=[['','Not set'],['theory','Theory'],['theory_practical','Theory and practical'],['practical','Practical only']]
 const SECTIONS={plan:['schedule','todos','timer','exams','attendance','marks'],review:['srs','analytics','logs']}
 const legacyKey=id=>({timer:'lobdell',exams:'exam'})[id]||id
-const DEFAULTS={pomodoroDuration:45,breakDuration:10,defaultBuffer:'',weekStart:'monday',autoHideCompleted:false,showTimeRemaining:true,notifyBlockStart:true,notifyBreaks:true,notifySounds:false,reminderBefore:5,themeMode:'dark',accentColor:'blue',fontSize:'medium',reducedMotion:false,autoDailyReview:true}
+const DEFAULTS={pomodoroDuration:45,breakDuration:10,defaultBuffer:'',weekStart:'monday',autoHideCompleted:false,showTimeRemaining:true,notifyBlockStart:true,notifyBreaks:true,notifySounds:false,reminderBefore:5,blockAlerts:'one',themeMode:'dark',accentColor:'blue',fontSize:'medium',reducedMotion:false,autoDailyReview:true}
 const GOALS={0:4,1:8,2:8,3:8,4:8,5:8,6:6}
 
 const state={query:'',errors:{},typed:{},open:new Set(),add:{code:'',hours:''},paste:'',pasteOpen:false,draft:null,hold:{},points:null,lastDownload:0,asked:null,firstSeen:0,space:null,persisted:null,expanded:new Set(),page:null,busy:false}
@@ -1208,7 +1208,7 @@ function applyReset(v){
    write('accessibilitySettings_v5',{...read('accessibilitySettings_v5',{}),highContrastMode:false,reduceMotion:false,keyboardNavigationHints:true})
   }
   if(v.alerts){
-   set(['notifyBlockStart','notifyBreaks','notifySounds','reminderBefore','autoDailyReview'])
+   set(['notifyBlockStart','notifyBreaks','notifySounds','reminderBefore','autoDailyReview','blockAlerts'])
    localStorage.removeItem('timerSound')
    write('smartFeatures_v5',{...read('smartFeatures_v5',{}),adaptiveReminders:true,breakReminders:true})
   }
@@ -1416,8 +1416,9 @@ function alertsHtml(){
  const time=new Date(),min=time.getHours()*60+time.getMinutes(),next=permission==='granted'?S.schedule?.reminderPlan?.(today())?.find(x=>x.min>min):null
  const text={granted:'Allowed. '+(next?'Next today: '+next.at+', '+next.title+' ('+next.body+').':'Nothing more is due today.'),denied:'Blocked, so no reminder can arrive. Change this in the browser’s site settings.',default:'Not allowed yet, so no reminder can arrive.',unsupported:'This browser has no notifications, so no reminder can arrive.'}[permission]
  return group('alerts','Reminders and sounds','notifications alerts',
-  '<p class="fx-note f11-intro">Each switch works alone. When two of them fall on the same minute for one block, you get one alert, the more specific one. Reminders arrive while this app is open in the browser. When it is closed, or the computer sleeps, they do not.</p>'+
+  '<p class="fx-note f11-intro">'+(settings.blockAlerts==='all'?'Each switch works alone. When two of them fall on the same minute for one block, you get one alert, the more specific one. ':'')+'Reminders arrive while this app is open in the browser. When it is closed, or the computer sleeps, they do not.</p>'+
   row('permission','Notifications','<span class="f11-actionsLine">'+(permission==='default'?button('Allow','allow',{small:true}):'')+button('Send test','test',{small:true,attrs:{disabled:permission!=='granted'}})+'</span>',{hint:text,find:'permission test notification bell reminders',id:'f11-permission'})+
+  row('blockAlerts','Alerts for each block',seg('blockAlerts',[['one','One'],['all','All']],settings.blockAlerts==='all'?'all':'one','Alerts for each block'),{hint:settings.blockAlerts==='all'?'Every reminder below that is on sends its own alert.':'You get the earliest reminder below that is on, and nothing more for that block. A break is announced when it starts.',find:'notifications fewer combine single quiet'})+
   row('notifyBlockStart','Block start reminders',toggle('notifyBlockStart',settings.notifyBlockStart),{hint:'At the minute a class, study block or exam starts.',find:'notification class schedule alert'})+
   row('reminderBefore','Remind before a block',number('reminderBefore',lead,0,30,5,'min'),{hint:+lead?'Once, '+ui.plural(+lead,'minute')+' before each block. 0 turns this off.':'Off. Enter 5 to 30 for one early reminder before each block.',find:'early notification lead time'})+
   row('notifyBreaks','Break reminders',toggle('notifyBreaks',settings.notifyBreaks),{hint:'At the minute a break in your schedule starts.',find:'notification rest'})+
@@ -1623,7 +1624,7 @@ function focusSetting(key){
 // ---------- Events ----------
 
 const RANGE={weeklyGoal:[1,100],reminderBefore:[0,30],studyHoursPerCredit:[.25,5]}
-const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide finished blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
+const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',blockAlerts:'Alerts for each block',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide finished blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
 const bounded=(el,min,max)=>el.value!==''&&Number.isFinite(+el.value)&&+el.value>=min&&+el.value<=max
 function change(el){
  const[type,...rest]=el.dataset.k.split(':'),key=rest.join(':')
@@ -1756,10 +1757,11 @@ function click(b){
  if(d.weekclear)return run(codeFor(d.weekclear)+' uses its usual target this week',()=>T.clearWeek(S.week().from,d.weekclear))
  if(d.rule)return undoRule(d.rule)
  if(d.accent)return put('accentColor',d.accent,'Accent colour: '+(ACCENTS.find(a=>a[0]===d.accent)?.[1]||cap(d.accent)))
- for(const name of ['theme','fontSize','viewMode']){
+ for(const name of ['theme','fontSize','viewMode','blockAlerts']){
   const value=b.getAttribute('data-seg-'+name.toLowerCase());if(value===null)continue
   if(name==='theme')return theme(value)
   if(name==='fontSize')return textSize(value)
+  if(name==='blockAlerts')return put('blockAlerts',value,value==='all'?'Every reminder sends its own alert':'One alert for each block')
   return run('Density: '+cap(value),()=>{currentViewMode=value;localStorage.setItem('viewMode',value);document.body.classList.toggle('compact-mode',value==='compact')})
  }
  if(d.unholiday){state.focus=beside(b,'newhol:name');return P.term.setHoliday(d.unholiday,null)}
@@ -1882,7 +1884,7 @@ S.setup={
 // ---------- Commands ----------
 
 const FIND=[['subjects','Subjects','courses add rename merge colour'],['weeklyTarget','Weekly target','goal hours week'],['goals','Daily goals','rest day study hours'],['theme','Theme','dark light system mode'],['accentColor','Accent colour','color highlight'],['fontSize','Text size','font'],['viewMode','Density','compact view'],['motion','Reduce motion','animations'],['highContrastMode','High contrast','accessibility'],
- ['permission','Notifications','reminders alerts bell permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide finished blocks','completed past'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
+ ['permission','Notifications','reminders alerts bell permission test'],['blockAlerts','Alerts for each block','notifications fewer one single'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide finished blocks','completed past'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
  ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore json file'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
 if(S.replaced.has('F01'))FIND.push(['streakMin','Streak minimum','streak minimum minutes rule day counts today'],['todayTiers','Today tiers','today tiers order suggestions priority'])
 if(S.replaced.has('F04'))FIND.push(['focusMethod','Timer lengths','focus method default length lobdell pomodoro break length duration'])

@@ -95,7 +95,7 @@ body.v8-active .v8-show .setting-item{box-shadow:none!important;border-radius:8p
  .btn{min-height:42px!important}
 }
 @media(max-width:420px){.brand b{display:none}#mast{padding-inline:12px}#utilities{gap:0}}
-@media(max-width:360px){.brand span{display:none}#mast button.brand:after{content:"Study"}}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.reduce-motion *,body.reduced-motion *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }

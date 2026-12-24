@@ -30,6 +30,29 @@
 - Safari in the iPhone simulator (iOS 27.3) showed 0 layout faults in every Study section. App switching in `app.html` worked there.
 - A physical iPhone and the Home Screen version are still untested.
 
+## Tidy, notifications and demos
+
+### Name
+- The app is called Tidy on screen, in the page title, on the Hub card and in notifications.
+- File names, links, storage keys and old backups are unchanged.
+
+### Notifications from the Hub
+| When | What it says |
+| --- | --- |
+| Morning (`digestHour`) | One message. The title holds the most important thing, and the text holds up to three more. |
+| Start of a part of the day | One message for tasks, planned sessions and rituals together. It is left out when the morning or evening message already said it. |
+| Same minute | Tasks with the same time share one message. |
+| Evening | Zen and money share one message when they share an hour. |
+| Nothing to say | No message. |
+
+- Low attendance joins another message. On Mondays it can come alone.
+- A timer gives one message, at its end.
+- Every switch still turns off its own part.
+
+### Reminders in Tidy
+- Each block gives one alert, the earliest reminder that is on. A break is announced when it starts.
+- Settings, Reminders and sounds, Alerts for each block, All brings back one alert for every switch.
+
 ## Typing, fonts and load
 
 ### Typing on an iPhone

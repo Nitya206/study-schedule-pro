@@ -23,7 +23,7 @@
     {
       id: 'study',
       file: 'Study-Schedule-Pro.html',
-      label: 'Study Schedule',
+      label: 'Tidy',
       short: 'STUDY',
       icon: '📚',
       color: '#4f8ef7',

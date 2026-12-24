@@ -1224,20 +1224,24 @@ function migrate(){
 // ---------- Reminders ----------
 
 // Every alert for a date, in the order it would arrive. Blocks of the days before and after take part, so 00:05 still gets its early alert.
-// One block gives one alert at a moment. The first one listed wins, and the more specific come first.
+// A block gives one alert, the earliest that is switched on. A break is announced when it starts.
+// With settings.blockAlerts 'all' every switch sends its own, and at one moment the first one listed wins.
 function reminderPlan(date=today()){
  const t={before10min:true,before5min:true,blockEnd:true,.../** @type {any} */(smartFeatures.notificationTiming)},warn=!!smartFeatures.breakReminders,lead=+settings.reminderBefore||0,taken=new Set(),out=[]
- const kind=b=>b.kind==='buffer'?b.buffer==='break'?'break':b.buffer==='study'?'study':'buffer':b.kind,word=b=>({class:'class',exam:'exam',break:'break',study:'study block',revision:'revision block'}[kind(b)]||'next block')
+ const kind=b=>b.kind==='buffer'?b.buffer==='break'?'break':b.buffer==='study'?'study':'buffer':b.kind,label=b=>({class:'Class',exam:'Exam',break:'Break',study:'Study',revision:'Revision'}[kind(b)]||'Block')
  for(const n of [-1,0,1])for(const b of P.on(P.addDays(date,n)).blocks.filter(b=>P.busy(b)&&b.end!=null)){
-  const what=word(b),who=unnamed(b)&&b.buffer?bufferName(b):name(b),start=b.start+n*1440,end=b.end+n*1440,clock=P.clock(b.start)
-  for(const[on,at,source,title,body,tone,haptic]of /** @type {any[]} */([
-   [settings.notifyBreaks&&kind(b)==='break',start,'notifyBreaks','Break time',who+' until '+P.clock(b.end),'success'],
-   [settings.notifyBlockStart,start,'notifyBlockStart',(what==='next block'?'Block':what[0].toUpperCase()+what.slice(1))+' starting',who+' begins now','info'],
-   [warn&&t.before10min,start-10,'breakReminders','10 minutes until '+(what==='exam'?'your ':what==='next block'?'your ':'')+what,who+' starts at '+clock,'info','light'],
-   [warn&&t.before5min,start-5,'breakReminders','5 minutes until '+(what==='exam'?'your ':what==='next block'?'your ':'')+what,who+' starts at '+clock,'info','medium'],
-   [lead>0,start-lead,'reminderBefore','Upcoming '+(what==='next block'?'block':what),who+' starts in '+ui.plural(lead,'minute')+', at '+clock,'warning'],
-   [warn&&t.blockEnd,end-5,'breakReminders',(what==='next block'?'Block':what[0].toUpperCase()+what.slice(1))+' ending soon',who+' ends in 5 minutes','info']])){
-   const k=b.date+'~'+b.id+'|'+at;if(!on||at<0||at>=1440||taken.has(k))continue
+  const rest=kind(b)==='break',who=unnamed(b)&&b.buffer?bufferName(b):name(b),start=b.start+n*1440,end=b.end+n*1440
+  const soon=(on,by,source,tone,haptic)=>[on,start-by,source,who+' in '+by+' min',label(b)+' at '+P.clock(b.start),tone,haptic],until=' until '+P.clock(b.end)
+  const on=/** @type {any[]} */([
+   [settings.notifyBreaks&&rest,start,'notifyBreaks','Break time',who+until,'success'],
+   [settings.notifyBlockStart,start,'notifyBlockStart',who+' now',label(b)+until,'info'],
+   soon(warn&&t.before10min,10,'breakReminders','info','light'),
+   soon(warn&&t.before5min,5,'breakReminders','info','medium'),
+   soon(lead>0,lead,'reminderBefore','info'),
+   [warn&&t.blockEnd,end-5,'breakReminders',who+' ends in 5 min',label(b)+until,'info']]).filter(x=>x[0])
+  const ahead=on.filter(x=>x[1]<=start),one=rest&&on.find(x=>x[2]==='notifyBreaks')||ahead.reduce((a,x)=>!a||x[1]<a[1]?x:a,null)
+  for(const[,at,source,title,body,tone,haptic]of settings.blockAlerts==='all'?on:one?[one]:[]){
+   const k=b.date+'~'+b.id+'|'+at;if(at<0||at>=1440||taken.has(k))continue
    taken.add(k);out.push({date,min:at,at:P.clock(at),title,body,tone,haptic,source,block:b.date+'~'+b.id})
   }
  }

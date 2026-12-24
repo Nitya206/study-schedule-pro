@@ -1,22 +1,60 @@
 <!DOCTYPE html>
 
-<html lang="en" class="device-mac high-dpi" style="--text-base: 1rem; --accent-primary: #5b8def; font-size: 14px; --duration-fast: 150ms; --duration-normal: 300ms; --duration-slow: 500ms;"><head><style>@layer reset, vision;</style><script>
+<html lang="en" class="device-mac high-dpi" style="--text-base: 1rem; --accent-primary: #5b8def; font-size: 14px; --duration-fast: 150ms; --duration-normal: 300ms; --duration-slow: 500ms;"><head><style>@layer reset, vision;</style><script>// A demo frame is a practice copy of the app. It is sandboxed, keeps its made-up data in memory, has a fixed clock and cannot reach the network.
+if(window!==window.top&&window.name.startsWith('tidy-demo:'))(()=>{
+ const seed=JSON.parse(window.name.slice(10)),stores=new WeakMap(),proto=Storage.prototype
+ const define=(on,name,value)=>{try{Object.defineProperty(on,name,{value,configurable:true,writable:true})}catch{}}
+ proto.getItem=function(k){const m=stores.get(this);return m.has(String(k))?m.get(String(k)):null}
+ proto.setItem=function(k,v){stores.get(this).set(String(k),String(v))}
+ proto.removeItem=function(k){stores.get(this).delete(String(k))}
+ proto.clear=function(){stores.get(this).clear()}
+ proto.key=function(i){return[...stores.get(this).keys()][i]??null}
+ const store=data=>{
+  /** @type {Map<any,any>} */
+  const m=new Map(Object.entries(data).map(([k,v])=>[k,typeof v==='string'?v:JSON.stringify(v)]))
+  const box=new Proxy(Object.create(proto),/** @type {any} */({
+   get:(t,k)=>k==='length'?m.size:k in proto?proto[k]:m.get(k),set:(t,k,v)=>{m.set(k,String(v));return true},has:(t,k)=>k in proto||m.has(k),deleteProperty:(t,k)=>{m.delete(k);return true},
+   ownKeys:()=>[...m.keys()],getOwnPropertyDescriptor:(t,k)=>m.has(k)?{value:m.get(k),enumerable:true,configurable:true,writable:true}:undefined}))
+  stores.set(box,m)
+  return box
+ }
+ define(window,'localStorage',store(seed.data));define(window,'sessionStorage',store({}));define(window,'indexedDB',{open(){
+  // The device store answers from memory.
+  const kept=new Map(),ask=fn=>{const r={result:undefined,onsuccess:null,onerror:null};setTimeout(()=>{r.result=fn();r.onsuccess?.({target:r})});return r}
+  const table={get:k=>ask(()=>kept.get(k)),put:(v,k)=>ask(()=>{kept.set(k,v);return k}),delete:k=>ask(()=>{kept.delete(k)}),getAllKeys:()=>ask(()=>[...kept.keys()]),getAll:()=>ask(()=>[...kept.values()])}
+  return ask(()=>({transaction:()=>({objectStore:()=>table}),createObjectStore:()=>table,close(){}}))
+ }})
+ for(const name of ['serviceWorker','share','wakeLock','storage'])try{delete window.Navigator.prototype[name]}catch{}
+ const Real=Date,gap=new Real(seed.now).getTime()-Real.now()
+ window.Date=/** @type {any} */(class extends Real{constructor(/** @type {any[]} */...a){super(.../** @type {[any]} */(a.length?a:[Real.now()+gap]))}static now(){return Real.now()+gap}})
+ // The frame has no address of its own, so page history stays in memory.
+ let state=null
+ define(history,'pushState',s=>{state=s});define(history,'replaceState',s=>{state=s});define(history,'back',()=>{});define(history,'go',()=>{})
+ try{Object.defineProperty(history,'state',{get:()=>state,configurable:true})}catch{}
+ window.open=()=>null
+ const meta=document.createElement('meta');meta.httpEquiv='Content-Security-Policy'
+ meta.content="default-src 'unsafe-inline' 'unsafe-eval' data: blob:; img-src data: blob: 'self'; connect-src 'none'; form-action 'none'"
+ document.head.append(meta)
+ document.documentElement.classList.add('st-demo')
+ Object.assign(window,{STUDY_DEMO:seed})
+})()
+</script><script>
 function preferredMode(){try{return localStorage.getItem('theme')||JSON.parse(localStorage.getItem('settings_v4')||'{}').themeMode||'auto'}catch{return 'auto'}}
 function syncMode(){const mode=preferredMode();document.documentElement.dataset.mode=mode==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode}
 syncMode()
 </script><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="description" content="Study Schedule Pro - Enhanced Edition">
+    <meta name="description" content="Tidy, a study planner that keeps your day in order">
     <meta name="theme-color" content="#0f1419">
     
     <!-- PWA / iOS Support -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Study Pro">
+    <meta name="apple-mobile-web-app-title" content="Tidy">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
-    <title>Study Schedule Pro</title>
+    <title>Tidy</title>
 <link rel="manifest" href="manifest.webmanifest">
 
 <!-- ══ PWA · installable web app ═══════════════════════════════════════════
@@ -328,7 +366,7 @@ if ('serviceWorker' in navigator) {
     }
     /** @param {unknown} data @returns {StudyStorageRecords} */
     function prepare(data) {
-        if (!object(data) || !data.exported) throw new Error('Choose a Study Schedule Pro backup');
+        if (!object(data) || !data.exported) throw new Error('Choose a Tidy backup');
         /** @type {StudyStorageRecords} */
         let values;
         if (data.format === 'study-schedule-pro' && data.version === 6) {
@@ -418,7 +456,7 @@ if ('serviceWorker' in navigator) {
         input.click();
     };
     window.studyClearAllData = function () {
-        if (prompt('Reset all Study Schedule Pro records and settings? A backup will download first. Type DELETE to confirm.') !== 'DELETE') return;
+        if (prompt('Reset all Tidy records and settings? A backup will download first. Type DELETE to confirm.') !== 'DELETE') return;
         try {
             download(payload(),'study-before-reset-' + localDate() + '.json');
             apply(Object.fromEntries(keys.map(key => [key,null])));
@@ -12910,7 +12948,7 @@ body.v8-active .v8-show .setting-item{box-shadow:none!important;border-radius:8p
  .btn{min-height:42px!important}
 }
 @media(max-width:420px){.brand b{display:none}#mast{padding-inline:12px}#utilities{gap:0}}
-@media(max-width:360px){.brand span{display:none}#mast button.brand:after{content:"Study"}}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.reduce-motion *,body.reduced-motion *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
@@ -15931,8 +15969,6 @@ body #mast #v8Nav button.active .v8-nav-icon svg{fill:color-mix(in srgb,var(--bl
 @media(max-width:800px){body #mast{background:var(--panel)!important}}
 /* Header icons are 44 px targets on phones. The wordmark shortens to make room: no "Pro" at 440, "Study" at 410. */
 @media(max-width:760px){body #mast #utilities>button{min-width:44px!important;min-height:44px!important}}
-@media(max-width:440px){body #mast button.brand b{display:none!important}}
-@media(max-width:410px){body #mast button.brand span{display:none!important}body #mast button.brand:after{content:"Study"}}
 @media(max-width:339px){body #mast #utilities>button{min-width:40px!important}}
 /* The sync dot keeps its colour and adds a shape: hollow when unpaired, ringed when there is a problem. */
 #mast [data-tsync]:is([data-s=unpaired],[data-s=unconfigured]) .tsync-dot{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--muted)!important;opacity:1!important}
@@ -20102,6 +20138,52 @@ body.compact-mode .f04-stage .fx-dial{max-width:220px}
 @media(max-width:760px){
  body.st-typing #mast nav#v8Nav{visibility:hidden!important}
 }
+}
+
+@layer vision {
+.st-demo-title{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:4px}
+.st-demo-title>:not(h2,.st-demo-d){grid-column:1/-1}
+.st-demo-d{display:grid!important;place-items:center;justify-self:start;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;margin:-6px 0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;cursor:pointer}
+.st-demo-d i{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;font:600 calc(11px*var(--fs,1))/1 InterPro,system-ui,sans-serif;transition:color var(--settle),border-color var(--settle)}
+.st-demo-d:hover i,.st-demo-d:focus-visible i{color:var(--ink);border-color:var(--muted)}
+.st-demo-foot{margin:18px 0 0!important;text-align:center}
+.st-demo-foot button{min-height:44px!important;padding:0 14px!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font:400 calc(13px*var(--fs,1))/1.4 InterPro,system-ui,sans-serif!important;cursor:pointer}
+.st-demo-foot button:hover{color:var(--ink)!important;text-decoration:underline}
+
+.st-demo-sheet{width:min(780px,calc(100vw - 32px))!important;max-width:none!important}
+.st-demo-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 12px}
+.st-demo-tabs button{flex:none;width:auto!important;min-height:44px!important;padding:0 13px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font:500 calc(13px*var(--fs,1))/1 InterPro,system-ui,sans-serif!important;cursor:pointer}
+.st-demo-tabs button[aria-pressed=true]{background:var(--wash)!important;border-color:var(--rim)!important;color:var(--ink)!important}
+.st-demo-tabs .seen::after{content:'✓';margin-left:6px;color:var(--blue)}
+.st-demo-stage{position:relative;height:min(480px,52dvh);overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.st-demo-stage.trying{border-color:var(--blue)}
+/* The copy is drawn a little smaller, so more of the section fits. */
+.st-demo-stage iframe{position:absolute;top:0;left:0;width:116.28%;height:116.28%;transform:scale(.86);transform-origin:0 0;border:0;opacity:0;transition:opacity .25s}
+.st-demo-stage.ready iframe{opacity:1}
+.st-demo-stage:not(.trying) iframe{pointer-events:none}
+.st-demo-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0!important;color:var(--muted)!important;font-size:calc(14px*var(--fs,1))!important}
+.st-demo-stage.ready .st-demo-wait{visibility:hidden}
+.st-demo-bar{display:flex;gap:4px;margin:12px 0 10px}
+.st-demo-bar i{flex:1;height:3px;border-radius:2px;background:var(--line);transition:background .3s}
+.st-demo-bar i.on{background:var(--blue)}
+.st-demo-say{min-height:3em;margin:0!important;color:var(--ink)!important;font-size:calc(16px*var(--fs,1))!important;line-height:1.5!important;font-weight:500}
+.st-demo-do{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-height:44px}
+@media(max-width:560px){
+ .st-demo-sheet{width:100vw!important}
+ .st-demo-stage{height:min(460px,50dvh)}
+ .st-demo-do .fx-btn{flex:1 1 auto}
+}
+
+/* Inside the practice copy only the section shows. */
+.st-demo body{padding-top:0!important}
+:root.st-demo body :is(#mast,#v8SubNav,#v8SubNavWrap,#arrangeSections,.skip-links,.skip-link):not(#_#_){display:none!important}
+.st-demo #main-content{padding:16px 16px 60px!important;margin-top:0!important}
+.st-demo ::-webkit-scrollbar{display:none}
+.st-demo-dot{position:fixed;z-index:2147483647;top:-13px;left:-13px;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--blue) 45%,transparent);border:2px solid var(--blue);box-shadow:0 2px 10px #0006;pointer-events:none;transition:transform .5s cubic-bezier(.3,.7,.2,1)}
+.st-demo-dot[hidden]{display:none}
+.st-demo-dot.press::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--blue);opacity:.7}
+.st-demo-ring{outline:2px solid var(--blue)!important;outline-offset:3px!important;border-radius:10px}
+@media(prefers-reduced-motion:reduce){.st-demo-dot,.st-demo-stage iframe{transition:none}}
 }
 </style></head>
 <body class="v8-active" data-active-tab="today">
@@ -30600,7 +30682,7 @@ function renderTodos() {}
             
             // Announce page loaded to screen readers
             setTimeout(() => {
-                announceToScreenReader('Study Schedule Pro ready');
+                announceToScreenReader('Tidy ready');
             }, 1000);
             
             // Clock
@@ -33642,7 +33724,7 @@ const icons={"book-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-bo
 const byId=id=>document.getElementById(id)
 const topbar=document.createElement('header')
 topbar.id='mast'
-topbar.innerHTML='<div class="mast-inner"><button class="brand" aria-label="Study Schedule Pro, go to Today" onclick="v8GoTo(\'today\')"><i>'+icon('book-open')+'</i><span>Study Schedule <b>Pro</b></span></button><div id="utilities"><button id="colorSwitch" onclick="chooseMode(currentTheme===\'dark\'?\'light\':\'dark\')"></button></div></div>'
+topbar.innerHTML='<div class="mast-inner"><button class="brand" aria-label="Tidy, go to Today" onclick="v8GoTo(\'today\')"><i>'+icon('book-open')+'</i><span>Tidy</span></button><div id="utilities"><button id="colorSwitch" onclick="chooseMode(currentTheme===\'dark\'?\'light\':\'dark\')"></button></div></div>'
 document.body.prepend(topbar)
 const nav=byId('v8Nav'), utilities=byId('utilities')
 utilities.before(nav)
@@ -33723,7 +33805,7 @@ function refreshShell(tab,sub){
  refocus=false
  if(tab==='today')window.v8Render?.()
  document.dispatchEvent(new CustomEvent('studyview',{detail:sub}))
- document.title=(sub==='srs'?'Flashcards':sub[0].toUpperCase()+sub.slice(1))+' · Study Schedule Pro'
+ document.title=(sub==='srs'?'Flashcards':sub[0].toUpperCase()+sub.slice(1))+' · Tidy'
 }
 document.addEventListener('keydown',e=>{if(!(e.target instanceof HTMLElement))return; 
  if(['Enter',' '].includes(e.key)&&e.target.matches('[role=button][tabindex="0"]:not(button,a)')){
@@ -40270,20 +40352,24 @@ function migrate(){
 // ---------- Reminders ----------
 
 // Every alert for a date, in the order it would arrive. Blocks of the days before and after take part, so 00:05 still gets its early alert.
-// One block gives one alert at a moment. The first one listed wins, and the more specific come first.
+// A block gives one alert, the earliest that is switched on. A break is announced when it starts.
+// With settings.blockAlerts 'all' every switch sends its own, and at one moment the first one listed wins.
 function reminderPlan(date=today()){
  const t={before10min:true,before5min:true,blockEnd:true,.../** @type {any} */(smartFeatures.notificationTiming)},warn=!!smartFeatures.breakReminders,lead=+settings.reminderBefore||0,taken=new Set(),out=[]
- const kind=b=>b.kind==='buffer'?b.buffer==='break'?'break':b.buffer==='study'?'study':'buffer':b.kind,word=b=>({class:'class',exam:'exam',break:'break',study:'study block',revision:'revision block'}[kind(b)]||'next block')
+ const kind=b=>b.kind==='buffer'?b.buffer==='break'?'break':b.buffer==='study'?'study':'buffer':b.kind,label=b=>({class:'Class',exam:'Exam',break:'Break',study:'Study',revision:'Revision'}[kind(b)]||'Block')
  for(const n of [-1,0,1])for(const b of P.on(P.addDays(date,n)).blocks.filter(b=>P.busy(b)&&b.end!=null)){
-  const what=word(b),who=unnamed(b)&&b.buffer?bufferName(b):name(b),start=b.start+n*1440,end=b.end+n*1440,clock=P.clock(b.start)
-  for(const[on,at,source,title,body,tone,haptic]of /** @type {any[]} */([
-   [settings.notifyBreaks&&kind(b)==='break',start,'notifyBreaks','Break time',who+' until '+P.clock(b.end),'success'],
-   [settings.notifyBlockStart,start,'notifyBlockStart',(what==='next block'?'Block':what[0].toUpperCase()+what.slice(1))+' starting',who+' begins now','info'],
-   [warn&&t.before10min,start-10,'breakReminders','10 minutes until '+(what==='exam'?'your ':what==='next block'?'your ':'')+what,who+' starts at '+clock,'info','light'],
-   [warn&&t.before5min,start-5,'breakReminders','5 minutes until '+(what==='exam'?'your ':what==='next block'?'your ':'')+what,who+' starts at '+clock,'info','medium'],
-   [lead>0,start-lead,'reminderBefore','Upcoming '+(what==='next block'?'block':what),who+' starts in '+ui.plural(lead,'minute')+', at '+clock,'warning'],
-   [warn&&t.blockEnd,end-5,'breakReminders',(what==='next block'?'Block':what[0].toUpperCase()+what.slice(1))+' ending soon',who+' ends in 5 minutes','info']])){
-   const k=b.date+'~'+b.id+'|'+at;if(!on||at<0||at>=1440||taken.has(k))continue
+  const rest=kind(b)==='break',who=unnamed(b)&&b.buffer?bufferName(b):name(b),start=b.start+n*1440,end=b.end+n*1440
+  const soon=(on,by,source,tone,haptic)=>[on,start-by,source,who+' in '+by+' min',label(b)+' at '+P.clock(b.start),tone,haptic],until=' until '+P.clock(b.end)
+  const on=/** @type {any[]} */([
+   [settings.notifyBreaks&&rest,start,'notifyBreaks','Break time',who+until,'success'],
+   [settings.notifyBlockStart,start,'notifyBlockStart',who+' now',label(b)+until,'info'],
+   soon(warn&&t.before10min,10,'breakReminders','info','light'),
+   soon(warn&&t.before5min,5,'breakReminders','info','medium'),
+   soon(lead>0,lead,'reminderBefore','info'),
+   [warn&&t.blockEnd,end-5,'breakReminders',who+' ends in 5 min',label(b)+until,'info']]).filter(x=>x[0])
+  const ahead=on.filter(x=>x[1]<=start),one=rest&&on.find(x=>x[2]==='notifyBreaks')||ahead.reduce((a,x)=>!a||x[1]<a[1]?x:a,null)
+  for(const[,at,source,title,body,tone,haptic]of settings.blockAlerts==='all'?on:one?[one]:[]){
+   const k=b.date+'~'+b.id+'|'+at;if(at<0||at>=1440||taken.has(k))continue
    taken.add(k);out.push({date,min:at,at:P.clock(at),title,body,tone,haptic,source,block:b.date+'~'+b.id})
   }
  }
@@ -45187,7 +45273,7 @@ const ACCENTS=[['blue','Mint','#2f9c86'],['azure','Blue','#4a7fe0'],['green','Gr
 const TYPES=[['','Not set'],['theory','Theory'],['theory_practical','Theory and practical'],['practical','Practical only']]
 const SECTIONS={plan:['schedule','todos','timer','exams','attendance','marks'],review:['srs','analytics','logs']}
 const legacyKey=id=>({timer:'lobdell',exams:'exam'})[id]||id
-const DEFAULTS={pomodoroDuration:45,breakDuration:10,defaultBuffer:'',weekStart:'monday',autoHideCompleted:false,showTimeRemaining:true,notifyBlockStart:true,notifyBreaks:true,notifySounds:false,reminderBefore:5,themeMode:'dark',accentColor:'blue',fontSize:'medium',reducedMotion:false,autoDailyReview:true}
+const DEFAULTS={pomodoroDuration:45,breakDuration:10,defaultBuffer:'',weekStart:'monday',autoHideCompleted:false,showTimeRemaining:true,notifyBlockStart:true,notifyBreaks:true,notifySounds:false,reminderBefore:5,blockAlerts:'one',themeMode:'dark',accentColor:'blue',fontSize:'medium',reducedMotion:false,autoDailyReview:true}
 const GOALS={0:4,1:8,2:8,3:8,4:8,5:8,6:6}
 
 const state={query:'',errors:{},typed:{},open:new Set(),add:{code:'',hours:''},paste:'',pasteOpen:false,draft:null,hold:{},points:null,lastDownload:0,asked:null,firstSeen:0,space:null,persisted:null,expanded:new Set(),page:null,busy:false}
@@ -46385,7 +46471,7 @@ function applyReset(v){
    write('accessibilitySettings_v5',{...read('accessibilitySettings_v5',{}),highContrastMode:false,reduceMotion:false,keyboardNavigationHints:true})
   }
   if(v.alerts){
-   set(['notifyBlockStart','notifyBreaks','notifySounds','reminderBefore','autoDailyReview'])
+   set(['notifyBlockStart','notifyBreaks','notifySounds','reminderBefore','autoDailyReview','blockAlerts'])
    localStorage.removeItem('timerSound')
    write('smartFeatures_v5',{...read('smartFeatures_v5',{}),adaptiveReminders:true,breakReminders:true})
   }
@@ -46593,8 +46679,9 @@ function alertsHtml(){
  const time=new Date(),min=time.getHours()*60+time.getMinutes(),next=permission==='granted'?S.schedule?.reminderPlan?.(today())?.find(x=>x.min>min):null
  const text={granted:'Allowed. '+(next?'Next today: '+next.at+', '+next.title+' ('+next.body+').':'Nothing more is due today.'),denied:'Blocked, so no reminder can arrive. Change this in the browser’s site settings.',default:'Not allowed yet, so no reminder can arrive.',unsupported:'This browser has no notifications, so no reminder can arrive.'}[permission]
  return group('alerts','Reminders and sounds','notifications alerts',
-  '<p class="fx-note f11-intro">Each switch works alone. When two of them fall on the same minute for one block, you get one alert, the more specific one. Reminders arrive while this app is open in the browser. When it is closed, or the computer sleeps, they do not.</p>'+
+  '<p class="fx-note f11-intro">'+(settings.blockAlerts==='all'?'Each switch works alone. When two of them fall on the same minute for one block, you get one alert, the more specific one. ':'')+'Reminders arrive while this app is open in the browser. When it is closed, or the computer sleeps, they do not.</p>'+
   row('permission','Notifications','<span class="f11-actionsLine">'+(permission==='default'?button('Allow','allow',{small:true}):'')+button('Send test','test',{small:true,attrs:{disabled:permission!=='granted'}})+'</span>',{hint:text,find:'permission test notification bell reminders',id:'f11-permission'})+
+  row('blockAlerts','Alerts for each block',seg('blockAlerts',[['one','One'],['all','All']],settings.blockAlerts==='all'?'all':'one','Alerts for each block'),{hint:settings.blockAlerts==='all'?'Every reminder below that is on sends its own alert.':'You get the earliest reminder below that is on, and nothing more for that block. A break is announced when it starts.',find:'notifications fewer combine single quiet'})+
   row('notifyBlockStart','Block start reminders',toggle('notifyBlockStart',settings.notifyBlockStart),{hint:'At the minute a class, study block or exam starts.',find:'notification class schedule alert'})+
   row('reminderBefore','Remind before a block',number('reminderBefore',lead,0,30,5,'min'),{hint:+lead?'Once, '+ui.plural(+lead,'minute')+' before each block. 0 turns this off.':'Off. Enter 5 to 30 for one early reminder before each block.',find:'early notification lead time'})+
   row('notifyBreaks','Break reminders',toggle('notifyBreaks',settings.notifyBreaks),{hint:'At the minute a break in your schedule starts.',find:'notification rest'})+
@@ -46800,7 +46887,7 @@ function focusSetting(key){
 // ---------- Events ----------
 
 const RANGE={weeklyGoal:[1,100],reminderBefore:[0,30],studyHoursPerCredit:[.25,5]}
-const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide finished blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
+const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',blockAlerts:'Alerts for each block',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide finished blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
 const bounded=(el,min,max)=>el.value!==''&&Number.isFinite(+el.value)&&+el.value>=min&&+el.value<=max
 function change(el){
  const[type,...rest]=el.dataset.k.split(':'),key=rest.join(':')
@@ -46933,10 +47020,11 @@ function click(b){
  if(d.weekclear)return run(codeFor(d.weekclear)+' uses its usual target this week',()=>T.clearWeek(S.week().from,d.weekclear))
  if(d.rule)return undoRule(d.rule)
  if(d.accent)return put('accentColor',d.accent,'Accent colour: '+(ACCENTS.find(a=>a[0]===d.accent)?.[1]||cap(d.accent)))
- for(const name of ['theme','fontSize','viewMode']){
+ for(const name of ['theme','fontSize','viewMode','blockAlerts']){
   const value=b.getAttribute('data-seg-'+name.toLowerCase());if(value===null)continue
   if(name==='theme')return theme(value)
   if(name==='fontSize')return textSize(value)
+  if(name==='blockAlerts')return put('blockAlerts',value,value==='all'?'Every reminder sends its own alert':'One alert for each block')
   return run('Density: '+cap(value),()=>{currentViewMode=value;localStorage.setItem('viewMode',value);document.body.classList.toggle('compact-mode',value==='compact')})
  }
  if(d.unholiday){state.focus=beside(b,'newhol:name');return P.term.setHoliday(d.unholiday,null)}
@@ -47059,7 +47147,7 @@ S.setup={
 // ---------- Commands ----------
 
 const FIND=[['subjects','Subjects','courses add rename merge colour'],['weeklyTarget','Weekly target','goal hours week'],['goals','Daily goals','rest day study hours'],['theme','Theme','dark light system mode'],['accentColor','Accent colour','color highlight'],['fontSize','Text size','font'],['viewMode','Density','compact view'],['motion','Reduce motion','animations'],['highContrastMode','High contrast','accessibility'],
- ['permission','Notifications','reminders alerts bell permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide finished blocks','completed past'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
+ ['permission','Notifications','reminders alerts bell permission test'],['blockAlerts','Alerts for each block','notifications fewer one single'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide finished blocks','completed past'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
  ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore json file'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
 if(S.replaced.has('F01'))FIND.push(['streakMin','Streak minimum','streak minimum minutes rule day counts today'],['todayTiers','Today tiers','today tiers order suggestions priority'])
 if(S.replaced.has('F04'))FIND.push(['focusMethod','Timer lengths','focus method default length lobdell pomodoro break length duration'])
@@ -48684,7 +48772,7 @@ function remind(){
  try{saveTodosState()}catch(error){console.warn('[Study] reminder not noted',error)}
  const text=due.length===1?'Reminder. '+titleOf(due[0])+(due[0].dueDate?' is due '+ui.due(due[0].dueDate):''):plural(due.length,'reminder')+'. '+due.map(titleOf).join(', ')
  showToast(text,'warning',{label:'Open',fn:()=>S.open({kind:'task',id:due[0].id})})
- if('Notification'in window&&Notification.permission==='granted')try{new Notification('Study Schedule Pro',{body:text})}catch{}
+ if('Notification'in window&&Notification.permission==='granted')try{new Notification('Tidy',{body:text})}catch{}
 }
 
 // ---------- Start ----------
@@ -54668,7 +54756,7 @@ function reminderState(){
  const on=[settings.notifyBlockStart&&'block starts',settings.reminderBefore>0&&settings.reminderBefore+' min before a block',settings.notifyBreaks&&'breaks',smartFeatures.breakReminders&&'class warnings'].filter(Boolean)
  const now=new Date(),m=now.getHours()*60+now.getMinutes(),plan=(day,after)=>attempt(()=>S.schedule?.reminderPlan?.(day),null)?.find(x=>x.min>after),next=on.length&&plan(localDate(),m),later=on.length&&!next&&plan(P.addDays(localDate(),1),-1)
  const list='Turned on: '+on.join(', ')+'.',off='Every reminder is off in Settings.'
- const text={granted:on.length?['Reminders arrive while this app is open.',list,next?'Next: '+next.at+', '+next.body+'.':later?'No more today. Next: tomorrow '+later.at+', '+later.body+'.':'No reminder is due today or tomorrow.']:['This browser allows notifications, but every reminder is off. Nothing will be sent.'],
+ const text={granted:on.length?['Reminders arrive while this app is open.',list,next?'Next: '+next.at+', '+next.title+'.':later?'No more today. Next: tomorrow '+later.at+', '+later.title+'.':'No reminder is due today or tomorrow.']:['This browser allows notifications, but every reminder is off. Nothing will be sent.'],
   denied:['This browser blocks notifications for this page, so no reminder can arrive. Allow them in the browser’s site settings.',on.length?list:off],
   default:['Nothing is sent yet. Allow notifications to get reminders while this app is open.',on.length?list:off],
   none:['This browser has no notifications, so no reminder can arrive.']}[p]
@@ -54858,4 +54946,283 @@ S.finder={open,close,run:text=>run(rowsFor(text)[0]),
 window['f12']={describe,execute,link,strip,studyCommands,keys(){},wire}
 window.v7Commands=studyCommands()
 })()
+
+// Made-up student for the practice copy. The clock there always starts on Wednesday 13 January 2027, 10:00.
+const DEMO_NOW='2027-01-13T10:00:00'
+function demoData(){
+ const at=(d,t)=>new Date(d+'T'+t+':00').getTime(),iso=(d,t)=>new Date(at(d,t)).toISOString()
+ const task=(id,title,code,more={})=>({id,task:title,subject:code,subjectId:code==='Other'?null:'s-'+code.toLowerCase(),completed:false,priority:'Medium',createdAt:iso('2027-01-08','08:00'),dueDate:null,estimatedMinutes:30,accumulatedSeconds:0,...more})
+ const block=(id,time,activity,type,more={})=>({id,time,activity,type,...more}),lecture=(id,time,code)=>block(id,time,code,'class',{classType:'L'})
+ const session=(id,code,d,t,min)=>({id,subject:code,subjectId:'s-'+code.toLowerCase(),start:at(d,t),durationSec:min*60,source:'timer',createdAt:at(d,t)})
+ const card=(id,front,back,more={})=>({id,front,back,ef:2.5,interval:0,reps:0,lapses:0,due:at('2027-01-13','00:00'),createdAt:1,...more})
+ const parts=(id,list)=>list.map(([label,weight,scored=null,total=null],i)=>({id:id*10+i,label,weight,scored,total}))
+ const course=(id,name,credits,list,more={})=>({id,name,credits,grade:'',reappear:false,reappearMode:false,chancesUsed:0,chancesTotal:5,locked:false,difficulty:3,plannedRetake:null,components:parts(id,list),...more})
+ const theory=(att,ca,mte,ete)=>[['Attendance',5,...att],['CA',25,...ca],['Mid Term',20,...mte],['End Term',50,...ete]]
+ const roll=(id,name,present,total)=>({id,name,present,total,goal:75,currentPresent:present,currentTotal:total,futureTotal:0,history:[]})
+ return{
+  study_subjects_v1:[{id:'s-cse205',code:'CSE205',name:'Data Structures',weeklyHours:6,credits:4,type:'theory'},{id:'s-mth174',code:'MTH174',name:'Engineering Maths',weeklyHours:5,credits:4,type:'theory'},{id:'s-phy110',code:'PHY110',name:'Physics',weeklyHours:3,credits:3,type:'theory_practical'}],
+  settings_v4:{dailyGoal:4,dailyGoalByDay:{0:4,1:4,2:4,3:4,4:4,5:4,6:4},planning:{start:'08:00',end:'22:00'}},
+  study_ledger_meta_v1:{v:1,week:'2027-01-11'},study_task_prefs_v1:{hintSeen:true},study_demos_v1:{v:1,seen:{},shut:{all:1}},
+  scheduleState_v4:{currentDay:'wednesday',slotsByDay:{
+   monday:[lecture('m1','09:00-10:00','CSE205'),lecture('m2','11:00-12:00','MTH174'),block('m3','18:00-19:00','CSE205','study')],
+   tuesday:[lecture('u1','10:00-11:00','PHY110'),block('u2','17:00-18:00','MTH174','study')],
+   wednesday:[lecture('w1','09:00-10:00','CSE205'),lecture('w2','11:00-12:00','MTH174'),block('w3','14:00-16:00','PHY110','class',{classType:'P'}),block('w4','18:00-19:00','CSE205','study')],
+   thursday:[lecture('t1','09:00-10:00','MTH174'),block('t2','17:00-18:00','PHY110','study')],
+   friday:[lecture('f1','09:00-10:00','PHY110'),lecture('f2','10:00-11:00','CSE205')]}},
+  study_term_v1:{current:'t',terms:[{id:'t',name:'Spring',start:'2027-01-04',end:'2027-04-30',holidays:[],overrides:[]}]},
+  attendanceState_v1:{subjects:[roll(1,'CSE205: Data Structures',18,22),roll(2,'MTH174: Engineering Maths',14,20),roll(3,'PHY110: Physics',9,10)],timetable:{},dayLog:{},makeups:{}},
+  todosState_v4:{todos:[task(1,'Linked list practice','CSE205',{dueDate:'2027-01-13',priority:'High',estimatedMinutes:45}),task(2,'Matrices worksheet','MTH174',{dueDate:'2027-01-14',estimatedMinutes:60}),task(3,'Physics lab file','PHY110',{dueDate:'2027-01-11'}),task(4,'Read chapter 3','CSE205'),task(5,'Return library book','Other',{kind:'other'})]},
+  exams_v1:[{id:21,subject:'MTH174',subjectId:'s-mth174',name:'Mid Term (Theory)',date:'2027-01-25',time:'10:00',cat:'regular',kind:'mid',mode:'theory',v:2,topics:[{id:'x1',name:'Matrices',done:true},{id:'x2',name:'Eigenvalues',done:false,confidence:'low'}]},{id:22,subject:'CSE205',subjectId:'s-cse205',name:'CA 1',date:'2027-01-19',time:null,cat:'regular',kind:'ca1',mode:null,v:2,topics:[]}],
+  marksState_v1:{semesters:[{id:1,name:'Term 1',targetSGPA:null,subjects:[course(11,'CSE101: Programming',4,theory([5,5],[20,25],[14,20],[36,50])),course(12,'MTH165: Maths',4,theory([5,5],[15,25],[9,20],[24,50])),course(13,'CHE110: Environment',2,theory([5,5],[20,25],[14,20],[36,50]),{grade:'A'})]},
+   {id:2,name:'Term 2',targetSGPA:null,subjects:[course(21,'CSE205: Data Structures',4,theory([5,5],[20,25],[],[])),course(22,'MTH174: Engineering Maths',4,theory([4,5],[14,25],[],[])),course(23,'PHY110: Physics',3,[['Attendance',5,5,5],['CA',20,16,20],['Mid Term',15],['End Term',35],['Practical End Term',25]])]}],improveThreshold:7},
+  studypro_v7_srs:{CSE205:{c1:card('c1','What does LIFO mean?','Last in, first out'),c2:card('c2','Time to push on a stack?','O(1)',{interval:6,reps:2,lastAt:at('2027-01-07','10:00')}),c4:card('c4','Which traversal sorts a BST?','Inorder')},MTH174:{c3:card('c3','Rank of a 3×3 identity matrix?','3')}},
+  study_reviews_v1:{v:1,rows:[{id:'r1',cardId:'c2',runId:'n1',at:at('2027-01-07','10:00'),rating:3,ms:4000}],runs:[]},
+  study_sessions_v1:[session('s1','CSE205','2027-01-11','18:00',55),session('s2','MTH174','2027-01-12','17:00',50),session('s3','CSE205','2027-01-13','08:00',42),session('s4','PHY110','2027-01-07','17:00',45),session('s5','CSE205','2027-01-08','18:00',60),session('s6','MTH174','2027-01-06','19:00',35)],
+  quickNotes_v1:[{id:31,text:'Ask about AVL rotations',subject:'CSE205',subjectId:'s-cse205',createdAt:iso('2027-01-12','14:35')}],
+  studypro_v7_deadlines:[{id:'d1',label:'Physics report',subject:'PHY110',date:'2027-01-20'}],
+  distractions_v1:{count:0,date:'2027-01-13',log:[]},dailyReviews_v1:[]
+ }
+}
+
+// ---------- Demos ----------
+
+// Each section holds short demos. A demo is a list of steps, and a step is [caption, ...actions].
+// Actions: 'tap SEL', 'look SEL', 'type SEL | text', 'pick SEL | value', 'key NAME', 'wait MS'. 'SEL ~ words' takes the control that shows those words.
+;(()=>{
+const S=Study,inside=!!/** @type {any} */(window).STUDY_DEMO,ui=S.ui,esc=S.esc||(t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')),KEY='study_demos_v1'
+const PLACE={today:'v8Today',schedule:'scheduleSection',todos:'todosSection',timer:'lobdellSection',exams:'examSection',attendance:'attendanceSection',marks:'marksSection',srs:'srsSection',analytics:'analyticsSection',logs:'logsSection',settings:'settingsSection'}
+const sections={}
+/** @type {any} */
+const D=S.demos={sections,add(id,name,list){sections[id]={id,name,list};place()}}
+const nap=ms=>new Promise(r=>setTimeout(r,ms))
+const demo=id=>Object.values(sections).flatMap(s=>s.list).find(d=>d.id===id)
+
+// ---------- Inside the practice copy ----------
+
+if(inside){
+ const tell=m=>window.parent.postMessage({tidyDemo:m},'*')
+ let held=false,manual=false,next=null
+ const pause=async ms=>{for(let left=ms;left>0||held;){await nap(40);if(!held)left-=40}}
+ const dot=document.createElement('i');dot.className='st-demo-dot';dot.setAttribute('aria-hidden','true')
+ const shown=e=>e instanceof HTMLElement&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'
+ async function find(target){
+  const[sel,words]=target.split(' ~ ').map(t=>t.trim())
+  for(let i=0;i<240;i++){
+   const box=[...document.querySelectorAll('dialog[open]')].pop(),all=[...(box?box.querySelectorAll(sel):[]),...document.querySelectorAll(sel)]
+   const hit=all.find(e=>shown(e)&&(!words||((e.getAttribute('aria-label')||'')+' '+e.innerText).toLowerCase().includes(words.toLowerCase())))
+   if(hit)return hit
+   await nap(50)
+  }
+  throw new Error('Nothing on screen matches '+target)
+ }
+ async function reach(target){
+  const el=await find(target)
+  // A sheet covers the page, so the dot has to sit inside it to be seen.
+  const box=el.closest('dialog')||document.body;if(dot.parentElement!==box)box.append(dot)
+  const seen=el.getBoundingClientRect()
+  if(seen.top<60||seen.bottom>innerHeight-60)el.scrollIntoView({block:'center',behavior:manual?'auto':'smooth'}),await pause(manual?60:420)
+  const r=el.getBoundingClientRect(),x=r.left+Math.min(r.width/2,r.width>260?120:r.width/2),y=r.top+Math.min(r.height/2,60)
+  dot.hidden=false;dot.style.transform='translate('+x+'px,'+y+'px)'
+  await pause(manual?60:560)
+  return el
+ }
+ const ring=async(el,ms)=>{el.classList.add('st-demo-ring');await pause(ms);el.classList.remove('st-demo-ring')}
+ const changed=(el,type)=>el.dispatchEvent(new Event(type,{bubbles:true}))
+ async function act(line){
+  const cut=line.indexOf(' '),verb=line.slice(0,cut),[target,value='']=line.slice(cut+1).split(' | ')
+  if(verb==='wait')return pause(+target)
+  if(verb==='key'){(document.activeElement||document.body).dispatchEvent(new window.KeyboardEvent('keydown',{key:target,bubbles:true,cancelable:true}));return pause(350)}
+  const el=await reach(target)
+  if(verb==='look')return ring(el,1100)
+  if(verb==='pick'){el.focus({preventScroll:true});el.value=value;if(el.value!==value)throw new Error('No choice '+value);changed(el,'input');changed(el,'change');return pause(500)}
+  dot.classList.add('press');await pause(140);dot.classList.remove('press')
+  if(verb==='tap'){el.focus({preventScroll:true});el.click();return pause(500)}
+  el.focus({preventScroll:true});if('value'in el)el.value=''
+  for(const c of value){if('value'in el)el.value+=c;else el.textContent+=c;changed(el,'input');await pause(manual?0:42)}
+  changed(el,'change')
+  return pause(450)
+ }
+ async function play({list,view,still}){
+  manual=still;document.body.append(dot);dot.hidden=true
+  jump(view);await nap(350);window.scrollTo(0,0)
+  for(let i=0;i<list.length;i++){
+   const[say,...acts]=list[i],start=performance.now();let paused=0
+   tell({step:i,say});await pause(manual?80:650)
+   for(const a of acts)await act(a)
+   // A caption stays long enough to be read.
+   const left=500+say.split(' ').length*260-(performance.now()-start-paused);if(!manual&&left>0)await pause(left)
+   if(manual&&i<list.length-1){tell({wait:i});await new Promise(r=>{next=r})}
+  }
+  dot.hidden=true;tell({done:true})
+ }
+ addEventListener('message',e=>{
+  if(e.source!==window.parent||!e.data?.tidyDo)return
+  const m=e.data.tidyDo
+  if(m.play)play(m.play).catch(x=>tell({fail:x.message}))
+  if('held'in m)held=m.held
+  if(m.next)next?.()
+ })
+ D.ready=()=>tell({ready:true})
+ setTimeout(D.ready,0)
+}
+
+// ---------- The player ----------
+
+const read=()=>({v:1,seen:{},shut:{},...S.read(KEY,{})})
+const save=fn=>{const v=read();fn(v);S.write(KEY,v)}
+let source=null
+// The practice copy is the same page. Its text comes through the page's own cache, so it also opens offline.
+async function pageText(){
+ if(!/^https?:$/.test(location.protocol))return null
+ return source??=fetch(location.pathname).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>t.replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g,'')).catch(()=>{source=null;return null})
+}
+async function frame(){
+ const f=document.createElement('iframe'),mine=S.read('settings_v4',{}),data=demoData()
+ for(const k of ['accentColor','themeMode','fontSize'])if(mine[k]!=null)data.settings_v4[k]=mine[k]
+ data.settings_v4.reducedMotion=still()
+ data.theme=document.documentElement.dataset.mode||'light'
+ f.setAttribute('sandbox','allow-scripts allow-forms');f.title='Practice copy with made-up data';f.name='tidy-demo:'+JSON.stringify({now:DEMO_NOW,data})
+ const text=await pageText()
+ if(text)f.srcdoc=text;else f.src=location.pathname
+ return f
+}
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||!!S.read('settings_v4',{}).reducedMotion
+let box=null
+D.open=(section,id)=>{
+ const s=sections[section];if(!s||inside||box)return
+ let at=Math.max(0,s.list.findIndex(d=>id?d.id===id:!read().seen[d.id])),f=null,state='load',run=0,timer=0
+ const sheet=ui.sheet({title:'How '+s.name+' works',kind:'sheet',onClose:()=>{box=null;clearTimeout(timer);removeEventListener('message',hear);save(v=>{v.shut[section]=Date.now()});place()},
+  content:'<div class="st-demo-tabs" role="group" aria-label="Demos">'+s.list.map((d,i)=>'<button type="button" data-demo="'+i+'">'+esc(d.title)+'</button>').join('')+'</div><div class="st-demo-stage"><p class="st-demo-wait">Opening the practice copy</p></div><div class="st-demo-bar" aria-hidden="true"></div><p class="st-demo-say" role="status"></p><div class="st-demo-do"></div>'})
+ box=sheet;sheet.el.classList.add('st-demo-sheet')
+ const $=q=>sheet.body.querySelector(q),stage=$('.st-demo-stage'),say=$('.st-demo-say'),bar=$('.st-demo-bar'),act=$('.st-demo-do')
+ const send=m=>f?.contentWindow?.postMessage({tidyDo:m},'*')
+ const button=(label,run,primary)=>{const b=document.createElement('button');b.type='button';b.className='fx-btn'+(primary?' primary':' quiet');b.innerHTML='<span>'+label+'</span>';b.onclick=run;return b}
+ function draw(){
+  const had=act.contains(document.activeElement)
+  sheet.body.querySelectorAll('[data-demo]').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===at));b.classList.toggle('seen',!!read().seen[s.list[i].id])})
+  if(f){f.inert=state!=='try';f.tabIndex=state==='try'?0:-1}
+  stage.classList.toggle('trying',state==='try')
+  const more=at<s.list.length-1&&button('Next: '+esc(s.list[at+1].title),()=>start(at+1),true)
+  act.replaceChildren(...({load:[],play:[button('Pause',()=>{state='held';send({held:true});draw()})],held:[button('Play',()=>{state='play';send({held:false});draw()},true)],
+   step:[button('Next step',()=>{state='play';send({next:true});draw()},true)],fail:[button('Try again',()=>start(at)),more],
+   done:[button('Replay',()=>start(at)),button('Try it yourself',()=>{state='try';say.textContent='Try anything here. Nothing touches your own data.';draw()},!more),more],try:[button('Replay',()=>start(at)),more]}[state]).filter(Boolean))
+  if(had)(act.querySelector('.primary')||act.querySelector('button'))?.focus({preventScroll:true})
+ }
+ async function start(i){
+  const mine=++run;at=i;state='load';clearTimeout(timer);f?.remove();f=null;say.textContent=s.list[at].steps[0][0];bar.innerHTML=s.list[at].steps.map(()=>'<i></i>').join('');draw()
+  const tab=sheet.body.querySelector('[data-demo="'+at+'"]');tab.parentElement.scrollTo({left:tab.offsetLeft-40,behavior:still()?'auto':'smooth'})
+  const made=await frame();if(mine!==run||!box)return
+  f=made;stage.classList.remove('ready');stage.append(f);draw()
+  timer=setTimeout(()=>{if(state==='load'){state='fail';say.textContent='The demo did not open.';draw()}},20000)
+ }
+ function hear(e){
+  if(!f||e.source!==f.contentWindow||!e.data?.tidyDemo)return
+  const m=e.data.tidyDemo,d=s.list[at]
+  if(m.ready){clearTimeout(timer);state='play';stage.classList.add('ready');send({play:{list:d.steps,view:d.view||section,still:still()}})}
+  if('step'in m){say.textContent=m.say;[...bar.children].forEach((b,i)=>b.classList.toggle('on',i<=m.step));return}
+  if('wait'in m)state='step'
+  if(m.fail){state='fail';say.textContent='This step did not play. '+(D.debug?m.fail:'You can try it again.');D.lastFail=m.fail}
+  if(m.done){state='done';save(v=>{v.seen[d.id]=Date.now()})}
+  draw()
+ }
+ addEventListener('message',hear)
+ sheet.body.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)start(+b.dataset.demo)})
+ D.state=()=>({at,state,say:say.textContent})
+ start(at)
+}
+
+// ---------- The D button and where it goes afterwards ----------
+
+// The button sits beside the section title until its demos were opened once. After that a quiet line at the end of the section keeps them.
+function place(){
+ if(inside)return
+ const shut=read().shut
+ for(const s of Object.values(sections)){
+  const host=document.getElementById(PLACE[s.id]);if(!host)continue
+  const title=host.querySelector('.fx-head h2,.f01-head h2'),old=host.querySelector('.st-demo-d'),foot=host.querySelector(':scope>.st-demo-foot'),label='Demos: how '+s.name+' works'
+  if(shut[s.id]||!title)old?.remove()
+  else if(!old){const b=document.createElement('button');b.type='button';b.className='st-demo-d';b.dataset.demos=s.id;b.setAttribute('aria-label',label);b.title='See how '+s.name+' works';b.innerHTML='<i aria-hidden="true">D</i>';title.after(b);title.parentElement.classList.add('st-demo-title')}
+  if(!shut[s.id])foot?.remove()
+  else if(!foot){const p=document.createElement('p');p.className='st-demo-foot';p.innerHTML='<button type="button" data-demos="'+s.id+'">How '+esc(s.name)+' works</button>';host.append(p)}
+ }
+}
+if(!inside){
+ document.addEventListener('click',e=>{const b=e.target instanceof Element&&e.target.closest('[data-demos]');if(b instanceof HTMLElement)D.open(b.dataset.demos)})
+ // Sections redraw their title, so the button is put back in the same frame.
+ for(const id of Object.values(PLACE)){const host=document.getElementById(id);if(host)new MutationObserver(list=>{if(list.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n instanceof Element&&!n.matches('.st-demo-d,.st-demo-foot'))))place()}).observe(host,{childList:true,subtree:true})}
+ for(const[id,name]of Object.entries({today:'Today',schedule:'Schedule',todos:'Tasks',timer:'Timer',exams:'Exams',attendance:'Attendance',marks:'Marks',srs:'Flashcards',analytics:'Analytics',logs:'Logs',settings:'Settings'}))
+  S.commands.register({id:'demo-'+id,title:'Demos: '+name,words:['demo','how to use '+name,'help '+name,'tutorial','guide'],icon:'play',preview:()=>'See how '+name+' works',run:()=>D.open(id)})
+}
+})()
+
+Study.demos.add('todos','Tasks',[
+ {id:'todos-add',title:'Add a task',steps:[
+  ['Type a task the way you would say it. Subject, day and length are read for you.','type #todoInput | cse205 stack lab fri 90m'],
+  ['Press Enter to save it.','tap .task-add','look .f03-row ~ stack lab']]}
+])
+
+Study.demos.add('analytics','Analytics',[
+ {id:'analytics-catchup',title:'Catch up fast',steps:[
+  ['The top line says how far behind you are, and in which subject.','look .f09-catch'],
+  ['One tap puts a catch-up block into a free slot, so you need not plan it.','tap [data-f09="accept"]'],
+  ['Changed your mind? Undo takes the block out again.','look .toast-action']]},
+ {id:'analytics-why',title:'Why behind',steps:[
+  ['Tap a subject’s gap to see how it was worked out.','tap [data-f09="formula"][data-id="s-phy110"]'],
+  ['Your weekly target and daily goals decide what should be done by now.','look .f09-pop']]},
+ {id:'analytics-day',title:'Check one day',steps:[
+  ['Each bar is one day. Tap Monday to see what you did then.','tap [data-chart="week"][data-id="2027-01-11"]'],
+  ['The list below now shows only that day’s sessions.','look .f09-session'],
+  ['Switch to Tasks to see how much you finished each day.','tap [data-measure="tasks"]','look [data-measure="tasks"]']]},
+ {id:'analytics-report',title:'Weekly report',steps:[
+  ['Report turns your week into something you can save or send.','tap [data-f09="export"]'],
+  ['Preview lets you read it first.','tap [data-export="preview"]'],
+  ['Copy it, print it or save a file, whichever you need.','look [data-export="copy"]']]},
+ {id:'analytics-hours',title:'Your best hours',steps:[
+  ['Habits shows when you really study. Tap a tall bar to check that hour.','tap [data-chart="hours"][data-id="18"]'],
+  ['Put your hardest subject near the hours that already work for you.','look [data-chart="hours"][data-id="18"]']]}
+])
+
+Study.demos.add('logs','Logs',[
+ {id:'logs-add',title:'Log missed time',steps:[
+  ['Studied without the timer? Add it here so your week stays honest.','tap [data-act="log"]'],
+  ['Pick how long and which subject, then save.','tap [data-min="45"]','pick select[name=subject] | MTH174','tap button ~ Save'],
+  ['Your week total at the top now counts it.','look .fx-head']]},
+ {id:'logs-correct',title:'Fix a session',steps:[
+  ['Wrong length on a session? Open it and correct it.','tap [data-act="correct"][data-sid="s3"]'],
+  ['Change the minutes and save. Your totals and charts follow.','type input[name=minutes] | 30','tap button ~ Save correction'],
+  ['The session now shows the right time.','look [data-act="correct"][data-sid="s3"]']]},
+ {id:'logs-note',title:'Notes and search',steps:[
+  ['Jot down a doubt before you forget it.','type textarea[name=f10note] | Revise heap deletion','tap [data-save="note"]'],
+  ['Later, search finds it along with your sessions and reviews.','type input[name=query] | heap'],
+  ['Only the matching note is left.','look [data-edit] ~ heap deletion']]},
+ {id:'logs-daily',title:'Daily review',steps:[
+  ['Two short lines at night help tomorrow start easier.','tap [data-act="daily"]'],
+  ['Write what worked and what to change, then save.','type #reviewWentWell | Started before lunch','type #reviewToImprove | Phone in another room','tap button ~ Save review'],
+  ['All your reviews are kept under this filter.','tap [data-kind="reviews"]','look [data-kind="reviews"]']]},
+ {id:'logs-weekly',title:'Weekly review',steps:[
+  ['The weekly review suggests next week’s targets from how this one went.','look [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
+  ['Accept one if it feels right.','tap [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
+  ['Then name one thing to focus on and save.','type textarea[name=focus] | Physics before Friday','tap [data-save="week"]','look [data-save="week"]']]}
+])
+
+Study.demos.add('settings','Settings',[
+ {id:'settings-subject',title:'Add a subject',steps:[
+  ['Add each subject once and the whole app knows it.','type [data-add="code"] | INT108','type [data-add="hours"] | 3'],
+  ['The hours are your weekly target, so Analytics can tell when you fall behind.','tap [data-act="add"]'],
+  ['You can edit the code or hours right here any time.','look [aria-label="INT108 hours a week"]']]},
+ {id:'settings-look',title:'Make it yours',steps:[
+  ['Pick an accent colour you like looking at.','tap [data-accent="purple"]'],
+  ['Dark is easier on your eyes late at night.','tap [data-seg-theme="dark"]'],
+  ['Compact fits more on a small screen.','tap [data-seg-viewmode="compact"]','look [data-seg-viewmode="compact"]']]},
+ {id:'settings-alerts',title:'Fewer alerts',steps:[
+  ['Jump straight to Reminders from the row at the top.','tap [data-go="alerts"]'],
+  ['One alert for each study block means your phone buzzes less.','tap [data-seg-blockalerts="one"]','look [data-row="blockAlerts"]'],
+  ['Choose how many minutes early you want the warning.','type #f11-reminderBefore | 10','look #f11-reminderBefore']]},
+ {id:'settings-sections',title:'Tidy the sections',steps:[
+  ['Move the sections you use most to the front.','tap [aria-label="Move Tasks up"]'],
+  ['Switch off one you never use. You can bring it back here.','tap .f11-toggleLine ~ Exams','look .f11-toggleLine ~ Exams']]},
+ {id:'settings-backup',title:'Back up data',steps:[
+  ['Your data lives on this device, so keep a copy somewhere safe.','type [data-k="search"] | backup'],
+  ['This saves everything in one file. Do it every couple of weeks.','look [data-act="download"]']]}
+])
 </script></body></html>

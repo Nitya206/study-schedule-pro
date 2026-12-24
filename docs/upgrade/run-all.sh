@@ -17,7 +17,7 @@ if [ "$1" = --one ]; then
   echo "FAIL $2"; tail -8 "$log" | cut -c1-240; exit 1
 fi
 
-[ $# -gt 0 ] || set -- regression:390 regression:820 regression:1440 surfaces layer planner capture check connect sync sync-load merged touch looks fonts signatures focus file-open tasks timework academic review data compat chaos monkey load usability reopen keyboard offline desk
+[ $# -gt 0 ] || set -- regression:390 regression:820 regression:1440 surfaces layer planner capture check connect sync sync-load notify demos merged touch looks fonts signatures focus file-open tasks timework academic review data compat chaos monkey load usability reopen keyboard offline desk
 printf '%s\n' "$@" | xargs -P 3 -n 1 ./run-all.sh --one | tee "$LOGS/summary.txt"
 status=0
 for name in $(sed -n 's/^FAIL \([a-z:0-9-]*\)$/\1/p' "$LOGS/summary.txt"); do

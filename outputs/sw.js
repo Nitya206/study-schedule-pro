@@ -24,7 +24,7 @@
  * Google Fonts (see CDN_ALLOW).
  */
 
-const VERSION = 'merged-app-2026-12-24';   // bump to ship a new worker; the cache itself survives
+const VERSION = 'tidy-2026-12-24';   // bump to ship a new worker; the cache itself survives
 const CACHE   = 'trackers-hub';      // stable on purpose — see above
 // Must match the ?v= on the pages' <script> tags, so precached copies are the
 // exact URLs the pages ask for (a different query string is a different entry).

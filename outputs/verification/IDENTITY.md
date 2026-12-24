@@ -16,6 +16,7 @@ Local dates, weekday slot arrays and adjustments live in scheduleState_v4 and cu
 - `study_device_v1` (object store `values`): `id` (device id), `pending` (unsynced row ids for `study_sessions_v1`, `study_links_v1`, `study_reviews_v1`), `points` (restore points, last 10), `lastDownload`, `firstSeen`, `f09-groups` (Analytics collapsed groups), `f10-before-weeks` (pre-migration `analyticsState_v4`), `snapshot-marks-<timestamp>`, `snapshot-planned`, `before-F03-todosState_v4`, `before-F03-templates`.
 
 ### Added `settings_v4` fields
+- `blockAlerts`: `'all'` sends every reminder that is on. Any other value, or none, gives one alert for each block.
 - `planning` (including `hideExams`), `todayTiers`, `streakMinMinutes`, `focusMethod`, `weeklyTargetMode`, `studyHoursPerCredit`, `goalPins`, `restDays`, `smartRules`, `cards`, `logChecks`, `hideCatchUp`, `learnPlaces`, and `setup` (`{started?, skipped?}`).
 
 ## Pass 4 additions (additive; older builds open this data)
@@ -29,3 +30,4 @@ Local dates, weekday slot arrays and adjustments live in scheduleState_v4 and cu
 - Weekly blocks may hold `since`, the first date they apply to.
 - IndexedDB `askDownload`: the question whether a backup file was saved.
 - IndexedDB `trackers_sync_v1` (object store `base`): the last shared copy of each synced key, and the time of the last download. It belongs to the device, and unpairing clears it.
+- `study_demos_v1`: `{v, seen, shut}` with the time each demo was watched and each section's demos were closed. It belongs to one device and is not part of sync or backups.

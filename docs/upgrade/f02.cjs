@@ -361,11 +361,11 @@ function expand(text, from, to) {
     // ---------- Reminders and old names ----------
 
     await check('reminders follow the changes made to one date', async () => {
-        await seed({ settings_v4: { ...base().settings_v4, notifyBlockStart: true, notifyBreaks: true, reminderBefore: 10 } });
+        await seed({ settings_v4: { ...base().settings_v4, notifyBlockStart: true, notifyBreaks: true, reminderBefore: 10, blockAlerts: 'all' } });
         const at = async (time, change) => { await run(c => { window.__sent = []; notificationsEnabled = true; window.sendNotification = (...a) => window.__sent.push(a.slice(0, 2).join('|')); if (c) Study.planner.change('2027-01-13', 'w3', c); }, change); await page.clock.setFixedTime(new Date('2027-01-13T' + time + ':00')); return run(() => { checkNotifications(); checkNotifications(); return window.__sent; }); };
-        assert.deepEqual(await at('13:00', null), ['Class starting|INT306 begins now']);
+        assert.deepEqual(await at('13:00', null), ['INT306 now|Class until 14:00']);
         assert.deepEqual(await at('12:50', { shift: '13:30-14:30' }), []);
-        assert.deepEqual(await at('13:20', null), ['10 minutes until class|INT306 starts at 13:30']);
+        assert.deepEqual(await at('13:20', null), ['INT306 in 10 min|Class at 13:30']);
         assert.deepEqual(await at('13:30', { skip: 'skip' }), []);
         await page.clock.setFixedTime(new Date(NOW)); await page.clock.install({ time: new Date(NOW) }).catch(() => {});
     });

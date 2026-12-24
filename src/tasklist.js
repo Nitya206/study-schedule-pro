@@ -1561,7 +1561,7 @@ function remind(){
  try{saveTodosState()}catch(error){console.warn('[Study] reminder not noted',error)}
  const text=due.length===1?'Reminder. '+titleOf(due[0])+(due[0].dueDate?' is due '+ui.due(due[0].dueDate):''):plural(due.length,'reminder')+'. '+due.map(titleOf).join(', ')
  showToast(text,'warning',{label:'Open',fn:()=>S.open({kind:'task',id:due[0].id})})
- if('Notification'in window&&Notification.permission==='granted')try{new Notification('Study Schedule Pro',{body:text})}catch{}
+ if('Notification'in window&&Notification.permission==='granted')try{new Notification('Tidy',{body:text})}catch{}
 }
 
 // ---------- Start ----------

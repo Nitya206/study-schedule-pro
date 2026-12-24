@@ -25,7 +25,7 @@ part('a card opens its app, and Back returns to the hub that was left open', asy
     const x = await start(browser); await x.shown('hub');
     await x.frame('hub').evaluate(() => { window.__same = 1; });
     await x.frame('hub').locator('a[href="Study-Schedule-Pro.html"]:visible').first().click(); await x.shown('study');
-    assert.equal(new URL(x.page.url()).hash, '#study'); assert.match(await x.page.title(), /Study/);
+    assert.equal(new URL(x.page.url()).hash, '#study'); assert.match(await x.page.title(), /Tidy|Study/);
     await x.page.goBack(); await x.shown('hub');
     assert.equal(await x.frame('hub').evaluate(() => window.__same), 1, 'the hub did not start again');
     await x.page.goForward(); await x.shown('study'); assert.deepEqual(x.a.errors, []);

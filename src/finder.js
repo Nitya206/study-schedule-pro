@@ -899,7 +899,7 @@ function reminderState(){
  const on=[settings.notifyBlockStart&&'block starts',settings.reminderBefore>0&&settings.reminderBefore+' min before a block',settings.notifyBreaks&&'breaks',smartFeatures.breakReminders&&'class warnings'].filter(Boolean)
  const now=new Date(),m=now.getHours()*60+now.getMinutes(),plan=(day,after)=>attempt(()=>S.schedule?.reminderPlan?.(day),null)?.find(x=>x.min>after),next=on.length&&plan(localDate(),m),later=on.length&&!next&&plan(P.addDays(localDate(),1),-1)
  const list='Turned on: '+on.join(', ')+'.',off='Every reminder is off in Settings.'
- const text={granted:on.length?['Reminders arrive while this app is open.',list,next?'Next: '+next.at+', '+next.body+'.':later?'No more today. Next: tomorrow '+later.at+', '+later.body+'.':'No reminder is due today or tomorrow.']:['This browser allows notifications, but every reminder is off. Nothing will be sent.'],
+ const text={granted:on.length?['Reminders arrive while this app is open.',list,next?'Next: '+next.at+', '+next.title+'.':later?'No more today. Next: tomorrow '+later.at+', '+later.title+'.':'No reminder is due today or tomorrow.']:['This browser allows notifications, but every reminder is off. Nothing will be sent.'],
   denied:['This browser blocks notifications for this page, so no reminder can arrive. Allow them in the browser’s site settings.',on.length?list:off],
   default:['Nothing is sent yet. Allow notifications to get reminders while this app is open.',on.length?list:off],
   none:['This browser has no notifications, so no reminder can arrive.']}[p]

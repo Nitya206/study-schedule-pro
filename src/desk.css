@@ -520,8 +520,6 @@ body #mast #v8Nav button.active .v8-nav-icon svg{fill:color-mix(in srgb,var(--bl
 @media(max-width:800px){body #mast{background:var(--panel)!important}}
 /* Header icons are 44 px targets on phones. The wordmark shortens to make room: no "Pro" at 440, "Study" at 410. */
 @media(max-width:760px){body #mast #utilities>button{min-width:44px!important;min-height:44px!important}}
-@media(max-width:440px){body #mast button.brand b{display:none!important}}
-@media(max-width:410px){body #mast button.brand span{display:none!important}body #mast button.brand:after{content:"Study"}}
 @media(max-width:339px){body #mast #utilities>button{min-width:40px!important}}
 /* The sync dot keeps its colour and adds a shape: hollow when unpaired, ringed when there is a problem. */
 #mast [data-tsync]:is([data-s=unpaired],[data-s=unconfigured]) .tsync-dot{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--muted)!important;opacity:1!important}

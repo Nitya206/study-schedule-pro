@@ -1,3 +1,42 @@
+// A demo frame is a practice copy of the app. It is sandboxed, keeps its made-up data in memory, has a fixed clock and cannot reach the network.
+if(window!==window.top&&window.name.startsWith('tidy-demo:'))(()=>{
+ const seed=JSON.parse(window.name.slice(10)),stores=new WeakMap(),proto=Storage.prototype
+ const define=(on,name,value)=>{try{Object.defineProperty(on,name,{value,configurable:true,writable:true})}catch{}}
+ proto.getItem=function(k){const m=stores.get(this);return m.has(String(k))?m.get(String(k)):null}
+ proto.setItem=function(k,v){stores.get(this).set(String(k),String(v))}
+ proto.removeItem=function(k){stores.get(this).delete(String(k))}
+ proto.clear=function(){stores.get(this).clear()}
+ proto.key=function(i){return[...stores.get(this).keys()][i]??null}
+ const store=data=>{
+  /** @type {Map<any,any>} */
+  const m=new Map(Object.entries(data).map(([k,v])=>[k,typeof v==='string'?v:JSON.stringify(v)]))
+  const box=new Proxy(Object.create(proto),/** @type {any} */({
+   get:(t,k)=>k==='length'?m.size:k in proto?proto[k]:m.get(k),set:(t,k,v)=>{m.set(k,String(v));return true},has:(t,k)=>k in proto||m.has(k),deleteProperty:(t,k)=>{m.delete(k);return true},
+   ownKeys:()=>[...m.keys()],getOwnPropertyDescriptor:(t,k)=>m.has(k)?{value:m.get(k),enumerable:true,configurable:true,writable:true}:undefined}))
+  stores.set(box,m)
+  return box
+ }
+ define(window,'localStorage',store(seed.data));define(window,'sessionStorage',store({}));define(window,'indexedDB',{open(){
+  // The device store answers from memory.
+  const kept=new Map(),ask=fn=>{const r={result:undefined,onsuccess:null,onerror:null};setTimeout(()=>{r.result=fn();r.onsuccess?.({target:r})});return r}
+  const table={get:k=>ask(()=>kept.get(k)),put:(v,k)=>ask(()=>{kept.set(k,v);return k}),delete:k=>ask(()=>{kept.delete(k)}),getAllKeys:()=>ask(()=>[...kept.keys()]),getAll:()=>ask(()=>[...kept.values()])}
+  return ask(()=>({transaction:()=>({objectStore:()=>table}),createObjectStore:()=>table,close(){}}))
+ }})
+ for(const name of ['serviceWorker','share','wakeLock','storage'])try{delete window.Navigator.prototype[name]}catch{}
+ const Real=Date,gap=new Real(seed.now).getTime()-Real.now()
+ window.Date=/** @type {any} */(class extends Real{constructor(/** @type {any[]} */...a){super(.../** @type {[any]} */(a.length?a:[Real.now()+gap]))}static now(){return Real.now()+gap}})
+ // The frame has no address of its own, so page history stays in memory.
+ let state=null
+ define(history,'pushState',s=>{state=s});define(history,'replaceState',s=>{state=s});define(history,'back',()=>{});define(history,'go',()=>{})
+ try{Object.defineProperty(history,'state',{get:()=>state,configurable:true})}catch{}
+ window.open=()=>null
+ const meta=document.createElement('meta');meta.httpEquiv='Content-Security-Policy'
+ meta.content="default-src 'unsafe-inline' 'unsafe-eval' data: blob:; img-src data: blob: 'self'; connect-src 'none'; form-action 'none'"
+ document.head.append(meta)
+ document.documentElement.classList.add('st-demo')
+ Object.assign(window,{STUDY_DEMO:seed})
+})()
+
 
 function preferredMode(){try{return localStorage.getItem('theme')||JSON.parse(localStorage.getItem('settings_v4')||'{}').themeMode||'auto'}catch{return 'auto'}}
 function syncMode(){const mode=preferredMode();document.documentElement.dataset.mode=mode==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode}
@@ -302,7 +341,7 @@ if ('serviceWorker' in navigator) {
     }
     /** @param {unknown} data @returns {StudyStorageRecords} */
     function prepare(data) {
-        if (!object(data) || !data.exported) throw new Error('Choose a Study Schedule Pro backup');
+        if (!object(data) || !data.exported) throw new Error('Choose a Tidy backup');
         /** @type {StudyStorageRecords} */
         let values;
         if (data.format === 'study-schedule-pro' && data.version === 6) {
@@ -392,7 +431,7 @@ if ('serviceWorker' in navigator) {
         input.click();
     };
     window.studyClearAllData = function () {
-        if (prompt('Reset all Study Schedule Pro records and settings? A backup will download first. Type DELETE to confirm.') !== 'DELETE') return;
+        if (prompt('Reset all Tidy records and settings? A backup will download first. Type DELETE to confirm.') !== 'DELETE') return;
         try {
             download(payload(),'study-before-reset-' + localDate() + '.json');
             apply(Object.fromEntries(keys.map(key => [key,null])));
@@ -8608,7 +8647,7 @@ function renderTodos() {}
             
             // Announce page loaded to screen readers
             setTimeout(() => {
-                announceToScreenReader('Study Schedule Pro ready');
+                announceToScreenReader('Tidy ready');
             }, 1000);
             
             // Clock
@@ -11455,7 +11494,7 @@ const icons={"book-open": "<svg aria-hidden=\"true\"\n  class=\"lucide lucide-bo
 const byId=id=>document.getElementById(id)
 const topbar=document.createElement('header')
 topbar.id='mast'
-topbar.innerHTML='<div class="mast-inner"><button class="brand" aria-label="Study Schedule Pro, go to Today" onclick="v8GoTo(\'today\')"><i>'+icon('book-open')+'</i><span>Study Schedule <b>Pro</b></span></button><div id="utilities"><button id="colorSwitch" onclick="chooseMode(currentTheme===\'dark\'?\'light\':\'dark\')"></button></div></div>'
+topbar.innerHTML='<div class="mast-inner"><button class="brand" aria-label="Tidy, go to Today" onclick="v8GoTo(\'today\')"><i>'+icon('book-open')+'</i><span>Tidy</span></button><div id="utilities"><button id="colorSwitch" onclick="chooseMode(currentTheme===\'dark\'?\'light\':\'dark\')"></button></div></div>'
 document.body.prepend(topbar)
 const nav=byId('v8Nav'), utilities=byId('utilities')
 utilities.before(nav)
@@ -11536,7 +11575,7 @@ function refreshShell(tab,sub){
  refocus=false
  if(tab==='today')window.v8Render?.()
  document.dispatchEvent(new CustomEvent('studyview',{detail:sub}))
- document.title=(sub==='srs'?'Flashcards':sub[0].toUpperCase()+sub.slice(1))+' · Study Schedule Pro'
+ document.title=(sub==='srs'?'Flashcards':sub[0].toUpperCase()+sub.slice(1))+' · Tidy'
 }
 document.addEventListener('keydown',e=>{if(!(e.target instanceof HTMLElement))return; 
  if(['Enter',' '].includes(e.key)&&e.target.matches('[role=button][tabindex="0"]:not(button,a)')){
@@ -11546,7 +11585,7 @@ document.addEventListener('keydown',e=>{if(!(e.target instanceof HTMLElement))re
 })
 function accessibleFields(root){
  for(const el of root.querySelectorAll('input:not([type=hidden]),select,textarea')){
-  if(el.labels?.length||el.hasAttribute('aria-label')||el.hasAttribute('aria-labelledby'))continue
+  if(el.hasAttribute('aria-label')||el.hasAttribute('aria-labelledby')||el.labels?.length)continue
   const label=el.closest('.setting-item,.form-group')?.querySelector('label')
   if(label&&el.id&&!label.htmlFor){label.htmlFor=el.id;continue}
   const hint=el.placeholder||el.title||el.id.replace(/([A-Z])/g,' $1')||el.name||el.classList[0]
@@ -11577,7 +11616,7 @@ new MutationObserver(changes=>{
  for(const change of changes){
   if(change.type==='attributes'){if(change.target===modal||(change.target instanceof Element && change.target.matches(dialogSelector)))check=true;continue}
   for(const node of change.addedNodes)if(node instanceof Element){
-   accessibleFields(node)
+   if(node.isConnected)accessibleFields(node)
    if(node.matches(dialogSelector)||node.querySelector(dialogSelector))check=true
   }
  }
@@ -11701,12 +11740,6 @@ function recoverableAction(name){
 }
 for(const name of ['deleteSemester','deleteMarksSubject','deleteComponent','deleteExam','removeExamTopic','marksScenarioDelete','v7DeleteDeadline','ttRemoveClass','ttRemoveMakeup','attRemoveResult','deleteSubject','deleteArchivedSubject','archiveSubject','deleteCustomTemplate','deleteSubtask','clearArchive','removeLink','confirmWeeklyReset','resetSettings','executeCopyDay'])recoverableAction(name)
 function updatePreferences(){
- const accent=document.getElementById('accentColor').value
- const palette={purple:['#7041bf','#beabff'],green:['#087655','#62dbab'],pink:['#ab295d','#ff94c9'],orange:['#ad460a','#ffb681']}
- const colors=palette[accent]
- const style=document.body.style
- if(colors){style.setProperty('--blue',colors[+(document.documentElement.dataset.mode==='dark')]);style.setProperty('--action',colors[0])}
- else{style.removeProperty('--blue');style.removeProperty('--action')}
  document.body.classList.toggle('reduce-motion',!!(accessibilitySettings.reduceMotion||document.getElementById('reducedMotion')?.checked))
 }
 addEventListener('load',updatePreferences)
@@ -11981,6 +12014,9 @@ const sums=new Set(['studied','hours'])
 const counters=new Set(['tasksDone','count','weeklyGoal'])
 // These follow from other records or hold the last choice, and later values stay.
 const follows=new Set(['studyStreak','lastStudyDate']),lastChoice=new Set(['lobdellState_v4','study_focus_prefs_v1'])
+const plain=v=>['string','number'].includes(typeof v)
+// A map that one action made and later ones filled holds only values and names, never records.
+const simple=x=>isObject(x)?x.id==null&&Object.values(x).every(simple):!Array.isArray(x)||x.every(plain)
 const holds=x=>isObject(x)&&Object.entries(x).some(([k,v])=>sums.has(k)||counters.has(k)||holds(v))
 const zeroed=x=>Object.fromEntries(Object.entries(x).map(([k,v])=>[k,sums.has(k)||counters.has(k)?0:isObject(v)?zeroed(v):v]))
 // Extra classes carry the id of their course, so a repeated id is told apart by date and time.
@@ -12002,20 +12038,27 @@ function revert(before,after,now,derived=false,field=''){
  if(derived==='hours'&&before===undefined&&Number.isFinite(after)&&Number.isFinite(now))return now-after||undefined
  if(before===undefined&&[after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null))))before=[]
  if(before===undefined&&isObject(after)&&isObject(now)&&(derived?holds(after):Object.keys(after).some(k=>counters.has(k))))before=zeroed(after)
+ const made=before===undefined&&!!field&&isObject(after)&&isObject(now)&&simple(after)&&simple(now)
+ if(made)before={}
+ if(before===undefined&&!!field&&[after,now].every(v=>Array.isArray(v)&&v.every(plain)))before=[]
+ // Today's counts start over on a new day, so an undo then takes back only its own share.
+ if(field==='todayStats'&&isObject(before)&&isObject(after)&&isObject(now)&&before.date!==after.date)before=after.date===now.date?zeroed(after):before
  if(isObject(after)&&isObject(now)&&isObject(before)){
-  const out={...now}
+  const out={...now},own=[before,after,now].some(x=>x.weeklyTargetMode!=='sum')
   for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
+   // The weekly target is a sum only while it follows the subjects. An own target is a choice.
+   if(key==='weeklyGoal'&&own&&!same(before[key],after[key])&&!same(after[key],now[key]))return CLASH
    const v=revert(before[key],after[key],now[key],derived,key)
    if(v===CLASH)return CLASH
    if(v===undefined)delete out[key]
    else out[key]=v
   }
-  return out
+  return made&&!Object.keys(out).length?undefined:out
  }
  // A list of names, such as the hidden sections: the names this action added go, and the ones it removed return.
- if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>typeof x==='string')&&new Set(v).size===v.length)){
+ if([before,after,now].every(v=>Array.isArray(v)&&v.every(plain)&&new Set(v).size===v.length)){
   const added=after.filter(x=>!before.includes(x)),removed=before.filter(x=>!after.includes(x))
-  if(added.length||removed.length)return[...now.filter(x=>!added.includes(x)),...removed.filter(x=>!now.includes(x))]
+  if(added.length||removed.length||!before.length)return[...now.filter(x=>!added.includes(x)),...removed.filter(x=>!now.includes(x))]
  }
  if([before,after,now].every(v=>Array.isArray(v)&&v.every(x=>isObject(x)&&(derived||x.id!=null)))){
   const shared=!derived&&[before,after,now].some(repeated),b=rowKeys(before,derived,shared),a=rowKeys(after,derived,shared),n=rowKeys(now,derived,shared),merged=new Map()
@@ -12024,10 +12067,12 @@ function revert(before,after,now,derived=false,field=''){
    if(v===CLASH)return CLASH
    if(v!==undefined)merged.set(id,v)
   }
-  const order=[...b.keys()].filter(id=>merged.has(id))
+  // An order chosen after this action stays. Else the rows return to the order before it.
+  const inBoth=(x,y)=>[...x.keys()].filter(id=>y.has(id)).join('\n'),moved=inBoth(b,a)!==inBoth(a,b),later=inBoth(a,n)!==inBoth(n,a)
+  const[base,rest]=later&&!moved?[n,b]:[b,n],order=[...base.keys()].filter(id=>merged.has(id))
   // A row that came back or was made since stays beside the row it follows now.
   let at=0
-  for(const id of n.keys()){
+  for(const id of rest.keys()){
    if(!merged.has(id))continue
    const i=order.indexOf(id)
    if(i>=0)at=i+1
@@ -12048,15 +12093,21 @@ window.showToast=function(message,type,action){
  return plainToast.apply(this,arguments)
 }
 function undoEntry(entry){
+ if(entry.fn){
+  history.splice(history.indexOf(entry),1)
+  for(const t of notices())if(t.studyEntry===entry)t.remove()
+  entry.fn()
+  return true
+ }
  const next={}
  for(const key of entry.keys){
   const b=entry.before[key],a=entry.after[key],n=localStorage.getItem(key)
   if(n===a){next[key]=b;continue}
-  // A list made by this action keeps the rows added since.
-  const value=n===null||a===null||b===null&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?[]:parse(b,b),parse(a,a),parse(n,n),key==='hourlyStudyData_v1'?'hours':entry.keys.includes(LEDGER)&&key!==LEDGER)
+  // A list or a map made by this action keeps what was added since.
+  const value=n===null||a===null||b===null&&!isObject(parse(a,a))&&!Array.isArray(parse(a,a))?CLASH:revert(b===null?(isObject(parse(a,a))?undefined:[]):parse(b,b),parse(a,a),parse(n,n),key==='hourlyStudyData_v1'?'hours':entry.keys.includes(LEDGER)&&key!==LEDGER,b===null?key:'')
   if(value===CLASH&&lastChoice.has(key))continue
   if(value===CLASH){entry.clashed=true;plainToast(entry.label+' was not undone, because '+(key==='study_live_session_v1'?'the session has moved on.':'it was edited again.'),'warning');return false}
-  next[key]=typeof value==='string'?value:JSON.stringify(value)
+  next[key]=value===undefined?null:typeof value==='string'?value:JSON.stringify(value)
  }
  const run0=entry.keys.includes(LEDGER)?bestRun():0
  try{S.quietly(()=>studyBackup.apply(next))}
@@ -12116,6 +12167,18 @@ S.undo={
   const bad=stopped()
   if(bad.size){takeBack(before,bad);return notSaved()}
   return{...finish(label,before,options),result}
+ },
+ // A step that a function takes back, such as a restore point after a reload. message shows the notice with Undo.
+ add(label,fn,message=''){
+  const entry={label,keys:[],before:{},after:{},at:Date.now(),notice:message,fn},undo=()=>history.includes(entry)&&undoEntry(entry)
+  history.push(entry)
+  if(history.length>30)history.shift()
+  if(message){
+   const had=new Set(notices())
+   plainToast(message,'success',{label:'Undo',fn:undo})
+   for(const t of notices())if(!had.has(t))t.studyEntry=entry
+  }
+  return{ok:true,undo}
  },
  // An action that can't be reversed any more steps aside, so older ones stay within reach.
  last(){
@@ -12209,7 +12272,7 @@ const places=S.places={
  study_schedule_dates_v1:(v,m)=>({...v,days:Object.fromEntries(Object.entries(v.days||{}).map(([d,x])=>[d,x.blocks?{...x,blocks:x.blocks.map(b=>swapActivity(b,m))}:x]))}),
  lobdellSessions_v1:swapField('subject'),
  sessionRatings_v1:swapField('subject'),
- todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),allocation:swapKeys(v.allocation||{},m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))}),
+ todosState_v4:(v,m)=>({...v,todos:swapField('subject')(v.todos||[],m),...(v.allocation&&{allocation:swapKeys(v.allocation,m,(a,b)=>({...a,studied:(a.studied||0)+(b.studied||0)}))})}),
  exams_v1:swapField('subject'),
  studypro_v7_deadlines:swapField('subject'),
  studypro_v7_session_history:swapField('subject'),
@@ -12242,6 +12305,26 @@ function rewrite(from,to,fromId,toId){
  }
  return touched
 }
+// Gives the rows of one subject, told apart by its id, another code.
+function recode(from,to,id){
+ const map=v=>typeof v==='string'&&norm(v)===norm(from)?to:v,touched=[]
+ const walk=v=>{
+  if(Array.isArray(v))return v.map(walk)
+  if(!isObject(v))return v
+  const out=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,walk(x)]))
+  if(v.subjectId!==id)return out
+  if('subject'in v)out.subject=map(v.subject)
+  if('name'in v&&!('subject'in v))return swapName(out,map)
+  return'activity'in v?swapActivity(out,map):out
+ }
+ for(const key of studyKeys){
+  const raw=localStorage.getItem(key),value=raw===null||key===SUBJECTS?null:parse(raw,null)
+  if(value===null||typeof value!=='object')continue
+  const next=JSON.stringify(walk(value))
+  if(next!==JSON.stringify(value)){localStorage.setItem(key,next);touched.push(key)}
+ }
+ return touched
+}
 const codeProblem=(code,list,id)=>{
  const text=String(code??'').trim()
  if(!text)return'Enter a subject code'
@@ -12250,11 +12333,19 @@ const codeProblem=(code,list,id)=>{
  if(['other','constructor','__proto__','prototype'].includes(text.toLowerCase()))return text+' is a reserved name'
  return list.some(x=>x.id!==id&&norm(x.code)===norm(text))?text+' already exists':''
 }
+// Lists resolve the same few codes many times. Answers stay until the stored subjects change, and callers get copies.
+let resolvedText=null,resolved=new Map()
 const subjects=S.subjects={
  list:({archived=false,other=false}={})=>[...withIds(rows()).filter(x=>archived||!x.archived),...(other?[OTHER]:[])],
  get:id=>id===OTHER.id?OTHER:subjects.list({archived:true}).find(x=>x.id===id)||null,
  byCode:code=>norm(code)==='other'?OTHER:subjects.list({archived:true}).find(x=>norm(x.code)===norm(code))||null,
  resolve(text){
+  const raw=localStorage.getItem(SUBJECTS);if(raw!==resolvedText){resolvedText=raw;resolved=new Map()}
+  if(!resolved.has(text))resolved.set(text,subjects.look(text))
+  const hit=resolved.get(text)
+  return{...hit,subject:hit.subject&&hit.subject!==OTHER?structuredClone(hit.subject):hit.subject}
+ },
+ look(text){
   const all=subjects.list({archived:true}),exact=subjects.byCode(text)
   if(exact)return{id:exact.id,subject:exact,match:'exact'}
   const alias=all.find(x=>x.aliases?.some(a=>norm(a)===norm(text))||x.name&&norm(x.name)===norm(text))
@@ -12284,14 +12375,16 @@ const subjects=S.subjects={
   const list=withIds(rows()),subject=list.find(x=>x.id===id),to=String(code).trim()
   const problem=!subject?'Subject not found':codeProblem(to,list,id)
   if(problem)return{ok:false,problem}
-  const from=subject.code
+  // Records that hold the new code already belong to a subject that was removed, or to none. They stay as they are.
+  const from=subject.code,taken=studyKeys.some(k=>k!==SUBJECTS&&(localStorage.getItem(k)||'').toLowerCase().includes(to.toLowerCase()))
   return S.undo.run(from+' is now '+to,()=>{
    const touched=S.quietly(()=>{
     write(SUBJECTS,list.map(x=>x.id===id?{...x,code:to,aliases:[...new Set([...(x.aliases||[]),from])]}:x))
     return rewrite(from,to,id,id)
    })
    S.refresh([SUBJECTS,...touched])
-  },options)
+   // Records made since the rename go back to the old code with the rest.
+  },{...options,also:()=>{if(subjects.byCode(from)?.id===id&&!subjects.byCode(to))S.refresh(S.quietly(()=>taken?recode(to,from,id):rewrite(to,from,id,id)),'undo')}})
  },
  archive:(id,on=true)=>S.undo.run((subjects.get(id)?.code||'Subject')+(on?' archived':' restored'),()=>{
   commitSubjects(withIds(rows()).map(x=>x.id===id?{...x,archived:on}:x))
@@ -12387,6 +12480,11 @@ S.week=(date=new Date())=>{
 }
 S.parseDay=parseDay
 const allRows=()=>read(LEDGER,[])
+
+// Screens ask for sessions many times. The parsed rows stay until the stored text changes, and callers get copies.
+let ledgerText=null,ledgerRows=[]
+const heldRows=()=>{const raw=localStorage.getItem(LEDGER);if(raw!==ledgerText){ledgerRows=parse(raw,[]);ledgerText=raw}return ledgerRows}
+const copyRow=s=>{const c={...s};for(const k in c)if(c[k]&&typeof c[k]==='object')c[k]=structuredClone(c[k]);return c}
 
 // The older stores are views of the ledger. Hub apps and charts still read them.
 function project(old,now){
@@ -12522,9 +12620,11 @@ const sessions=S.sessions={
  get:id=>allRows().find(s=>s.id===id)||null,
  /** @param {StudySessionFilter} [filter] */
  list({from,to,subject,subjectId,taskId,examId,source,removed=false}={}){
-  return allRows().filter(s=>(removed||!s.removed)&&(!subject||s.subject===subject)&&(!subjectId||s.subjectId===subjectId)&&
+  const first=from?parseDay(from).getTime():0,last=to?parseDay(to):null
+  if(last)last.setDate(last.getDate()+1)
+  return heldRows().filter(s=>(removed||!s.removed)&&(!subject||s.subject===subject)&&(!subjectId||s.subjectId===subjectId)&&
    (taskId==null||s.taskId===taskId)&&(!examId||s.examId===examId)&&(!source||s.source===source)&&
-   (!from||dayOf(s)>=from)&&(!to||dayOf(s)<=to)).sort((a,b)=>endOf(b)-endOf(a))
+   (!from||!(endOf(s)<first))&&(!last||endOf(s)<last.getTime())).sort((a,b)=>endOf(b)-endOf(a)).map(copyRow)
  },
  /** @param {StudySessionFilter} [filter] */
  totals({by='subject',...filter}={}){
@@ -12755,8 +12855,32 @@ ui.plural=plural
 // Search compares text without case or accents, so resume finds résumé.
 ui.fold=text=>String(text??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 ui.hours=sec=>{const m=Math.round(sec/60);return sec>0&&!m?'under 1m':m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')}
+/** @type {Map<string,Intl.DateTimeFormat>} */
+const dateFormats=new Map()
 /** @param {string} key @param {Intl.DateTimeFormatOptions} [options] */
-ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>Study.parseDay(key).toLocaleDateString(undefined,options)
+ui.date=(key,options={weekday:'short',day:'numeric',month:'short'})=>{
+ const date=Study.parseDay(key);if(isNaN(date.getTime()))return date.toLocaleDateString(undefined,options)
+ // Making a formatter is slow, so each kind is kept. The offset covers a change of time zone while the page is open.
+ const kind=JSON.stringify(options)+date.getTimezoneOffset(),kept=dateFormats.get(kind)||new Intl.DateTimeFormat(undefined,options)
+ dateFormats.set(kind,kept);return kept.format(date)
+}
+
+// Sections with times on them are drawn again when they were built in an earlier minute.
+ui.minute=()=>Math.floor(Date.now()/6e4)
+// Builds sections that are not on screen while the page rests, one at a time, so a tap finds them ready.
+const later=[]
+const rest=()=>{if(!later.length)return;const next=()=>{const fn=later.shift();try{fn?.()}catch(error){console.warn('[Study] a section was not prepared',error)}rest()};window.requestIdleCallback?window.requestIdleCallback(next,{timeout:4000}):setTimeout(next,120)}
+/** @param {()=>void} fn */
+ui.prepare=fn=>{later.push(fn);if(later.length===1&&document.readyState==='complete')rest()}
+// The first layout of a section is the slowest, because its text is measured then.
+/** @param {HTMLElement|null} el */
+ui.prepareLayout=el=>ui.prepare(()=>{
+ const section=/** @type {HTMLElement|null} */(el?.closest('.section'));if(!section||section.classList.contains('v8-show'))return
+ const style=section.getAttribute('style')
+ section.style.setProperty('display','block','important');void section.offsetHeight
+ if(style===null)section.removeAttribute('style');else section.setAttribute('style',style)
+})
+addEventListener('load',()=>setTimeout(rest,300))
 ui.daysTo=key=>Math.round((Study.parseDay(key).getTime()-Study.parseDay(localDate()).getTime())/864e5)
 ui.due=key=>{const n=ui.daysTo(key);return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n<0?-n+' days ago':n<7?ui.date(key,{weekday:'long'}):ui.date(key,{day:'numeric',month:'short'})}
 
@@ -12867,11 +12991,15 @@ document.addEventListener('change',async e=>{
  select.dispatchEvent(new Event('change',{bubbles:true}))
 },true)
 ui.addSubject=async(code='')=>{
+ // "BIO150: Biology" holds a code and a name.
+ const parts=x=>Study.setup?.readSubject?.(x)||{code:x},own=parts(code)
  const v=await ui.form({title:'Add subject',action:'Add subject',fields:[
-  {name:'code',label:'Course code',value:code,required:true,placeholder:'CSE205',validate:x=>Study.subjects.problem(x)},
-  {name:'name',label:'Course name',placeholder:'Optional'},
+  {name:'code',label:'Course code',value:own.code,required:true,placeholder:'CSE205',validate:x=>Study.subjects.problem(parts(x).code)},
+  {name:'name',label:'Course name',value:own.name||'',placeholder:'Optional'},
   {name:'weeklyHours',label:'Weekly study target in hours',type:'number',min:0,max:60,step:.5,value:4}]})
- return v?Study.subjects.add({...v,weeklyHours:+v.weeklyHours||0}).subject:null
+ if(!v)return null
+ const typed=parts(v.code)
+ return Study.subjects.add({...v,code:typed.code,name:v.name||typed.name||'',...(typed.credits!=null&&{credits:typed.credits}),weeklyHours:+v.weeklyHours||0}).subject
 }
 const control=(f,id)=>{
  const attrs=['min','max','step','placeholder','maxlength','inputmode'].filter(k=>f[k]!=null).map(k=>k+'="'+esc(f[k])+'"').join(' ')
@@ -12984,7 +13112,7 @@ const split=key=>{const[kind,...rest]=key.split(':'),field=rest.pop();return{kin
 ui.edit=(target,draft)=>{
  const key=target.dataset.edit,{kind,id,field}=split(key),spec=editors[kind]?.[field]
  if(!spec||editing?.key===key&&editing.input.isConnected)return
- editing?.commit()
+ if(editing?.commit()===null)return
  const value=spec.get(id)
  const wrap=make('span','st-inline',control({...spec,name:field,value:draft??value},'st-edit'))
  const input=/** @type {HTMLInputElement} */(wrap.firstElementChild)
@@ -13006,19 +13134,23 @@ ui.edit=(target,draft)=>{
   if(problem){error.textContent=problem;input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id);if(refocus)input.focus();return false}
   const rec=Study.records?.[kind],row=rec?.title&&rec.list?.().find(x=>String(x.id)===id),named=row?rec.title(row):''
   finish(false)
-  Study.undo.run(spec.label+' changed'+(named?' for '+named:''),()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
+  const saved=Study.undo.run(spec.label+' changed'+(named?' for '+named:''),()=>spec.set(id,spec.type==='number'?(next===''?null:+next):next),{toast:spec.toast})
+  // A refused save opens the field again with the text.
+  if(saved.problem){const again=document.querySelector('[data-edit="'+CSS.escape(key)+'"]');if(again)ui.edit(again,next);return null}
   if(refocus)setTimeout(()=>{const el=document.querySelector('[data-edit="'+CSS.escape(key)+'"]');if(el instanceof HTMLElement)el.focus({preventScroll:true})})
   return true
  }
  // Typing in a list moves through its options, so only a pointer choice saves at once.
  let typed=false
  input.addEventListener('pointerdown',()=>{typed=false})
+ // A row of an open menu holds the focus, so the next change is a choice.
+ input.addEventListener('focusin',e=>{if(e.target!==input)typed=false})
  input.addEventListener('keydown',e=>{
   e.stopPropagation();typed=true
   if(e.key==='Escape'){e.preventDefault();finish(true)}
   else if(e.key==='Enter'&&(input.tagName!=='TEXTAREA'||e.metaKey||e.ctrlKey)){e.preventDefault();commit(true)}
  })
- input.addEventListener('blur',()=>setTimeout(()=>{if(!state.done&&input.isConnected&&document.activeElement!==input&&!document.querySelector('dialog[open].st-ask')&&!commit())finish(false)}))
+ input.addEventListener('blur',()=>setTimeout(()=>{if(!state.done&&input.isConnected&&!input.contains(document.activeElement)&&!document.querySelector('dialog[open].st-ask')&&!commit())finish(false)}))
  if(input.tagName==='SELECT')input.addEventListener('change',()=>{if(!typed)commit(true)})
  target.replaceWith(wrap)
  editing=state
@@ -13267,6 +13399,10 @@ S.search=(query,{limit=40,kinds}={})=>{
 // Page parts every feature shares. Each helper returns markup, and text is escaped unless a name ends in Html.
 ;(()=>{
 const S=Study,esc=S.ui.esc
+// Fields with text that was typed and not yet taken as a change. Only that text is carried over a redraw.
+const typing=new WeakSet()
+addEventListener('input',e=>{typing.add(e.target)},true)
+addEventListener('change',e=>{typing.delete(e.target)},true)
 const attrs=o=>Object.entries(o||{}).map(([k,v])=>v===false||v==null?'':' '+k+(v===true?'':'="'+esc(v)+'"')).join('')
 /** @type {any} */
 const K=S.kit={
@@ -13298,7 +13434,7 @@ const K=S.kit={
   if(!host)return false
   if(host.querySelector('.st-inline')||host.querySelector('.st-dragging')){host.dataset.stale='1';return false}
   /** @type {any} */
-  const el=document.activeElement,keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
+  const at=document.activeElement,el=at?.matches('option')?at.closest('select'):at,unsaved=typing.has(el),keep=host.contains(el)&&el!==host,path=keep&&keyOf(el),pos=keep&&'selectionStart'in el?[el.selectionStart,el.selectionEnd]:null,text=keep&&'value'in el?el.value:null
   const near=keep?around(host,el):null
   const open=[...host.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key),scrolls=[...host.querySelectorAll('[data-scroll]')].map(x=>[x.dataset.scroll,x.scrollLeft,x.scrollTop])
   // Removing a field makes the browser report a change, which would save half-typed text.
@@ -13310,7 +13446,7 @@ const K=S.kit={
   for(const[k,x,y]of scrolls){const n=host.querySelector('[data-scroll="'+CSS.escape(k)+'"]');if(n){n.scrollLeft=x;n.scrollTop=y}}
   if(path){
    const next=host.querySelector(path)
-   if(next){if(text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type)&&next.value!==text){next.value=text;carry(next)}next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
+   if(next){if(unsaved&&text!==null&&['INPUT','TEXTAREA'].includes(next.tagName)&&!['checkbox','radio'].includes(next.type)&&next.value!==text){next.value=text;typing.add(next);carry(next)}next.focus({preventScroll:true});if(pos&&pos[0]!=null)try{next.setSelectionRange(...pos)}catch{}}
   }
   if(near&&(!document.activeElement||document.activeElement===document.body))settle(host,near)
   return true
@@ -13356,15 +13492,27 @@ K.on=(host,type,selector,fn)=>host.addEventListener(type,e=>{const el=e.target i
 const seen=x=>x instanceof HTMLElement&&x.isConnected&&x.getClientRects().length>0&&!x.matches(':disabled')&&!x.closest('[inert]')
 /** @type {any} */
 let mark=null
+// keys: the last thing used was the keyboard. loose: a sheet was opened by a key while nothing had focus.
+let keys=false,loose=false
+addEventListener('pointerdown',()=>{keys=false},true)
+
+// The phone menu leaves while the keyboard is open, so it cannot float over the page.
+
+const keyboardOpen=()=>{const v=window.visualViewport,a=document.activeElement;document.body.classList.toggle('st-typing',!!v&&!!a?.matches('input,textarea,select,[contenteditable=true]')&&innerHeight*v.scale-v.height*v.scale>150)}
+window.visualViewport?.addEventListener('resize',keyboardOpen);addEventListener('focusout',()=>setTimeout(keyboardOpen,60))
+
 addEventListener('focusin',e=>{
- const el=e.target
+ // An option in an open menu stands for its field.
+ const el=e.target instanceof HTMLElement&&e.target.matches('option')?e.target.closest('select'):e.target
  if(!(el instanceof HTMLElement)||el===document.body||el.closest('#toastContainer'))return
+ if(!el.closest('dialog'))loose=false
  mark={el,path:keyOf(el),near:around(el.closest('dialog,[data-feature],.card-section')||document.body,el)}
 },true)
 const back=left=>{
  const at=document.activeElement
  if(at&&at!==document.body&&at!==document.documentElement)return
  const box=/** @type {ParentNode} */([...document.querySelectorAll('dialog[open]')].pop()||document),pick=sel=>{try{return[...box.querySelectorAll(sel)].find(seen)}catch{return null}}
+ if(loose&&box===document)return
  // Escape leaves a field on purpose, so focus goes to what holds the field.
  const same=mark&&!left&&(seen(mark.el)&&box.contains(mark.el)?mark.el:mark.path&&pick(mark.path))
  const to=same||(mark?.near||[]).map(pick).find(Boolean)||pick(box===document?'#main-content :is(h2,h3,.section-title),#v8Today h2':'h2')
@@ -13374,13 +13522,19 @@ const back=left=>{
 }
 addEventListener('keydown',e=>{
  const at=e.target
- if(!(at instanceof HTMLElement)||at===document.body||['Shift','Control','Alt','Meta'].includes(e.key))return
+ if(['Shift','Control','Alt','Meta'].includes(e.key))return
+ keys=true
+ if(!(at instanceof HTMLElement))return
+ // An open menu keeps its own keys, so no shortcut of the app runs from it.
+ if(at.matches('option')){e.stopImmediatePropagation();return}
+ if(at===document.body){loose=true;return}
  const left=e.key==='Escape'&&at.matches('input,textarea,select')?at:null
- for(const wait of [0,90,320])setTimeout(()=>back(left&&seen(left)),wait)
+ // Tab may leave the page from its last control. It is held only when a redraw took the control away.
+ for(const wait of [0,90,320])setTimeout(()=>{if(e.key!=='Tab'||!at.isConnected)back(left&&seen(left))},wait)
 },true)
-// A notice that ends while it has focus hands it back.
+// A notice that ends while it has keyboard focus hands it back. After a click the page stays where it is.
 const notices=document.getElementById('toastContainer')
-if(notices){let held=false;notices.addEventListener('focusin',()=>{held=true});notices.addEventListener('focusout',e=>{if(e.relatedTarget)held=false});new MutationObserver(()=>{if(held&&!notices.contains(document.activeElement)){held=false;back(null)}}).observe(notices,{childList:true})}
+if(notices){let held=false;notices.addEventListener('focusin',()=>{held=true});notices.addEventListener('focusout',e=>{if(e.relatedTarget)held=false});new MutationObserver(()=>{if(held&&!notices.contains(document.activeElement)){held=false;if(keys)back(null)}}).observe(notices,{childList:true})}
 })()
 
 // What happens on each date, how much time is free, and what to do next. Reads are pure.
@@ -15398,7 +15552,7 @@ function capturedReading(kind){
  let pending=false
  function observeGroup(){
   pending=false
-  if(document.body.dataset.activeSub!=='settings'||innerWidth<970)return
+  if(STUDY_REPLACED.includes('F11')||document.body.dataset.activeSub!=='settings'||innerWidth<970)return
   const current=Math.max(0,items.filter(el=>el.getBoundingClientRect().top<=155).length-1)
   if(current===selected)return
   links[selected]?.removeAttribute('aria-current')
@@ -16418,14 +16572,27 @@ function capturedReading(kind){
 const S=Study,P=S.planner,ui=S.ui
 const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
 const dayRe='(?:sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|rs|r|s)?'
+// Days in a list or a span: "mon, wed & fri", "tue/thu", "monday to friday".
+const daySpan=dayRe+'(?:\\s*(?:-|–|to|through)\\s*'+dayRe+')?',dayList=daySpan+'(?:(?:\\s*,\\s*(?:(?:and|&)\\s+)?|\\s*[&/+]\\s*|\\s+and\\s+|\\s+)'+daySpan+')*'
+const daysIn=text=>{
+ const out=new Set()
+ for(const m of text.toLowerCase().matchAll(new RegExp('('+dayRe+')(?:\\s*(?:-|–|to|through)\\s*('+dayRe+'))?','g'))){
+  const from=dayOf(m[1]),to=m[2]?dayOf(m[2]):from
+  for(let d=from;;d=(d+1)%7){out.add(d);if(d===to)break}
+ }
+ return[...out].sort()
+}
 const dayOf=w=>DAYS.findIndex(d=>d.startsWith(w.toLowerCase().slice(0,3)))
 const dateLabel=k=>ui.date(k,{weekday:'short',day:'numeric',month:'short',...(k.slice(0,4)!==localDate().slice(0,4)&&{year:'numeric'})})
 const length=m=>m%60||m<60?(m>=60?Math.floor(m/60)+' h ':'')+m%60+' min':m/60+' h'
 
-function makeDate(d,m,y){
+// A line that logs time means the last such date, and any other line the next one.
+function makeDate(d,m,y,past){
  const now=new Date();let year=y?+y+(y<100?2000:0):now.getFullYear(),date=new Date(year,m-1,d)
  if(date.getMonth()!==m-1||date.getDate()!==+d)return{bad:'That date does not exist'}
- if(!y&&localDate(date)<localDate()){date=new Date(++year,m-1,d)}
+ if(!y&&!past&&localDate(date)<localDate()){date=new Date(++year,m-1,d)}
+ // A date a few weeks ahead is a slip and stays in the future, so it is refused by name.
+ if(!y&&past&&localDate(date)>localDate()){const last=new Date(year-1,m-1,d);if(Date.now()-last.getTime()<200*864e5)date=last}
  const key=localDate(date)
  return y&&key<localDate()?{key,past:true}:{key}
 }
@@ -16442,18 +16609,21 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
   rest=rest.slice(0,m.index)+' '.repeat(m[0].length)+rest.slice(m.index+m[0].length)
  }
  const take=(re,fn)=>{const m=re.exec(rest);if(m)return fn(m)}
- const today=localDate(),block=context==='block'
+ const today=localDate(),block=context==='block',log=context==='log'
 
  take(/(?:^|\s)!(low|medium|high|urgent)\b/i,m=>chip('priority',m[1].toLowerCase(),m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),m))
  if(block)take(/(?:^|\s)(\d{1,2}-\d{3}[a-z]?)(?=\s|$)/i,m=>chip('room',m[1],'Room '+m[1],m))
 
  // Repeats come before single days.
- take(new RegExp('(?:^|\\s)every\\s+(day|weekday|'+dayRe+'(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+)'+dayRe+')*)(?=\\s|$)','i'),m=>{
-  const w=m[1].toLowerCase(),days=w==='day'?[0,1,2,3,4,5,6]:w==='weekday'?[1,2,3,4,5]:[...new Set((w.match(new RegExp(dayRe,'g'))||[]).map(dayOf))].sort()
+ take(new RegExp('(?:^|\\s)every\\s+(day|weekday|'+dayList+')(?=\\s|$)','i'),m=>{
+  const w=m[1].toLowerCase(),days=w==='day'?[0,1,2,3,4,5,6]:w==='weekday'?[1,2,3,4,5]:daysIn(w)
   chip('repeat',{days},'Every '+(w==='day'?'day':w==='weekday'?'weekday':days.map(d=>DAYS[d].slice(0,3).replace(/^./,c=>c.toUpperCase())).join(', ')),m)
  })
- if(block)take(new RegExp('(?:^|\\s)('+dayRe+'(?:(?:\\s*,\\s*|\\s+)'+dayRe+')+)(?=\\s|$)','i'),m=>{
-  const days=[...new Set(m[1].toLowerCase().match(new RegExp(dayRe,'g')).map(dayOf))].sort()
+ if(block&&!chips.some(c=>c.type==='repeat'))take(/(?:^|\s)(daily|weekdays|weekends)(?=\s|$)/i,m=>{const w=m[1].toLowerCase();chip('repeat',{days:w==='daily'?[0,1,2,3,4,5,6]:w==='weekdays'?[1,2,3,4,5]:[0,6]},w==='daily'?'Every day':w==='weekdays'?'Every weekday':'Sat, Sun',m)})
+ if(block&&!chips.some(c=>c.type==='repeat'))take(new RegExp('(?:^|\\s)('+dayList+')(?=\\s|$)','i'),m=>{
+  const days=daysIn(m[1])
+  // One day is a date.
+  if(days.length<2)return
   chip('repeat',{days},days.map(d=>DAYS[d].slice(0,3).replace(/^./,c=>c.toUpperCase())).join(', '),m)
  })
 
@@ -16463,15 +16633,17 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
  }
  const due='(?:^|\\s)(?:(?:due|on|by)\\s+)?'
  const has=type=>chips.some(c=>c.type===type)
- take(new RegExp(due+'(today|tonight|tomorrow|tmrw|yesterday)(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,{tomorrow:1,tmrw:1,yesterday:-1}[m[1].toLowerCase()]||0),past:m[1].toLowerCase()==='yesterday'}))
+ take(new RegExp(due+'(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmrw)(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,2)}))
+ if(!has('date'))take(new RegExp(due+'(today|tonight|tomorrow|tmrw|yesterday)(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,{tomorrow:1,tmrw:1,yesterday:-1}[m[1].toLowerCase()]||0),past:m[1].toLowerCase()==='yesterday'}))
  if(!has('date'))take(new RegExp(due+'in\\s+(\\d{1,3})\\s+(day|week)s?(?=\\s|$)','i'),m=>setDate(m,{key:P.addDays(today,m[1]*(m[2].toLowerCase()==='week'?7:1))}))
  if(!has('date'))take(new RegExp(due+'(\\d{4})-(\\d{1,2})-(\\d{1,2})(?=\\s|$)','i'),m=>setDate(m,makeDate(m[3],m[2],m[1])))
- if(!has('date'))take(new RegExp(due+'(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{4}|\\d{2}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],m[2],m[3])))
- if(!has('date'))take(new RegExp(due+'(\\d{1,2})(?:st|nd|rd|th)?\\s+('+MONTHS.join('|')+')[a-z]*(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],MONTHS.indexOf(m[2].toLowerCase())+1,m[3])))
- if(!has('date'))take(new RegExp(due+'('+MONTHS.join('|')+')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[2],MONTHS.indexOf(m[1].toLowerCase())+1,m[3])))
- if(!has('date'))take(new RegExp(due+'(next\\s+)?('+dayRe+')(?=\\s|$)','i'),m=>{
+ if(!has('date'))take(new RegExp(due+'(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{4}|\\d{2}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],m[2],m[3],log)))
+ if(!has('date'))take(new RegExp(due+'(\\d{1,2})(?:st|nd|rd|th)?\\s+('+MONTHS.join('|')+')[a-z]*(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[1],MONTHS.indexOf(m[2].toLowerCase())+1,m[3],log)))
+ if(!has('date'))take(new RegExp(due+'('+MONTHS.join('|')+')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?(?=\\s|$)','i'),m=>setDate(m,makeDate(m[2],MONTHS.indexOf(m[1].toLowerCase())+1,m[3],log)))
+ if(!has('date'))take(new RegExp(due+(log?'(?:last\\s+)?':'')+'(next\\s+)?('+dayRe+')(?=\\s|$)','i'),m=>{
   const target=dayOf(m[2]),now=S.parseDay(today).getDay()
   if(m[1]){const monday=S.week(S.parseDay(today)).from;setDate(m,{key:P.addDays(monday,7+(target+6)%7)})}
+  else if(log)setDate(m,{key:P.addDays(today,-((now-target+7)%7||(/\blast\b/i.test(m[0])?7:0)))})
   else setDate(m,{key:P.addDays(today,(target-now+7)%7)})
  })
  // "no date" is a choice of its own.
@@ -16482,15 +16654,17 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
  const range=/(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*([ap]m)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?=\s|$)/i
  take(range,m=>{
   // An am or pm on the end says which half the start is in, so 11-1am starts at 23:00.
-  const h=+m[1],half=m[3]||(!m[6]||h>12?'':h===12?/a/i.test(m[6])?'am':'':h<=+m[4]?m[6]:/a/i.test(m[6])?'pm':'')
+  const h=+m[1],half=m[3]||(!m[6]||h>12?'':h===12?/a/i.test(m[6])?'am':'':h<=+m[4]%12?m[6]:/a/i.test(m[6])?'pm':'')
   let a=toMin(m[1],m[2],half),b=toMin(m[4],m[5],m[6]),state='sure'
   if(a==null||b==null||!(block||m[2]||m[3]||m[5]||m[6]))return
   if(!m[3]&&!m[6]){
    // Bare hours before 07:00 mean the afternoon. A leading zero keeps the night hour.
    const bare=m[1][0]!=='0'
-   if(bare&&b<=720&&(a>=60&&a<420||a<480&&(previousEnd??0)>a&&previousEnd<=a+720)){a+=720;b+=720;state='assumed'}
+   if(bare&&b<=720&&(a>=60&&a<420||a<480&&(previousEnd??0)>a&&previousEnd<=a+720)){a+=720;if(b+720>a)b+=720;state='assumed'}
    else if(bare&&a<780&&b<a&&b>=60&&m[4][0]!=='0'){b+=720;state='assumed'}
   }
+  // "2pm-4" and "14:00-4" end at the first 4 o'clock after the start.
+  if(!m[6]&&m[4][0]!=='0'&&+m[4]<=12&&(m[3]||h>12)){const len=e=>(e-a+1440)%1440||1440;if(len(b+720)<len(b))b=(b+720)%1440}
   chip('time',{start:P.clock(a),end:P.clock(b)},P.clock(a)+' to '+P.clock(b),m,state,state==='assumed'?{why:'Read as afternoon. Type 02:00 for a night hour.'}:{})
  })
  if(!has('time'))take(/(?:^|\s)(?:at\s+)?(?:(\d{1,2})(?::(\d{2}))?\s*([ap]m)|(\d{1,2}):(\d{2}))(?=\s|$)/i,m=>{
@@ -16514,6 +16688,11 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
   if(i<0||!edge(lower[i-1])||!edge(lower[i+n.length]))continue
   chip('subject',x.id,x.code,Object.assign([rest.slice(i,i+n.length)],{index:i}));break
  }
+ // "study 205" and "revise 205" name the subject by its number.
+ if(!has('subject'))take(/^\s*(?:start|focus|study|revise|practi[cs]e|finish)\s+(\d{3})(?=[\s:,|]|$)/i,m=>{
+  const hits=S.subjects.list().filter(x=>x.code.replace(/\s/g,'').endsWith(m[1]))
+  if(hits.length===1)chip('subject',hits[0].id,hits[0].code,Object.assign([m[1]],{index:m[0].length-m[1].length}))
+ })
  if(!has('subject'))for(const m of rest.matchAll(/(?:^|\s)([a-z]{0,6}\s?\d{3}|[a-z]{2,6})(?=[\s:,|]|$)/gi)){
   const word=m[1].trim(),t=word.toLowerCase().replace(/\s/g,''),all=S.subjects.list()
   const hits=all.filter(x=>{const c=x.code.toLowerCase().replace(/\s/g,'');return/^\d+$/.test(t)?c.endsWith(t):c===t||/^[a-z]+$/.test(t)&&t.length>=3&&c.replace(/\d.*$/,'')===t})
@@ -16532,6 +16711,8 @@ function read(text,/** @type {any} */{context='any',date,previousEnd}={}){
 // The timer runs up to 180 minutes. Time that already passed can be logged up to a day.
 const LONG='A timer runs 1 to 180 minutes. To record past time, type log and the length'
 const value=(r,type)=>r.chips.find(c=>c.type===type&&c.state!=='unclear')?.value
+// A subject code has its digits right behind the letters, or stands in capitals. "read 30" and "unit 12" are words.
+const CODE='(?:[a-zA-Z]{2,6}\\d{2,4}[a-zA-Z]?|[A-Z]{2,6}\\s\\d{3,4}[A-Z]?)'
 const unclear=r=>r.chips.find(c=>c.state==='unclear')
 const finish=(kind,r,extra={})=>{
  const bad=unclear(r),out={kind,...r,first:false,...extra}
@@ -16564,7 +16745,7 @@ const C=S.capture={
    if(m||context==='log'){
     const r=read(m?raw.slice(m[0].length):raw,{...options,context:'log'}),mins=value(r,'length'),d=value(r,'date'),t=value(r,'time')
     const start=t&&S.parseDay(d||localDate()).getTime()+P.mins(t.start)*6e4,span=t?.end?((P.mins(t.end)-P.mins(t.start)+1440)%1440):mins
-    const lead=!value(r,'subject')&&!unclear(r)&&/^([a-z]{2,6}\s?\d{2,4}[a-z]?)(?=\s|$)/i.exec(r.title),long=/\b(\d+(?:\.\d+)?)\s*(h|m)/i.exec(raw)
+    const lead=!value(r,'subject')&&!unclear(r)&&new RegExp('^('+CODE+')(?=\\s|$)').exec(r.title),long=/\b(\d+(?:\.\d+)?)\s*(h|m)/i.exec(raw)
     put(finish('log',r,{minutes:span,...(lead&&{missing:'unknown-subject',unknown:lead[1]}),problem:lead?'No subject called '+lead[1]:!span?long&&+long[1]*(long[2].toLowerCase()==='h'?60:1)>1440?'A session can be up to 24 hours':'Add a length, such as 40m':(d||'')>localDate()||start&&start+span*6e4>Date.now()+6e4?'A session cannot be in the future':''}))
    }
   }
@@ -16579,15 +16760,22 @@ const C=S.capture={
   const add=finish('task',r,{problem:!r.title?'Add a task name':/^(?:todo:|task:)?\s*note:$/i.test(raw)?'Add the text of the note':''})
   if(context==='task'||task){add.first=true;return[add]}
   // A start or focus word asks for a session, also when the subject is not known.
-  const go=/^(?:start|focus|study)\s+(\S.*?)(?:\s+(?:for\s+)?(\d{1,4})\s*(?:m|min|mins|minutes)?)?$/i.exec(raw)
+  const go=/^(start|focus|study)\s+(\S.*)$/i.exec(raw)
   const bare=/^(?:start|focus)\s+(\d{1,4})\s*(?:m|min|mins|minutes)?$/i.exec(raw)
-  if(bare)put(finish('start',{...read(''),title:''},{minutes:+bare[1],problem:+bare[1]>0&&+bare[1]<=180?'':LONG}))
-  if(go&&!bare){
-   const s=read(go[1]),known=value(s,'subject'),code=/^[a-z]{2,6}\s?\d{2,4}[a-z]?$/i.test(go[1])
-   if(known&&!s.title||!known&&code){
-    const n=go[2]?+go[2]:null
-    put(finish('start',{...s,title:''},{minutes:n,...(!known&&{missing:'unknown-subject',unknown:go[1]}),problem:!known?'No subject called '+go[1]:n!=null&&!(n>0&&n<=180)?LONG:''}))
-   }
+  // "start 205" names the subject when no session is that long.
+  const coded=bare&&+bare[1]>180&&value(read(bare[1]),'subject')
+  if(bare&&!coded)put(finish('start',{...read(''),title:''},{minutes:+bare[1],problem:+bare[1]>0&&+bare[1]<=180?'':LONG}))
+  if(go&&(!bare||coded)){
+   // The length is said with a unit, or as a bare number at the end. A day or a time makes the line a task.
+   const s=read(go[2]),said=/^(.*?)\s*(?:\bfor)?\s*(?:\b(\d{1,4}))?$/i.exec(s.title),rest=said?said[1]:s.title,known=value(s,'subject'),planned=['date','repeat','priority','time'].some(k=>s.chips.some(c=>c.type===k))
+   const length=s.chips.some(c=>c.type==='length')?/** @type {any} */(s.chips.find(c=>c.type==='length')).value:null
+   // "CSE 205" has its number as part of the code.
+   const whole=new RegExp('^'+CODE+'$').test(s.title),unknown=whole?s.title:new RegExp('^'+CODE+'$').test(rest)||go[1].toLowerCase()!=='study'&&/^[A-Z]{3,6}$/.test(rest)&&(length!=null||said?.[2])?rest:''
+   const n=length??(said?.[2]&&!(whole&&!known)?+said[2]:null)
+   const vague=!known&&s.chips.some(c=>c.type==='subject')
+   if(!planned&&vague&&!rest)put(finish('start',{...s,title:''},{minutes:n}))
+   if(!planned&&(known&&!rest||!known&&!vague&&unknown))
+    put(finish('start',{...s,title:''},{minutes:n,...(!known&&{missing:'unknown-subject',unknown}),problem:!known?'No subject called '+unknown:n!=null&&!(n>0&&n<=180)?LONG:''}))
   }
   const number=/^(.+?)\s+(\d{1,4})$/.exec(raw),quick=number&&value(read(number[1]),'subject')&&!read(number[1]).title
   if(subject&&!rich&&!r.title&&(mins||kinds.size===1)||quick){
@@ -16879,12 +17067,13 @@ function duplicate(date,b){
 }
 function moveDate(date,b,to){
  if(!to||to===date)return
- S.undo.run(name(b)+' moved to '+short(to),()=>{
+ const r=S.undo.run(name(b)+' moved to '+short(to),()=>{
   const raw=dated().days[date].blocks.find(x=>x.id===b.id),old=id(date,b),next=to+'~'+b.id
   P.removeBlock({date,id:b.id});P.saveBlock({date:to},raw)
   const swap=e=>e?.kind==='block'&&e.id===old?{...e,id:next}:e
   S.write(LINKS,S.links.all().map(l=>({...l,...(l.from&&{from:swap(l.from)}),...(l.to&&{to:swap(l.to)})})))
  })
+ if(!r.ok)return queue()
  st.date=to;st.pulse='block:'+to+'~'+b.id;draw()
 }
 const seriesDays=(date,b)=>{const own=place(date,b.id);return[0,1,2,3,4,5,6].filter(w=>w===own?.weekday||b.seriesId&&P.weekly(w).some(x=>x.seriesId===b.seriesId))}
@@ -16918,7 +17107,7 @@ const clockOf=text=>{
  const h=+m[1],n=+(m[2]||0),half=m[3]?.toLowerCase();if(n>59||h>23||half&&(h<1||h>12))return null
  return{h,n,half,bare:!m[2]&&!half,fixed:!!half||m[1][0]==='0'||h>12,at:(half?h%12+(half==='p'?12:0):h)*60+n}
 }
-/** Reads a start and an end together, because each says what the other means. Times as the app writes them always read as themselves. */
+/** Reads a start and an end together, because each says what the other means. */
 const readSpan=(from,to)=>{
  const a=clockOf(from),noon=a&&!a.fixed&&a.h<7;if(!a)return null
  // 02:00 is the way to write a night hour.
@@ -16930,9 +17119,10 @@ const readSpan=(from,to)=>{
  // The am or pm of the end counts for a plain start too, so 11-1am starts at 23:00.
  if(!a.fixed&&z.fixed&&(z.half||noon)){const other=len(flip(start),end);if(other&&other<len(start,end))start=flip(start)}
  else if(noon&&!z.fixed)start=flip(start)
- // A plain end that comes before the start means the afternoon, unless both have minutes and the block would pass 10 hours. Then it ends the next day.
- const loose=a.half||a.bare||z.bare
- if(!z.fixed&&end<=start&&(loose||z.h<10&&len(start,flip(end))<=600)&&len(start,flip(end))<len(start,end))end=flip(end)
+ // With no am, pm or 24-hour form, the end is the first such time after the start, so 6:00-10:00 is 18:00 to 22:00 and never lasts more than 12 hours.
+ if(!z.fixed&&(!a.fixed||a.half)){if(len(start,end)>720)end=flip(end)}
+ // After a 24-hour start, 10:00 to 12:00 are read as written. A smaller hour means whichever comes first.
+ else if(!z.fixed&&end<=start&&(z.bare||z.h<10)&&len(start,flip(end))&&len(start,flip(end))<len(start,end))end=flip(end)
  return{start,end,same:start===end,shifted:!a.half&&start!==a.at,half:z.half}
 }
 const split=text=>String(text).trim().split(/\s*(?:-|–|to)\s*/i)
@@ -17041,9 +17231,10 @@ function addedText(items){
 function addBlocks(items){
  const made=[],message=addedText(items)
  const r=S.undo.run(message,()=>{for(const x of items){const res=P.saveBlock(x.target,JSON.parse(JSON.stringify(x.block)));if(res.ok)made.push({...x.target,block:res.block})}})
+ if(!r.ok)return r
  const here=made.filter(x=>x.weekday===weekday(st.date)||x.date===st.date).at(-1)
  if(here){const t=storedTime(here.block.time);if(t.end!=null)st.last={date:st.date,start:t.start,end:t.end<=t.start?t.end+1440:t.end,kind:here.block.kind,classType:here.block.classType};st.pulse='block:'+st.date+'~'+here.block.id}
- if(r.ok&&made.length===1){const m=made[0];offer([m.date?{label:every(m.date),run:()=>makeWeekly(m.date,P.block(m.date,m.block.id))}:m.weekday===weekday(st.date)&&{label:'Only '+short(st.date),run:()=>onlyOnce(st.date,made)}])}
+ if(made.length===1){const m=made[0];offer([m.date?{label:every(m.date),run:()=>makeWeekly(m.date,P.block(m.date,m.block.id))}:m.weekday===weekday(st.date)&&{label:'Only '+short(st.date),run:()=>onlyOnce(st.date,made)}])}
  return r
 }
 function commitAdd(){
@@ -17058,6 +17249,8 @@ function commitAdd(){
  draw();/** @type {any} */(host.querySelector('#f02-name'))?.focus({preventScroll:true})
 }
 
+// A subject code in a typed line: CSE205, cse205 or CSE 205, but not Unit 12.
+const CODE=/\b(?:[A-Za-z]{2,6}\d{2,4}|[A-Z]{2,5}[ -]\d{3})[A-Za-z]?\b/
 // A typed line becomes one block for each day it names.
 const DAYWORD=/^\s*(?:(?:on|by)\s+)?(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\s*$/i
 /** The time a line names, with its chip. The end can come from a length. */
@@ -17103,8 +17296,9 @@ function preview(){
  for(const el of /** @type {any} */(out.querySelectorAll('[data-line]')))ui.chips(el,rows[el.dataset.line].reading,{onChange:text=>replace(+el.dataset.line,text)})
  for(const el of /** @type {any} */(out.querySelectorAll('[data-keep]')))el.onclick=()=>{st.keep.add(rows[el.dataset.keep].line);preview();focusLine()}
  for(const el of /** @type {any} */(out.querySelectorAll('[data-pick]')))el.onclick=()=>{
-  const row=rows[el.dataset.pick],put=x=>replace(+el.dataset.pick,x.code+' '+row.line)
-  ui.menu(el,[...S.subjects.list().map(x=>({label:x.code+(x.name?' · '+x.name:''),run:()=>put(x)})),{label:'Add subject…',run:async()=>{const x=await ui.addSubject();if(x)put(x)}}],'Subject')
+  // An unknown code in the line gives way to the subject picked for it.
+  const row=rows[el.dataset.pick],code=CODE.exec(row.reading.title||'')?.[0]||'',put=x=>replace(+el.dataset.pick,code?row.line.replace(code,()=>x.code):x.code+' '+row.line)
+  ui.menu(el,[...S.subjects.list().map(x=>({label:x.code+(x.name?' · '+x.name:''),run:()=>put(x)})),{label:'Add subject…',run:async()=>{const x=await ui.addSubject(code.toUpperCase().replace(/[ -]/g,''));if(x)put(x)}}],'Subject')
  }
 }
 const focusLine=()=>/** @type {any} */(host.querySelector('#f02-line'))?.focus()
@@ -17157,6 +17351,8 @@ const sorted=list=>list.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start-b.s
 const itemName=i=>(i.title||S.subjects.get(i.subjectId)?.code||'Study')+(i.part&&typeof i.part==='number'?' · part '+i.part:'')
 function acceptPlan(list){
  const r=P.accept(list);if(!st.plan)return r
+ // A plan that was not saved stays as it was. The notice already says so.
+ if(!r.ok&&(r.taken||[]).length<list.length){queue();return r}
  const taken=new Set((r.taken||[]).map(p=>p.id))
  st.plan.placed=st.plan.placed.filter(p=>!list.some(x=>x.id===p.id)||taken.has(p.id)).map(p=>taken.has(p.id)?{...p,problem:'This time is taken now'}:p)
  if(!st.plan.placed.length&&!st.plan.unplaced.length)st.plan=null
@@ -17164,7 +17360,7 @@ function acceptPlan(list){
  draw();return r
 }
 function dropPlan(p){
- S.undo.run(itemName(p.item)+' left out '+inWeekText(),()=>S.links.dismiss(p.item.key,{until:st.plan.to}))
+ if(S.undo.run(itemName(p.item)+' left out '+inWeekText(),()=>S.links.dismiss(p.item.key,{until:st.plan.to})).problem)return
  st.plan.placed=st.plan.placed.filter(x=>x!==p);draw()
 }
 function movePlan(p,date,text){
@@ -17229,8 +17425,9 @@ function reviewMatches(){
  const list=matches()
  ui.sheet({title:'Match blocks to subjects',content:'<p>Tick the blocks that belong to the subject shown.</p>'+list.map((m,i)=>'<label class="f02-match"><input type="checkbox" value="'+i+'"><span><strong>'+esc(m.slot.activity)+'</strong><small>'+DAY[m.w]+' '+esc(m.slot.time)+'</small></span><span>'+esc(m.subject.code)+'</span></label>').join(''),
   actions:[{label:'Cancel'},{label:'Match ticked',primary:true,run:s=>{
-   const on=[...s.body.querySelectorAll('input:checked')].map(x=>list[x.value]);s.close()
-   if(on.length)S.undo.run(ui.plural(on.length,'block')+' matched',()=>{for(const m of on)P.saveBlock({weekday:m.w},{...m.slot,subjectId:m.subject.id})})
+   const on=[...s.body.querySelectorAll('input:checked')].map(x=>list[x.value])
+   if(on.length&&S.undo.run(ui.plural(on.length,'block')+' matched',()=>{for(const m of on)P.saveBlock({weekday:m.w},{...m.slot,subjectId:m.subject.id})}).problem)return
+   s.close()
   }}]})
 }
 
@@ -17337,7 +17534,7 @@ function pickCopy(from,ticked){
    body.querySelector('[data-copy]').innerHTML=copyHtml(plan)
   }
   body.onchange=sync;body.querySelector('[data-preset]').onclick=()=>{for(const x of body.querySelectorAll('[name=day]'))x.checked=['2','3','4','5'].includes(x.value);sync()};sync()
- },actions:[{label:'Cancel'},{label:'Copy',primary:true,run:s=>{const v=read(s.body);if(!v.days.length){s.body.querySelector('[name=day]:enabled')?.focus();return}s.close();copyDay(v.from,v.days,v.mode)}}]})
+ },actions:[{label:'Cancel'},{label:'Copy',primary:true,run:s=>{const v=read(s.body);if(!v.days.length){s.body.querySelector('[name=day]:enabled')?.focus();return}if(!copyDay(v.from,v.days,v.mode).problem)s.close()}}]})
 }
 function clearChanges(extra){
  return S.undo.run('Changes cleared for the week of '+short(weekDays(st.date)[0]),()=>editMeta(all=>{
@@ -17575,7 +17772,7 @@ function agenda(){
 
 // ---------- Hours view ----------
 
-const PX=1.15
+const PX=1.15,textScale=()=>(parseFloat(getComputedStyle(document.documentElement).fontSize)||16)/16
 function lanes(list){
  const out=new Map();let group=[],end=-1
  const close=()=>{const ends=[];for(const b of group){let i=ends.findIndex(e=>e<=b.start);if(i<0)i=ends.length;ends[i]=b.end;out.set(b,{i,n:0})}for(const b of group)out.get(b).n=ends.length;group=[]}
@@ -17598,9 +17795,10 @@ function grid(){
   carry.map(b=>'<div class="f02-block carry" style="'+box({start:0,end:b.end-1440},'--tone:'+(color(b)||'var(--muted)'))+'"><strong>'+esc(name(b))+'</strong><span>until '+P.clock(b.end)+'</span></div>').join('')+
   timed.map(b=>{
    const l=lane.get(b)||{i:0,n:1},own=mine(b),on=live(date,b),len=(b.end??b.start+20)-b.start,clash=loud(date,b),kept=quiet(date,b)
-   // A short block has one line, so what matters most comes first there.
-   const use=b.kind==='buffer'&&!unnamed(b)&&USE[b.buffer]||'',room=esc(b.room||''),state=b.suspended?'Suspended':b.state==='skipped'?'Skipped':on?dur(b.end-now())+' left'+(clash.length?' · Clash':''):clash.length?'Clash':kept.length?'Overlaps '+esc(others(date,kept)):''
-   return'<div class="f02-block '+(P.studies(b)?'study ':'')+b.kind+(on?' now':'')+(past(date,b)?' past':'')+(P.busy(b)?'':' off')+(len<38?' slim':'')+dim(b)+'" tabindex="0" role="group" data-ref="block:'+esc(id(date,b))+'"'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?' data-drag="'+esc(id(date,b))+'"':'')+(own?'':' data-open="'+(b.origin==='exam'?'exam:'+esc(b.examId):'feature:attendance')+'"')+' style="'+box(b,'left:'+(l.i/l.n*100).toFixed(2)+'%;width:calc('+(100/l.n).toFixed(2)+'% - 4px);--tone:'+esc(color(b)||'var(--muted)'))+'" aria-label="'+esc([called(b),span(b),typeName(b),on&&'now',b.suspended?'suspended':b.state==='skipped'&&'skipped',clash.length&&'clashes with '+others(date,clash),kept.length&&'overlaps '+others(date,kept)].filter(Boolean).join(', '))+'"><strong>'+esc(called(b))+'</strong><span class="f02-when">'+(len<38?[state,span(b),use,room]:[span(b),use,room,state]).filter(Boolean).join(' · ')+'</span>'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?'<i data-edge></i>':'')+'</div>'
+   // A short block has one line, and a narrow one few, so what matters most comes first there. `lines` is what fits under the name.
+   const tight=len>=38&&len<90&&l.n>1,lines=tight&&Math.max(1,Math.floor(((len*PX-3-(on?12:10)-1)/textScale()-17.5)/15+.1))
+   const use=b.kind==='buffer'&&!unnamed(b)&&USE[b.buffer]||'',room=esc(b.room||''),state=b.suspended?'Suspended':b.state==='skipped'?'Skipped':on?tight&&clash.length?'Clash · '+dur(b.end-now())+' left':dur(b.end-now())+' left'+(clash.length?' · Clash':''):clash.length?'Clash':kept.length?'Overlaps '+esc(others(date,kept)):''
+   return'<div class="f02-block '+(P.studies(b)?'study ':'')+b.kind+(on?' now':'')+(past(date,b)?' past':'')+(P.busy(b)?'':' off')+(len<38?' slim':tight?' tight':'')+dim(b)+'" tabindex="0" role="group" data-ref="block:'+esc(id(date,b))+'"'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?' data-drag="'+esc(id(date,b))+'"':'')+(own?'':' data-open="'+(b.origin==='exam'?'exam:'+esc(b.examId):'feature:attendance')+'"')+' style="'+box(b,'left:'+(l.i/l.n*100).toFixed(2)+'%;width:calc('+(100/l.n).toFixed(2)+'% - 4px);--tone:'+esc(color(b)||'var(--muted)'))+'" aria-label="'+esc([called(b),span(b),typeName(b),on&&'now',b.suspended?'suspended':b.state==='skipped'&&'skipped',clash.length&&'clashes with '+others(date,clash),kept.length&&'overlaps '+others(date,kept)].filter(Boolean).join(', '))+'"><strong>'+esc(called(b))+'</strong><span class="f02-when"'+(tight?' style="-webkit-line-clamp:'+lines+'"':'')+'>'+(len<38||tight?[state,span(b),use,room]:[span(b),use,room,state]).filter(Boolean).join(' · ')+'</span>'+(own&&P.busy(b)&&b.adjustable!==false&&b.end!=null?'<i data-edge></i>':'')+'</div>'
   }).join('')+(st.plan?.placed||[]).filter(p=>p.date===date).map(p=>'<div class="f02-block fx-proposed" style="'+box(p,'--tone:var(--blue)')+'"><strong>'+esc(itemName(p.item))+'</strong><span class="f02-when">Suggested · '+P.clock(p.start)+'–'+P.clock(p.end)+'</span></div>').join('')+'</div>'+
   (date===today()&&now()>=from&&now()<to?'<div class="f02-line" style="top:'+((now()-from)*PX).toFixed(1)+'px"><span>'+P.clock(now())+'</span></div>':'')+'</div><p class="fx-note f02-tip">Tap a free time to add a block.<span> Drag a block to move it, or its lower edge to change its length.</span></p>'
 }
@@ -17694,12 +17892,13 @@ function dayHead(){
  const facts=[classes&&'Classes '+dur(classes),load.sum&&studyText(load),free&&'Free '+dur(free)].filter(Boolean).join(' · ')
  return'<header class="f02-dayHead"><div><h3>'+(date===today()?'Today, ':'')+esc(ui.date(date,{weekday:'long',day:'numeric',month:'long'}))+'</h3><p class="fx-meta">'+(off?K.badge(off,'warn'):'')+(follow?K.badge('Uses '+DAY[d.classWeekday]+'’s classes'):'')+'<span>'+esc(facts||'No time planned')+'</span></p></div>'+K.seg('view',[{id:'list',label:'List'},{id:'hours',label:'Hours'}],st.view)+'</header>'
 }
-function draw(){
+/** @param {boolean} [ahead] draws the hidden section, so it is ready for a tap */
+function draw(ahead){
  if(!st.ready||st.dragging)return
  if(st.day!==today()){if(st.date===st.day)st.date=today();st.day=today()}
  currentDay=key(weekday(st.date))
- if(!host.closest('.v8-show')&&document.body.dataset.activeSub!=='schedule'){st.dirty=true;return}
- st.dirty=false
+ if(!onScreen()&&ahead!==true){st.dirty=true;return}
+ st.dirty=false;st.minute=ui.minute()
  const days=weekDays(st.date),loads=days.map(P.load),study=loads.reduce((n,x)=>n+x.sum,0),shared=loads.reduce((n,x)=>n+x.overlap,0),n=days.reduce((n,d)=>n+P.on(d).blocks.filter(b=>isClass(b)&&P.busy(b)).length,0)
  const ok=K.draw(host,K.head('Schedule',{sub:n||study?ui.plural(n,'class','classes')+' and '+dur(study)+' of study blocks '+inWeekText()+(shared?', '+dur(shared)+' overlaps':''):'Build your week once. It repeats until you change it.',actionsHtml:K.button('Plan my week',{kind:'primary',iconName:'sparkle',attrs:{'data-do':'plan',disabled:weekOver()}})+K.button('Copy day',{attrs:{'data-do':'copy'}})+'<button type="button" class="fx-btn quiet f02-tools" data-do="tools" aria-haspopup="menu"><span>Tools</span>'+K.icon('chevron-down')+'</button>'})+notices()+strip()+
   '<div class="f02-main"><div class="f02-day">'+entry()+'<section class="fx-panel f02-dayPanel" aria-label="Day">'+dayHead()+(st.view==='hours'?grid():agenda())+(!P.term.current()&&S.replaced.has('F11')&&P.hasTimetable()?'<p class="fx-note f02-term">Classes repeat with no end date. '+K.button('Add term dates',{small:true,kind:'quiet',attrs:{'data-do':'term'}})+'</p>':'')+'</section></div><aside>'+planPanel()+balance()+'</aside></div>')
@@ -17708,9 +17907,13 @@ function draw(){
  const button=pop&&host.querySelector('[data-pop="'+CSS.escape(pop.ref)+'"]')
  if(button&&button!==pop.anchor&&pop.anchor.matches('[data-pop]')){pop.anchor.setAttribute('aria-label',button.getAttribute('aria-label'));button.replaceWith(pop.anchor)}
  preview();pop?.paint()
- const on=host.querySelector('.f02-strip [aria-pressed=true]')
- if(on instanceof HTMLElement&&st.shown!==st.date){st.shown=st.date;const s=on.parentElement;s.scrollLeft=on.offsetLeft-s.clientWidth/2+on.offsetWidth/2}
+ centreDay()
  if(st.pulse){const el=host.querySelector('[data-ref="'+CSS.escape(st.pulse)+'"]');st.pulse='';if(el&&!studyReduced())studyPulse(el,4,230)}
+}
+const onScreen=()=>!!host.closest('.v8-show')||document.body.dataset.activeSub==='schedule'
+function centreDay(){
+ const on=onScreen()&&st.shown!==st.date&&host.querySelector('.f02-strip [aria-pressed=true]')
+ if(on instanceof HTMLElement){st.shown=st.date;const s=on.parentElement;s.scrollLeft=on.offsetLeft-s.clientWidth/2+on.offsetWidth/2}
 }
 let queued=false
 function queue(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;draw()})}
@@ -17800,7 +18003,7 @@ function fit(taskId,date,from){
  const r=planTasks().find(x=>String(x.task.id)===String(taskId));if(!r)return
  const item=taskItem(r,0);acceptOne({id:item.key,item,date,start:from,end:from+item.minutes,reason:'Fits this gap'})
 }
-function acceptOne(p){const r=P.accept([p],{label:itemName(p.item)+' planned at '+P.clock(p.start)});if(r.ok)st.pulse='block:'+p.date+'~'+r.blocks[0].id;else showToast(r.problem,'info');queue()}
+function acceptOne(p){const r=P.accept([p],{label:itemName(p.item)+' planned at '+P.clock(p.start)});if(r.ok)st.pulse='block:'+p.date+'~'+r.blocks[0].id;else if(r.taken?.length)showToast(r.problem,'info');queue()}
 function tools(el){
  const term=P.term.current()
  ui.menu(el,[{label:'Export calendar',run:exportCalendar},{label:'Print this week',run:()=>printSchedule()},{label:hideCompleted?'Show finished blocks':'Hide finished blocks',run:()=>toggleCompletedBlocks()},{label:settings.planning?.hideExams?'Show exams':'Hide exams',run:()=>S.settings.set('planning.hideExams',!settings.planning?.hideExams,'Exams '+(settings.planning?.hideExams?'shown':'hidden'))},
@@ -17919,20 +18122,24 @@ function migrate(){
 // ---------- Reminders ----------
 
 // Every alert for a date, in the order it would arrive. Blocks of the days before and after take part, so 00:05 still gets its early alert.
-// One block gives one alert at a moment. The first one listed wins, and the more specific come first.
+// A block gives one alert, the earliest that is switched on. A break is announced when it starts.
+// With settings.blockAlerts 'all' every switch sends its own, and at one moment the first one listed wins.
 function reminderPlan(date=today()){
  const t={before10min:true,before5min:true,blockEnd:true,.../** @type {any} */(smartFeatures.notificationTiming)},warn=!!smartFeatures.breakReminders,lead=+settings.reminderBefore||0,taken=new Set(),out=[]
- const kind=b=>b.kind==='buffer'?b.buffer==='break'?'break':b.buffer==='study'?'study':'buffer':b.kind,word=b=>({class:'class',exam:'exam',break:'break',study:'study block',revision:'revision block'}[kind(b)]||'next block')
+ const kind=b=>b.kind==='buffer'?b.buffer==='break'?'break':b.buffer==='study'?'study':'buffer':b.kind,label=b=>({class:'Class',exam:'Exam',break:'Break',study:'Study',revision:'Revision'}[kind(b)]||'Block')
  for(const n of [-1,0,1])for(const b of P.on(P.addDays(date,n)).blocks.filter(b=>P.busy(b)&&b.end!=null)){
-  const what=word(b),who=unnamed(b)&&b.buffer?bufferName(b):name(b),start=b.start+n*1440,end=b.end+n*1440,clock=P.clock(b.start)
-  for(const[on,at,source,title,body,tone,haptic]of /** @type {any[]} */([
-   [settings.notifyBreaks&&kind(b)==='break',start,'notifyBreaks','Break time',who+' until '+P.clock(b.end),'success'],
-   [settings.notifyBlockStart,start,'notifyBlockStart',(what==='next block'?'Block':what[0].toUpperCase()+what.slice(1))+' starting',who+' begins now','info'],
-   [warn&&t.before10min,start-10,'breakReminders','10 minutes until '+(what==='exam'?'your ':what==='next block'?'your ':'')+what,who+' starts at '+clock,'info','light'],
-   [warn&&t.before5min,start-5,'breakReminders','5 minutes until '+(what==='exam'?'your ':what==='next block'?'your ':'')+what,who+' starts at '+clock,'info','medium'],
-   [lead>0,start-lead,'reminderBefore','Upcoming '+(what==='next block'?'block':what),who+' starts in '+ui.plural(lead,'minute')+', at '+clock,'warning'],
-   [warn&&t.blockEnd,end-5,'breakReminders',(what==='next block'?'Block':what[0].toUpperCase()+what.slice(1))+' ending soon',who+' ends in 5 minutes','info']])){
-   const k=b.date+'~'+b.id+'|'+at;if(!on||at<0||at>=1440||taken.has(k))continue
+  const rest=kind(b)==='break',who=unnamed(b)&&b.buffer?bufferName(b):name(b),start=b.start+n*1440,end=b.end+n*1440
+  const soon=(on,by,source,tone,haptic)=>[on,start-by,source,who+' in '+by+' min',label(b)+' at '+P.clock(b.start),tone,haptic],until=' until '+P.clock(b.end)
+  const on=/** @type {any[]} */([
+   [settings.notifyBreaks&&rest,start,'notifyBreaks','Break time',who+until,'success'],
+   [settings.notifyBlockStart,start,'notifyBlockStart',who+' now',label(b)+until,'info'],
+   soon(warn&&t.before10min,10,'breakReminders','info','light'),
+   soon(warn&&t.before5min,5,'breakReminders','info','medium'),
+   soon(lead>0,lead,'reminderBefore','info'),
+   [warn&&t.blockEnd,end-5,'breakReminders',who+' ends in 5 min',label(b)+until,'info']]).filter(x=>x[0])
+  const ahead=on.filter(x=>x[1]<=start),one=rest&&on.find(x=>x[2]==='notifyBreaks')||ahead.reduce((a,x)=>!a||x[1]<a[1]?x:a,null)
+  for(const[,at,source,title,body,tone,haptic]of settings.blockAlerts==='all'?on:one?[one]:[]){
+   const k=b.date+'~'+b.id+'|'+at;if(at<0||at>=1440||taken.has(k))continue
    taken.add(k);out.push({date,min:at,at:P.clock(at),title,body,tone,haptic,source,block:b.date+'~'+b.id})
   }
  }
@@ -17997,10 +18204,10 @@ addEventListener('beforeprint',()=>{sheet.innerHTML=document.body.dataset.active
 
 const KEYS=['scheduleState_v4',DATES,'study_term_v1','exams_v1','attendanceState_v1','todosState_v4','study_sessions_v1',LINKS,'settings_v4','study_subjects_v1','study_week_targets_v1','study_today_v1']
 S.on(KEYS,queue);S.onRefresh(KEYS,queue)
-document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='schedule'&&(st.dirty||!host.firstChild))draw()})
-S.tick(()=>{const el=document.activeElement;if(!(host.contains(el)&&el?.matches('input,select,textarea')))queue()})
+document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail!=='schedule')return;if(st.dirty||!host.firstChild||st.minute!==ui.minute())draw();else centreDay()})
+S.tick(()=>{const el=document.activeElement;if(!(host.contains(el)&&el?.matches('input,select,option,textarea')))queue()})
 phone.addEventListener('change',queue)
-const ready=()=>setTimeout(()=>{st.ready=true;currentDay=key(weekday(st.date));try{migrate()}catch(error){console.warn('[Study] planned tasks were left as they are',error)}st.dirty=true;draw()},0)
+const ready=()=>setTimeout(()=>{st.ready=true;currentDay=key(weekday(st.date));try{migrate()}catch(error){console.warn('[Study] planned tasks were left as they are',error)}st.dirty=true;draw();if(st.dirty)ui.prepare(()=>{if(st.dirty)draw(true)})},0)
 if(document.readyState==='complete')ready();else addEventListener('load',ready)
 })()
 
@@ -18166,19 +18373,52 @@ function undoWith(undo){
  if(then!==now)put(then)
  const done=undo()
  if(then!==now&&localStorage.getItem(LIVE)===then){put(now);sync();render()}
- if(!done||!end||!mine(end)||quick(end)||live()?.id===end.id||S.read(LEDGER,[]).some(r=>r.groupId===end.id))return done
- // Undoing the start drops the time, so the notice names it and can bring it back.
- const at=Date.now();advance(end,at)
- const sec=counted(end,at)
- if(sec>=60)showToast(long(sec)+' of '+studied(end,rowsFrom(end,at))+' not saved','warning',live()?undefined:{label:'Put it back',fn:()=>{
-  if(live())return showToast('Finish the running session first.','warning')
-  S.undo.run('Session put back',()=>{save(was);aged.delete(localStorage.getItem(LIVE))})
- }})
+ if(!done||!end||!mine(end)||quick(end)||S.read(LEDGER,[]).some(r=>r.groupId===end.id))return done
+ // Undoing a start, or a step such as a resume, can drop counted time. The notice names it and can bring it back.
+ const at=Date.now(),next=live(),left=next?.id===end.id?structuredClone(next):null
+ advance(end,at)
+ if(left)advance(left,at)
+ if(counted(end,at)-(left?counted(left,at):0)>=60)offerBack(was,end,left,at)
  return done
+}
+// The study segments of the undone session that the present one no longer holds.
+const lostOf=(end,left,at)=>({...end,segments:end.segments.filter(s=>!left?.segments.some(x=>x.id===s.id&&x.step===s.step&&(x.end??at)>=(s.end??at)))})
+function offerBack(was,end,left,at){
+ const lost=counted(end,at)-(left?counted(left,at):0),part=lostOf(end,left,at)
+ showToast(long(lost)+' of '+studied(part,rowsFrom(part,at))+(left?' no longer counted':' not saved'),'warning',{label:'Put it back',fn:()=>{if(putBack(was)===null)offerBack(was,end,left,at)}})
+}
+// Returns null when the browser refused the save, so the offer stays.
+function putBack(was){
+ const l=live(),now=Date.now(),same=l?.id===was.id
+ if(!same&&S.read(LEDGER,[]).some(r=>r.groupId===was.id)){showToast('That session is already saved. Correct its time in Logs.','warning');return false}
+ if(l&&!same){
+  advance(l,now)
+  if(!mine(l)||l.state!=='ended'&&!resting(l)){showToast('Finish the running session first.','warning');return false}
+ }
+ const back=structuredClone(was)
+ // What was added after the undo stays.
+ if(same)for(const k of ['distractions','markers'])back[k]=[...(back[k]||[]),...(l[k]||[]).filter(x=>!(back[k]||[]).some(y=>y.id===x.id))]
+ const r=S.undo.run('Session put back',()=>{
+  // Study before a closing break is saved, as it was at the start that comes back.
+  if(l&&!same&&!quick(l)){const stop=l.state==='ended'?tail(l).end:now;if(counted(l,stop)>=60)settle(l,stop)}
+  save(back);aged.delete(localStorage.getItem(LIVE))
+ })
+ if(!r.ok)return null
+ asked='';tick();render()
+ return true
 }
 const undoLast=S.undo.last,undoList=S.undo.list
 S.undo.last=()=>undoWith(undoLast)
 S.undo.list=()=>undoList().map(e=>({...e,undo:()=>undoWith(e.undo)}))
+// Undo on a notice about the session goes the same way.
+document.addEventListener('click',e=>{
+ const b=e.target instanceof Element&&e.target.closest('#toastContainer .toast-action'),t=/** @type {any} */(b&&b.closest('.toast')),entry=t?.studyEntry
+ if(b?.textContent!=='Undo'||!entry?.keys.includes(LIVE))return
+ const own=S.undo.list().find(x=>x.at===entry.at&&x.label===entry.label)
+ if(!own)return
+ e.preventDefault();e.stopImmediatePropagation()
+ t.remove();own.undo()
+},true)
 
 // ---------- Starting ----------
 
@@ -18944,7 +19184,7 @@ function readyView(){
 }
 const endText=l=>{
  const end=tail(l).end,open=!l.plan[tail(l).p]?.sec,late=Date.now()-end
- return late<6e4?(open?'You reached '+long(limit(l,tail(l).p))+'. Still studying?':'Session complete at '+timeOf(end)+'.'):(open?'Check-in was due ':'Planned end ')+timeOf(end)+'. It is now '+timeOf(Date.now())+'.'
+ return late<6e4?(open?'You reached '+long(limit(l,tail(l).p))+'. Still studying?':'Session complete at '+timeOf(end)+'.'):(open?'Check-in was due ':'Planned end ')+(localDate(new Date(end))===localDate()?'':ui.date(localDate(new Date(end)))+' at ')+timeOf(end)+'. It is now '+timeOf(Date.now())+'.'
 }
 let setting=false
 function question(l,where){
@@ -19064,7 +19304,34 @@ function render(){
  }
  for(const m of mounts){if(!m.isConnected){mounts.delete(m);continue}if(away(m)){stale=true;continue}m.classList.add('f04');drawIn(m,l?compact(l):doneHtml()+strip('strip'))}
  if(focusMode)drawFocus()
+ clearWay()
 }
+// Notices keep off the main buttons of the session. When their usual place covers one, they move to the freest place below the header.
+const NOTICES=byId('toastContainer'),HOLD='.f04-main button,.f04-ask button,.f04-stars button,.f04-strip [data-f04-do="begin"]'
+const touch=(r,x)=>Math.max(0,Math.min(r.right,x.right)-Math.max(r.left,x.left))*Math.max(0,Math.min(r.bottom,x.bottom)-Math.max(r.top,x.top))
+/** @param {boolean} [fresh] */
+function clearWay(fresh=false){
+ const box=NOTICES
+ if(!box)return
+ const root=focusMode?scene:host
+ if(!box.childElementCount||!root||!onScreen()||box.parentElement!==document.body||document.querySelector('.st-menu')){box.removeAttribute('data-f04-up');return}
+ const rects=(el,sel)=>[...el.querySelectorAll(sel)].map(x=>x.getBoundingClientRect()).filter(r=>r.width&&r.bottom>0&&r.top<innerHeight),hold=rects(root,HOLD)
+ const covers=()=>{const at=box.getBoundingClientRect();return hold.some(r=>touch(at,r))}
+ if(box.hasAttribute('data-f04-up')){if(!fresh&&!covers())return;box.removeAttribute('data-f04-up')}
+ if(!covers())return
+ const at=box.getBoundingClientRect(),others=rects(focusMode?root:document.body,'button,select,input,summary,a[href]')
+ const low=Math.max(0,(focusMode?root.querySelector('.f04-top'):byId('mast'))?.getBoundingClientRect().bottom||0)+8
+ let best=low,least=Infinity
+ for(let y=low;y<=innerHeight-at.height-8;y+=6){
+  const place={left:at.left,right:at.right,top:y,bottom:y+at.height},cost=others.reduce((n,r)=>n+touch(place,r),0)+hold.reduce((n,r)=>n+touch(place,r)*50,0)
+  if(cost<least){least=cost;best=y}
+ }
+ box.style.setProperty('--f04-up',Math.round(best)+'px')
+ box.setAttribute('data-f04-up','')
+}
+if(NOTICES)new MutationObserver(list=>clearWay(list.some(x=>[...x.addedNodes].some(n=>n instanceof HTMLElement)))).observe(NOTICES,{childList:true})
+let settling=0
+for(const type of ['scroll','resize'])addEventListener(type,()=>{if(NOTICES?.childElementCount&&!settling)settling=requestAnimationFrame(()=>{settling=0;clearWay()})},{capture:true,passive:true})
 let painted=''
 function paint(){
  const l=live()
@@ -19157,7 +19424,7 @@ function openFocus(open){
    document.body.append(scene)
   }
   scene.hidden=false
-  drawFocus()
+  drawFocus();clearWay(true)
   ;(/** @type {HTMLElement} */(scene.querySelector('[data-f04-do="toggle"],[data-f04-do="begin"],[data-f04-do="endat"]'))||scene).focus({preventScroll:true})
  }else if(scene){
   scene.hidden=true
@@ -19544,7 +19811,7 @@ else document.addEventListener('DOMContentLoaded',()=>{if(!booted)boot()})
 S.on([LIVE],()=>{sync();render();for(const fn of [...watchers])try{fn(current())}catch(error){console.warn('[Study] session watcher failed',error)}})
 S.on([PREFS,LEDGER,'todosState_v4','settings_v4','study_subjects_v1','scheduleState_v4','study_schedule_dates_v1','study_today_v1','exams_v1','distractions_v1','study_custom_timer'],()=>render())
 S.onRefresh([LIVE,PREFS,OLD,'settings_v4','distractions_v1','timerSound'],()=>{timerSound=localStorage.getItem('timerSound')||'beep';fault=null;sync();render()})
-document.addEventListener('studyview',()=>{showSound();if(document.body.dataset.activeSub!=='timer')cameFrom=false;if(stale)render();if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
+document.addEventListener('studyview',()=>{showSound();clearWay();if(document.body.dataset.activeSub!=='timer')cameFrom=false;if(stale)render();if(document.body.dataset.activeSub!=='timer')return;render();ask();if(live()?.state==='ended')focusOn(host,'[data-f04-do="endat"]')})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();wake()})
 addEventListener('pageshow',()=>tick())
 S.tick(()=>{tick();if(!live()||live().state!=='running')render()})
@@ -20190,28 +20457,65 @@ const failText=x=>{const e=x.attempt?x.res.attempts.find(a=>a.id===x.attempt.id)
 
 const now=()=>new Date()
 const isPast=exam=>new Date(exam.date+'T'+(exam.time||'23:59')).getTime()<=now().getTime()
-const linkedExam=(kind,id)=>{for(const l of S.links.for(kind,id,LINK))if(l.other.kind==='exam'){const e=S.record('exam',l.other.id);if(e)return e}return null}
+// A reappear or improvement exam stands for an attempt, never for a part of the first sitting.
+const isRetake=exam=>['improvement','reappear'].includes(exam?.cat)
+const linkedExams=(kind,id)=>S.links.for(kind,id,LINK).filter(l=>l.other.kind==='exam').map(l=>S.record('exam',l.other.id)).filter(e=>e&&!(kind==='component'&&isRetake(e)))
+const linkedExam=(kind,id)=>linkedExams(kind,id)[0]||null
 const partRole=exam=>exam.mode==='practical'?'practical':'ete'
+// The paper of one course that an exam fills. A course with one end paper has only that one.
+const paperOf=(exam,c)=>{const have=ROLE_ORDER.filter(r=>c.components.some(p=>R.roleIn(p)===r)),want=partRole(exam);return have.includes(want)?want:have.length===1?have[0]:null}
+const coursesOf=exam=>everyCourse().filter(({course})=>exam.subjectId&&course.subjectId===exam.subjectId||short(course).toLowerCase()===String(exam.subject||'').toLowerCase())
 function linkOf(exam){
  for(const l of S.links.for('exam',exam.id,LINK)){
-  if(l.other.kind==='component'){const hit=locatePart(l.other.id);if(hit)return{...hit,kind:'component',id:hit.part.id,linkId:l.id}}
+  if(l.other.kind==='component'&&!isRetake(exam)){const hit=locatePart(l.other.id);if(hit)return{...hit,kind:'component',id:hit.part.id,linkId:l.id}}
   if(l.other.kind==='attempt'){const hit=locateAttempt(l.other.id);if(hit)return{...hit,kind:'attempt',id:hit.attempt.id,linkId:l.id}}
  }
  return null
 }
 // One clear partner for an exam that is not linked yet.
 function matchOf(exam){
- const courses=everyCourse().filter(({course})=>exam.subjectId&&course.subjectId===exam.subjectId||short(course).toLowerCase()===String(exam.subject||'').toLowerCase())
- const hit=courses.at(-1)
+ const courses=coursesOf(exam),hit=courses.at(-1)
  if(!hit)return null
- if(['improvement','reappear'].includes(exam.cat)){
-  const attempt=R.openAttempt(hit.course)
-  return attempt&&attempt.papers[partRole(exam)]?{...hit,attempt,kind:'attempt',id:attempt.id}:null
+ if(isRetake(exam)){
+  const open=courses.flatMap(x=>{const attempt=R.openAttempt(x.course),role=paperOf(exam,x.course);return attempt&&role&&!R.entered(attempt.papers[role]||{})&&!takenBy(attempt.id,exam,x.course)?[{...x,attempt,kind:'attempt',id:attempt.id}]:[]})
+  return open.length===1?open[0]:null
  }
  const kind=String(exam.kind||''),role=kind.startsWith('ca')?'ca':kind==='mid'?'mte':kind==='end'?partRole(exam):null
  const parts=role?hit.course.components.filter(c=>R.roleIn(c)===role):[]
  const part=parts.length===1?parts[0]:role==='ca'?parts.find(c=>new RegExp('\\bca\\s*-?'+kind.slice(2)+'\\b','i').test(c.label))||parts[+kind.slice(2)-1]:null
  return part&&!linkedExam('component',part.id)?{...hit,part,kind:'component',id:part.id}:null
+}
+// Another exam that already stands for the same paper of an attempt.
+const takenBy=(id,exam,c)=>linkedExams('attempt',id).find(e=>!same(e.id,exam.id)&&paperOf(e,c)===paperOf(exam,c))
+// The attempts an exam can stand for, newest first, and a new one when the course can take it. Nothing is saved until link runs.
+function triesFor(examId){
+ const e=S.record('exam',examId),out=[]
+ if(!e||e.cat==='competitive'||!isRetake(e)&&e.kind!=='end')return out
+ const list=coursesOf(e).reverse(),where=x=>list.length>1?' · '+x.term.name:''
+ for(const x of list){
+  const c=x.course,role=paperOf(e,c);if(!role)continue
+  const res=resultOf(c),st=stageOf(c),names=tryNames(res),at=short(c),old=[]
+  for(const a of [...(c.attempts||[])].reverse()){
+   const p=a.papers[role]||{},done=R.entered(p),other=takenBy(a.id,e,c)
+   old.push({course:c,label:at+' '+names[a.id],detail:paperName(role)+(done?' '+fmt(num(p.scored))+'/'+fmt(num(p.total))+' entered':' waits for its mark')+(other?', linked to '+S.records.exam.title(other)+', '+ui.date(other.date):'')+where(x),free:!done&&!other,link:()=>linkExam(examId,{kind:'attempt',id:a.id})})
+  }
+  // One attempt at a time, as in the ledger. An exam that is no retake gets a new one only beside marks that are already in.
+  const kind=nextKind(c,isRetake(e)?e.cat:'reappear')
+  if(!R.openAttempt(c)&&(isRetake(e)||kind&&R.entered(c.components.find(p=>R.roleIn(p)===role))))
+   out.push(kind?{course:c,label:'Add '+at+' '+nextName(res,kind),detail:'A new attempt. The first sitting stays as it is'+where(x),brief:'new'+where(x),free:true,link:()=>linkNewTry(examId,c.id,kind)}
+    :{course:c,label:'Change the attempt limit of '+at,detail:'All '+plural(st.allowed,'reappear attempt')+' are used'+where(x),limit:true,link:()=>{S.open({feature:'marks'});limitForm(c.id);return{ok:false}}})
+  out.push(...old)
+ }
+ return out
+}
+const nextKind=(c,fallback)=>{const st=stageOf(c);return st.kind||(st.fail?null:fallback)}
+const nextName=(res,kind)=>(kind==='reappear'?'Reappear ':'Improvement ')+(res.attempts.filter(t=>t.kind===kind).length+1)
+const newTry=(c,kind)=>({id:S.uid('at-'),kind,papers:Object.fromEntries(ROLE_ORDER.filter(r=>c.components.some(p=>R.roleIn(p)===r)).map(r=>[r,{scored:null,total:null}])),source:'entered',createdAt:Date.now()})
+function linkNewTry(examId,courseId,kind){
+ const c=locate(courseId).course,a=newTry(c,kind)
+ const u=change(short(c)+' '+nextName(resultOf(c),kind)+' added and linked to '+examName(examId)+'. The first sitting stays as it is.',()=>{const own=locate(courseId).course;own.attempts=[...(own.attempts||[]),a];linkExam(examId,{kind:'attempt',id:a.id})})
+ draw()
+ return{...u,id:a.id}
 }
 const allExams=()=>exams.filter(e=>e.date&&!e.archived&&e.cat!=='competitive')
 function examFor(x){
@@ -20249,7 +20553,7 @@ function suggestions(m){
  for(const e of allExams()){
   const linked=linkOf(e),hit=linked||matchOf(e)
   if(!hit)continue
-  const done=hit.kind==='attempt'?R.entered(hit.attempt.papers[partRole(e)]||{}):R.entered(hit.part)
+  const done=hit.kind==='attempt'?R.entered(hit.attempt.papers[paperOf(e,hit.course)]||{}):R.entered(hit.part)
   const what=short(hit.course)+' '+(hit.kind==='attempt'?'retake':hit.part.label)
   if(isPast(e)){if(!done&&fresh('marks-enter:'+e.id))out.push({key:'marks-enter:'+e.id,kind:'enter',id:e.id,text:what+' marks',why:'Exam was '+ui.due(e.date),accept:'Enter marks'})}
   else if(!linked&&fresh('marks-link:'+e.id))out.push({key:'marks-link:'+e.id,kind:'link',id:e.id,text:what,why:(e.name||e.subject+' exam')+' on '+ui.date(e.date)+' looks like this paper',accept:'Link'})
@@ -20268,8 +20572,20 @@ const accept={
  link(id){const e=S.record('exam',id),hit=e&&matchOf(e);if(hit)linkExam(id,{kind:hit.kind,id:hit.id})}
 }
 const examName=id=>{const e=S.record('exam',id);return e?S.records.exam.title(e):'Exam'}
-const targetName=t=>{const hit=t.kind==='attempt'?locateAttempt(t.id):locatePart(t.id);return hit?short(hit.course)+' '+(t.kind==='attempt'?'retake':hit.part.label)+' marks':'Marks'}
-const linkExam=(examId,target)=>{const r=S.links.add(LINK,{kind:'exam',id:examId},target,{message:examName(examId)+' linked to '+targetName(target)});draw();return r}
+const targetName=t=>{const hit=t.kind==='attempt'?locateAttempt(t.id):locatePart(t.id);return hit?short(hit.course)+' '+(t.kind==='attempt'?tryNames(resultOf(hit.course))[t.id]:hit.part.label+' marks'):'Marks'}
+// An exam has one place in Marks, so a new link replaces the old one.
+function linkExam(examId,target){
+ const e=S.record('exam',examId),old=S.links.for('exam',examId,LINK),kept=old.find(l=>l.other.kind===target.kind&&same(l.other.id,target.id))
+ if(isRetake(e)&&target.kind==='component')return{ok:false,problem:'A retake exam belongs to an attempt'}
+ if(kept&&old.length===1)return{ok:true,link:kept,id:target.id}
+ const first=isRetake(e)&&old.map(l=>l.other.kind==='component'&&locatePart(l.other.id)).find(Boolean)
+ const u=S.undo.run(examName(examId)+' linked to '+targetName(target)+(first?', not to the first sitting. '+first.part.label+(R.entered(first.part)?' '+fmt(num(first.part.scored))+'/'+fmt(num(first.part.total)):'')+' stays as it is.':''),()=>{
+  for(const l of old)S.links.remove(l.id)
+  return S.links.add(LINK,{kind:'exam',id:examId},target,{toast:false}).link
+ })
+ draw()
+ return{...u,link:u.result,id:target.id}
+}
 const adjust={
  subject:id=>{const s=S.subjects.get(id),t=model().term;if(!s||!t)return;drafts[t.id]={name:s.code+(s.name?': '+s.name:''),credits:s.credits??'',type:typeOfSubject(s)};openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')},
  attendance:id=>focusScore('comp:'+suggestAttendance(id)?.componentId),
@@ -20278,7 +20594,7 @@ const adjust={
 }
 // Lists every paper an exam can stand for.
 function pickPart(anchor,examId){
- const items=model().all.filter(x=>x.open||x===model().all.at(-1)).flatMap(x=>[...x.course.components.filter(c=>R.roleIn(c)!=='attendance').map(c=>({label:short(x.course)+' '+c.label,run:()=>linkExam(examId,{kind:'component',id:c.id})})),
+ const e=S.record('exam',examId),items=isRetake(e)?triesFor(examId).map(o=>({label:o.label,detail:o.detail,run:()=>{o.link()}})):model().all.filter(x=>x.open||x===model().all.at(-1)).flatMap(x=>[...x.course.components.filter(c=>R.roleIn(c)!=='attendance').map(c=>({label:short(x.course)+' '+c.label,run:()=>linkExam(examId,{kind:'component',id:c.id})})),
   ...(x.attempt?[{label:short(x.course)+' retake',run:()=>linkExam(examId,{kind:'attempt',id:x.attempt.id})}]:[])])
  ui.menu(anchor,items.length?items:[{label:'Add a course first',disabled:true,run(){}}],'Link this exam to')
 }
@@ -20455,7 +20771,7 @@ function partHtml(x,c,fixing){
   (legacy?'<span>First sitting not stored</span>':'')+
   (shown.scored!=null&&shown.scored!==''&&!R.entered(shown)&&!errors['comp:'+c.id]?'<span class="fx-warn">Not counted, because it is not from 0 to '+fmt(max||0)+'</span>':'')+
   (a?(num(marksState.attendanceTable?.length)?'<span>'+fmt(a.percent)+'% attended</span>':'<button type="button" class="f07-mini" data-do="table" aria-label="'+fmt(a.percent)+'% attended. Set your attendance marks table">'+fmt(a.percent)+'% attended · Set table</button>'):'')+
-  (exam?'<span class="f07-exam"><button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button><button type="button" class="f07-mini" data-unlink="'+esc(S.links.for('component',c.id,LINK)[0]?.id)+'" aria-label="Unlink the '+esc(c.label)+' exam">Unlink</button></span>':'')+'</div></div>'
+  (exam?'<span class="f07-exam"><button type="button" class="f07-mini" data-open="exam:'+esc(exam.id)+'">'+esc(ui.date(exam.date))+'</button><button type="button" class="f07-mini" data-unlink="'+esc(S.links.for('component',c.id,LINK).find(l=>same(l.other.id,exam.id))?.id)+'" aria-label="Unlink the '+esc(c.label)+' exam">Unlink</button></span>':'')+'</div></div>'
 }
 function chipsHtml(x){
  if(x.res.issues.some(i=>i.code!=='cutoffs-invalid'))return''
@@ -20648,6 +20964,7 @@ host.addEventListener('toggle',e=>{
 // ---------- Scores ----------
 
 const{readScore}=R
+const FULL='Not saved, no storage left'
 const reject=(key,text,why)=>{errors[key]={text,why};draw();return false}
 // The line says what a new score did to the need of the same course.
 function withNews(id,text,run){
@@ -20686,7 +21003,7 @@ function saveScore(key,text){
  delete errors[key]
  const assumed=v.total===null&&(known?!!paper.totalAssumed:true)
  if(!hidden&&num(paper.scored)===v.scored&&known===total&&!!paper.totalAssumed===assumed){draw();return true}
- withNews(hit.course.id,short(hit.course)+' '+name+' '+fmt(v.scored)+'/'+fmt(total),()=>edit(hit.course.id,name+' '+fmt(v.scored)+'/'+fmt(total),c=>{
+ const out=withNews(hit.course.id,short(hit.course)+' '+name+' '+fmt(v.scored)+'/'+fmt(total),()=>edit(hit.course.id,name+' '+fmt(v.scored)+'/'+fmt(total),c=>{
   if(hidden){
    // Typing a first-sitting mark stores that sitting again beside the retake.
    clearEnds(c);delete c.firstAttempt;c.reappearMode=false
@@ -20696,14 +21013,13 @@ function saveScore(key,text){
   Object.assign(at,{scored:v.scored,total});delete at.source
   if(assumed)at.totalAssumed=true;else delete at.totalAssumed
  },{also:()=>returnTo(key)}))
- return true
+ return out?.problem?reject(key,text,FULL):true
 }
 function saveWeight(id,text){
  const hit=locatePart(id),v=text.trim()===''?null:Number(text)
  if(!hit)return false
  if(v!==null&&!(v>=0&&v<=100)){showToast('Use a weight from 0 to 100','warning');return false}
- if(num(hit.part.weight)!==v)edit(hit.course.id,hit.part.label+' weight '+(v??'blank'),()=>{hit.part.weight=v},{toast:false})
- return true
+ return num(hit.part.weight)===v||!edit(hit.course.id,hit.part.label+' weight '+(v??'blank'),()=>{hit.part.weight=v},{toast:false})?.problem
 }
 function saveBand(g,value){
  const key='cut:'+g,v=String(value).trim()===''?NaN:Number(value),next={...cuts(),[g]:v}
@@ -20715,8 +21031,7 @@ function saveBand(g,value){
   return reject(key,String(value),'Keep it '+(above==null?'above '+fmt(below):'between '+fmt(below)+' and '+fmt(above)))
  }
  delete errors[key]
- change(g+' starts at '+fmt(v),s=>{s.cutoffs=next;s.cutoffsSource='custom'})
- return true
+ return change(g+' starts at '+fmt(v),s=>{s.cutoffs=next;s.cutoffsSource='custom'}).problem?reject(key,String(value),FULL):true
 }
 const useBands=(label,cutoffs,source)=>{for(const k of Object.keys(errors))if(k.startsWith('cut:'))delete errors[k];change(label,s=>{s.cutoffs={...cutoffs};s.cutoffsSource=source;delete s.cutoffsReview})}
 
@@ -20753,7 +21068,7 @@ function saveGoal(text){
  if(why)return reject('goal',text,why)
  delete errors.goal
  const kind=goalKind(),now=num(kind==='cgpa'?marksState.targetCGPA:model().term?.targetSGPA)
- if(now===v)draw();else setGoal(kind,v)
+ if(now===v)draw();else if(setGoal(kind,v)?.problem)return reject('goal',text,FULL)
  return true
 }
 K.on(host,'change','[data-goalvalue]',el=>saveGoal(el.value))
@@ -20763,7 +21078,7 @@ function setGoal(kind,v){
  if(goalProblem(v)){showToast(goalProblem(v),'warning');return}
  delete errors.goal
  moved=[];news=''
- change((kind==='cgpa'?'CGPA':'TGPA')+' goal '+(v===null?'cleared':fmt(v)),s=>{s.goalKind=kind;if(kind==='cgpa')s.targetCGPA=v;else m.term.targetSGPA=v})
+ return change((kind==='cgpa'?'CGPA':'TGPA')+' goal '+(v===null?'cleared':fmt(v)),s=>{s.goalKind=kind;if(kind==='cgpa')s.targetCGPA=v;else m.term.targetSGPA=v})
 }
 K.on(host,'click','[data-goal]',el=>{delete errors.goal;if(el.dataset.goal!==goalKind())change('Goal is now '+el.dataset.goal.toUpperCase(),s=>{s.goalKind=el.dataset.goal},{toast:false})})
 K.on(host,'change','[data-grade]',el=>setGrade(el.dataset.grade,el.value))
@@ -20801,8 +21116,13 @@ host.addEventListener('submit',e=>{
   }
   const term=newTerm(get('term')||'Term 1')
   term.subjects=picked.map(p=>newCourse({name:p.s.code+(p.s.name?': '+p.s.name:''),credits:p.credits,type:p.type,subjectId:p.s.id}))
+  const typed=[...form.elements].map((/** @type {any} */i)=>i.type==='checkbox'?i.checked:i.value)
+  if(change(term.name+' started',s=>{s.semesters.push(term)}).problem){
+   // The redraw after a refused save starts the form again, so the choices go back in.
+   draw();setTimeout(()=>{const f=/** @type {any} */(host.querySelector('[data-start]'));if(f)[...f.elements].forEach((i,n)=>{if(i.type==='checkbox')i.checked=typed[n];else i.value=typed[n]});f?.elements.namedItem('term').focus()})
+   return
+  }
   opened.add('ledger')
-  change(term.name+' started',s=>{s.semesters.push(term)})
   if(term.subjects.some(c=>c.components.some(p=>p.weight===null)))focusSoon('[data-weight]')
   return
  }
@@ -20811,9 +21131,11 @@ host.addEventListener('submit',e=>{
   const error=!name?'Type a course name':creditProblem(credits)||(t.subjects.some(c=>code(c.name).toLowerCase()===code(name).toLowerCase())?code(name)+' is already in '+t.name:'')
   if(error){const field=creditProblem(credits)&&name?'credits':'name';drafts[id]={name,credits,type,error,field};draw();focusSoon('[data-add="'+CSS.escape(id)+'"] [name='+field+']');return}
   const known=S.subjects.resolve(code(name)),own=known.subject&&!known.subject.reserved&&known.match!=='near'?known.subject:null
-  delete drafts[id]
   const course=newCourse({name:own&&!name.includes(':')&&own.name?own.code+': '+own.name:name,credits:credits===''?own?.credits:credits,type,subjectId:own?.id})
-  change(short(course)+' added',()=>{t.subjects.push(course)})
+  const done=change(short(course)+' added',()=>{t.subjects.push(course)})
+  drafts[id]={name,credits,type}
+  if(done.problem){focusSoon('[data-add="'+CSS.escape(id)+'"] [name=name]');return}
+  delete drafts[id]
   const twin=everyCourse().find(x=>x.term!==t&&short(x.course).toLowerCase()===short(course).toLowerCase())
   if(twin)showToast(short(course)+' is also in '+twin.term.name+'. A retake belongs there, as an attempt.','info')
   // The next row starts empty, whatever the last draw kept.
@@ -20823,10 +21145,17 @@ host.addEventListener('submit',e=>{
 })
 const creditProblem=v=>v===''||Number(v)>=0&&Number(v)<=40?'':'Use credits from 0 to 40'
 host.addEventListener('input',e=>{const f=e.target instanceof Element&&e.target.closest('[data-add]');if(f)drafts[f.dataset.add]={name:f.elements.name.value,credits:f.elements.credits.value,type:f.elements.type.value}})
+// Saves while the form is still open, so a refused save keeps what was typed. Gives the values and the result, or null after Cancel.
+async function saveForm(options,save){
+ let done
+ const v=await ui.form({...options,validate:v=>{done=save(v);return done?.problem?'Not saved. What you typed is still here.':''}})
+ return v?{...v,done}:null
+}
 async function addTerm(){
- const v=await ui.form({title:'Add a term',action:'Add term',fields:[{name:'name',label:'Term name',value:nextTermName(),required:true,maxlength:60}]})
+ let t
+ const v=await saveForm({title:'Add a term',action:'Add term',fields:[{name:'name',label:'Term name',value:nextTermName(),required:true,maxlength:60}]},v=>{t=newTerm(v.name);return change(t.name+' added',s=>{s.semesters.push(t)})})
  if(!v)return
- const t=newTerm(v.name);change(t.name+' added',s=>{s.semesters.push(t)});openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')
+ openTerm(t);focusSoon('[data-add="'+CSS.escape(t.id)+'"] [name=name]')
 }
 const plannerFields={name:{label:'Course name',required:true,maxlength:120,get:id=>locate(id)?.course.name,set:(id,v)=>{
  const c=locate(id).course,was=subjectOf(c)||c.unlinkedFrom&&S.subjects.get(c.unlinkedFrom),from=short(c)
@@ -20847,11 +21176,10 @@ const setCourseField=(id,field,v)=>S.undo.run(plannerFields[field].label+' chang
 function addAttempt(id){
  const x=model().all.find(y=>y.id===String(id))
  if(!x)return
- const kind=x.st.kind||(x.st.fail?null:'reappear'),name=short(x.course)
+ const kind=nextKind(x.course,'reappear'),name=short(x.course)
  if(!kind){showToast('All '+plural(x.st.allowed,'reappear attempt')+' of '+name+' are used, so no other one was added','warning',{label:'Change limit',fn:()=>limitForm(id)});return}
- const papers=Object.fromEntries(ROLE_ORDER.filter(r=>x.course.components.some(c=>R.roleIn(c)===r)).map(r=>[r,{scored:null,total:null}]))
- const attempt={id:S.uid('at-'),kind,papers,source:'entered',createdAt:Date.now()}
- edit(id,kind+' attempt added. The first sitting stays as it is.',c=>{c.attempts=[...(c.attempts||[]),attempt]})
+ const attempt=newTry(x.course,kind),u=edit(id,kind+' attempt added. The first sitting stays as it is.',c=>{c.attempts=[...(c.attempts||[]),attempt]})
+ if(!u?.ok)return u
  focusSoon('[data-score^="att:'+CSS.escape(attempt.id)+':"]')
  return attempt
 }
@@ -20883,17 +21211,15 @@ const examsStay=ids=>{const names=[...new Set(examsAt(ids).filter(x=>x.exam).map
 const limitForm=id=>{detailsForm(id);const field=document.querySelector('dialog[open] [name=limit]');if(field instanceof HTMLInputElement){field.focus();field.select()}}
 async function detailsForm(id){
  const c=locate(id)?.course;if(!c)return
- const v=await ui.form({title:short(c)+' planning details',fields:[
+ await saveForm({title:short(c)+' planning details',fields:[
   {name:'difficulty',label:'Difficulty',type:'select',options:DIFFICULTY,value:c.difficulty,hint:'The plan raises easier, heavier courses first'},
   {name:'before',label:'Reappear attempts before this app',type:'number',min:0,max:20,value:c.attemptsBefore||0},
   {name:'limit',label:'Reappear attempts allowed',type:'number',min:1,max:10,value:R.limitOf(c,marksState.rules),hint:'For this course only. '+(own('attemptsAllowed')?'Your rule for the others is '+rules().attemptsAllowed+'.':'5 is the confirmed limit.')},
-  {name:'locked',label:'Keep this grade and never suggest a retake',type:'checkbox',value:c.locked}]})
- if(!v)return
- edit(id,'details saved',x=>{
+  {name:'locked',label:'Keep this grade and never suggest a retake',type:'checkbox',value:c.locked}]},v=>edit(id,'details saved',x=>{
   x.difficulty=+v.difficulty;x.locked=v.locked;x.attemptsBefore=+v.before||0;delete x.attemptsReview
   const limit=+v.limit
   if(limit&&limit!==R.limitOf(x,marksState.rules)){x.chancesTotal=limit;x.limitSet=true}
- })
+ }))
 }
 function partsSheet(id){
  const name=short(locate(id).course)
@@ -20911,7 +21237,8 @@ function partsSheet(id){
   K.on(body,'change','[data-f]',el=>{
    const pid=el.closest('[data-id]').dataset.id,f=el.dataset.f,raw=el.value.trim(),p=locatePart(pid)?.part;if(!p)return
    if(f==='label'?!raw:f!=='role'&&raw!==''&&(!(Number(raw)>=0)||f==='weight'&&+raw>100||f==='total'&&(+raw<=0||num(p.scored)!==null&&+raw<num(p.scored)))){showToast(f==='label'?'Type a component name':f==='weight'?'Use a weight from 0 to 100':'The maximum has to be at least the mark','warning');el.value=p[f]??'';return}
-   edit(id,'component changed',()=>{if(f==='label'||f==='role'){if(raw)p[f]=raw}else p[f]=raw===''?null:+raw;if(f==='total')delete p.totalAssumed},{toast:false});paint()
+   if(edit(id,'component changed',()=>{if(f==='label'||f==='role'){if(raw)p[f]=raw}else p[f]=raw===''?null:+raw;if(f==='total')delete p.totalAssumed},{toast:false})?.problem)return
+   paint()
   })
   K.on(body,'click','button[data-f=delete]',el=>{const pid=el.closest('[data-id]').dataset.id;dropPart(id,pid);paint()})
   K.on(body,'click','button[data-f=add]',()=>{const p=newPart('New component','ca',null);edit(id,'component added',c=>{c.components.push(p)});paint();const i=body.querySelector('[data-id="'+p.id+'"] input');i?.focus();i?.select()})
@@ -21018,12 +21345,11 @@ const dropPlan=id=>{const p=(marksState.scenarios||[]).find(y=>same(y.id,id));if
 async function savePlan(){
  const m=model(),grades={...Object.fromEntries(m.plan.lines.map(x=>[x.id,m.plan.aims[x.id]||'D'])),...Object.fromEntries(m.all.filter(planned).map(x=>[x.id,planned(x)]))}
  if(!Object.keys(grades).length){showToast('No open course to save a plan for','info');return}
- const v=await ui.form({title:'Save this plan',body:'It keeps the aims and planned retakes. It never changes actual grades.',action:'Save plan',fields:[{name:'name',label:'Plan name',value:'Plan '+((marksState.scenarios||[]).length+1),required:true,maxlength:60}]})
- if(!v)return
- change('"'+v.name+'" saved',s=>{
+ const v=await saveForm({title:'Save this plan',body:'It keeps the aims and planned retakes. It never changes actual grades.',action:'Save plan',fields:[{name:'name',label:'Plan name',value:'Plan '+((marksState.scenarios||[]).length+1),required:true,maxlength:60}]},v=>change('"'+v.name+'" saved',s=>{
   const row={id:S.uid('sp-'),name:v.name,grades,names:Object.fromEntries(Object.keys(grades).map(id=>[id,short(locate(id).course)])),changed:Object.keys(grades).length}
   s.scenarios=[...(s.scenarios||[]),{...row,cgpa:savedValue(m,row).value}]
- })
+ }))
+ if(!v)return
  opened.add('saved');draw()
 }
 function usePlan(id){
@@ -21076,6 +21402,7 @@ function openPaste(text=''){
  // A course that is in the text twice counts only through the copy the student picks.
  const inUse=(r,i)=>r.copyOf===null&&(r.twins.length<2||st.copy[r.code]===String(i))
  const picksOf=(r,i)=>r.fields.filter(f=>f.diff&&ticked(st,i+':'+f.j,f.tick)),tryOf=(r,i)=>r.attempt&&!r.full&&ticked(st,i+':a',true)?r.attempt:null
+ let again=()=>{}
  ui.sheet({title:'Paste portal marks',kind:'wide',actions:[{label:'Cancel'},{label:'Apply',primary:true,run:s=>{if(apply())s.close()}}],content(body){
   body.innerHTML='<div data-feature="F07x" class="f07-sheet"><div class="f07-goalrow"><label class="f07-inline"><span>Add new courses to</span><select class="fx-input" data-i="term">'+[...marksState.semesters].reverse().map(t=>'<option value="'+esc(t.id)+'"'+(same(t.id,st.term)?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'<option value="new"'+(st.term==='new'?' selected':'')+'>New term, '+esc(nextTermName())+'</option></select></label></div><textarea class="fx-input" data-i="text" rows="5" autofocus aria-label="Portal marks" placeholder="On the portal open Marks, then Marks Distribution. Copy the whole block and paste it here.">'+esc(text)+'</textarea><div class="f07-preview" aria-live="polite"></div></div>'
   const view=body.querySelector('.f07-preview'),show=(s,t)=>s==null?'blank':fmt(num(s))+'/'+fmt(num(t)??0)
@@ -21110,7 +21437,7 @@ function openPaste(text=''){
    (st.unread.length?'<section class="f07-found f07-unread" aria-label="Lines that were not used"><header><b>'+plural(st.unread.length,'line')+' not used</b><span class="fx-note">Complete the text above, or type these marks in the ledger later</span></header><ul>'+st.unread.map(u=>'<li>'+esc((u.code?u.code+' ':'')+'"'+u.text+'"')+' <small>'+esc(u.why)+'</small></li>').join('')+'</ul></section>':'')+
    (st.rows.length?'<p class="fx-note">Unticked changes, and marks missing from the text, stay as they are in your ledger.</p>':''))
   }
-  paint()
+  paint();again=paint
   K.on(body,'input','[data-i]',el=>{st[el.dataset.i]=el.value;st.off.clear();st.on.clear();if(el.dataset.i==='text'){st.fixes={};st.copy={}}paint()})
   K.on(body,'change','[data-t]',el=>{const k=el.dataset.t;(el.checked?st.on:st.off).add(k);(el.checked?st.off:st.on).delete(k);paint()})
   K.on(body,'change','[data-copy]',el=>{st.copy[el.dataset.copy]=el.value;paint()})
@@ -21171,6 +21498,8 @@ function openPaste(text=''){
    s.importLog=[...(s.importLog||[]),{id:S.uid('im-'),at:Date.now(),courses:touched.size,fields,previous,added,names:[...touched].map(short)}]
    showToast('Portal marks added to '+at.map(([name,list])=>listed(list)+' in '+name).join(', and ')+(left?'. '+plural(left,'mark')+' left out, because '+(left===1?'it needs':'they need')+' a correction':''),'success')
   })
+  // The marks were read again, so the preview compares with those before another try.
+  if(done.problem){again();return false}
   if(!done.ok)showToast('Nothing was ticked, so nothing changed','info')
   else opened.add('ledger')
   draw()
@@ -21215,9 +21544,10 @@ function openRestore(id){
  ui.sheet({title:'Restore marks from before '+day,kind:'wide',content:html,actions:lines.length?[{label:'Cancel'},{label:'Restore',primary:true,run(s){
   const picked=lines.filter(l=>s.body.querySelector('[data-r="'+l.key+'"]').checked)
   if(!picked.length){showToast('Nothing was ticked, so nothing changed','info');return}
-  s.close()
   moved=[];news=''
-  change('Marks from before the '+day+' import are back in '+listed([...new Set(picked.map(l=>l.at))]),state=>{for(const l of picked)l.run();state.importLog.find(e=>same(e.id,id)).restoredAt=Date.now()})
+  const done=change('Marks from before the '+day+' import are back in '+listed([...new Set(picked.map(l=>l.at))]),state=>{for(const l of picked)l.run();state.importLog.find(e=>same(e.id,id)).restoredAt=Date.now()})
+  if(done.problem){lines.splice(0,lines.length,...restoreLines(marksState.importLog.find(e=>same(e.id,id))));return}
+  s.close()
   opened.add('rules');focusSoon('[data-rules] > summary')
  }}]:[{label:'Close'}]})
 }
@@ -21253,8 +21583,7 @@ function openAttendanceTable(){
   const full=rows.filter(r=>String(r.from).trim()!==''||String(r.marks).trim()!==''),clean=full.map(r=>({id:r.id,from:num(r.from),marks:num(r.marks)}))
   const problem=clean.some(r=>r.from===null||r.from<0||r.from>100||r.marks===null||r.marks<0)?'Use 0 to 100 for attendance, and a mark of 0 or more':new Set(clean.map(r=>r.from)).size<clean.length?'Two rows start at the same percentage':''
   if(problem){document.querySelector('dialog[open] .st-body [role=alert]').textContent=problem;return false}
-  change('Attendance table saved',s=>{s.attendanceTable=clean.sort((a,b)=>b.from-a.from)})
-  return true
+  return!change('Attendance table saved',s=>{s.attendanceTable=clean.sort((a,b)=>b.from-a.from)}).problem
  }
 }
 // A grade point average runs from 0 to 10, and a goal of 0 means nothing.
@@ -21350,7 +21679,9 @@ const DO={
    box.querySelector('form').addEventListener('submit',e=>{
     e.preventDefault();const v=num(box.querySelector('input').value)
     if(!(v>0)||v<num(part.scored)){box.querySelector('[role=alert]').textContent='Use at least '+fmt(num(part.scored));return}
-    close();withNews(course.id,short(course)+' '+part.label+' is out of '+fmt(v),()=>edit(course.id,part.label+' is out of '+fmt(v),()=>{part.total=v;delete part.totalAssumed}))
+    const u=withNews(course.id,short(course)+' '+part.label+' is out of '+fmt(v),()=>edit(course.id,part.label+' is out of '+fmt(v),()=>{const p=locatePart(id).part;p.total=v;delete p.totalAssumed}))
+    if(u?.problem)box.querySelector('[role=alert]').textContent=FULL
+    else close()
    })
   },{label:'Confirm the maximum'})
  },
@@ -21391,21 +21722,41 @@ S.onOpen('marks',target=>{
 })
 function openEntry(examId){
  const e=S.record('exam',examId),linked=e&&linkOf(e),hit=linked||e&&matchOf(e)
+ if(!hit&&isRetake(e))return openTry(e)
  S.open({feature:'marks'})
  if(!hit){showToast('Link this exam to a course in Marks first','info');return false}
- if(!linked)linkExam(examId,{kind:hit.kind,id:hit.id})
- return focusScore(hit.kind==='attempt'?'att:'+hit.id+':'+partRole(e):'comp:'+hit.id)
+ if(!linked&&!linkExam(examId,{kind:hit.kind,id:hit.id}).ok)return false
+ return hit.kind==='attempt'?showTry(e,hit.id):focusScore('comp:'+hit.id)
+}
+function showTry(e,id){
+ S.open({feature:'marks'})
+ const hit=locateAttempt(id)
+ return!!hit&&focusScore('att:'+id+':'+paperOf(e,hit.course))
+}
+// A retake exam without a place yet. One clear attempt is used or added. Otherwise the student chooses.
+function openTry(e){
+ const list=triesFor(e.id),only=list.length===1?list[0]:null,use=o=>{const u=o.link();return!!u.ok&&showTry(e,u.id)}
+ if(!only&&list.length){
+  ui.form({title:'Which attempt is '+examName(e.id)+'?',body:'Its marks go to the attempt you choose. The first sitting stays as it is.',action:'Enter marks',fields:[{name:'try',label:'Attempt',type:'select',options:list.map((o,i)=>[i,o.label+' · '+(o.brief??o.detail)]),value:Math.max(0,list.findIndex(o=>o.free))}]}).then(v=>{if(v)use(list[+v.try])})
+  return true
+ }
+ if(only?.free)return use(only)
+ S.open({feature:'marks'})
+ if(only?.limit)showToast(only.detail+' for '+short(only.course)+', so no other one was added','warning',{label:'Change limit',fn:()=>limitForm(only.course.id)})
+ else if(only)showToast(only.label+' has its marks: '+only.detail+'. Link '+examName(e.id)+' to it from the exam menu.','info')
+ else{const x=coursesOf(e).at(-1);showToast(x?short(x.course)+' has no '+(partRole(e)==='practical'?'practical ':'')+'end term in Marks yet. Add it under More, Edit components.':e.subject+' is not in Marks yet. Add the course first, then enter this result.','info')}
+ return false
 }
 // The need for the end paper an exam stands for. Any other exam gives null.
 function needFor(examId,target='D'){
  const e=S.record('exam',examId),hit=e&&linkOf(e);if(!hit)return null
- const paper=hit.kind==='attempt'?partRole(e):R.roleIn(hit.part);if(!ROLE_ORDER.includes(paper))return null
+ const paper=hit.kind==='attempt'?paperOf(e,hit.course):R.roleIn(hit.part);if(!ROLE_ORDER.includes(paper))return null
  const need=R.need(hit.course,hit.kind==='attempt'?hit.attempt:null,paper,target,cuts(),marksState.rules)
  if(['no-paper','entered'].includes(need.status))return null
  const n={paper,...need}
  return{need,text:paperName(paper)+' '+needMarks(n)+' '+(target==='D'?'to pass':'for '+target)+' · '+ruleText(n)+(need.assumes.length?' · assumes '+need.assumes.join(', '):''),courseId:hit.course.id,...(hit.kind==='attempt'?{attemptId:hit.id}:{componentId:hit.id})}
 }
-S.marks={needFor,openEntry,openAttendanceTable,suggestAttendance,link:linkExam,linkFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?{kind:h.kind,id:h.id,courseId:h.course.id,linkId:h.linkId}:null},
+S.marks={needFor,openEntry,triesFor,openAttendanceTable,suggestAttendance,link:linkExam,linkFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?{kind:h.kind,id:h.id,courseId:h.course.id,linkId:h.linkId,...(h.kind==='attempt'&&{role:paperOf(e,h.course),name:tryNames(resultOf(h.course))[h.id]})}:null},
  aimFor:id=>{const e=S.record('exam',id),h=e&&linkOf(e);return h?model().plan.aims[h.course.id]||null:null},
  // With a course or subject id: its grade, stage and the attempt it can take. Without one: the current term.
  standing(id){
@@ -21433,9 +21784,10 @@ S.commands.register({id:'marks-attempt',title:'Add a reappear or improvement att
  S.open({feature:'marks'})
  const list=model().all.filter(x=>!x.attempt&&x.st.kind&&x.course.components.some(p=>ROLE_ORDER.includes(R.roleIn(p)))).sort((a,b)=>+b.st.fail-+a.st.fail||(R.POINTS[a.grade]||0)-(R.POINTS[b.grade]||0))
  if(!list.length){showToast('No course has a grade to retake yet','info');return}
- const v=await ui.form({title:'Add an attempt',action:'Add attempt',fields:[{name:'course',label:'Course',type:'select',options:list.map(x=>[x.id,short(x.course)+' '+fromGrade(x)+', '+(x.st.kind==='reappear'?'reappear, '+x.st.left+' left':'improvement')+', '+x.term.name]),value:list[0].id,hint:'The first sitting stays as it is'}]})
+ let added
+ const v=await saveForm({title:'Add an attempt',action:'Add attempt',fields:[{name:'course',label:'Course',type:'select',options:list.map(x=>[x.id,short(x.course)+' '+fromGrade(x)+', '+(x.st.kind==='reappear'?'reappear, '+x.st.left+' left':'improvement')+', '+x.term.name]),value:list[0].id,hint:'The first sitting stays as it is'}]},v=>added=addAttempt(v.course))
  const x=v&&locate(v.course)
- if(x){openTerm(x.term);addAttempt(x.course.id)}
+ if(x){openTerm(x.term);if(added?.papers)focusSoon('[data-score^="att:'+CSS.escape(added.id)+':"]')}
 }})
 S.commands.register({id:'marks-improve',title:'Plan a retake of an old grade',words:['improve','plan retake','improve a grade'],preview:()=>'See what each retake adds to the CGPA',run:()=>{
  S.open({feature:'marks'})
@@ -21510,6 +21862,7 @@ Object.assign(window,{
 load();paint()
 S.on([KEY,'exams_v1','attendanceState_v1','study_subjects_v1','study_links_v1','study_term_v1'],draw)
 S.onRefresh(['exams_v1','attendanceState_v1','study_subjects_v1','study_links_v1'],draw)
+ui.prepareLayout(host)
 })()
 
 // Flashcards: card timing, exam fit, the composer, decks and review runs.
@@ -21539,16 +21892,16 @@ function keepTiming(){
  settings.cards={...settings.cards,timing:timing()}
  S.write('settings_v4',settings)
 }
-function saveCards(){
- try{S.write(SRS,srs());return true}
- catch{window.v7Reload();showToast('Cards could not be saved. Check available storage.','error');return false}
-}
-// Every change to cards runs through here, so it saves once and can be undone.
+// Runs inside an undo step. A refused write leaves here as an error, and the step takes everything back and says so.
+const saveCards=()=>S.write(SRS,srs())
+// Every change to cards runs through here, so it saves once and can be undone. ok is false when nothing was stored.
 function change(label,fn,options){
  let result
- const u=S.undo.run(label,()=>{keepTiming();result=fn();if(result!==false&&!saveCards())result=false},options)
+ const u=S.undo.run(label,()=>{keepTiming();result=fn();if(result!==false)saveCards()},options)
+ // The cards in memory follow the stored ones again.
+ if(u.problem)window.v7Reload()
  queueDraw()
- return{...u,ok:result!==false,result}
+ return{...u,ok:!u.problem&&result!==false,result}
 }
 
 // How a notice names cards: the question of one card, or the count and its deck.
@@ -21633,7 +21986,13 @@ const recallOn=(card,date)=>{const state=model.convert(card);return state?model.
 const examName=x=>S.records.exam.title(x)
 const comingUp=x=>x.date&&x.date>=today()&&!x.rating
 const comingExams=()=>exams.filter(comingUp).sort((a,b)=>a.date<b.date?-1:1)
-const deckKey=code=>S.subjects.byCode(code)?.id||code
+// Every card asks for its deck. The answers stay until the stored subjects change.
+let deckText=null,deckKeys=new Map()
+const deckKey=code=>{
+ const raw=localStorage.getItem('study_subjects_v1');if(raw!==deckText){deckText=raw;deckKeys=new Map()}
+ if(!deckKeys.has(code))deckKeys.set(code,S.subjects.byCode(code)?.id||code)
+ return deckKeys.get(code)
+}
 const topicExam=id=>exams.find(x=>x.topics?.some(t=>String(t.id)===String(id)))
 const topicName=id=>topicExam(id)?.topics.find(t=>String(t.id)===String(id))?.name
 function linkIndex(extra=[]){
@@ -21758,7 +22117,7 @@ function addCards(code,rows,topic){
 function removeCards(ids){
  const hits=ids.map(id=>find(id)).filter(Boolean)
  if(!hits.length)return
- change(naming(hits)+' deleted',()=>{for(const e of hits)delete srs()[e.code][e.id]})
+ return change(naming(hits)+' deleted',()=>{for(const e of hits)delete srs()[e.code][e.id]}).ok
 }
 function moveCards(ids,to){
  const hits=ids.map(id=>find(id)).filter(e=>e&&e.code!==to)
@@ -21782,10 +22141,10 @@ function reset(card){
  if(card.suspended)card.heldDue=Date.now()
  else card.due=Date.now()
 }
-// label gets the name of the cards and returns the notice.
+// label gets the name of the cards and returns the notice. Returns false when nothing was stored.
 const each=(ids,label,fn)=>{
  const hits=ids.map(id=>find(id)).filter(Boolean)
- if(hits.length)change(label(naming(hits)),()=>{for(const e of hits)fn(e.card,e);fitAll(srs())})
+ return!hits.length||change(label(naming(hits)),()=>{for(const e of hits)fn(e.card,e);fitAll(srs())}).ok
 }
 const setDue=(card,due)=>{suspend(card,false);unfit(card);card.due=due;if(card.startDue>due)card.startDue=due}
 function setTopic(ids,topic){
@@ -21975,19 +22334,20 @@ function rate(g){
  const next=practice?before:rated(e,g,now)
  row.to=next.interval||0
  const state={id:e.id,code:e.code,was:scheduling(before),row,practice,queue:[...run.queue],waiting:run.waiting.map(w=>({...w})),done:run.done}
+ const logWas=localStorage.getItem(LOG)
  let saved
  try{
   keepRun(now-row.ms,practice?null:{row:row.id,card:e.id,was:state.was,date:ownDate(next)})
   saved=change(RATINGS[g-1]+' on '+nameOf(e.card),()=>{
-   if(!practice){srs()[e.code][e.id]=next;if(!saveCards())return false}
+   if(!practice){srs()[e.code][e.id]=next;saveCards()}
    const data=log()
    data.rows.push(row)
-   try{S.write(LOG,data)}
-   catch(error){if(!practice){srs()[e.code][e.id]=before;saveCards()}throw error}
+   S.write(LOG,data)
    S.track(LOG,row.id)
   },{toast:false,also:()=>markUndone(row)})
- }catch{showToast('The rating could not be saved. Check available storage.','error');return}
- if(!saved.ok)return
+ }catch{showToast('Not saved, because this browser has no storage left. Nothing was changed.','error');return}
+ // The card stays on screen, and the stored run goes back too, so the rating before this one can still be undone.
+ if(!saved.ok){logWas===null?localStorage.removeItem(LOG):localStorage.setItem(LOG,logWas);return}
  run.history.push({...state,undo:saved.undo})
  if(g===1)run.waiting.push({id:e.id,at:now+AGAIN_WAIT})
  else run.done++
@@ -21998,13 +22358,15 @@ function undoRating(){
  if(!run||run.editing||!run.history.length)return
  if(run.time){run.time.undo?.();run.time=null;setRun(run.id,{end:undefined,sessionIds:[]})}
  const h=run.history.pop(),had=new Set(document.querySelectorAll('#toastContainer .toast'))
+ const undone=h.undo()
  // The run shows the undone rating above the card, where a notice would cover the ratings on a phone.
- if(h.undo()){for(const t of document.querySelectorAll('#toastContainer .toast'))if(!had.has(t))t.remove()}
- else change(RATINGS[h.row.rating-1]+' undone',()=>{
+ for(const t of document.querySelectorAll('#toastContainer .toast'))if(!had.has(t))t.remove()
+ const done=undone||change(RATINGS[h.row.rating-1]+' undone',()=>{
   const card=srs()[h.code]?.[h.id]
   if(!h.practice&&card)restore(card,h.was)
   markUndone(h.row)
- },{toast:false})
+ },{toast:false}).ok
+ if(!done){run.history.push(h);return run.current?drawRun():finishRun()}
  Object.assign(run,{queue:h.queue,waiting:h.waiting,done:h.done,current:h.id,shown:true,at:Date.now(),undone:RATINGS[h.row.rating-1]+' undone'})
  drawRun()
 }
@@ -22037,7 +22399,8 @@ function saveEdit(){
  const form=run.sheet.body.querySelector('form'),front=form.elements.namedItem('front').value.trim(),back=form.elements.namedItem('back').value.trim()
  if(!front||!back){showToast('Enter both sides of the card','warning');return}
  const e=find(run.current)
- if(front!==e.card.front||back!==e.card.back)change(nameOf({front})+' edited',()=>Object.assign(e.card,{front,back}))
+ // Without room the form stays open with its text.
+ if((front!==e.card.front||back!==e.card.back)&&!change(nameOf({front})+' edited',()=>Object.assign(e.card,{front,back})).ok)return
  run.editing=false
  drawRun()
 }
@@ -22070,13 +22433,20 @@ function endRun(id,{toast=false}={}){
  if(!stored||stored.end)return null
  const t=runTime(id),adds=opt('addTime')?t.subjects.filter(x=>x.sec>0):[]
  const sessionIds=adds.map(x=>'cards-'+id+'-'+deckKey(x.subject))
- setRun(id,{end:t.rows.at(-1)?.at||Date.now(),sessionIds})
+ // Without room the run stays open, and it is ended when the app next opens.
+ const later=()=>({text:'',undo:undefined,covered:t.covered,sec:0,later:true})
+ try{setRun(id,{end:t.rows.at(-1)?.at||Date.now(),sessionIds})}
+ catch{if(toast&&adds.length)showToast('Review time is not saved, because this browser has no storage left.','error');return later()}
  const sec=adds.reduce((n,x)=>n+x.sec,0)
  const text=sec?plural(new Set(t.rows.map(r=>r.cardId)).size,'card')+', '+timeText(sec)+' added to '+adds.map(x=>x.subject).join(', '):''
  let undo
- if(adds.length)undo=S.undo.run(timeText(sec)+' of review time in '+adds.map(x=>x.subject).join(', '),()=>{
-  adds.forEach((x,i)=>S.sessions.add(/** @type {any} */({id:sessionIds[i],subject:x.subject,durationSec:x.sec,start:x.end-x.sec*1000,source:'cards',groupId:id})))
- },{toast:false}).undo
+ if(adds.length){
+  const saved=S.undo.run(timeText(sec)+' of review time in '+adds.map(x=>x.subject).join(', '),()=>{
+   adds.forEach((x,i)=>S.sessions.add(/** @type {any} */({id:sessionIds[i],subject:x.subject,durationSec:x.sec,start:x.end-x.sec*1000,source:'cards',groupId:id})))
+  },{toast:false})
+  if(saved.problem){setRun(id,{end:undefined,sessionIds:[]});return later()}
+  undo=saved.undo
+ }
  if(toast&&text)showToast(text,'success',{label:'Undo',fn:undo})
  return{text,undo,covered:t.covered,sec}
 }
@@ -22085,7 +22455,7 @@ function finishRun(){
  const t=endRun(run.id),data=log(),rows=data.rows.filter(r=>r.runId===run.id&&!r.undoneAt)
  if(t)run.time=t
  const tomorrow=P.addDays(today(),1),count=entries().filter(e=>!e.card.suspended&&dayKey(e.card.due||0)===tomorrow).length
- const added=!opt('addTime')?'Review time is not added to study time.':run.time?.text||(run.time?.covered?'No time added.':'')
+ const added=!opt('addTime')?'Review time is not added to study time.':run.time?.text||(run.time?.later?'Review time is not saved yet. The app tries again when you close this review.':run.time?.covered?'No time added.':'')
  run.sheet.el.querySelector('h2').textContent=rows.length?'Review complete':run.title
  run.sheet.body.innerHTML='<div class="f08-summary"><p class="f08-total"><strong>'+new Set(rows.map(r=>r.cardId)).size+'</strong><span>'+(new Set(rows.map(r=>r.cardId)).size===1?'card':'cards')+' reviewed</span></p>'+
   '<dl class="f08-counts">'+RATINGS.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+rows.filter(r=>r.rating===i+1).length+'</dd></div>').join('')+'</dl>'+
@@ -22094,7 +22464,7 @@ function finishRun(){
   (run.time?.covered?'<p class="fx-note">Time inside another study session is counted there, so it is not added again.</p>':'')+
   '<div class="f08-under">'+K.button('Undo rating',{kind:'quiet',small:true,attrs:{'data-back':true,disabled:!run.history.length}})+K.button('Back to Today',{attrs:{'data-today':true}})+K.button('Done',{kind:'primary',attrs:{'data-close':true}})+'</div></div>'
  run.sheet.body.querySelector('[data-close]').focus()
- run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{run.time.undo();run.time.undo=null;run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
+ run.sheet.body.querySelector('[data-untime]')?.addEventListener('click',e=>{if(!run.time.undo())return;run.time.undo=null;run.time.text='';e.target.closest('p').textContent='Time removed from study time.'})
 }
 function closeRun(){
  const r=run;if(!r)return
@@ -22142,7 +22512,7 @@ const reviewExam=exam=>startRun(ordered(readiness(exam).weak),{title:examName(ex
 
 function catchUp(days){
  const list=dueList(),n=Math.ceil(list.length/days),idx=linkIndex()
- change('Reviews spread over '+plural(days,'day'),()=>{
+ return change('Reviews spread over '+plural(days,'day'),()=>{
   list.forEach((e,i)=>{
    if(i<n)return
    let day=P.addDays(today(),Math.floor(i/n))
@@ -22150,7 +22520,7 @@ function catchUp(days){
    if(exam&&day>=exam.date)day=P.addDays(exam.date,-1)
    if(day>today())e.card.due=dayStart(day)
   })
- })
+ }).ok
 }
 const loadKey=()=>'cards-load:'+S.week().from
 
@@ -22335,20 +22705,29 @@ const deckMenu=(anchor,ids,done)=>ui.menu(anchor,deckCodes().filter(c=>ids.some(
 // Both sides and the deck in one form. The dates and the review log stay.
 async function editCard(id){
  const e=find(id);if(!e)return
- const v=await ui.form({title:'Edit card',body:'Review dates and history stay as they are.',action:'Save card',fields:[
+ const from=marked(document.activeElement)
+ let focus
+ await ui.form({title:'Edit card',body:'Review dates and history stay as they are.',action:'Save card',fields:[
   {name:'front',label:'Question',type:'textarea',rows:3,required:true,value:e.card.front},
   {name:'back',label:'Answer',type:'textarea',rows:4,required:true,value:e.card.back},
   {name:'deck',label:'Deck',type:'select',options:deckCodes(),value:e.code}],
-  validate:x=>x.deck!==e.code&&Object.hasOwn(srs()[x.deck]||{},e.id)?x.deck+' already has a card with the same id. Pick another deck.':''})
- const now=v&&find(id);if(!now)return
- const text=v.front!==now.card.front||v.back!==now.card.back,moves=v.deck!==now.code
- if(!text&&!moves)return
- const save=()=>change(nameOf(v)+(text?' edited':'')+(text&&moves?' and':'')+(moves?' moved to '+v.deck:''),()=>{
-  Object.assign(now.card,{front:v.front,back:v.back})
-  if(moves)return moveCards([now.id],v.deck)
- }).ok
- if(moves)takeAway([now.id],save)
- else save()
+  // The form saves before it closes, so a refused save keeps it open with its text.
+  validate:v=>{
+   if(v.deck!==e.code&&Object.hasOwn(srs()[v.deck]||{},e.id))return v.deck+' already has a card with the same id. Pick another deck.'
+   const now=find(id);if(!now)return''
+   const text=v.front!==now.card.front||v.back!==now.card.back,moves=v.deck!==now.code,next=moves&&afterLeaving([now.id])
+   if(!text&&!moves)return''
+   const saved=change(nameOf(v)+(text?' edited':'')+(text&&moves?' and':'')+(moves?' moved to '+v.deck:''),()=>{
+    Object.assign(now.card,{front:v.front,back:v.back})
+    if(moves)return moveCards([now.id],v.deck)
+   }).ok
+   if(!saved)return'Not saved yet. What you entered is still here.'
+   focus=next
+   return''
+  }})
+ if(focus){render();focus()}
+ // A refused save redraws the page behind the form, so its opener is found again.
+ else returnTo(from)
 }
 
 // ---------- Page events ----------
@@ -22366,7 +22745,8 @@ function saveComposer(from=''){
 }
 function pasteSheet(){
  let code=composerDeck(),rows=[]
- const sheet=ui.sheet({title:'Paste a list',kind:'sheet',content:body=>{
+ const from=marked(document.activeElement)
+ const sheet=ui.sheet({title:'Paste a list',kind:'sheet',onClose:()=>queueMicrotask(()=>returnTo(from)),content:body=>{
   body.innerHTML='<label class="st-field"><span>Deck</span><select name="deck">'+deckOptions(code).replace('<option value="__new">Add subject…</option>','')+'</select></label><label class="st-field"><span>One card per line. Separate front and back with a tab, ::, |, a spaced dash or a comma.</span><textarea name="list" rows="6" autofocus></textarea></label><div class="f08-preview" aria-live="polite"></div>'
   const preview=()=>{
    rows=parseList(body.querySelector('textarea').value,code)
@@ -22383,8 +22763,10 @@ function pasteSheet(){
   sheet.setActions([{label:'Cancel'},{label:n?'Add '+plural(n,'card'):'Add cards',primary:true,run:()=>{
    const list=picked()
    if(!list.length)return sheet.body.querySelector('textarea').focus()
+   // The list stays open until its cards are stored.
+   if(!addCards(code,list).ok)return
    view.deck=code
-   sheet.close();addCards(code,list)
+   sheet.close()
   }}])
  }
  actions()
@@ -22413,7 +22795,7 @@ function settingsSheet(){
    const input=e.target
    if(input.type==='number'&&(value===''||+value<+input.min||+value>+input.max)){showToast('Use a number from '+input.min+' to '+input.max,'warning');input.value=name==='target'?Math.round(opt(name)*100):opt(name);return}
    const next=name==='target'?+value/100:input.type==='number'?+value:value==='true'?true:value==='false'?false:value
-   setOption(name,next)
+   if(!setOption(name,next)){input.value=name==='target'?Math.round(opt(name)*100):name==='timing'?timing():opt(name);return}
    body.querySelector('.f08-explain').innerHTML=timingNote()
   })
  }})
@@ -22430,13 +22812,16 @@ const settingText=(name,v)=>({
 function setOption(name,value,label=settingText(name,value)){
  /** @type {any} */
  const options={}
- S.undo.run(label,()=>{
+ const u=S.undo.run(label,()=>{
   S.settings.set('cards.'+name,value)
   if(name==='timing')S.settings.set('cards.offered',true)
   const n=fitAll(srs()).changed
-  if(n&&saveCards())options.message=label+'. '+plural(n,'review date')+' changed.'
+  if(n)saveCards()
+  if(n)options.message=label+'. '+plural(n,'review date')+' changed.'
  },options)
+ if(u.problem)window.v7Reload()
  queueDraw()
+ return!u.problem
 }
 function linkMenu(button,code){
  const idx=linkIndex(),now=(idx.decks[deckKey(code)]||[])[0]?.exam
@@ -22458,10 +22843,13 @@ async function bulk(kind,button){
  if(kind==='delete'){
   const first=hits.slice(0,3).map(e=>nameOf(e.card)),more=hits.length-first.length
   if(!await ui.confirm({title:'Delete '+(hits.length===1?'1 card in '+hits[0].code:naming(hits))+'?',body:first.join(', ')+(more?' and '+more+' more':'')+'. '+(hits.length===1?'Its':'Their')+' review progress goes too. You can undo this.',action:'Delete',danger:true}))return
-  deleteCards(ids);view.selected.clear();return queueDraw()
+  if(deleteCards(ids)){view.selected.clear();queueDraw()}
+  return
  }
- if(kind==='suspend'){const on=hits.some(e=>!e.card.suspended);each(ids,who=>who+(on?' suspended':' resumed'),c=>suspend(c,on))}
- if(kind==='reset')each(ids,who=>'Progress reset for '+who,reset)
+ let saved=true
+ if(kind==='suspend'){const on=hits.some(e=>!e.card.suspended);saved=each(ids,who=>who+(on?' suspended':' resumed'),c=>suspend(c,on))}
+ if(kind==='reset')saved=each(ids,who=>'Progress reset for '+who,reset)
+ if(!saved)return
  done()
  // The action that ran is off without a selection, so focus stays in its toolbar.
  host().querySelector('[data-bulk=all]')?.focus()
@@ -22505,7 +22893,7 @@ function wire(el){
   else if('spread'in d)catchUp(+d.spread)
   else if('respread'in d)ui.popover(t,(box,close)=>{
    box.innerHTML='<form class="f08-daysform"><label class="st-field"><span>Spread over how many days?</span><input type="number" min="2" max="60" value="'+d.respread+'" autofocus></label>'+K.button('Spread',{kind:'primary',attrs:{'data-go':true}})+'</form>'
-   const go=()=>{const n=Math.round(+box.querySelector('input').value);if(n>=2&&n<=60){close();catchUp(n)}}
+   const go=()=>{const n=Math.round(+box.querySelector('input').value);if(n>=2&&n<=60&&catchUp(n))close()}
    box.querySelector('form').addEventListener('submit',x=>{x.preventDefault();go()})
    box.querySelector('[data-go]').addEventListener('click',go)
   },{label:'Change the spread'})
@@ -22531,8 +22919,8 @@ function wire(el){
 // The notice of an edit in place names the card.
 const told=(id,what)=>showToast(nameOf(find(id).card)+what,'success')
 ui.editable('card',{
- front:{label:'Question',type:'textarea',rows:3,required:true,get:id=>find(id)?.card.front,set:(id,v)=>{keepTiming();find(id).card.front=v;if(saveCards())told(id,': question changed');queueDraw()}},
- back:{label:'Answer',type:'textarea',rows:4,required:true,get:id=>find(id)?.card.back,set:(id,v)=>{keepTiming();find(id).card.back=v;if(saveCards())told(id,': answer changed');queueDraw()}},
+ front:{label:'Question',type:'textarea',rows:3,required:true,get:id=>find(id)?.card.front,set:(id,v)=>{keepTiming();find(id).card.front=v;saveCards();told(id,': question changed');queueDraw()}},
+ back:{label:'Answer',type:'textarea',rows:4,required:true,get:id=>find(id)?.card.back,set:(id,v)=>{keepTiming();find(id).card.back=v;saveCards();told(id,': answer changed');queueDraw()}},
  deck:{label:'Deck',type:'select',get options(){return deckCodes()},get:id=>find(id)?.code,set:(id,v)=>{if(moveCards([String(id)],v))told(id,' moved to '+v)}}
 })
 S.actions.register('card',(_,id)=>{
@@ -22650,11 +23038,12 @@ if(!S.replaced.has('F11'))return
 const host=S.host('F11')
 const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],ORDER=[1,2,3,4,5,6,0]
 const COLOURS=[['#5b8def','Blue'],['#4ecdc4','Teal'],['#f0a05a','Orange'],['#ef6b6b','Coral'],['#ffd166','Yellow'],['#f472b6','Pink'],['#38bdf8','Sky'],['#e0915a','Clay'],['#a78bfa','Violet'],['#8bc34a','Green'],['#ff7eb6','Rose'],['#94a3b8','Slate']]
-const ACCENTS=[['blue','Blue','#5b8def'],['green','Green','#1fa37a'],['purple','Purple','#8b5cf6'],['orange','Orange','#e8731f'],['pink','Pink','#db4f8b']]
+// 'blue' is the stored value of the default look, which is mint.
+const ACCENTS=[['blue','Mint','#2f9c86'],['azure','Blue','#4a7fe0'],['green','Green','#1fa37a'],['purple','Purple','#8b5cf6'],['orange','Orange','#e8731f'],['pink','Pink','#db4f8b']]
 const TYPES=[['','Not set'],['theory','Theory'],['theory_practical','Theory and practical'],['practical','Practical only']]
 const SECTIONS={plan:['schedule','todos','timer','exams','attendance','marks'],review:['srs','analytics','logs']}
 const legacyKey=id=>({timer:'lobdell',exams:'exam'})[id]||id
-const DEFAULTS={pomodoroDuration:45,breakDuration:10,defaultBuffer:'',weekStart:'monday',autoHideCompleted:false,showTimeRemaining:true,notifyBlockStart:true,notifyBreaks:true,notifySounds:false,reminderBefore:5,themeMode:'dark',accentColor:'blue',fontSize:'medium',reducedMotion:false,autoDailyReview:true}
+const DEFAULTS={pomodoroDuration:45,breakDuration:10,defaultBuffer:'',weekStart:'monday',autoHideCompleted:false,showTimeRemaining:true,notifyBlockStart:true,notifyBreaks:true,notifySounds:false,reminderBefore:5,blockAlerts:'one',themeMode:'dark',accentColor:'blue',fontSize:'medium',reducedMotion:false,autoDailyReview:true}
 const GOALS={0:4,1:8,2:8,3:8,4:8,5:8,6:6}
 
 const state={query:'',errors:{},typed:{},open:new Set(),add:{code:'',hours:''},paste:'',pasteOpen:false,draft:null,hold:{},points:null,lastDownload:0,asked:null,firstSeen:0,space:null,persisted:null,expanded:new Set(),page:null,busy:false}
@@ -22699,12 +23088,16 @@ function applyVisual(){
  if(size!=='medium')document.body.classList.add('font-size-'+size)
  const still=settings.reducedMotion||accessibilitySettings.reduceMotion
  for(const[name,ms]of[['--duration-fast',150],['--duration-normal',300],['--duration-slow',500]])root.style.setProperty(String(name),(still?0:ms)+'ms')
+ if(settings.accentColor&&settings.accentColor!=='blue'&&ACCENTS.some(a=>a[0]===settings.accentColor))root.dataset.accent=settings.accentColor
+ else delete root.dataset.accent
  window.paintMode?.()
  syncLegacy()
  try{updatePreferences()}catch{}
 }
 // Older code still reads these hidden fields.
 function syncLegacy(){
+ const accents=document.getElementById('accentColor')
+ if(accents instanceof HTMLSelectElement&&!accents.querySelector('[value=azure]'))accents.add(new Option('Blue','azure'))
  for(const id of ['weeklyGoal','pomodoroDuration','breakDuration','defaultBuffer','weekStart','reminderBefore','accentColor','fontSize']){
   const el=document.getElementById(id),v=settings[id]??DEFAULTS[id]
   if(el instanceof HTMLInputElement||el instanceof HTMLSelectElement){if(v!==undefined)el.value=String(v)}
@@ -22869,7 +23262,8 @@ async function rename(id,value){
   if(S.subjects.get(id)?.code!==from)return putBack(id)
   if(moved.length)await protect('Before renaming '+from+' to '+to)
   delete state.errors['code:'+id];delete state.typed['code:'+id]
-  S.subjects.rename(id,to)
+  // A refused save keeps the typed code in its field.
+  if(S.subjects.rename(id,to).problem)state.typed['code:'+id]=to
   state.focus='code:'+id
   schedule()
  }finally{asking=false}
@@ -22946,18 +23340,28 @@ function colourMenu(anchor,id){
   }
  },{label:'Colour for '+x.code})
 }
+// "BIO150: Biology" holds a code and a name, as a line of a pasted list does.
+/** @returns {any} */
+function readSubject(text){
+ const line=String(text??'').trim(),row=CODE.test(line)&&!line.includes('\n')?parseList(line).rows[0]:null
+ if(row&&(row.name||row.credits!=null||row.hours!=null))return{code:row.code,...(row.name&&{name:row.name}),...(row.credits!=null&&{credits:row.credits}),...(row.hours!=null&&{hours:row.hours})}
+ if(row?.number!=null)return{code:row.code,hours:row.number}
+ const cut=/^([^:]{1,24}?)\s*:\s*(.*)$/.exec(line)
+ return cut?{code:cut[1],...(cut[2]&&{name:cut[2]})}:{code:line}
+}
 function addSubjectRow(){
- const code=state.add.code.trim()
- const hours=state.add.hours===''?4:+state.add.hours
+ const{code,name,credits,hours:said}=readSubject(state.add.code),typed=state.add.hours!==''
+ const suggested=!typed&&said==null&&credits>0,hours=typed?+state.add.hours:said??(suggested?Math.round(credits*(+settings.studyHoursPerCredit||1.5)*2)/2:4)
  let problem=!code?'Enter a subject code':S.subjects.problem(code)
  state.add.bad=''
  if(!problem&&!(hours>=0&&hours<=60)){problem='Use 0 to 60 hours';state.add.bad='hours'}
  if(problem){state.errors.add=problem;state.focus='add:'+(state.add.bad||'code');return draw()}
  delete state.errors.add
+ if(S.subjects.add({code,...(name&&{name}),...(credits!=null&&{credits}),weeklyHours:hours,targetSource:suggested?'credits':'student'}).problem)return draw()
  state.add={code:'',hours:''}
- S.subjects.add({code,weeklyHours:hours,targetSource:'student'})
  draw()
- host.querySelector('[data-k="add:code"]')?.focus()
+ // A redraw keeps the text of the field in focus, so both fields are emptied here for the next code.
+ for(const f of['hours','code']){const el=host.querySelector('[data-k="add:'+f+'"]');if(el){el.value='';el.focus()}}
 }
 
 // ---------- Subject page ----------
@@ -23000,7 +23404,7 @@ function refreshPage(){
  const p=state.page;if(!p)return
  const x=S.subjects.get(p.id)
  if(!x)return closePage()
- if(p.sheet.body.contains(document.activeElement)&&document.activeElement.matches('input,select'))return
+ if(p.sheet.body.contains(document.activeElement)&&document.activeElement.matches('input,select,option'))return
  p.sheet.body.innerHTML=pageHtml(x)
 }
 const closePage=()=>state.page?.sheet.close()
@@ -23143,7 +23547,7 @@ function setUp(){
  const draft=buildDraft(),rows=accepted(draft)
  if(!rows.length)return
  state.hadSubjects=live().length>0
- run(state.hadSubjects?'Added '+list(rows.map(r=>String(r.code).trim())):'Term set up with '+ui.plural(rows.length,'subject'),()=>{
+ const done=run(state.hadSubjects?'Added '+list(rows.map(r=>String(r.code).trim())):'Term set up with '+ui.plural(rows.length,'subject'),()=>{
   for(const r of rows)S.subjects.add({code:String(r.code).trim(),weeklyHours:Math.max(0,Math.min(60,+r.hours||0)),name:r.name||undefined,credits:r.credits??undefined,color:r.color,
    targetSource:r.hoursFrom==='Suggested'?'credits':'student',...(r.alias&&{aliases:[r.alias]})})
   settings.setup={...settings.setup,started:true}
@@ -23151,6 +23555,8 @@ function setUp(){
   syncTarget()
   if(state.hold.split)split()
  })
+ // A refused save keeps the pasted list.
+ if(done?.problem)return draw()
  state.paste='';state.hold={};state.pasteOpen=false
  state.review?.close()
  navigator.storage?.persist?.().then(ok=>{state.persisted=ok;schedule()}).catch(()=>{})
@@ -23239,8 +23645,7 @@ function termField(field,value){
   state.typed['term:'+field]=value
   delete state.errors['term:start'];delete state.errors['term:end']
   if(problem){if(next.start&&next.end&&next.end<=next.start)state.errors['term:'+field]=problem;return schedule()}
-  for(const f of ['name','start','end'])delete state.typed['term:'+f]
-  P.term.save(next)
+  if(!P.term.save(next).problem)for(const f of ['name','start','end'])delete state.typed['term:'+f]
   return schedule()
  }
  if(value===t[field])return clear('term:'+field)
@@ -23260,7 +23665,8 @@ function addHoliday(){
  const v=f=>state.typed['newhol:'+f]||''
  const fields={name:v('name').trim()||(v('kind')==='exam'?'Exam week':'Holiday'),start:v('start'),end:v('end')||v('start'),kind:v('kind')||'holiday'}
  const result=fields.start&&fields.end>=fields.start&&P.term.setHoliday(null,fields)
- if(!result){state.errors.newhol='Choose dates in order';return draw()}
+ if(!result||result.problem==='Choose dates in order'){state.errors.newhol='Choose dates in order';return draw()}
+ if(result.problem)return draw()
  delete state.errors.newhol
  for(const f of ['name','start','end','kind'])delete state.typed['newhol:'+f]
  draw()
@@ -23268,8 +23674,9 @@ function addHoliday(){
 function addFollows(){
  const date=state.typed['newfol:date'],follows=+(state.typed['newfol:day']??1)
  if(!date){state.errors.newfol='Choose a date';return draw()}
- delete state.errors.newfol;delete state.typed['newfol:date']
- run(short(date)+' follows '+WEEKDAYS[follows],()=>P.term.setOverride(date,{follows}));draw()
+ delete state.errors.newfol
+ if(!run(short(date)+' follows '+WEEKDAYS[follows],()=>P.term.setOverride(date,{follows}))?.problem)delete state.typed['newfol:date']
+ draw()
 }
 async function newTerm(){
  const subjects=live()
@@ -23311,7 +23718,8 @@ const codeFor=id=>S.subjects.get(id)?.code||String(id)
 /** @type {Record<string,(x:any,at?:any)=>any>} */
 const ROW={
  subject:x=>R(x.id??low(x.code),x.code,x,{alt:low(x.code)}),
- task:x=>R(x.id??low(x.task),x.task,x),
+ // A task that got a new number here is found again by its name and the day it was made or is due.
+ task:x=>R(x.id??low(x.task),x.task,x,{alt:[low(x.task),x.createdAt??x.dueDate??''].join('|')}),
  exam:x=>R(x.id??canon(x),[x.subject,x.name||x.kind].filter(Boolean).join(' '),x,{alt:low([x.subject,x.name,x.date].join('|'))}),
  note:x=>R(x.id??canon(x),x.text,x,{alt:low(x.text)+'|'+x.createdAt}),
  // Two courses can share a code, such as a lecture and its lab, so only the full name finds one without its id.
@@ -23324,6 +23732,8 @@ const ROW={
  deadline:x=>R(x.id??canon(x),x.label,x,{alt:low([x.label,x.date].join('|'))}),
  daily:x=>R(x.id??x.date,'Daily review of '+onDay(x.date),x,{alt:x.date}),
  holiday:x=>R(x.id??x.start,(x.name||'Holiday')+', '+onDay(x.start),x,{alt:low(x.name)+'|'+x.start}),
+ // Older rows have no id. A time to the millisecond names one row, and a rounded time needs the reason too.
+ distraction:x=>{const at=new Date(x.time).getTime();return R(x.id??canon(x),'Distraction, '+when(x.time),x,{alt:at%1000?String(at):[at||x.time,low(x.reason??x.text??'')].join('|')})},
  override:x=>R(x.id??x.date,onDay(x.date)+(x.follows!=null?' follows '+WEEKDAYS[x.follows]:' runs a class'),x,{alt:x.date+'|'+(x.blockId||'')})
 }
 const runsIn=(v,gone)=>{
@@ -23369,7 +23779,7 @@ const KINDS=[
  ['study_task_prefs_v1','saved task view','saved task views',v=>rowsIn(v?.views).map(x=>plain(x))],
  ['dailyReviews_v1','daily review','daily reviews',v=>rowsIn(v).map(x=>ROW.daily(x))],
  ['study_week_reviews_v1','weekly review','weekly reviews',v=>rowsIn(v).map(x=>R(x.id,'Week of '+onDay(x.id),x))],
- ['distractions_v1','distraction','distractions',v=>rowsIn(v?.log).map(x=>R(x.id??x.time,'Distraction, '+when(x.time),x))],
+ ['distractions_v1','distraction','distractions',v=>rowsIn(v?.log).map(x=>ROW.distraction(x))],
  ['study_log_checks_v1','answered log check','answered log checks',v=>rowsIn(v).map(x=>R(x.id,String(x.key||x.kind||'Log check'),x))],
  ['study_recent_v1','learned place','learned places',v=>rowsIn(v).map(x=>plain(x))],
  ['timerHistory_v1','timer history entry','timer history entries',v=>rowsIn(v).map(x=>R(x.id??canon(x),x.task||x.subject,x))],
@@ -23522,7 +23932,7 @@ const NESTED={
  study_schedule_dates_v1:(a,b)=>({...a,days:unionMap(a.days,b.days,(x,y)=>({...x,...Object.fromEntries(['skips','shifts','buffers','outcomes'].filter(f=>y[f]).map(f=>[f,unionMap(x[f],y[f])])),...(y.blocks&&{blocks:union(x.blocks,y.blocks)})}))}),
  study_reviews_v1:(a,b)=>({...a,rows:union(a.rows,b.rows),runs:union(a.runs,b.runs)}),
  study_week_targets_v1:(a,b)=>unionMap(a,b,(x,y)=>unionMap(x,y)),
- distractions_v1:(a,b)=>({...a,log:union(a.log,b.log)}),
+ distractions_v1:(a,b)=>({...a,log:union(a.log,b.log,ROW.distraction)}),
  study_task_prefs_v1:(a,b)=>({...a,...(b.views&&{views:union(a.views,b.views)})}),
  subjectColors_v1:unionMap,subjectGrades_v1:unionMap,
  analyticsState_v4:(a,b)=>{
@@ -23674,7 +24084,7 @@ const asks=(title,html,action,{danger=false}={})=>new Promise(resolve=>{
  sheet.el.querySelector('footer button').focus()
 })
 // Writes the values, then reloads so every part of the app reads the same snapshot.
-function commit(values,message,point,aside=[]){
+function commit(values,message,point,aside=[],undone=false){
  try{studyBackup.apply(values)}
  catch(error){
   // The write is undone key by key and compared, so this says what was checked and not what was hoped.
@@ -23685,14 +24095,14 @@ function commit(values,message,point,aside=[]){
   return false
  }
  files.keep(aside)
- sessionStorage.setItem('f11-restored',JSON.stringify({message,point}))
+ sessionStorage.setItem('f11-restored',JSON.stringify({message,point,undone}))
  location.reload()
  return true
 }
-async function replaceAll(values,message,label,aside=[]){
+async function replaceAll(values,message,label,aside=[],undone=false){
  const kept=await protect(label,'study-before-restore-')
  if(!kept&&!(await fileIsSafe()))return showToast('Nothing was changed','info')
- commit(values,message,kept?state.points[0].id:null,aside)
+ commit(values,message,kept?state.points[0].id:null,aside,undone)
 }
 
 // The session on the clock, in words. null when nothing runs.
@@ -23831,7 +24241,7 @@ function applyReset(v){
    write('accessibilitySettings_v5',{...read('accessibilitySettings_v5',{}),highContrastMode:false,reduceMotion:false,keyboardNavigationHints:true})
   }
   if(v.alerts){
-   set(['notifyBlockStart','notifyBreaks','notifySounds','reminderBefore','autoDailyReview'])
+   set(['notifyBlockStart','notifyBreaks','notifySounds','reminderBefore','autoDailyReview','blockAlerts'])
    localStorage.removeItem('timerSound')
    write('smartFeatures_v5',{...read('smartFeatures_v5',{}),adaptiveReminders:true,breakReminders:true})
   }
@@ -23920,7 +24330,7 @@ function subjectsHtml(){
  const load=total?'<div class="f11-load" role="img" aria-label="'+esc('Weekly hours by subject: '+rows.map(x=>x.code+' '+hrs(+x.weeklyHours||0)).join(', '))+'">'+rows.filter(x=>+x.weeklyHours>0).map(x=>'<i style="flex-grow:'+(+x.weeklyHours)+';--tone:'+esc(x.color)+'" title="'+esc(x.code+' · '+hrs(+x.weeklyHours))+'"></i>').join('')+'</div>':''
  const body='<div data-row="subjects" data-find="subjects courses curriculum colour color code name credits hours target rename merge archive remove order '+esc(S.subjects.list({archived:true}).map(x=>x.code+' '+(x.name||'')).join(' ').toLowerCase())+'">'+
   (rows.length?load+'<div class="f11-colHead" aria-hidden="true"><span></span><span></span><span>Code</span><span>Name</span><span>Credits</span><span>Hours</span></div><ul class="f11-subjects">'+rows.map(subjectRow).join('')+'</ul>':'<p class="fx-note">No subjects yet. Add the ones you study this term.</p>')+
-  '<div class="f11-addRow"><input class="fx-input" data-k="add:code" data-add="code" aria-label="New subject code" placeholder="New code, such as CSE205" maxlength="24" value="'+esc(state.add.code)+'"'+bad('add',!state.add.bad)+'><input class="fx-input" type="number" min="0" max="60" step="0.5" data-k="add:hours" data-add="hours" aria-label="New subject hours a week" placeholder="4 h" value="'+esc(state.add.hours)+'"'+bad('add',!!state.add.bad)+'>'+button('Add subject','add',{kind:'primary'})+'</div>'+error('add')+
+  '<div class="f11-addRow"><input class="fx-input" data-k="add:code" data-add="code" aria-label="New subject code" placeholder="New code, such as CSE205" maxlength="120" value="'+esc(state.add.code)+'"'+bad('add',!state.add.bad)+'><input class="fx-input" type="number" min="0" max="60" step="0.5" data-k="add:hours" data-add="hours" aria-label="New subject hours a week" placeholder="4 h" value="'+esc(state.add.hours)+'"'+bad('add',!!state.add.bad)+'>'+button('Add subject','add',{kind:'primary'})+'</div>'+error('add')+
   (state.pasteOpen&&rows.length?'<div class="f11-pasteBox">'+pasteHtml()+'</div>':'')+
   (archived.length?'<details data-key="archived"><summary>Archived ('+archived.length+')</summary><ul class="fx-list">'+archived.map(x=>'<li class="fx-row" data-ref="subject:'+esc(x.id)+'"><span class="f11-dot" style="--tone:'+esc(x.color)+'"></span><span class="grow title">'+esc(x.code+(x.name?' · '+x.name:''))+'</span>'+
    kit.button('Restore',{small:true,attrs:{'data-restore':x.id,'data-k':'restore:'+x.id}})+kit.button('Remove',{kind:'quiet',small:true,attrs:{'data-remove':x.id,'data-k':'remove:'+x.id}})+'</li>').join('')+'</ul></details>':'')+'</div>'
@@ -24027,7 +24437,7 @@ function appearanceHtml(){
  const theme=preferredMode(),accent=settings.accentColor||'blue'
  return group('look','Appearance','theme display comfort accessibility',
   row('theme','Theme',seg('theme',[['dark','Dark'],['light','Light'],['auto','System']],theme,'Theme'),{find:'dark light mode night day system colour scheme'})+
-  row('accentColor','Accent colour','<div class="f11-accents" id="f11-accentColor" tabindex="-1" role="group" aria-label="Accent colour">'+ACCENTS.map(([v,l,c])=>'<button type="button" data-accent="'+v+'" data-k="accent:'+v+'" style="--tone:'+c+'" aria-pressed="'+(accent===v)+'" aria-label="'+l+'" title="'+l+'"></button>').join('')+'</div>',{find:'color highlight blue green purple orange pink'})+
+  row('accentColor','Accent colour','<div class="f11-accents" id="f11-accentColor" tabindex="-1" role="group" aria-label="Accent colour">'+ACCENTS.map(([v,l,c])=>'<button type="button" data-accent="'+v+'" data-k="accent:'+v+'" style="--tone:'+c+'" aria-pressed="'+(accent===v)+'" aria-label="'+l+'" title="'+l+'"></button>').join('')+'</div>',{find:'color highlight mint blue green purple orange pink'})+
   row('fontSize','Text size',seg('fontSize',[['small','Small'],['medium','Medium'],['large','Large']],settings.fontSize||'medium','Text size'),{find:'font bigger smaller readability zoom'})+
   row('viewMode','Density',seg('viewMode',[['normal','Normal'],['compact','Compact']],currentViewMode,'Density'),{find:'view mode compact spacing'})+
   row('motion','Reduce motion',toggle('motion',!!(settings.reducedMotion||accessibilitySettings.reduceMotion)),{find:'animation animations movement'})+
@@ -24039,8 +24449,9 @@ function alertsHtml(){
  const time=new Date(),min=time.getHours()*60+time.getMinutes(),next=permission==='granted'?S.schedule?.reminderPlan?.(today())?.find(x=>x.min>min):null
  const text={granted:'Allowed. '+(next?'Next today: '+next.at+', '+next.title+' ('+next.body+').':'Nothing more is due today.'),denied:'Blocked, so no reminder can arrive. Change this in the browser’s site settings.',default:'Not allowed yet, so no reminder can arrive.',unsupported:'This browser has no notifications, so no reminder can arrive.'}[permission]
  return group('alerts','Reminders and sounds','notifications alerts',
-  '<p class="fx-note f11-intro">Each switch works alone. When two of them fall on the same minute for one block, you get one alert, the more specific one. Reminders arrive while this app is open in the browser. When it is closed, or the computer sleeps, they do not.</p>'+
+  '<p class="fx-note f11-intro">'+(settings.blockAlerts==='all'?'Each switch works alone. When two of them fall on the same minute for one block, you get one alert, the more specific one. ':'')+'Reminders arrive while this app is open in the browser. When it is closed, or the computer sleeps, they do not.</p>'+
   row('permission','Notifications','<span class="f11-actionsLine">'+(permission==='default'?button('Allow','allow',{small:true}):'')+button('Send test','test',{small:true,attrs:{disabled:permission!=='granted'}})+'</span>',{hint:text,find:'permission test notification bell reminders',id:'f11-permission'})+
+  row('blockAlerts','Alerts for each block',seg('blockAlerts',[['one','One'],['all','All']],settings.blockAlerts==='all'?'all':'one','Alerts for each block'),{hint:settings.blockAlerts==='all'?'Every reminder below that is on sends its own alert.':'You get the earliest reminder below that is on, and nothing more for that block. A break is announced when it starts.',find:'notifications fewer combine single quiet'})+
   row('notifyBlockStart','Block start reminders',toggle('notifyBlockStart',settings.notifyBlockStart),{hint:'At the minute a class, study block or exam starts.',find:'notification class schedule alert'})+
   row('reminderBefore','Remind before a block',number('reminderBefore',lead,0,30,5,'min'),{hint:+lead?'Once, '+ui.plural(+lead,'minute')+' before each block. 0 turns this off.':'Off. Enter 5 to 30 for one early reminder before each block.',find:'early notification lead time'})+
   row('notifyBreaks','Break reminders',toggle('notifyBreaks',settings.notifyBreaks),{hint:'At the minute a break in your schedule starts.',find:'notification rest'})+
@@ -24116,14 +24527,19 @@ function dataHtml(){
 }
 const GROUPS=[['subjects','Subjects'],['targets','Study targets'],['look','Appearance'],['alerts','Reminders and sounds'],['timer','Timer and schedule'],['term','Term'],['data','Backup and data'],['sections','Sections']]
 
-function draw(){
+let drawn=''
+/** @param {boolean} [arriving] */
+function draw(arriving){
  if(!host)return
  const search='<div class="f11-search">'+icon('search')+'<input type="search" class="fx-input" data-k="search" aria-label="Find a setting" placeholder="Find a setting" autocomplete="off" value="'+esc(state.query)+'"><small role="status"></small></div>'
- kit.draw(host,kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
+ const html=kit.head('Settings',{sub:'Changes save as you make them.',actionsHtml:button('Keyboard shortcuts','shortcuts',{kind:'quiet',small:true})})+search+
   '<div class="f11-layout"><nav class="f11-index" aria-label="Settings groups">'+GROUPS.map(([id,l])=>'<button type="button" data-go="'+id+'" data-k="go:'+id+'">'+l+'</button>').join('')+'</nav><div class="f11-main">'+
   cardHtml()+(backup.due()?'<p class="f11-nudge">'+kit.button('Backup reminder: see Backup and data',{kind:'quiet flush',small:true,attrs:{'data-go':'data','data-k':'nudge'}})+'</p>':'')+
   subjectsHtml()+targetsHtml()+appearanceHtml()+alertsHtml()+timerHtml()+termHtml()+dataHtml()+sectionsHtml()+
-  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p><i class="f11-end" aria-hidden="true"></i></div></div>')
+  '<p class="f11-none" hidden>No setting matches. Try “goal”, “backup” or “dark”.</p><i class="f11-end" aria-hidden="true"></i></div></div>'
+ // Opening the section again keeps the page when nothing has changed.
+ if(arriving&&html===drawn&&!host.dataset.stale){const box=/** @type {HTMLInputElement|null} */(host.querySelector('[data-k=search]'));if(box)box.value='';watchIndex();filter();return}
+ if(kit.draw(host,html))drawn=html
  watchIndex()
  for(const el of host.querySelectorAll('.f11-subjects'))ui.reorder(el,{onMove:reorder})
  for(const el of host.querySelectorAll('.f11-sections'))ui.reorder(el,{onMove:(id,index)=>moveSection(el.dataset.tab,id,index)})
@@ -24135,7 +24551,7 @@ function draw(){
  }
 }
 // The index marks the group in view. A group picked in the index stays marked until the reader scrolls on.
-let bandWatch=null,endWatch=null,atEnd=false,wanted=null
+let marked='subjects',bandWatch=null,endWatch=null,atEnd=false,wanted=null
 function markIndex(){
  const groups=[...host.querySelectorAll('.f11-group:not([hidden])')]
  if(!groups.length)return
@@ -24146,7 +24562,7 @@ function markIndex(){
  if(atEnd&&shows(groups.at(-1)))cur=groups.at(-1)
  const pick=wanted&&host.querySelector('#f11-group-'+CSS.escape(wanted))
  if(pick&&!pick.hidden&&shows(pick))cur=pick
- const id=cur.id.replace('f11-group-','')
+ const id=marked=cur.id.replace('f11-group-','')
  const index=host.querySelector('.f11-index')
  for(const b of host.querySelectorAll('.f11-index button'))b.dataset.go===id?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current')
  // On narrow screens the index is a row that scrolls sideways. The marked group is kept in that row's view without moving the page.
@@ -24158,12 +24574,13 @@ function markIndex(){
 }
 function watchIndex(){
  bandWatch?.disconnect();endWatch?.disconnect()
+ // The observers read the layout once the page is on screen. Until then the last mark stays.
+ for(const b of host.querySelectorAll('.f11-index button'))b.dataset.go===marked?b.setAttribute('aria-current','location'):b.removeAttribute('aria-current')
  if(!('IntersectionObserver' in window))return
  bandWatch=new IntersectionObserver(markIndex,{rootMargin:'0px 0px -70% 0px'})
  endWatch=new IntersectionObserver(([e])=>{atEnd=e.isIntersecting;markIndex()})
  for(const g of host.querySelectorAll('.f11-group'))bandWatch.observe(g)
  const end=host.querySelector('.f11-end');if(end)endWatch.observe(end)
- markIndex()
 }
 for(const type of ['wheel','touchmove'])addEventListener(type,()=>{wanted=null},{passive:true})
 addEventListener('keydown',e=>{if(/^(Arrow|Page|Home|End| )/.test(e.key))wanted=null})
@@ -24240,7 +24657,7 @@ function focusSetting(key){
 // ---------- Events ----------
 
 const RANGE={weeklyGoal:[1,100],reminderBefore:[0,30],studyHoursPerCredit:[.25,5]}
-const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide finished blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
+const LABEL={weeklyGoal:'Weekly target',reminderBefore:'Early reminder',studyHoursPerCredit:'Hours per credit',weekStart:'Week start',defaultBuffer:'Buffer choice',blockAlerts:'Alerts for each block',notifyBlockStart:'Block start reminders',notifyBreaks:'Break reminders',notifySounds:'Sound effects',autoHideCompleted:'Hide finished blocks',showTimeRemaining:'Time remaining',autoDailyReview:'Daily review reminder'}
 const bounded=(el,min,max)=>el.value!==''&&Number.isFinite(+el.value)&&+el.value>=min&&+el.value<=max
 function change(el){
  const[type,...rest]=el.dataset.k.split(':'),key=rest.join(':')
@@ -24372,11 +24789,12 @@ function click(b){
  }
  if(d.weekclear)return run(codeFor(d.weekclear)+' uses its usual target this week',()=>T.clearWeek(S.week().from,d.weekclear))
  if(d.rule)return undoRule(d.rule)
- if(d.accent)return put('accentColor',d.accent,'Accent colour: '+cap(d.accent))
- for(const name of ['theme','fontSize','viewMode']){
+ if(d.accent)return put('accentColor',d.accent,'Accent colour: '+(ACCENTS.find(a=>a[0]===d.accent)?.[1]||cap(d.accent)))
+ for(const name of ['theme','fontSize','viewMode','blockAlerts']){
   const value=b.getAttribute('data-seg-'+name.toLowerCase());if(value===null)continue
   if(name==='theme')return theme(value)
   if(name==='fontSize')return textSize(value)
+  if(name==='blockAlerts')return put('blockAlerts',value,value==='all'?'Every reminder sends its own alert':'One alert for each block')
   return run('Density: '+cap(value),()=>{currentViewMode=value;localStorage.setItem('viewMode',value);document.body.classList.toggle('compact-mode',value==='compact')})
  }
  if(d.unholiday){state.focus=beside(b,'newhol:name');return P.term.setHoliday(d.unholiday,null)}
@@ -24415,6 +24833,10 @@ kit.on(host,'keydown','input',(el,e)=>{
    target?.querySelector('.f11-control :is(input,select,button),input,select,button')?.focus()
   }
   return
+ }
+ if(e.key==='Escape'&&el.dataset.col==='code'&&'code:'+el.closest('[data-id]').dataset.id in state.typed){
+  e.preventDefault()
+  return putBack(el.closest('[data-id]').dataset.id)
  }
  if(e.key!=='Enter'||el.type==='checkbox')return
  e.preventDefault()
@@ -24485,6 +24907,7 @@ window.editDeskGoal=()=>goalPopover(document.activeElement)
 
 // The first-run card for other pages.
 S.setup={
+ readSubject,
  needed:()=>!live().length&&!settings.setup?.skipped,
  open:()=>focusSetting(live().length?'next':'setup'),
  focusTarget:id=>{if(!visible())jump('settings');setTimeout(()=>focusTarget(id))},
@@ -24494,7 +24917,7 @@ S.setup={
 // ---------- Commands ----------
 
 const FIND=[['subjects','Subjects','courses add rename merge colour'],['weeklyTarget','Weekly target','goal hours week'],['goals','Daily goals','rest day study hours'],['theme','Theme','dark light system mode'],['accentColor','Accent colour','color highlight'],['fontSize','Text size','font'],['viewMode','Density','compact view'],['motion','Reduce motion','animations'],['highContrastMode','High contrast','accessibility'],
- ['permission','Notifications','reminders alerts bell permission test'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide finished blocks','completed past'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
+ ['permission','Notifications','reminders alerts bell permission test'],['blockAlerts','Alerts for each block','notifications fewer one single'],['notifyBlockStart','Block start reminders','notification'],['reminderBefore','Remind before a block','early'],['notifyBreaks','Break reminders','notification'],['autoDailyReview','Daily review reminder','evening'],['timerSound','Timer sound','audio beep chime'],['notifySounds','Sound effects','audio'],['weekStart','Week starts on','first day'],['defaultBuffer','Empty buffer slots','buffer'],['autoHideCompleted','Hide finished blocks','completed past'],['showTimeRemaining','Show time remaining','countdown'],['haptics','Haptic feedback','vibration'],
  ['term','Term dates and holidays','semester exam week'],['download','Download backup','export'],['import','Import a backup','restore json file'],['points','Restore points','recover'],['reset','Reset settings','default'],['clear','Clear all data','delete erase'],['sections-plan','Section order','hide show navigation layout']]
 if(S.replaced.has('F01'))FIND.push(['streakMin','Streak minimum','streak minimum minutes rule day counts today'],['todayTiers','Today tiers','today tiers order suggestions priority'])
 if(S.replaced.has('F04'))FIND.push(['focusMethod','Timer lengths','focus method default length lobdell pomodoro break length duration'])
@@ -24520,24 +24943,37 @@ S.onRefresh(['settings_v4','smartFeatures_v5','accessibilitySettings_v5','haptic
  // Undo can take a key away, so memory is rebuilt from storage and not merged.
  const saved=keys.includes('settings_v4')&&read('settings_v4',null)
  if(saved)settings={...structuredClone(settingDefaults),dailyGoalByDay:settings.dailyGoalByDay,...saved}
+ // A target that follows the subjects can come back from Undo with an older sum.
+ if(saved)syncTarget()
  applyPrefs()
  S.quietly(()=>{hideCompleted=!!settings.autoHideCompleted;try{renderSchedule();renderTodos();initializeNotifications()}catch{}})
  schedule()
 })
 document.addEventListener('studyview',e=>{
  if(/** @type {CustomEvent} */(e).detail!=='settings'){closePage();return}
- state.query='';draw()
+ state.query='';marked='subjects';draw(true)
 })
 // Stored settings are in memory only once the page has loaded.
-addEventListener('load',()=>{syncTarget();applyPrefs();loadDevice()})
+addEventListener('load',()=>{syncTarget();applyPrefs();loadDevice();if(!visible())ui.prepare(()=>{if(!drawn)draw()})})
 S.tick(()=>{if(state.deviceReady&&hasData())savePoint('Start of the day',true)})
 const after=jsonOf(sessionStorage.getItem('f11-restored'))
 if(after){
  sessionStorage.removeItem('f11-restored')
- addEventListener('load',()=>setTimeout(()=>showToast(after.message,'success',after.point?{label:'Undo',fn:async()=>{
-  const point=(await S.device.get('points')||[]).find(p=>p.id===after.point)
-  if(point)replaceAll(studyBackup.prepare(point.data),'Undone · '+after.message,'Before undoing: '+after.message,setAside(point.data))
- }}:undefined),600))
+ let then=null
+ // The way back is the restore point from before. Records added or changed since would go with it, so then the preview asks first.
+ const back=async()=>{
+  const point=(state.points=await S.device.get('points')||[]).find(p=>p.id===after.point)
+  if(!point)return showToast('The restore point for this is no longer on this device','warning')
+  if(survey(then,false).kinds.some(x=>!['learned places','daily study totals'].includes(x.kind[2])&&x.gone.length+x.changed.length+x.fresh.length))return reviewPoint(point.id)
+  replaceAll(studyBackup.prepare(point.data),'Undone · '+after.message,'Before undoing: '+after.message,setAside(point.data),true)
+ }
+ addEventListener('load',()=>setTimeout(()=>{
+  then={...Object.fromEntries(studyKeys.map(k=>[k,null])),...studyBackup.payload().storage}
+  // Ctrl+Z takes this step back too. A second press after that does not repeat it.
+  const undo=/** @type {any} */(S.undo)
+  if(after.point&&!after.undone&&undo.add)undo.add(after.message,back,after.message)
+  else showToast(after.message,'success',after.point?{label:'Undo',fn:back}:undefined)
+ },600))
 }
 draw()
 })()
@@ -24581,6 +25017,31 @@ const did=(list,word)=>list.length===1?quoted(list[0])+' '+word:list.length+' ta
 const prefs=()=>{const p=S.read(PREFS,{});return{sort:'rank',views:[],hintSeen:false,...p,last:{...p.last},weights:{...S.taskWeights,...p.weights},switches:{ranking:true,estimates:true,overdue:true,...p.switches}}}
 const savePrefs=fn=>{const p=structuredClone(S.read(PREFS,{}));fn(p);S.write(PREFS,p)}
 const setPrefs=(label,fn,options)=>{const r=S.undo.run(label,()=>savePrefs(fn),options);paint();return r}
+// The hint matters less than the row, so a full browser only keeps it for the next visit.
+const sawHint=()=>{try{savePrefs(p=>{p.hintSeen=true})}catch(error){console.warn('[Study] hint not saved',error)}}
+
+// ---------- Saving from a form ----------
+
+const FULL='No storage left',NOT_SAVED='Not saved. This browser has no storage left.'
+// Full storage has its own notice already.
+const refusal=(out,other='')=>{const why=out?.problem||other;if(why&&why!==FULL)showToast(why,'error')}
+const focusPath=el=>{
+ if(!(el instanceof HTMLElement)||el===document.body)return''
+ const own=x=>[...x.attributes].filter(a=>/^data-(?!was$|key$)/.test(a.name)).map(a=>'['+a.name+'="'+CSS.escape(a.value)+'"]').join(''),row=el.parentElement?.closest('[data-id],[data-task],[data-session]')
+ return own(el)&&(row?own(row)+' ':'')+own(el)
+}
+// The form saves before it closes, so a refused save keeps it open with what was typed.
+// The save can redraw the button that opened the form. Focus then goes to its new copy, or to its row.
+async function saveForm(options,write){
+ const opener=document.activeElement,path=focusPath(opener),id=opener instanceof HTMLElement?idOf(opener):undefined
+ let out=/** @type {any} */(null)
+ const v=await ui.form({...options,validate:v=>{const wrong=options.validate?.(v);if(wrong)return wrong;out=write(v);return out?.problem===FULL?NOT_SAVED:out?.problem||''}})
+ if(lost()){
+  const root=[...document.querySelectorAll('dialog[open]')].pop()||host,el=/** @type {any} */(path&&root.querySelector(path)||id!=null&&rowOf(id)?.querySelector('.f03-more-btn'))
+  if(el)el.focus({preventScroll:true});else if(root===host)land()
+ }
+ return v?out:null
+}
 
 // ---------- Reading a task ----------
 
@@ -24858,16 +25319,19 @@ function changeCompletion(todo,done,back=true){
  if(!todo||!!todo.completed===done||done&&!canComplete(todo))return null
  if(activeTimerId===todo.id)stopTimer()
  const keep=['completed','completedAt','notDone','notDoneDate','repeatEnded'],was=Object.fromEntries(keep.map(k=>[k,todo[k]])),had=new Set(todos.filter(t=>t.previousRecurringId===todo.id).map(t=>t.id))
+ const counted=todayStats.tasksDone
  todo.completed=done
  if(done){todo.completedAt=new Date().toISOString();delete todo.notDone;delete todo.notDoneDate;todayStats.tasksDone++;const n=nextOccurrence(todo);if(n)news.push(n)}
- else{delete todo.completedAt;delete todo.repeatEnded;todayStats.tasksDone=Math.max(0,todayStats.tasksDone-1)}
+ else{delete todo.completedAt;delete todo.repeatEnded;if(was.completedAt&&localDate(new Date(was.completedAt))===localDate())todayStats.tasksDone=Math.max(0,todayStats.tasksDone-1)}
+ // Only a task that was done today counts in today's number.
+ const moved=todayStats.tasksDone-counted
  const copy=!done&&back?takeBack(todo):null;if(copy)returned.push(copy)
  const made=todos.filter(t=>t.previousRecurringId===todo.id&&!had.has(t.id)).map(t=>t.id)
  return()=>{
   const now=find(todo.id);if(!now||!!now.completed!==done)return
   for(const k of keep)if(was[k]===undefined)delete now[k];else now[k]=was[k]
   now.completed=!!was.completed
-  todayStats.tasksDone=Math.max(0,todayStats.tasksDone+(done?-1:1))
+  todayStats.tasksDone=Math.max(0,todayStats.tasksDone-moved)
   todos=todos.filter(t=>!made.includes(t.id)||t.completed||t.accumulatedSeconds>0)
   if(copy?.taken&&!find(copy.taken.id))todos.unshift(copy.taken)
  }
@@ -24893,6 +25357,8 @@ function completeMany(list,done){
   const passed=news.reduce((n,x)=>n+x.dates.length,0)
   said.message=did(went.length?went:list,done?'done':'reopened')+(news.length===1&&went.length===1?'.'+repeatNews(news[0]):passed?'. '+plural(passed,'repeat date')+' passed':'')+copyNews(returned)
  },/** @type {any} */(said))
+ // A refused save puts the tasks back, so the sibling app's store goes back too.
+ if(r.problem){try{also()}catch(error){console.warn('[Study] linked undo failed',error)}return{...r,done:0,blocked:0}}
  const n=went.length===1&&news[0]
  if(n&&n.next&&n.today)addAction(said.message,'Set to today',()=>useToday(n.next.id))
  return{...r,done:went.length,blocked:left.length}
@@ -24900,11 +25366,12 @@ function completeMany(list,done){
 const useToday=id=>edit(id,n=>n+' is due today',t=>setDue(t,localDate()))
 const waitingText=t=>'Finish '+quoted(P.waitsFor(t))+' first'
 function toggle(id){
- const t=find(id);if(!t)return
- if(!t.completed&&!canComplete(t)){showToast(waitingText(t),'warning');return}
+ const t=find(id);if(!t)return false
+ if(!t.completed&&!canComplete(t)){showToast(waitingText(t),'warning');return false}
  const done=!t.completed
- completeMany([t],done)
+ if(completeMany([t],done).problem)return false
  hapticFeedback(done?'success':'light')
+ return true
 }
 const rowOf=id=>/** @type {any} */(host.querySelector('.f03-row[data-id="'+CSS.escape(String(id))+'"]'))
 // Focus lands on a menu button or the add line, where Space changes no task.
@@ -24919,11 +25386,15 @@ function tickRow(id){
  const settleFocus=()=>{if(!inside)return;const now=rowOf(id);if(!now)land(at);else(onRow?now:now.querySelector('.f03-check')||now).focus({preventScroll:true})}
  if(!row||t.completed||!canComplete(t)||studyReduced()){toggle(id);settleFocus();return}
  holding=true
- try{toggle(id)}finally{
-  const leaves=!matches(t)||folded(todos.filter(x=>matches(x))).includes(t)
-  row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
-  if(leaves){back.add(String(id));setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)}
-  setTimeout(()=>{holding=false;paint();if(inside&&(lost()||host.contains(document.activeElement)))settleFocus()},leaves?340:200)
+ let went=true
+ try{went=toggle(id)}finally{
+  if(!went){holding=false;paint();settleFocus()}
+  else{
+   const leaves=!matches(t)||folded(todos.filter(x=>matches(x))).includes(t)
+   row.classList.add('f03-done');studyPulse(row.querySelector('.f03-check'),-3)
+   if(leaves){back.add(String(id));setTimeout(()=>{if(!row.isConnected)return;row.style.height=row.offsetHeight+'px';row.style.overflow='hidden';void row.offsetHeight;row.classList.add('f03-gone')},150)}
+   setTimeout(()=>{holding=false;paint();if(inside&&(lost()||host.contains(document.activeElement)))settleFocus()},leaves?340:200)
+  }
  }
 }
 const finish=id=>visible()&&rowOf(id)?tickRow(id):toggle(id)
@@ -24951,7 +25422,7 @@ function remove(ids){
  const out=todos.filter(t=>ids.has(t.id));if(!out.length)return false
  if(ids.has(activeTimerId))stopTimer()
  const label=did(out,'removed')
- S.undo.run(label,()=>{
+ const r=S.undo.run(label,()=>{
   for(const b of comingBlocks(out))if(b.auto){P.removeBlock({date:b.date,id:b.id});S.links.remove(b.link)}
   for(const t of out){
    if(t.ritual)ritualDismissed[t.ritual.key]=true
@@ -24962,7 +25433,7 @@ function remove(ids){
   }
   todos=todos.filter(t=>!ids.has(t.id));save()
  },{message:label+effects(out)})
- return true
+ return!r.problem
 }
 const archive=(list,on=true)=>{
  if(on&&list.some(t=>t.id===activeTimerId))stopTimer()
@@ -24972,36 +25443,36 @@ const archive=(list,on=true)=>{
 function markNotDone(id){
  const t=find(id);if(!t)return
  const also=hubUndo([t]),on=!t.notDone||t.completed
- S.undo.run(quoted(t)+(on?' marked not done':' is open again'),()=>{
+ const r=S.undo.run(quoted(t)+(on?' marked not done':' is open again'),()=>{
   if(t.completed)changeCompletion(t,false,false)
   if(on){t.notDone=true;t.notDoneDate=localDate()}else{delete t.notDone;delete t.notDoneDate}
   save()
  },/** @type {any} */({also}))
+ if(r.problem)try{also()}catch(error){console.warn('[Study] linked undo failed',error)}
 }
 function duplicate(id){
  const t=find(id);if(!t)return
  const copy={...structuredClone(t),id:newId(),task:titleOf(t),kind:hub(t)?'other':t.kind,completed:false,accumulatedSeconds:0,lastStartTime:null,createdAt:new Date().toISOString(),archived:false,isFocusTodo:false,progress:0,
   subtasks:steps(t).map(s=>({...s,id:S.uid('st-'),completed:false})),sessionNotes:[],sessionRatings:[]}
  for(const k of ['completedAt','notDone','notDoneDate','previousRecurringId','repeatEnded','rankPin','remindedFor','ritual','shopping','budget','examPlanId','examPlanStep','examPlanDue','examPlanPart','missed','isPreset','presetMinutes'])delete copy[k]
- S.undo.run(quoted(t)+' duplicated',()=>{todos.splice(todos.indexOf(t)+1,0,copy);save()})
- reveal(copy.id)
+ if(S.undo.run(quoted(t)+' duplicated',()=>{todos.splice(todos.indexOf(t)+1,0,copy);save()}).ok)reveal(copy.id)
 }
 function depend(id,on){
  const t=find(id);if(!t)return false
- if(on==null||on===''){const was=earlier(t);edit(id,n=>n+' no longer waits'+(was?.task?' for '+quoted(was.task):''),x=>{delete x.dependsOn;delete x.dependencies});return true}
+ if(on==null||on===''){const was=earlier(t);return!edit(id,n=>n+' no longer waits'+(was?.task?' for '+quoted(was.task):''),x=>{delete x.dependsOn;delete x.dependencies}).problem}
  const first=find(on);if(!first)return gone()
  if(leadsTo(first,t.id)){showToast(first===t?'A task cannot wait for itself':quoted(first)+' already waits for this task','warning');return false}
- edit(id,n=>n+' waits for '+quoted(first),x=>{x.dependsOn=first.id;delete x.dependencies})
- return true
+ return!edit(id,n=>n+' waits for '+quoted(first),x=>{x.dependsOn=first.id;delete x.dependencies}).problem
 }
 function setProgress(id,value){
  const n=Math.min(100,Math.max(0,Math.round(+value||0)))
- edit(id,q=>q+' is at '+n+'%',t=>{t.progress=n})
- const t=find(id)
+ const r=edit(id,q=>q+' is at '+n+'%',t=>{t.progress=n}),t=find(id)
+ // The slider goes back to the stored value.
+ if(r.problem){for(const part of [host,sheet?.api.body])if(part)for(const el of part.querySelectorAll('[data-progress="'+CSS.escape(String(id))+'"]')){el.value=progress(t);el.nextElementSibling.textContent=progress(t)+'%'}return}
  if(n===100&&t&&!t.completed)showToast(quoted(t)+' is at 100%','success',{label:'Mark done',fn:()=>toggle(id)})
 }
 const stepEdit=(id,label,fn)=>edit(id,label,t=>{t.subtasks=fn(steps(t).map(s=>({...s})));if(t.subtasks.length)t.progress=progress(t)})
-const addStep=(id,text)=>{const v=String(text||'').trim();if(v)stepEdit(id,'Step '+quote(v)+' added',list=>[...list,{id:S.uid('st-'),text:v,completed:false}])}
+const addStep=(id,text)=>{const v=String(text||'').trim();if(v)return stepEdit(id,'Step '+quote(v)+' added',list=>[...list,{id:S.uid('st-'),text:v,completed:false}])}
 const tickStep=(id,i)=>{const s=steps(find(id)||{})[i];if(s)stepEdit(id,'Step '+quote(s.text)+(s.completed?' reopened':' done'),list=>list.map((x,n)=>n===+i?{...x,completed:!x.completed}:x))}
 const dropStep=(id,i)=>{const s=steps(find(id)||{})[i];if(s)stepEdit(id,'Step '+quote(s.text)+' removed',list=>list.filter((_,n)=>n!==+i))}
 const moveStep=(id,i,to)=>stepEdit(id,'Step '+quote(steps(find(id)||{})[i]?.text)+' moved',list=>{const[x]=list.splice(i,1);list.splice(to,0,x);return list})
@@ -25151,7 +25622,7 @@ function submit(){
   said.message=(fresh.length>1?plural(fresh.length,'copy','copies')+' of '+quote(reading.title):quote(reading.title))+' added'+where+away
   return out
  },said)
- if(!r.ok||r.result&&!r.result.ok){problem(r.result?.problem||'This task was not saved. Check available storage.');return false}
+ if(!r.ok||r.result&&!r.result.ok){problem(r.problem?NOT_SAVED:r.result?.problem||'This task was not saved. Try again.');return false}
  const t=todos.find(t=>!had.has(t.id))
  addAction(said.message,'View',()=>S.open({kind:'task',id:t?.id}))
  line.value='';more={...freshMore(),open:more.open};noLast=false;readLine();drawMore()
@@ -25452,7 +25923,7 @@ function reveal(id){
 }
 function openRow(id){
  const t=find(id);if(!t)return gone()
- if(!prefs().hintSeen)savePrefs(p=>{p.hintSeen=true})
+ if(!prefs().hintSeen)sawHint()
  if(bulkMode)setBulk(false)
  openId=id
  if(wide.matches){paint();return}
@@ -25472,8 +25943,9 @@ function moveTo(id,to,ids){
   S.undo.run(quoted(t)+' moved to place '+(to+1),()=>{const order=place(todos.map(x=>String(x.id))),by=new Map(todos.map(x=>[String(x.id),x]));todos=order.map(x=>by.get(x));save()})
   return
  }
- const all=settle(rows()),next=place(all.filter(r=>r.group==='next').map(r=>String(r.task.id)))
- S.undo.run(quoted(t)+' moved to place '+(next.indexOf(String(id))+1),()=>{next.forEach((x,i)=>{const y=find(x);if(x===String(id)||y.rankPin!=null)y.rankPin=i});frozen=[...next,...all.filter(r=>r.group!=='next').map(r=>String(r.task.id))];save()})
+ const all=settle(rows()),was=frozen,next=place(all.filter(r=>r.group==='next').map(r=>String(r.task.id)))
+ const r=S.undo.run(quoted(t)+' moved to place '+(next.indexOf(String(id))+1),()=>{next.forEach((x,i)=>{const y=find(x);if(x===String(id)||y.rankPin!=null)y.rankPin=i});frozen=[...next,...all.filter(r=>r.group!=='next').map(r=>String(r.task.id))];save()})
+ if(r.problem){frozen=was;paint()}
 }
 function nudge(id,by){
  const el=host.querySelector('[data-rows]>[data-id="'+CSS.escape(String(id))+'"]');if(!el)return
@@ -25511,13 +25983,12 @@ function fitSheet(first){
  }
  K.on(api.body,'click','[data-limit]',async(/** @type {any} */el)=>{
   if(P.settings().capMin==null){S.setup?.goal?S.setup.goal(el):window.editDeskGoal();return}
-  const v=await ui.form({title:'Daily limit',fields:[{name:'min',label:'Most study in a day, in minutes',type:'number',min:0,max:960,value:P.settings().capMin,hint:'Empty uses the goal of each day'}]})
-  if(v)S.settings.set('planning.capMin',v.min===''?null:+v.min,'Daily limit changed')
+  await saveForm({title:'Daily limit',fields:[{name:'min',label:'Most study in a day, in minutes',type:'number',min:0,max:960,value:P.settings().capMin,hint:'Empty uses the goal of each day'}]},v=>S.settings.set('planning.capMin',v.min===''?null:+v.min,'Daily limit changed'))
   if(api.el.isConnected)draw()
  })
  const accept=()=>{
   const out=P.accept(result.placed.filter(x=>!off.has(x.id)))
-  if(!out.ok){showToast(out.problem||'This time is taken now','error');draw();return}
+  if(!out.ok){refusal(out,'This time is taken now');draw();return}
   if(out.taken.length){items=out.taken.map(x=>x.item);showToast(plural(out.taken.length,'task')+' lost its place. Here is a new one.','warning');readPlans();draw();return}
   api.close()
  }
@@ -25533,11 +26004,9 @@ function fitSheet(first){
  fitDraw=draw
  draw()
 }
-const askEstimate=async(t,most)=>{
- const v=await ui.form({title:'Shorten '+titleOf(t),fields:[{name:'minutes',label:'Minutes left to do',type:'number',min:5,max:1440,value:most||P.left(t),required:true}]});if(!v)return false
- return edit(t.id,n=>n+' has '+span(Math.round(+v.minutes))+' left',x=>{x.estimatedMinutes=P.tracked(t)+Math.round(+v.minutes)}).ok
-}
-const askDate=async t=>{const v=await ui.form({title:'Change due date',fields:[{name:'date',label:'Due date',type:'date',value:t.dueDate||localDate(),required:true}]});return v?edit(t.id,n=>n+' is due '+dayText(v.date),x=>setDue(x,v.date)).ok:false}
+const askEstimate=async(t,most)=>!!(await saveForm({title:'Shorten '+titleOf(t),fields:[{name:'minutes',label:'Minutes left to do',type:'number',min:5,max:1440,value:most||P.left(t),required:true}]},
+ v=>edit(t.id,n=>n+' has '+span(Math.round(+v.minutes))+' left',x=>{x.estimatedMinutes=P.tracked(t)+Math.round(+v.minutes)})))?.ok
+const askDate=async t=>!!(await saveForm({title:'Change due date',fields:[{name:'date',label:'Due date',type:'date',value:t.dueDate||localDate(),required:true}]},v=>edit(t.id,n=>n+' is due '+dayText(v.date),x=>setDue(x,v.date))))?.ok
 function gapsFor(item,t){
  const today=localDate(),stop=item.before?.slice(0,10),end=stop?stop<add(today,14)?stop:add(today,14):add(today,7),out=[];let longest=0
  for(let d=today;d<=end&&out.length<3;d=add(d,1))for(const g of P.gaps(d,{min:5})){
@@ -25563,7 +26032,7 @@ function placeSheet(id){
   K.draw(api.body,'<p class="fx-note">'+item.minutes+' minutes left to do</p>'+(found.out.length?'<div class="f03-gaps">'+found.out.map((g,i)=>'<button type="button" class="fx-btn fx-proposed" data-gap="'+i+'"><span>'+esc(slotText(g))+(g.full?' <small>Over your daily limit</small>':'')+'</span></button>').join('')+'</div>':
    '<p>'+esc(found.longest?'Longer than any gap before '+dayText(found.end):'No gap before '+dayText(found.end))+'</p><div class="f03-chips">'+(parts>1?'<button type="button" class="fx-btn small" data-fix="split" data-parts="'+parts+'">Split into '+parts+'</button>':'')+'<button type="button" class="fx-btn small" data-fix="shorten">Shorten</button><button type="button" class="fx-btn small" data-fix="date">Change due date</button><button type="button" class="fx-btn quiet small" data-fix="leave">Leave unplaced</button></div>'))
  }
- K.on(api.body,'click','[data-gap]',(/** @type {any} */el)=>{const out=P.accept([found.out[+el.dataset.gap]],{label:quoted(t)+' placed on '+slotText(found.out[+el.dataset.gap])});if(out.ok)api.close();else{showToast(out.problem,'error');draw()}})
+ K.on(api.body,'click','[data-gap]',(/** @type {any} */el)=>{const out=P.accept([found.out[+el.dataset.gap]],{label:quoted(t)+' placed on '+slotText(found.out[+el.dataset.gap])});if(out.ok)api.close();else{refusal(out);draw()}})
  K.on(api.body,'click','[data-fix]',async(/** @type {any} */el)=>{
   const how=el.dataset.fix
   if(how==='leave')return api.close()
@@ -25571,7 +26040,7 @@ function placeSheet(id){
    const item=itemOf(find(id)),r=P.propose({items:P.split(item,+el.dataset.parts),from:localDate(),to:found.end})
    if(!r.placed.length){showToast(r.unplaced[0]?.why||'No part fits','warning');return}
    K.draw(api.body,'<p class="fx-note">Nothing is planned until you add it.</p><ul class="fx-list">'+r.placed.map(x=>'<li class="fx-row fx-proposed"><div class="grow"><span class="title">Part '+x.item.part+'</span><div class="fx-meta"><span>'+esc(slotText(x))+'</span></div></div></li>').join('')+'</ul>'+(r.unplaced.length?'<p class="fx-note">'+plural(r.unplaced.length,'part')+' did not fit. '+esc(r.unplaced[0].why)+'</p>':''))
-   api.setActions([{label:'Cancel'},{label:'Add '+plural(r.placed.length,'block'),primary:true,run:()=>{const out=P.accept(r.placed,{label:quoted(t)+' split into '+plural(r.placed.length,'block')});if(out.ok)api.close();else showToast(out.problem,'error')}}]);return
+   api.setActions([{label:'Cancel'},{label:'Add '+plural(r.placed.length,'block'),primary:true,run:()=>{const out=P.accept(r.placed,{label:quoted(t)+' split into '+plural(r.placed.length,'block')});if(out.ok)api.close();else refusal(out)}}]);return
   }
   if(how==='shorten')await askEstimate(t,found.longest||undefined)
   if(how==='date')await askDate(t)
@@ -25611,36 +26080,37 @@ const unplace=id=>{reorder();edit(id,n=>n+' is back in the suggested order',t=>{
 
 // ---------- Popovers ----------
 
-function repeatPop(anchor,apply,current,task){
- let days=[...(current?.days||[])]
+// `apply` returns what the save said. A refused one opens the popover again with the same choices.
+function repeatPop(anchor,apply,current,task,draft=current){
+ let days=[...(draft?.days||[])]
  ui.popover(anchor,(el,close)=>{
   el.classList.add('f03-pop')
   const next=task&&current?nextDate(task):null
   el.innerHTML='<div class="f03-days" role="group" aria-label="Weekdays">'+WEEK.map(d=>'<button type="button" class="fx-btn small" data-day="'+d+'" aria-pressed="'+days.includes(d)+'">'+NAMES[d]+'</button>').join('')+'</div><div class="f03-chips"><button type="button" class="fx-btn quiet small" data-set="0123456">Every day</button><button type="button" class="fx-btn quiet small" data-set="12345">Weekdays</button></div>'+
-   field('End date','<input class="fx-input" type="date" data-until value="'+esc(current?.until||'')+'">')+'<p class="fx-note">'+(current?esc(next?'Next '+dayText(next):'This is the last one'):'The next copy appears when you finish this one')+'</p><div class="f03-chips"><button type="button" class="fx-btn primary small" data-save>Save</button>'+(next?'<button type="button" class="fx-btn small" data-skip>Skip this one</button>':'')+(current?'<button type="button" class="fx-btn quiet small" data-stop>Stop repeating</button>':'')+'</div>'
+   field('End date','<input class="fx-input" type="date" data-until value="'+esc(draft?.until||'')+'">')+'<p class="fx-note">'+(current?esc(next?'Next '+dayText(next):'This is the last one'):'The next copy appears when you finish this one')+'</p><div class="f03-chips"><button type="button" class="fx-btn primary small" data-save>Save</button>'+(next?'<button type="button" class="fx-btn small" data-skip>Skip this one</button>':'')+(current?'<button type="button" class="fx-btn quiet small" data-stop>Stop repeating</button>':'')+'</div>'
   const mark=()=>el.querySelectorAll('[data-day]').forEach((/** @type {any} */b)=>b.setAttribute('aria-pressed',String(days.includes(+b.dataset.day))))
   el.addEventListener('click',e=>{
    const b=/** @type {any} */(e.target).closest('button');if(!b)return
    if(b.dataset.day){const d=+b.dataset.day;days=days.includes(d)?days.filter(x=>x!==d):[...days,d];mark()}
    if(b.dataset.set){days=[...b.dataset.set].map(Number);mark()}
-   if('save'in b.dataset){const until=/** @type {any} */(el.querySelector('[data-until]')).value;close();const next={...current,days};if(until)next.until=until;else delete next.until;apply(days.length?next:null)}
+   if('save'in b.dataset){const until=/** @type {any} */(el.querySelector('[data-until]')).value;close();const next={...current,days};if(until)next.until=until;else delete next.until;if(apply(days.length?next:null)?.problem&&anchor.isConnected)repeatPop(anchor,apply,current,task,next)}
    if('stop'in b.dataset){close();apply(null)}
    if('skip'in b.dataset){close();edit(task.id,n=>n+' skipped. Now due '+dayText(next),t=>setDue(t,next))}
   })
  },{label:'Repeat'})
 }
 const applyRepeat=(t,r)=>{setRepeat(t,r);if(r&&!t.dueDate)setDue(t,Array.from({length:7},(_,i)=>add(localDate(),i)).find(k=>r.days.includes(S.parseDay(k).getDay())))}
-function reminderPop(anchor,id){
+function reminderPop(anchor,id,typed=''){
  const t=find(id)
  ui.popover(anchor,(el,close)=>{
   el.classList.add('f03-pop')
   const ask='Notification'in window&&Notification.permission==='default'
   el.innerHTML=(t.dueDate?'<div class="f03-chips">'+[[0,'When due'],[1,'1 hour before'],[3,'3 hours before'],[24,'1 day before'],[48,'2 days before']].map(([h,l])=>'<button type="button" class="fx-btn small" data-hours="'+h+'" aria-pressed="'+(t.reminderHours===h)+'">'+l+'</button>').join('')+'</div>':'')+
-   field('Date and time','<input class="fx-input" type="datetime-local" data-at value="'+esc(t.reminderAt||'')+'">')+'<p class="fx-note">The app must be open for a reminder to show.</p><div class="f03-chips"><button type="button" class="fx-btn primary small" data-save>Save</button>'+(t.reminderAt?'<button type="button" class="fx-btn quiet small" data-off>Remove</button>':'')+(ask?'<button type="button" class="fx-btn quiet small" data-allow>Allow notifications</button>':'')+'</div>'
+   field('Date and time','<input class="fx-input" type="datetime-local" data-at value="'+esc(typed||t.reminderAt||'')+'">')+'<p class="fx-note">The app must be open for a reminder to show.</p><div class="f03-chips"><button type="button" class="fx-btn primary small" data-save>Save</button>'+(t.reminderAt?'<button type="button" class="fx-btn quiet small" data-off>Remove</button>':'')+(ask?'<button type="button" class="fx-btn quiet small" data-allow>Allow notifications</button>':'')+'</div>'
   el.addEventListener('click',e=>{
    const b=/** @type {any} */(e.target).closest('button');if(!b)return
    if(b.dataset.hours){close();setReminderBefore(id,+b.dataset.hours)}
-   if('save'in b.dataset){const at=/** @type {any} */(el.querySelector('[data-at]')).value;if(!at)return;close();edit(id,n=>'Reminder for '+n+' on '+stampText(at),x=>setReminder(x,{at}))}
+   if('save'in b.dataset){const at=/** @type {any} */(el.querySelector('[data-at]')).value;if(!at)return;close();if(edit(id,n=>'Reminder for '+n+' on '+stampText(at),x=>setReminder(x,{at})).problem&&anchor.isConnected)reminderPop(anchor,id,at)}
    if('off'in b.dataset){close();edit(id,n=>'Reminder for '+n+' removed',x=>setReminder(x))}
    if('allow'in b.dataset)Notification.requestPermission().then(answer=>{
     // Block and break reminders start with the same permission.
@@ -25674,9 +26144,9 @@ function afterPop(anchor,id){
 }
 const linkForm=async(id,i)=>{
  const t=find(id);if(!t)return gone()
- const old=t.links?.[i],v=await ui.form({title:old?'Edit link':'Add link',action:old?'Save':'Add link',fields:[{name:'url',label:'Address',type:'url',value:old?.url||'https://',required:true,validate:x=>safeTaskUrl(x)?'':'Use an address that starts with http or https'},{name:'label',label:'Label',value:old?.label||''}]})
- if(!v)return
- edit(id,'Link '+quote(v.label||'Resource')+(old?' changed':' added'),x=>{const link={...(old||{id:S.uid('lk-')}),url:safeTaskUrl(v.url),label:v.label||'Resource'};x.links=old?x.links.map((l,n)=>n===i?link:l):[...(x.links||[]),link]})
+ const old=t.links?.[i]
+ await saveForm({title:old?'Edit link':'Add link',action:old?'Save':'Add link',fields:[{name:'url',label:'Address',type:'url',value:old?.url||'https://',required:true,validate:x=>safeTaskUrl(x)?'':'Use an address that starts with http or https'},{name:'label',label:'Label',value:old?.label||''}]},
+ v=>edit(id,'Link '+quote(v.label||'Resource')+(old?' changed':' added'),x=>{const link={...(old||{id:S.uid('lk-')}),url:safeTaskUrl(v.url),label:v.label||'Resource'};x.links=old?x.links.map((l,n)=>n===i?link:l):[...(x.links||[]),link]}))
 }
 const dropLink=(id,i)=>{const l=find(id)?.links?.[i];if(l)edit(id,'Link '+quote(l.label||'Link')+' removed',t=>{t.links=t.links.filter((_,n)=>n!==i);if(!t.links.length)delete t.links})}
 function sessionsSheet(id){
@@ -25690,21 +26160,21 @@ function sessionsSheet(id){
  K.on(api.body,'click','[data-time]',async(/** @type {any} */el)=>{
   const s=S.sessions.get(el.closest('[data-session]').dataset.session);if(!s)return draw()
   if(el.dataset.time==='drop')S.sessions.remove(s.id)
-  else{const v=await ui.form({title:'Change length',fields:[{name:'minutes',label:'Minutes',type:'number',min:1,max:1440,value:Math.round(s.durationSec/60),required:true}]});if(v){
+  else await saveForm({title:'Change length',fields:[{name:'minutes',label:'Minutes',type:'number',min:1,max:1440,value:Math.round(s.durationSec/60),required:true}]},v=>{
    // A longer session keeps its end when it would otherwise run past now.
    const sec=Math.round(+v.minutes)*60,end=S.sessions.end?.(s)||s.start+s.durationSec*1000
-   const r=S.sessions.correct(s.id,{durationSec:sec,...(s.start+sec*1000>Date.now()&&{start:end-sec*1000})})
-   if(!r.ok)showToast(r.problem||'This session was not changed','error')
-  }}
+   return S.sessions.correct(s.id,{durationSec:sec,...(s.start+sec*1000>Date.now()&&{start:end-sec*1000})})
+  })
   draw()
  })
  draw()
 }
 const addTime=async id=>{
  const t=find(id);if(!t)return gone()
- const v=await ui.form({title:'Add time',action:'Add time',fields:[{name:'minutes',label:'Minutes',type:'number',min:1,max:1440,value:30,required:true},{name:'date',label:'Date',type:'date',value:localDate(),required:true,validate:x=>x>localDate()?'Choose today or an earlier date':''}]});if(!v)return
- const sec=Math.round(+v.minutes)*60
- S.undo.run(ui.hours(sec)+' added to '+quoted(t),()=>S.sessions.add({subject:t.subject,taskId:t.id,durationSec:sec,start:v.date===localDate()?Date.now()-sec*1000:S.parseDay(v.date).getTime()+432e5,source:'log'}))
+ await saveForm({title:'Add time',action:'Add time',fields:[{name:'minutes',label:'Minutes',type:'number',min:1,max:1440,value:30,required:true},{name:'date',label:'Date',type:'date',value:localDate(),required:true,validate:x=>x>localDate()?'Choose today or an earlier date':''}]},v=>{
+  const sec=Math.round(+v.minutes)*60
+  return S.undo.run(ui.hours(sec)+' added to '+quoted(t),()=>S.sessions.add({subject:t.subject,taskId:t.id,durationSec:sec,start:v.date===localDate()?Date.now()-sec*1000:S.parseDay(v.date).getTime()+432e5,source:'log'}))
+ })
 }
 
 // ---------- Templates and archive ----------
@@ -25718,7 +26188,7 @@ const saveTemplates=(label,fn)=>S.undo.run(label,()=>{S.write('customTemplates_v
 const templateTasks=list=>list.map(t=>({task:titleOf(t),subject:t.subject,priority:normalizedTaskPriority(t.priority),category:t.category||null}))
 function addTemplate(tpl,picks){
  const dates=new Set(picks.map(x=>x.due||'')),when=dates.size>1?'':picks[0].due?', due '+(picks[0].due===localDate()?'today':dayText(picks[0].due)):', with no date'
- S.undo.run(plural(picks.length,'task')+' from '+quote(tpl.name)+' added'+when,()=>{for(const x of picks)S.quietly(()=>createTasks({task:x.task,subjects:[x.subject],priority:x.priority,category:x.category||null,dueDate:x.due||null}));save()})
+ return S.undo.run(plural(picks.length,'task')+' from '+quote(tpl.name)+' added'+when,()=>{for(const x of picks)S.quietly(()=>createTasks({task:x.task,subjects:[x.subject],priority:x.priority,category:x.category||null,dueDate:x.due||null}));save()})
 }
 // Closing a dialog on top of another one leaves the notices behind the one below, so they move back into it.
 const lift=api=>{const box=byId('toastContainer');if(box&&api.el.isConnected)api.el.append(box)}
@@ -25749,7 +26219,8 @@ function templatesSheet(){
   if(how==='add'){
    const picks=plan.filter(t=>t.on)
    if(!picks.length){showToast('Tick at least one task','warning');return}
-   addTemplate(x,picks);api.close();return
+   if(!addTemplate(x,picks).problem)api.close()
+   return
   }
   if(how==='due')return datePop(el,plan[n].due,v=>{plan[n].due=v;draw()})
   if(how==='dueall')return datePop(el,plan[0].due,v=>{for(const t of plan)t.due=v;draw()})
@@ -25766,12 +26237,13 @@ const editTemplate=(tpl,fresh=false)=>new Promise(resolve=>{
  const api=ui.sheet({title:fresh?'New template':'Edit template',kind:'sheet',onClose:()=>resolve(true),content:body=>{body.classList.add('f03-sheet')},actions:[{label:'Cancel'},{label:'Save',primary:true,run:()=>{
   read();const name=/** @type {any} */(api.body.querySelector('[data-name]')).value.trim(),good=tasks.filter(t=>t.task)
   if(!good.length||!name){wrong('tasks',good.length?'':'Keep at least one task');wrong('name',name?'':'Enter a name');return}
-  saveTemplates('Template '+quote(name)+' saved',list=>list.some(x=>x.id===tpl.id)?list.map(x=>x.id===tpl.id?{...x,name,tasks:good}:x):[...list,{id:tpl.id,name,tasks:good,custom:true}]);api.close()}}]})
+  const out=saveTemplates('Template '+quote(name)+' saved',list=>list.some(x=>x.id===tpl.id)?list.map(x=>x.id===tpl.id?{...x,name,tasks:good}:x):[...list,{id:tpl.id,name,tasks:good,custom:true}])
+  if(out.problem)wrong('tasks',NOT_SAVED,false);else api.close()}}]})
  const read=()=>{tasks=[...api.body.querySelectorAll('li')].map((/** @type {any} */li,i)=>({...tasks[i],task:li.querySelector('input').value.trim(),...Object.fromEntries([...li.querySelectorAll('select')].map(x=>[x.name,x.value||(x.name==='category'?null:'')]))}))}
  // The message stands by its field, and focus goes there.
- const wrong=(what,text)=>{
+ const wrong=(what,text,fault=true)=>{
   const note=api.body.querySelector('#f03Tpl-'+what),input=/** @type {any} */(api.body.querySelector(what==='name'?'[data-name]':'.f03-tpl li>input')||api.body.querySelector('[data-new]'))
-  note.textContent=text;input.setAttribute('aria-invalid',String(!!text));if(text)input.focus()
+  note.textContent=text;input.setAttribute('aria-invalid',String(!!text&&fault));if(text&&fault)input.focus()
  }
  let name=tpl.name
  const draw=()=>{K.draw(api.body,'<div>'+field('Name','<input class="fx-input" data-name aria-describedby="f03Tpl-name" value="'+esc(name)+'">')+'<p class="st-error" id="f03Tpl-name" role="alert"></p></div><ul class="fx-list f03-tpl">'+tasks.map((t,i)=>'<li class="fx-row"><input class="fx-input" aria-label="Task '+(i+1)+'" aria-describedby="f03Tpl-tasks" value="'+esc(t.task)+'"><select class="fx-input" name="subject" aria-label="Subject">'+ui.subjectOptions(t.subject||'',{any:'Choose when adding',add:false})+'</select><select class="fx-input" name="priority" aria-label="Priority">'+options([['High','High'],['Medium','Medium'],['Low','Low']],normalizedTaskPriority(t.priority))+'</select><select class="fx-input" name="category" aria-label="Category">'+options(categoriesOf('study',t.category),t.category||'')+'</select><button type="button" class="fx-btn quiet small" data-drop="'+i+'" aria-label="Remove '+esc(t.task||'task '+(i+1))+'">Remove</button></li>').join('')+'</ul><p class="st-error" id="f03Tpl-tasks" role="alert"></p><button type="button" class="fx-btn small" data-new>Add a task</button>')}
@@ -25818,21 +26290,22 @@ const chosen=()=>todos.filter(t=>selectedTodos.has(t.id))
 function bulk(what,fn,locks=true){
  const list=chosen(),skip=locks?list.filter(hub):[],go=list.filter(t=>!skip.includes(t))
  const text=(go.length?(go.length>2?go.length+' tasks, ':'')+named(go)+': '+what:'0 changed')+(skip.length?', '+plural(skip.length,'Hub task')+' skipped':'')
- if(!go.length){showToast(text,'info');return}
- S.undo.run(text,()=>{go.forEach(fn);save()},{message:text})
+ if(!go.length){showToast(text,'info');return{ok:false}}
+ return S.undo.run(text,()=>{go.forEach(fn);save()},{message:text})
 }
 const endSelect=()=>{selectedTodos.clear();bulkMode=false;paint();if(lost())/** @type {any} */(host.querySelector('[data-act="select"]')||line).focus({preventScroll:true})}
 const choose=(anchor,label,items,fn)=>ui.menu(anchor,items.map(([v,l,detail])=>({label:l,detail,run:()=>fn(v)})),label)
-const asked=async(title,f)=>(await ui.form({title,fields:[{name:'v',...f}]}))
+const asked=(title,f,write)=>saveForm({title,fields:[{name:'v',...f}]},write)
 const bulkActs={
- bulkdone(){const list=chosen().filter(t=>!t.completed);if(!list.length)return;const r=completeMany(list,true);if(r.blocked)showToast(plural(r.blocked,'task')+' still '+(r.blocked===1?'waits':'wait')+' for another one: '+named(list.filter(t=>!t.completed)),'info');endSelect()},
- async bulkdue(){const v=await asked('Due date',{label:'Due date',type:'date',value:localDate(),hint:'Leave empty to remove the date'});if(v)bulk(v.v?'due '+dayText(v.v):'no due date',t=>setDue(t,v.v))},
+ bulkdone(){const list=chosen().filter(t=>!t.completed);if(!list.length)return;const r=completeMany(list,true);if(r.problem)return;if(r.blocked)showToast(plural(r.blocked,'task')+' still '+(r.blocked===1?'waits':'wait')+' for another one: '+named(list.filter(t=>!t.completed)),'info');endSelect()},
+ bulkdue:()=>asked('Due date',{label:'Due date',type:'date',value:localDate(),hint:'Leave empty to remove the date'},v=>bulk(v.v?'due '+dayText(v.v):'no due date',t=>setDue(t,v.v))),
  bulksubject(el){choose(el,'Subject',[...S.subjects.list().filter(x=>x.id!=='s-other').map(x=>[x.code,x.code]),['Other','Other']],code=>bulk('subject is '+code,t=>setSubject(t,code),false))},
  bulkpriority(el){choose(el,'Priority',['High','Medium','Low'].map(x=>[x,x]),v=>bulk(v.toLowerCase()+' priority',t=>{t.priority=v},false))},
- async bulkestimate(){const v=await asked('Estimate',{label:'Estimate',placeholder:'50m or 1h 20m',required:true,validate:x=>parseTodoEstimate(x)?'':'Try 50m or 1h 20m'});if(v)bulk('estimate is '+span(parseTodoEstimate(v.v)),t=>{t.estimatedMinutes=parseTodoEstimate(v.v)},false)},
+ bulkestimate:()=>asked('Estimate',{label:'Estimate',placeholder:'50m or 1h 20m',required:true,validate:x=>parseTodoEstimate(x)?'':'Try 50m or 1h 20m'},v=>bulk('estimate is '+span(parseTodoEstimate(v.v)),t=>{t.estimatedMinutes=parseTodoEstimate(v.v)},false)),
  bulkrepeat(el){repeatPop(el,r=>bulk(r?repeatText(r).toLowerCase():'no repeat',t=>applyRepeat(t,r)),null,null)},
- bulkarchive(){const list=chosen();if(list.length)archive(list);endSelect()},
- bulkdelete(){if(selectedTodos.size)remove(new Set(selectedTodos));endSelect()},
+ // A refused change keeps the selection.
+ bulkarchive(){const list=chosen();if(list.length&&archive(list).problem)return;endSelect()},
+ bulkdelete(){if(chosen().length&&!remove(new Set(selectedTodos)))return;endSelect()},
  bulktemplate(){const list=chosen();if(list.length)newTemplate(list)}
 }
 
@@ -25889,12 +26362,14 @@ const pin=id=>{const t=find(id);if(t){reorder();edit(id,n=>n+(t.pinned?' unpinne
 function moveDates(list){
  const dates=newDates(overdueList())
  reorder()
- S.undo.run(did(list,'moved')+(list.length===1?' to '+dayText(dates[list[0].id]):''),()=>{for(const t of list){setDue(t,dates[t.id]);delete moves[t.id]}save()})
+ const r=S.undo.run(did(list,'moved')+(list.length===1?' to '+dayText(dates[list[0].id]):''),()=>{for(const t of list)setDue(t,dates[t.id]);save()})
+ // Dates picked by hand stay on their rows when the save was refused.
+ if(!r.problem)for(const t of list)delete moves[t.id]
 }
-async function viewsMenu(el){
+function viewsMenu(el){
  const list=prefs().views
- ui.menu(el,[{label:'Save this view',run:async()=>{const v=await ui.form({title:'Save this view',action:'Save view',fields:[{name:'name',label:'Name',required:true,value:[STATUS.find(x=>x[0]===view.status)[1],view.subjectId&&subjectName(),view.priority].filter(Boolean).join(' ')}]});if(v)setPrefs('View '+quote(v.name)+' saved',p=>{p.views=[...(p.views||[]),{id:S.uid('vw-'),name:v.name,filters:{...view}}]})}},
-  ...list.map(x=>({label:'Edit '+x.name,run:async()=>{const v=await ui.form({title:'Edit view',fields:[{name:'name',label:'Name',value:x.name,required:true},{name:'now',label:'Use the filters on screen now',type:'checkbox',value:false}],extra:{label:'Delete',danger:true,run:()=>setPrefs('View '+quote(x.name)+' deleted',p=>{p.views=p.views.filter(y=>y.id!==x.id)})}});if(v)setPrefs('View '+quote(v.name)+' changed',p=>{p.views=p.views.map(y=>y.id===x.id?{...y,name:v.name,...(v.now&&{filters:{...view}})}:y)})}}))],'Saved views')
+ ui.menu(el,[{label:'Save this view',run:()=>saveForm({title:'Save this view',action:'Save view',fields:[{name:'name',label:'Name',required:true,value:[STATUS.find(x=>x[0]===view.status)[1],view.subjectId&&subjectName(),view.priority].filter(Boolean).join(' ')}]},v=>setPrefs('View '+quote(v.name)+' saved',p=>{p.views=[...(p.views||[]),{id:S.uid('vw-'),name:v.name,filters:{...view}}]}))},
+  ...list.map(x=>({label:'Edit '+x.name,run:()=>saveForm({title:'Edit view',fields:[{name:'name',label:'Name',value:x.name,required:true},{name:'now',label:'Use the filters on screen now',type:'checkbox',value:false}],extra:{label:'Delete',danger:true,run:()=>setPrefs('View '+quote(x.name)+' deleted',p=>{p.views=p.views.filter(y=>y.id!==x.id)})}},v=>setPrefs('View '+quote(v.name)+' changed',p=>{p.views=p.views.map(y=>y.id===x.id?{...y,name:v.name,...(v.now&&{filters:{...view}})}:y)}))}))],'Saved views')
 }
 const subjectItems=()=>{const top=/** @type {any} */(window.v7)?._currentTop?.subject,x=top&&S.subjects.byCode(top);return[['','All subjects'],...(x?[[x.id,'Top subject, '+x.code]]:[]),...S.subjects.list().filter(y=>y.id!=='s-other').map(y=>[y.id,y.code+(y.name?' · '+y.name:'')]),['s-other','No subject']]}
 function filterSheet(){
@@ -25934,7 +26409,7 @@ const acts={
  useview:el=>{const v=prefs().views.find(x=>x.id===el.dataset.view);if(v)setView({status:'open',subjectId:'',priority:'',q:'',...v.filters})},
  everywhere:()=>setView({list:'all',status:'all',subjectId:'',priority:''}),
  donefold:()=>{showDone=!showDone;paint()},archfind:()=>showArchiveSheet({q:view.q}),
- showmore:el=>{shown[el.dataset.key]+=50;paint()},hint:()=>{savePrefs(p=>{p.hintSeen=true});paint()},addfocus:()=>line.focus(),
+ showmore:el=>{shown[el.dataset.key]+=50;paint()},hint:()=>{sawHint();paint()},addfocus:()=>line.focus(),
  progress:()=>{progressOpen=!progressOpen;paint()},subjecttasks:el=>setView({list:'study',status:'open',subjectId:el.dataset.subject}),
  more:()=>{more.open=!more.open;readLine();drawMore();if(more.open)/** @type {any} */(form.querySelector('[data-more-panel] button'))?.focus()},
  moresubject:el=>{const c=el.dataset.code;more.subjects=more.subjects.includes(c)?more.subjects.filter(x=>x!==c):[...more.subjects,c];readLine();drawMore()},
@@ -25950,8 +26425,9 @@ function listen(root){
  K.on(root,'click','[data-act]',(/** @type {any} */el,e)=>{e.stopPropagation();acts[el.dataset.act]?.(el,idOf(el))})
  root.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||!e.target.dataset.newstep)return
-  e.preventDefault();const id=e.target.dataset.newstep,text=e.target.value;e.target.value='';addStep(id,text)
-  setTimeout(()=>{const n=root.querySelector('[data-newstep="'+CSS.escape(id)+'"]');if(n){n.value='';n.focus()}})
+  e.preventDefault();const id=e.target.dataset.newstep,text=e.target.value;e.target.value=''
+  const refused=!!addStep(id,text)?.problem
+  setTimeout(()=>{const n=root.querySelector('[data-newstep="'+CSS.escape(id)+'"]');if(n){n.value=refused?text:'';n.focus()}})
  })
  root.addEventListener('input',e=>{if(e.target.dataset.progress)e.target.nextElementSibling.textContent=e.target.value+'%'})
  root.addEventListener('change',e=>{if(e.target.dataset.progress)setProgress(e.target.dataset.progress,e.target.value)})
@@ -26011,7 +26487,7 @@ Object.assign(window,{
  createTasks(data){
   const task=String(data.task||'').trim(),subjects=[...new Set(data.subjects||[])].filter(x=>Object.hasOwn(allocation,x))
   if(!task||!subjects.length){showToast('Enter a task and select a subject','warning');return false}
-  S.undo.run(quote(task)+(subjects.length>1?' added to '+subjects.length+' subjects':' added'),()=>{
+  const r=S.undo.run(quote(task)+(subjects.length>1?' added to '+subjects.length+' subjects':' added'),()=>{
    for(const subject of subjects){
     /** @type {any} */
     const t={id:nextTaskId(),task,subject,priority:normalizedTaskPriority(data.priority),kind:data.kind||'study',dueDate:data.dueDate||null,dueWindow:data.dueWindow||null,dueTime:data.dueTime||null,
@@ -26023,6 +26499,7 @@ Object.assign(window,{
    }
    saveTodosState();renderTodos();updateDailyGoalProgress()
   })
+  if(r.problem)return false
   hapticFeedback('light')
   return true
  },
@@ -26061,10 +26538,11 @@ Object.assign(window,{
 function remind(){
  const now=nowStamp(),due=todos.filter(t=>live(t)&&t.reminderAt&&t.reminderAt<=now&&t.remindedFor!==t.reminderAt);if(!due.length)return
  for(const t of due)t.remindedFor=t.reminderAt
- saveTodosState()
+ // A full browser cannot note that the reminder was shown. It still shows, once per visit.
+ try{saveTodosState()}catch(error){console.warn('[Study] reminder not noted',error)}
  const text=due.length===1?'Reminder. '+titleOf(due[0])+(due[0].dueDate?' is due '+ui.due(due[0].dueDate):''):plural(due.length,'reminder')+'. '+due.map(titleOf).join(', ')
  showToast(text,'warning',{label:'Open',fn:()=>S.open({kind:'task',id:due[0].id})})
- if('Notification'in window&&Notification.permission==='granted')try{new Notification('Study Schedule Pro',{body:text})}catch{}
+ if('Notification'in window&&Notification.permission==='granted')try{new Notification('Tidy',{body:text})}catch{}
 }
 
 // ---------- Start ----------
@@ -26083,7 +26561,7 @@ function migrate(){
  loadTemplates()
 }
 // Startup reads the stored tasks on DOMContentLoaded, in a listener added before this one.
-const begin=()=>{S.quietly(()=>{migrate();processRepeats()});reorder();mirror();remind();paint()}
+const begin=()=>{try{S.quietly(()=>{migrate();processRepeats()})}catch(error){console.warn('[Study] tasks not filled in',error)}reorder();mirror();remind();paint()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',begin);else begin()
 S.on([STATE,PREFS,'study_links_v1','study_sessions_v1','study_live_session_v1','study_schedule_dates_v1','exams_v1','study_subjects_v1','study_today_v1','settings_v4','smartFeatures_v5'],()=>{paint();fitDraw?.()})
 S.onRefresh([STATE,PREFS,'study_links_v1','study_sessions_v1','study_schedule_dates_v1','customTemplates_v1'],keys=>{if(keys.includes('customTemplates_v1')){loadTemplates();templatesDraw?.()}paint();archiveApi?.draw();fitDraw?.()})
@@ -26139,6 +26617,8 @@ const joined=t=>!!t.examPlanJoined||t.examPlanDue===''
 const andList=list=>list.length<2?list.join(''):list.slice(0,-1).join(', ')+' and '+list.at(-1)
 const counted=(tasks,blocks,word='task',other='block')=>andList([tasks&&plural(tasks,word),blocks&&plural(blocks,other)].filter(Boolean))
 const quoted=list=>andList([...list.slice(0,3).map(t=>'"'+clip(t.task,60)+'"'),...(list.length>3?[plural(list.length-3,'more task')]:[])])
+// Saves while the form is still open, so a refused save keeps what was typed. Null after Cancel.
+const saveForm=(options,save)=>ui.form({...options,validate:v=>save(v)?.problem?'Not saved. What you typed is still here.':''})
 const tell=(...parts)=>showToast(parts.filter(Boolean).join('. '),'success')
 // Text that fn returns is added to the notice.
 const change=(text,fn,options)=>{
@@ -26346,8 +26826,9 @@ function repairRows(x,fix){
  return rows.filter(r=>r.slot||r.why||r.due!==r.task.dueDate)
 }
 function dropBlock(s){P.removeBlock({date:s.date,id:s.id});for(const l of S.links.for('block',s.key))S.links.remove(l.id)}
+const TAKEN='This time is taken now'
 function applyRepair(x,rows){
- if(rows.some(r=>r.slot&&!isFree(r.slot.date,r.slot.start,r.slot.end)))return{ok:false,problem:'This time is taken now'}
+ if(rows.some(r=>r.slot&&!isFree(r.slot.date,r.slot.start,r.slot.end)))return{ok:false,problem:TAKEN}
  const text=plural(rows.length,'plan step')+' moved for '+title(x)
  return change(text,()=>{
   for(const r of rows){
@@ -26800,7 +27281,9 @@ function planSheet(x){
    saveTodosState();renderTodos()
    x.planPrefs={...x.planPrefs,classic:mode==='classic',datesOnly:mode==='due',for:x.date}
   })
-  if(u.ok){sheet.close();render();focusRow(x.id)}
+  if(u.ok){sheet.close();render();focusRow(x.id);return}
+  // The records were read again, so another try works on those.
+  x=find(x.id)||x;for(const j of join)j.task=todos.find(t=>t.id===j.task.id)||j.task
  }
  K.on(box,'click','[data-mode]',el=>{mode=el.dataset.mode;message='';fresh();draw()})
  K.on(box,'change','[data-tick]',el=>{at(el.dataset.tick).on=el.checked;arrange();draw()})
@@ -26828,12 +27311,12 @@ function repairSheet(x){
  }
  const done=()=>{sheet.close();render();focusRow(x.id)}
  function keep(){
-  change(title(x)+' plan kept as it is',()=>{x.planPrefs={...x.planPrefs,for:x.date};S.links.dismiss(repairKey(x),{until:today()})})
-  done()
+  const u=change(title(x)+' plan kept as it is',()=>{x.planPrefs={...x.planPrefs,for:x.date};S.links.dismiss(repairKey(x),{until:today()})})
+  if(u.problem)x=find(x.id)||x;else done()
  }
  function apply(){
   const u=applyRepair(x,rows.filter(r=>r.on))
-  if(u.problem){memo.clear();fix=broken(x);if(!fix)return done();rows=repairRows(x,fix);message=u.problem+'. New times are below.';draw();return}
+  if(u.problem){x=find(x.id)||x;memo.clear();fix=broken(x);if(!fix)return done();rows=repairRows(x,fix);message=u.problem===TAKEN?u.problem+'. New times are below.':'Not saved. Nothing was moved.';draw();return}
   done()
  }
  K.on(box,'change','[data-tick]',el=>{rows.find(r=>r.id===el.dataset.tick).on=el.checked;draw()})
@@ -26906,29 +27389,22 @@ function removeTopic(x,t){
  change(t.name+' removed from '+title(x),()=>{dropLinks(new Set(['topic:'+t.id]));x.topics=x.topics.filter(o=>o!==t);return tasks||blocks?'Its '+counted(tasks,blocks)+(tasks+blocks===1?' stays':' stay'):''})
 }
 const setTopic=(id,fields,text)=>{const hit=topicAt(id);if(hit)change(text,()=>{for(const[k,v]of Object.entries(fields))if(v==null)delete hit.t[k];else hit.t[k]=v})}
-async function topicTask(x,t){
- const v=await ui.form({title:'Add task for '+t.name+' in '+title(x),action:'Add task',fields:[{name:'title',label:'Task',value:'Practise '+t.name,required:true,maxlength:200},{name:'minutes',label:'Minutes',type:'number',min:5,max:600,step:5,value:P.topicMinutes(t)},{name:'due',label:'Due date',type:'date',value:''}]})
- if(v)S.undo.run(v.title+' added',()=>{const k=makeTask(x,{title:v.title,minutes:+v.minutes||null,due:v.due||null,topic:t,priority:'medium'});if(v.title==='Practise '+t.name)k.examPlanTitle=v.title;saveTodosState();renderTodos()},{message:v.title+' added to Tasks'})
-}
-async function topicCard(x,t){
- const v=await ui.form({title:'Add card for '+t.name+' in '+title(x),action:'Add card',fields:[{name:'front',label:'Question',type:'textarea',rows:3,value:t.name,required:true},{name:'back',label:'Answer',type:'textarea',rows:3,required:true}]})
- if(!v)return
+const topicTask=(x,t)=>saveForm({title:'Add task for '+t.name+' in '+title(x),action:'Add task',fields:[{name:'title',label:'Task',value:'Practise '+t.name,required:true,maxlength:200},{name:'minutes',label:'Minutes',type:'number',min:5,max:600,step:5,value:P.topicMinutes(t)},{name:'due',label:'Due date',type:'date',value:''}]},
+ v=>S.undo.run(v.title+' added',()=>{const k=makeTask(x,{title:v.title,minutes:+v.minutes||null,due:v.due||null,topic:t,priority:'medium'});if(v.title==='Practise '+t.name)k.examPlanTitle=v.title;saveTodosState();renderTodos()},{message:v.title+' added to Tasks'}))
+const topicCard=(x,t)=>saveForm({title:'Add card for '+t.name+' in '+title(x),action:'Add card',fields:[{name:'front',label:'Question',type:'textarea',rows:3,value:t.name,required:true},{name:'back',label:'Answer',type:'textarea',rows:3,required:true}]},v=>{
  const deck=codeOf(x),had=new Set(Object.keys(v7.srs[deck]||{}))
- S.undo.run('Card for '+t.name+' added to '+deck,()=>{window.createSRSCard(deck,v.front,v.back);for(const id of Object.keys(v7.srs[deck]||{}))if(!had.has(id))S.links.add('card-topic',{kind:'card',id},{kind:'topic',id:t.id},{toast:false})})
-}
-async function weakTopics(x){
- const list=x.topics||[]
- const v=await ui.form({title:'Weak topics in '+title(x),body:'Ticked topics are set to Low confidence. Coming '+x.subject+' exams get them too.',action:'Save',fields:list.map((t,i)=>({name:'t'+i,label:t.name,type:'checkbox',value:t.confidence==='low'}))})
- if(!v)return
- const weak=list.filter((_,i)=>v['t'+i]),later=exams.filter(o=>o!==x&&ahead(o)&&o.subject===x.subject)
- change(plural(weak.length,'weak topic')+' saved for '+x.subject,()=>{
+ return S.undo.run('Card for '+t.name+' added to '+deck,()=>{window.createSRSCard(deck,v.front,v.back);for(const id of Object.keys(v7.srs[deck]||{}))if(!had.has(id))S.links.add('card-topic',{kind:'card',id},{kind:'topic',id:t.id},{toast:false})})
+})
+const weakTopics=x=>saveForm({title:'Weak topics in '+title(x),body:'Ticked topics are set to Low confidence. Coming '+x.subject+' exams get them too.',action:'Save',fields:(x.topics||[]).map((t,i)=>({name:'t'+i,label:t.name,type:'checkbox',value:t.confidence==='low'}))},v=>{
+ const list=find(x.id)?.topics||[],weak=list.filter((_,i)=>v['t'+i]),later=exams.filter(o=>o.id!==x.id&&ahead(o)&&o.subject===x.subject)
+ return change(plural(weak.length,'weak topic')+' saved for '+x.subject,()=>{
   list.forEach((t,i)=>{if(v['t'+i])t.confidence='low';else if(t.confidence==='low')delete t.confidence})
   for(const o of later)for(const t of weak){
    const same=(o.topics||[]).find(p=>p.name.toLowerCase()===t.name.toLowerCase())
    if(same)Object.assign(same,{confidence:'low',done:false});else addTopics(o,[t.name],()=>({confidence:'low'}))
   }
  })
-}
+})
 
 // ---------- Rating, result and delete ----------
 
@@ -26978,7 +27454,7 @@ window.deleteExam=async id=>{
  if(!how)return
  const near=neighbours(id),cut=how==='remove',kept=[...own,...side]
  if(cut&&open.some(t=>t.id===activeTimerId))stopTimer()
- change(name+' deleted'+(total?' with '+plural(total,'topic'):''),()=>{
+ const u=change(name+' deleted'+(total?' with '+plural(total,'topic'):''),()=>{
   const ends=new Set(['exam:'+x.id,...(x.topics||[]).map(t=>'topic:'+t.id)])
   if(cut){
    for(const s of blocks)dropBlock(s)
@@ -26991,6 +27467,7 @@ window.deleteExam=async id=>{
   exams=exams.filter(e=>e!==x)
   return[(n||m)&&counted(n,m)+(cut?' removed':n+m===1?' stays':' stay'),kept.length&&quoted(kept)+(kept.length===1?' stays':' stay')+' in Tasks'].filter(Boolean).join('. ')
  })
+ if(u.problem){render();land(rowAt(id));return}
  view.open.delete(String(id))
  render();land(...near.map(rowAt),'[data-allcats]','#f05-line')
 }
@@ -27062,32 +27539,40 @@ function needHtml(x){
  if(!S.marks?.needFor)return''
  const n=need(x)
  if(n?.text)return'<button type="button" class="f05-need"'+(n.courseId!=null?' data-open="mark:'+esc(n.courseId)+'"':'')+'>'+esc(n.text)+'</button>'
+ if(misplaced(x))return linkChoices(x).length?'<button type="button" class="f05-need link st-link" data-link="'+esc(x.id)+'">Linked to the first sitting. Choose the attempt</button>':''
  const at=linked(x)
  if(at){
-  const{part,course}=at,done=part&&part.scored!=null&&part.scored!==''
-  return'<button type="button" class="f05-need" data-open="mark:'+esc(course.id)+'">'+esc(!part?'Linked to Marks':done?part.scored+'/'+part.total+' entered in Marks':[part.weight&&'Counts for '+part.weight+' of 100',['mid','ca1','ca2','ca3','test','quiz'].includes(x.kind)&&'No separate pass rule'].filter(Boolean).join('. ')||'Linked to Marks')+'</button>'
+  const{part,course,name}=at,done=part&&part.scored!=null&&part.scored!==''
+  return'<button type="button" class="f05-need" data-open="mark:'+esc(course.id)+'">'+esc(done?(name?name+' ':'')+part.scored+'/'+part.total+' entered in Marks':name?'Linked to '+name:!part?'Linked to Marks':[part.weight&&'Counts for '+part.weight+' of 100',['mid','ca1','ca2','ca3','test','quiz'].includes(x.kind)&&'No separate pass rule'].filter(Boolean).join('. ')||'Linked to Marks')+'</button>'
  }
  return x.cat==='competitive'||!linkChoices(x).length?'':'<button type="button" class="f05-need link st-link" data-link="'+esc(x.id)+'">Link to Marks</button>'
 }
+// A retake exam that points at the first sitting, from before attempts could be chosen, counts as not linked.
+const isRetake=x=>['reappear','improvement'].includes(x.cat)
+const misplaced=x=>isRetake(x)&&!S.marks?.linkFor?.(x.id)&&markLinks(x).some(l=>l.other.kind==='component')
 const linked=x=>{
- const l=S.marks?.linkFor?.(x.id)||markLinks(x)[0]?.other,all=(marksState.semesters||[]).flatMap(t=>t.subjects||[])
+ const l=S.marks?.linkFor?.(x.id)||markLinks(x).find(l=>!isRetake(x)||l.other.kind==='attempt')?.other,all=(marksState.semesters||[]).flatMap(t=>t.subjects||[])
  if(!l)return null
- for(const c of all){const part=l.kind==='component'&&(c.components||[]).find(p=>String(p.id)===String(l.id));if(part||l.kind==='attempt'&&(c.attempts||[]).some(a=>String(a.id)===String(l.id)))return{course:c,part}}
+ for(const c of all){
+  const part=l.kind==='component'&&(c.components||[]).find(p=>String(p.id)===String(l.id)),a=l.kind==='attempt'&&(c.attempts||[]).find(a=>String(a.id)===String(l.id))
+  if(part||a)return{course:c,part:part||a.papers?.[l.role],name:l.name}
+ }
  return null
 }
-const linkChoices=x=>(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).filter(c=>(c.subjectId||S.subjects.resolve(String(c.name).split(':')[0]).id)===subjectId(x)&&subjectId(x)).flatMap(c=>(c.components||[]).map(p=>({course:c,part:p,term:t.name}))))
+// A retake can stand for an attempt only. Marks lists those, and adds a new one when it is chosen.
+const linkChoices=x=>[...(isRetake(x)?[]:(marksState.semesters||[]).flatMap(t=>(t.subjects||[]).filter(c=>(c.subjectId||S.subjects.resolve(String(c.name).split(':')[0]).id)===subjectId(x)&&subjectId(x)).flatMap(c=>(c.components||[]).map(p=>({course:c,part:p,label:p.label||'Component',detail:[c.name,t.name].filter(Boolean).join(' · ')}))))),...(S.marks?.triesFor?.(x.id)||[])]
 const markLinks=x=>S.links.for('exam',x.id).filter(l=>['component','attempt'].includes(l.other.kind))
-const linkTo=(x,o)=>S.undo.run(title(x)+' linked to '+(o.part.label||'Marks'),()=>{for(const l of markLinks(x))S.links.remove(l.id);S.links.add('exam-component',{kind:'exam',id:x.id},{kind:'component',id:o.part.id},{toast:false})})
+const linkTo=(x,o)=>o.link?o.link():S.undo.run(title(x)+' linked to '+(o.part.label||'Marks'),()=>{for(const l of markLinks(x))S.links.remove(l.id);S.links.add('exam-component',{kind:'exam',id:x.id},{kind:'component',id:o.part.id},{toast:false})})
 function linkMenu(x,anchor){
- menuFor(anchor,title(x),linkChoices(x).map(o=>({label:o.part.label||'Component',detail:[o.course.name,o.term].filter(Boolean).join(' · '),run:()=>{if(linkTo(x,o).ok)stay(x.id,'.f05-need')}})),'Marks component')
+ menuFor(anchor,title(x),linkChoices(x).map(o=>({label:o.label,detail:o.detail,run:()=>{if(linkTo(x,o).ok)stay(x.id,'.f05-need')}})),'Marks component')
 }
 // Marks finds the part of a standard paper by itself. Any other exam needs a link first.
 const PAPER={mid:/mid|\bmte\b/i,end:/end|\bete\b/i,ca1:/\bca/i,ca2:/\bca/i,ca3:/\bca/i}
 async function enterMarks(x){
- const list=linkChoices(x)
- if(linked(x)||need(x)||!list.length||list.some(o=>PAPER[x.kind]?.test(o.part.label||'')))return S.marks.openEntry(x.id)
+ const list=isRetake(x)?[]:linkChoices(x)
+ if(linked(x)||need(x)||!list.length||list.some(o=>PAPER[x.kind]?.test(o.part?.label||'')))return S.marks.openEntry(x.id)
  const v=await ui.form({title:title(x)+' is not linked to Marks',body:'Choose the part of the course that this result counts for.',action:'Link to Marks',extra:{label:'Open Marks only',run:()=>S.open({feature:'marks'})},
-  fields:[{name:'part',label:'Marks part',type:'select',options:list.map((o,i)=>[i,(o.part.label||'Component')+' · '+[o.course.name,o.term].filter(Boolean).join(' · ')])}]})
+  fields:[{name:'part',label:'Marks part',type:'select',options:list.map((o,i)=>[i,o.label+' · '+o.detail])}]})
  if(v&&linkTo(x,list[+v.part]).ok)S.marks.openEntry(x.id)
 }
 function examRow(x,lead){
@@ -27117,7 +27602,7 @@ const rateHtml=x=>'<div class="f05-rate" role="group" aria-label="Rate '+esc(tit
 // One line for an exam that is over. An unrated one asks how it went.
 function pastRow(x){
  const ask=!!x.date&&!closed(x),topics=x.topics||[],open=view.open.has(String(x.id))&&!phone()
- return'<li class="fx-row f05-past'+(ask?' f05-asked':'')+'" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'" aria-label="'+esc(title(x))+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(x.date?ui.date(x.date,ask?undefined:{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'No date')+'</span>'+(ask?'<span>'+esc(ui.due(x.date))+'</span>':'')+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span>'+(ask&&(linked(x)||need(x))?needHtml(x):'')+'</div>'+
+ return'<li class="fx-row f05-past'+(ask?' f05-asked':'')+'" tabindex="-1" data-id="'+esc(x.id)+'" data-ref="exam:'+esc(x.id)+'" aria-label="'+esc(title(x))+'"><div class="grow"><span class="title">'+esc(title(x))+'</span><span class="fx-meta"><span>'+esc(x.date?ui.date(x.date,ask?undefined:{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'No date')+'</span>'+(ask?'<span>'+esc(ui.due(x.date))+'</span>':'')+(examCat(x).id==='regular'?'':'<span>'+esc(examCat(x).label)+'</span>')+'</span>'+(ask&&(linked(x)||need(x)||misplaced(x))?needHtml(x):'')+'</div>'+
   (ask?rateHtml(x):'')+'<div class="f05-acts">'+(open?K.button('Hide topics',{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':'true'}}):ask&&topics.length?K.button('Topics '+topics.filter(t=>t.done).length+' of '+topics.length,{small:true,kind:'quiet',attrs:{'data-topics':x.id,'aria-expanded':'false'}}):'')+resultButtons(x)+
   (ask?'':K.button(x.rating?RATE[x.rating-1]:'Not rated',{small:true,attrs:{'data-ratemenu':x.id,'aria-label':'Rating for '+title(x)+', '+(x.rating?RATE[x.rating-1]:'not rated')}}))+'</div>'+cornerHtml(x)+(open?topicsHtml(x):'')+'</li>'
 }
@@ -27189,9 +27674,9 @@ function toDay(date){
  for(const b of /** @type {NodeListOf<HTMLElement>} */(host.querySelectorAll('.f05-days [data-day]'))){b.tabIndex=b.dataset.day===date?0:-1;if(!b.tabIndex){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}}
 }
 let shown='',dirty=true,waiting=0
-function render(force=false){
+function render(force=false,ahead=false){
  memo=new Map()
- if(document.body.dataset.activeSub!=='exams'){dirty=true;return}
+ if(!ahead&&document.body.dataset.activeSub!=='exams'){dirty=true;return}
  const html=page()
  if(!force&&html===shown&&!dirty){drawSheet();return}
  if(K.draw(host,html)){shown=html;dirty=false;reorder(host);drawReading()}
@@ -27375,6 +27860,8 @@ document.addEventListener('studyview',e=>{
  else view.sheet?.sheet.close()
 })
 render()
+if(dirty)ui.prepare(()=>{if(dirty)render(false,true)})
+ui.prepareLayout(host)
 })()
 
 // F06. Attendance. Classes come from the planner for linked courses, and nothing counts until the student confirms it.
@@ -27968,19 +28455,20 @@ function lower(){
 
 // ---------- Drawing ----------
 
-let queued=false,stale=true,panel=/** @type {any} */(null)
+let drawnAt=0,queued=false,stale=true,panel=/** @type {any} */(null)
 const visible=()=>document.body.dataset.activeSub==='attendance'
 function queue(){stale=true;if(queued)return;queued=true;queueMicrotask(()=>{queued=false;if(visible()||panel)draw()})}
 const EDITS=new Set(['Goal','Code','Title','Attended before these marks','Held before these marks','Classes left','Class time','Class type','Class room','Class course','Extra class time','Extra class type','Extra class room','Goal for new courses'].map(x=>x+' changed'))
 const lastMine=()=>S.undo.list().find(e=>mine.has(stamp(e))||EDITS.has(e.label))
-function draw(){
+/** @param {boolean} [ahead] */
+function draw(ahead){
  if(panel)K.draw(panel.root,checkIn('-sheet'))
- if(!visible()){stale=true;return}
+ if(!visible()&&ahead!==true){stale=true;return}
  const list=courses(),all=list.map(numbers),h=sum(all.map(n=>n.H)),p=sum(all.map(n=>n.P)),risks=list.filter(c=>outlook(c).risk).length,back=lastMine()
  const ok=K.draw(host,K.head('Attendance',{sub:list.length?(h?pctText(percent(p,h))+' overall, '+p+' of '+h+' classes':'No classes yet')+' in '+plural(list.length,'course')+(risks?'. '+risks+' at risk':''):'Mark each day once and see what you can still miss.',
   actionsHtml:(back?K.button('Undo',{kind:'quiet',attrs:{'data-do':'undo',title:'Undo '+back.label}}):'')+(list.length?K.button('Plan absence',{attrs:{'data-do':'plan'}})+K.button('Sync with portal',{attrs:{'data-do':'syncall'}}):'')})+
   (list.length||dayOf(today()).some(c=>c.courseId!=null)?'<div class="f06-main">'+checkIn()+courseList()+'</div>':courseList())+(courses(true).length?lower():''))
- stale=!ok
+ stale=!ok;drawnAt=ui.minute()
  const rows=host.querySelector('[data-courses]')
  if(rows)ui.reorder(rows,{onMove:(id,to)=>moveCourse(id,to)})
 }
@@ -27996,6 +28484,9 @@ const moveCourse=(id,to)=>commit(codeOf(course(id))+' moved',s=>{
 
 // Points the fields at fault to their message, and clears the others. Returns the first one at fault.
 let messages=0
+const NOT_SAVED='Not saved. This browser has no storage left.',reason=out=>out?.problem==='No storage left'?NOT_SAVED:out?.problem||''
+// The form saves before it closes, so a refused save keeps it open with what was typed.
+const saveForm=async(options,write)=>{let out=/** @type {any} */(null);const v=await ui.form({...options,validate:v=>{out=write(v);return reason(out)}});return v?out:null}
 const tie=(fields,note,bad)=>{
  note.id||='f06-note-'+(++messages)
  for(const f of fields)if(bad.includes(f)){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',note.id)}else{f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby')}
@@ -28007,19 +28498,21 @@ const timeOk=v=>!v||/^([01]?\d|2[0-3]):[0-5]\d$/.test(v)?'':'Use a time like 14:
 const whole=v=>/^\d+$/.test(String(v).trim())
 async function addCourse(){
  const taken=new Set(courses(true).map(c=>clean(codeOf(c)))),first=S.subjects.list().find(x=>!taken.has(clean(x.code)))
- const v=await ui.form({title:'Add course',action:'Add course',fields:[{name:'code',label:'Course',type:'subject',value:first?.code||'',other:false,any:'Choose a course',required:true},{name:'title',label:'Title',placeholder:'Optional, such as Lab',validate:(x,v)=>{const same=v.code&&sameName(nameOf(v.code,x||S.subjects.byCode(v.code)?.name));return!same?'':same.archived?'Archived already. Restore it, or change this title':'Tracked already. Give this one another title'}},
-  {name:'present',label:'Attended so far',type:'number',min:0,step:1,value:0,validate:(x,v)=>!whole(x)?'Use a whole number':whole(v.held)&&+x>+v.held?'Attended is more than held':''},{name:'held',label:'Held so far',type:'number',min:0,step:1,value:0,validate:x=>whole(x)?'':'Use a whole number'},{name:'goal',label:'Goal in %',type:'number',min:1,max:100,step:'any',value:defaultGoal(),required:true}]})
- if(v)addCourses([{...v,title:v.title||S.subjects.byCode(v.code)?.name||'',goal:+v.goal,subjectId:S.subjects.byCode(v.code)?.id}])
+ await saveForm({title:'Add course',action:'Add course',fields:[{name:'code',label:'Course',type:'subject',value:first?.code||'',other:false,any:'Choose a course',required:true},{name:'title',label:'Title',placeholder:'Optional, such as Lab',validate:(x,v)=>{const same=v.code&&sameName(nameOf(v.code,x||S.subjects.byCode(v.code)?.name));return!same?'':same.archived?'Archived already. Restore it, or change this title':'Tracked already. Give this one another title'}},
+  {name:'present',label:'Attended so far',type:'number',min:0,step:1,value:0,validate:(x,v)=>!whole(x)?'Use a whole number':whole(v.held)&&+x>+v.held?'Attended is more than held':''},{name:'held',label:'Held so far',type:'number',min:0,step:1,value:0,validate:x=>whole(x)?'':'Use a whole number'},{name:'goal',label:'Goal in %',type:'number',min:1,max:100,step:'any',value:defaultGoal(),required:true}]},
+ v=>addCourses([{...v,title:v.title||S.subjects.byCode(v.code)?.name||'',goal:+v.goal,subjectId:S.subjects.byCode(v.code)?.id}]))
 }
 const sameName=(name,but)=>courses(true).find(c=>String(c.id)!==String(but)&&c.name.toLowerCase()===name.toLowerCase())
 async function extraClass(id,{date=shown(),type=''}={}){
  if(!courses().length)return showToast('Add a course first','info')
- const v=await ui.form({title:id&&type?'Add an extra class for '+codeOf(course(id))+'?':'Add an extra class',body:'One class on one day. It does not repeat.',action:'Add class',fields:[
+ let added=''
+ const out=await saveForm({title:id&&type?'Add an extra class for '+codeOf(course(id))+'?':'Add an extra class',body:'One class on one day. It does not repeat.',action:'Add class',fields:[
   {name:'course',label:'Course',type:'select',value:id||courses()[0].id,options:courses().map(c=>[c.id,c.name])},{name:'date',label:'Date',type:'date',value:date,required:true},{name:'time',label:'Start time',type:'time'},kindField(),{name:'room',label:'Room'},
-  {name:'type',label:'Result',type:'select',value:type,options:[['','Mark later'],...TYPES],validate:(x,v)=>x&&v.date>today()?'A future class can only be marked later':''}]})
- if(!v)return
- commit(extraName(v.course,v.date)+' added',s=>{const x=addExtra(s,{...v,courseId:v.course});if(v.type)putMark(s,course(v.course,s),v.type,{...x,day:v.date})})
- if(v.date<=today())goDay(v.date)
+  {name:'type',label:'Result',type:'select',value:type,options:[['','Mark later'],...TYPES],validate:(x,v)=>x&&v.date>today()?'A future class can only be marked later':''}]},v=>{
+  added=v.date
+  return commit(extraName(v.course,v.date)+' added',s=>{const x=addExtra(s,{...v,courseId:v.course});if(v.type)putMark(s,course(v.course,s),v.type,{...x,day:v.date})})
+ })
+ if(out?.ok&&added<=today())goDay(added)
 }
 function markCourse(id,anchor,type){
  const next=dayOf(today()).filter(c=>open(c)&&String(c.courseId)===String(id)),c=next[0]
@@ -28102,7 +28595,8 @@ function planAbsence(preset=/** @type {any} */({})){
    return
   }
   const except=all.filter(c=>!picked(c)).map(key)
-  sheet.close();savePlan({...(d.id&&{id:d.id}),from:d.from,to:d.to,reason:d.reason,note:d.note.trim(),blockIds:[],except})
+  const problem=reason(savePlan({...(d.id&&{id:d.id}),from:d.from,to:d.to,reason:d.reason,note:d.note.trim(),blockIds:[],except}))
+  if(problem)warn.textContent=problem;else sheet.close()
  }
  sheet.body.addEventListener('input',e=>{
   const t=/** @type {any} */(e.target)
@@ -28119,7 +28613,7 @@ function openSync(ids){
  const list=ids.map(id=>course(id)).filter(Boolean);if(!list.length)return
  const now=new Map(list.map(c=>[String(c.id),numbers(c)])),keep=new Set(),one=list.length===1
  const field=(c,name,label,v)=>'<label class="f06-mini">'+label+'<input class="fx-input" inputmode="numeric" data-sy="'+esc(c.id)+'" name="'+name+'" value="'+v+'"></label>'
- const sheet=ui.sheet({title:one?'Sync '+codeOf(list[0]):'Sync with portal',kind:'panel',content:'<p class="fx-note">Type the numbers from your portal. Leave duty leave out of Attended.</p>'+list.map(c=>{const n=now.get(String(c.id));return'<fieldset class="f06-sync" data-course="'+esc(c.id)+'"><legend>'+esc(c.name)+'</legend><div class="f06-three">'+field(c,'present','Attended',n.present)+field(c,'held','Held',n.H)+field(c,'duty','Duty leave',n.duty)+'</div><div data-out aria-live="polite"></div></fieldset>'}).join(''),
+ const sheet=ui.sheet({title:one?'Sync '+codeOf(list[0]):'Sync with portal',kind:'panel',content:'<p class="fx-note">Type the numbers from your portal. Leave duty leave out of Attended.</p>'+list.map(c=>{const n=now.get(String(c.id));return'<fieldset class="f06-sync" data-course="'+esc(c.id)+'"><legend>'+esc(c.name)+'</legend><div class="f06-three">'+field(c,'present','Attended',n.present)+field(c,'held','Held',n.H)+field(c,'duty','Duty leave',n.duty)+'</div><div data-out aria-live="polite"></div></fieldset>'}).join('')+'<p class="fx-warn" data-refused role="alert"></p>',
   actions:[{label:'Cancel'},{label:'Save sync',primary:true,run:save}]})
  const read=c=>{
   const box=sheet.body.querySelector('[data-course="'+CSS.escape(String(c.id))+'"]'),v=Object.fromEntries(['present','held','duty'].map(k=>[k,/** @type {any} */(box.querySelector('[name='+k+']')).value.trim()])),n=now.get(String(c.id))
@@ -28150,8 +28644,9 @@ function openSync(ids){
    }
    rows.push({id:c.id,...r.x,absent:r.short?r.chosen.map(h=>h.id):[]})
   }
-  sheet.close()
-  if(rows.length)applySync(rows)
+  const problem=rows.length?reason(applySync(rows)):'',note=sheet.body.querySelector('[data-refused]')
+  note.textContent=problem
+  if(problem)note.scrollIntoView({block:'nearest'});else sheet.close()
  }
  sheet.body.addEventListener('input',e=>{
   const t=/** @type {any} */(e.target)
@@ -28244,8 +28739,8 @@ const move=(days,on)=>commit(days.map(w=>DAYS[w]).join(', ')+(days.length===1?' 
  if(on)for(const c of s.subjects)if(ids.has(c.id))c.scheduleLink='on'
 })
 const addOld=async wd=>{
- const v=await ui.form({title:'Add a '+DAYS[wd]+' class',action:'Add class',fields:[{name:'course',label:'Course',type:'select',options:courses().map(c=>[c.id,c.name])},{name:'time',label:'Start time',type:'time'},kindField(),{name:'room',label:'Room'}]})
- if(v)editOld(wd,oldName(wd,{course:course(v.course),time:v.time})+' added',(rows,slot)=>[...rows,{id:course(v.course).id,slot,time:v.time,kind:v.kind,room:v.room}])
+ await saveForm({title:'Add a '+DAYS[wd]+' class',action:'Add class',fields:[{name:'course',label:'Course',type:'select',options:courses().map(c=>[c.id,c.name])},{name:'time',label:'Start time',type:'time'},kindField(),{name:'room',label:'Room'}]},
+ v=>editOld(wd,oldName(wd,{course:course(v.course),time:v.time})+' added',(rows,slot)=>[...rows,{id:course(v.course).id,slot,time:v.time,kind:v.kind,room:v.room}]))
 }
 const removeOld=(wd,i)=>editOld(wd,oldName(wd,oldRows(wd).find(x=>x.index===+i))+' removed',rows=>rows.filter((_,n)=>n!==+i))
 function showNext(id){
@@ -28257,10 +28752,10 @@ function showNext(id){
 const track=(list,form)=>{
  const rows=list.map((x,i)=>({...x,i,on:form.elements['on'+i].checked,present:form.elements['p'+i].value.trim()||'0',held:form.elements['h'+i].value.trim()||'0'})).filter(x=>x.on)
  const odd=rows.find(x=>!whole(x.present)||!whole(x.held)),over=!odd&&rows.find(x=>+x.present>+x.held)
- const bad=!rows.length?'Choose at least one subject':odd?'Use whole numbers for '+odd.code:over?over.code+' has more attended than held':''
+ let bad=!rows.length?'Choose at least one subject':odd?'Use whole numbers for '+odd.code:over?over.code+' has more attended than held':''
  form.querySelector('[role=alert]').textContent=bad
  tie([...form.querySelectorAll('input')],form.querySelector('[role=alert]'),!rows.length?[form.elements.on0]:odd?[!whole(odd.present)&&form.elements['p'+odd.i],!whole(odd.held)&&form.elements['h'+odd.i]]:over?[form.elements['p'+over.i],form.elements['h'+over.i]]:[])?.focus()
- if(!bad)addCourses(rows.map(x=>({code:x.code,title:x.title,subjectId:x.subjectId,present:+x.present,held:+x.held,link:'on'})))
+ if(!bad)form.querySelector('[role=alert]').textContent=bad=reason(addCourses(rows.map(x=>({code:x.code,title:x.title,subjectId:x.subjectId,present:+x.present,held:+x.held,link:'on'}))))
  return!bad
 }
 const DO={
@@ -28301,7 +28796,7 @@ K.on(host,'change','[data-prefill]',el=>commit(el.checked?'Classes start as Pres
 host.addEventListener('submit',e=>{
  const form=/** @type {any} */(e.target);e.preventDefault()
  if(form.matches('[data-track]'))track(untracked(),form)
- if(form.matches('[data-term]')){const end=form.elements.end.value,start=[P.addDays(today(),-LOOK_BACK),...courses().map(madeOn).filter(Boolean)].sort()[0];const out=P.term.save({name:'Current term',start,end});if(out.problem)showToast(out.problem,'warning');queue()}
+ if(form.matches('[data-term]')){const end=form.elements.end.value,start=[P.addDays(today(),-LOOK_BACK),...courses().map(madeOn).filter(Boolean)].sort()[0];const out=P.term.save({name:'Current term',start,end});if(out.problem){if(reason(out)!==NOT_SAVED)showToast(out.problem,'warning')}else queue()}
 })
 const rowOf=e=>e.target.closest?.('.f06-class'),here=e=>rowOf(e)||host.querySelector('.f06-class:not(.marked)')||host.querySelector('.f06-class')
 for(const[key,type]of[['p','present'],['a','absent'],['d','duty'],['c','cancelled']])S.keys.register({key,scope:'attendance',label:'Mark '+WORD[type],when:e=>!!here(e),run:e=>{const id=here(e).dataset.id;choose(id,type);host.querySelector('.f06-class[data-id="'+CSS.escape(id)+'"]')?.focus()}})
@@ -28399,7 +28894,7 @@ function linkSubjects(){
  link(attendanceState.subjects);linkWeek(attendanceState)
  // The stored copy is read directly, because the page may load its own copy later.
  const stored=S.read(KEY,null)
- if(link(stored?.subjects)+linkWeek(stored))S.quietly(()=>S.write(KEY,stored))
+ if(link(stored?.subjects)+linkWeek(stored))try{S.quietly(()=>S.write(KEY,stored))}catch(error){console.warn('[Study] course links not saved',error)}
 }
 // Runs once on records saved before the link existed. Courses that Schedule classes already matched stay matched.
 function linkWeek(state){
@@ -28415,8 +28910,9 @@ const WATCH=[KEY,'scheduleState_v4','study_schedule_dates_v1','study_term_v1','s
 S.on(WATCH,queue)
 S.onRefresh(WATCH,keys=>{if(keys.includes(KEY))linkSubjects();queue()})
 let lastDay=today();S.tick(()=>{if(lastDay!==today()){lastDay=today();view.date='';queue()}})
-document.addEventListener('studyview',()=>{if(visible()&&stale)draw()})
+document.addEventListener('studyview',()=>{if(visible()&&(stale||drawnAt!==ui.minute()))draw()})
 draw()
+if(!visible())ui.prepare(()=>{if(stale)draw(true)})
 })()
 
 // F09 Analytics. Pace first, a catch-up draft when a subject is behind, then charts as evidence.
@@ -28682,7 +29178,7 @@ function habitsGroup(c){
 
  const grid=Array.from({length:7},()=>Array(8).fill(0));for(const x of cut)grid[x.weekday][Math.floor(x.hour/BAND)]+=x.sec
  const order=range(c.week.from).map(d=>S.parseDay(d).getDay()),most=Math.max(1,...grid.flat())
- const weekdayName=w=>new Date(2023,0,1+w).toLocaleDateString(undefined,{weekday:'short'})
+ const weekdayName=w=>ui.date('2023-01-0'+(1+w),{weekday:'short'})
  const picked=f?.type==='cell'?f.weekday+'-'+f.band:''
  const heat=figure('Heatmap',list.length?'Weekday against time of day, last 8 weeks. Stronger colour means more time.':'The heatmap fills in as you finish sessions.',
   '<div class="f09-heat" role="group" aria-label="Study time by weekday and time of day"><span></span>'+Array.from({length:8},(_,b)=>'<small aria-hidden="true">'+esc(hourTick(b*BAND))+'</small>').join('')+
@@ -28728,6 +29224,15 @@ const slipsToday=()=>slipLog().filter(x=>localDate(new Date(x.time))===localDate
 const goalDefaults={hours:30,tasks:20,sessions:25,streak:7}
 const goals=()=>({...goalDefaults,...S.read(GOALS,{})})
 const goalNames={tasks:'Tasks to complete',sessions:'Sessions',streak:'Streak in days'}
+// For a form that saves before it closes: a refused save keeps it open with its text.
+const unsaved=result=>result?.problem?'Not saved yet. What you entered is still here.':''
+// A refused save redraws the page behind the form, so the button that opened it is found again.
+async function ask(form){
+ const at=/** @type {HTMLElement|null} */(document.activeElement),{f09,id,key}=at?.dataset||{}
+ const v=await ui.form(form)
+ if(f09&&document.activeElement===document.body)land('[data-f09="'+f09+'"]'+(id?'[data-id="'+CSS.escape(id)+'"]':'')+(key?'[data-key="'+CSS.escape(key)+'"]':''))
+ return v
+}
 function saveGoals(values){
  const target=T.week(localDate()).hours
  return S.undo.run('Weekly goals saved',()=>{
@@ -28787,7 +29292,7 @@ const changeDeadline=(id,fields)=>saveDeadlines(quoted(fields.label||deadlines()
 function deleteDeadline(id){
  const d=deadlines().find(x=>x.id===id);if(!d)return
  const rows=[...host.querySelectorAll('.f09-deadline')].map(x=>x.dataset.ref),i=rows.indexOf('deadline:'+id)
- saveDeadlines(quoted(d.label)+' removed',list=>list.filter(x=>x.id!==id))
+ if(saveDeadlines(quoted(d.label)+' removed',list=>list.filter(x=>x.id!==id)).problem)return
  if(!visible()||i<0)return
  // Focus goes to the next row, then the one before, then the button that adds a deadline.
  draw()
@@ -28806,15 +29311,14 @@ function reveal(id){
 async function deadlineForm(id){
  const d=id&&deadlines().find(x=>x.id===id)
  let warned=d?.date||''
- const action=d?'Save':'Add deadline'
- const v=await ui.form({title:d?'Edit deadline':'Add deadline',action,fields:deadlineFields(d||{}),
+ const action=d?'Save':'Add deadline',key=d?d.id:S.uid('d-')
+ const v=await ask({title:d?'Edit deadline':'Add deadline',action,fields:deadlineFields(d||{}),
   // A past date is allowed after one warning, because a late deadline is still worth tracking.
-  validate:v=>{if(v.date>=localDate()||v.date===warned)return'';warned=v.date;return dayName(v.date)+' has passed. Choose '+action+' again to keep it as '+(v.date<recentFrom()?'past.':'overdue.')}})
- if(!v)return
- const key=d?d.id:S.uid('d-')
- if(d)changeDeadline(key,v)
- else saveDeadlines(quoted(v.label)+' added',list=>[...list,withSubject({id:key,...v})])
- reveal(key)
+  validate:v=>{
+   if(v.date<localDate()&&v.date!==warned){warned=v.date;return dayName(v.date)+' has passed. Choose '+action+' again to keep it as '+(v.date<recentFrom()?'past.':'overdue.')}
+   return unsaved(d?changeDeadline(key,v):saveDeadlines(quoted(v.label)+' added',list=>[...list,withSubject({id:key,...v})]))
+  }})
+ if(v)reveal(key)
 }
 const field=(key,label,type,extra)=>({label,type,required:true,get:id=>deadlines().find(d=>d.id===id)?.[key],set:(id,v)=>{changeDeadline(id,{[key]:v});if(key==='date'&&v<recentFrom())view.pastDeadlines=true},...extra})
 ui.editable('deadline',{label:field('label','Deadline name','text'),date:field('date','Deadline date','date'),subject:field('subject','Deadline subject','subject')})
@@ -29018,7 +29522,7 @@ async function editDraft(key){
  const c=current(),d=catchUp(c,subjectRows(c)),b=d.blocks.find(x=>x.item.key===key)
  if(!b)return
  const days=range(c.today,8).filter(x=>x<=c.week.to)
- const v=await ui.form({title:'Edit suggested block',action:'Save',fields:[
+ const v=await ask({title:'Edit suggested block',action:'Save',fields:[
   {name:'date',label:'Day',type:'select',value:b.date,options:days.map(x=>[x,dayName(x)])},
   {name:'start',label:'Start',type:'time',value:P.clock(b.start),required:true},
   {name:'minutes',label:'Minutes',type:'number',value:b.end-b.start,min:15,max:240,step:5,required:true}],
@@ -29033,7 +29537,8 @@ async function editDraft(key){
  draw()
  reviewSheet?.refresh()
 }
-function accept(){
+// A plan sheet closes once its blocks are stored, and before the redraw, so focus returns to the page.
+function accept(sheet){
  const c=current(),d=catchUp(c,subjectRows(c))
  if(!d.blocks.length)return
  const result=P.accept(d.blocks,{label:ui.plural(d.blocks.length,'catch-up block')+' for '+names([...new Set(d.blocks.map(b=>S.subjects.get(b.item.subjectId).code))])+' added'})
@@ -29041,7 +29546,9 @@ function accept(){
  for(const b of result.taken||[])delete draft.edits[b.item.key]
  draft.note=result.taken?.length?'This time is taken now. Here is a new suggestion.':''
  if(result.ok&&!result.taken.length)Object.assign(draft,{edits:{},dropped:new Set()})
+ if(!result.problem||result.taken.length===d.blocks.length)sheet?.close()
  draw()
+ if(sheet&&document.activeElement===document.body)land('[data-f09=review]','.f09-expand')
 }
 let reviewSheet
 function openReview(){
@@ -29050,7 +29557,7 @@ function openReview(){
   const c=current(),d=catchUp(c,subjectRows(c))
   if(!d.blocks.length){sheet.close();return}
   K.draw(sheet.body,'<div class="f09-review" data-feature="F09-review"><p>'+esc(draftSentence(d))+'</p>'+blocksHtml(d,c)+'</div>')
-  sheet.setActions([{label:'Cancel'},{label:'Accept '+ui.plural(d.blocks.length,'block'),primary:true,run:()=>{sheet.close();accept()}}])
+  sheet.setActions([{label:'Cancel'},{label:'Accept '+ui.plural(d.blocks.length,'block'),primary:true,run:()=>accept(sheet)}])
  }
  sheet.body.addEventListener('click',e=>{
   const b=e.target.closest('[data-f09]');if(!b)return
@@ -29061,8 +29568,8 @@ function openReview(){
 }
 async function lowerTarget(id,minutes){
  const x=S.subjects.get(id),today=localDate(),now=T.week(today,id).hours,next=Math.max(0,Math.floor((now-minutes/60)*2)/2)
- const v=await ui.form({title:'Lower '+x.code+' for this week',body:'The usual target of '+hours(x.weeklyHours*3600)+' stays for other weeks.',action:'Lower target',fields:[{name:'hours',label:'Hours this week',type:'number',value:next,min:0,max:now,step:.5,required:true}]})
- if(v)T.setWeek(S.week().from,id,+v.hours)
+ await ask({title:'Lower '+x.code+' for this week',body:'The usual target of '+hours(x.weeklyHours*3600)+' stays for other weeks.',action:'Lower target',fields:[{name:'hours',label:'Hours this week',type:'number',value:next,min:0,max:now,step:.5,required:true}],
+  validate:v=>unsaved(T.setWeek(S.week().from,id,+v.hours))})
 }
 
 // ---------- Events ----------
@@ -29094,7 +29601,7 @@ function act(el){
   'day-schedule':()=>{S.open({feature:'schedule'});window.selectScheduleDay?.((S.parseDay(id).getDay()+6)%7)},
   expand:()=>{view.open.has(id)?view.open.delete(id):view.open.add(id);draw()},
   formula:()=>formula(el,id),
-  accept,
+  accept:()=>accept(),
   review:openReview,
   'draft-edit':()=>editDraft(key),
   'draft-drop':()=>{draft.dropped.add(key);delete draft.edits[key];draw()},
@@ -29129,16 +29636,18 @@ function act(el){
   cycles:()=>popList(el,'Cycles, last 7 days',[...cycleRows()].reverse().map(x=>plainRow(x.completed?'Completed':'Stopped early',shortDay(localDate(new Date(x.timestamp)))+' '+timeOf(new Date(x.timestamp).getTime())+(x.subject?' · '+x.subject:''))),'No Lobdell cycles recorded.'),
   slips:slipsPopover,
   distract:()=>{
+   const last=slipLog().at(-1)?.id
    if(S.session?.distract)S.session.distract()
    else S.undo.run('Distraction logged',()=>window.logDistraction())
-   view.slip=slipLog().at(-1)?.id||''
+   const row=slipLog().at(-1)?.id
+   if(row!==last)view.slip=row||''
    draw()
   },
   match:matchDaily,
   goals:async()=>{
    const g=goals()
-   const v=await ui.form({title:'Weekly goals',body:'Study hours follow your weekly target.',fields:Object.entries(goalNames).map(([name,label])=>({name,label,type:'number',value:g[name],min:1,max:name==='streak'?365:200,required:true}))})
-   if(v)saveGoals(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,Math.round(+x)])))
+   await ask({title:'Weekly goals',body:'Study hours follow your weekly target.',fields:Object.entries(goalNames).map(([name,label])=>({name,label,type:'number',value:g[name],min:1,max:name==='streak'?365:200,required:true})),
+    validate:v=>unsaved(saveGoals(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,Math.round(+x)]))))})
   },
   'deadline-add':()=>deadlineForm(),
   'deadline-delete':()=>deleteDeadline(id),
@@ -29172,26 +29681,30 @@ host.addEventListener('focusout',()=>setTimeout(()=>{if(host.dataset.stale)draw(
 
 // ---------- Drawing ----------
 
-function draw(){
+let drawn=''
+/** @param {boolean} [changedOnly] */
+function draw(changedOnly){
  const c=current(),rows=subjectRows(c)
  // An empty page keeps its one step in the panel below.
  const actions=(logSheet()&&L.list().length?K.button('Log time',{iconName:'plus',attrs:{'data-f09':'log-head'}}):'')+K.button('Report',{iconName:'arrow-up-right',attrs:{'data-f09':'export','aria-haspopup':'dialog'}})
- K.draw(host,K.head('Analytics',{sub:'Week of '+dayName(c.week.from)+' to '+dayName(c.week.to),actionsHtml:actions})+answerHtml(c,rows)+
-  weekGroup(c)+habitsGroup(c)+group('goals','Goals',goalsFigure(c)+deadlineFigure(c)))
+ const html=K.head('Analytics',{sub:'Week of '+dayName(c.week.from)+' to '+dayName(c.week.to),actionsHtml:actions})+answerHtml(c,rows)+
+  weekGroup(c)+habitsGroup(c)+group('goals','Goals',goalsFigure(c)+deadlineFigure(c))
+ if(changedOnly&&html===drawn&&!host.dataset.stale)return
+ if(K.draw(host,html))drawn=html
 }
 const visible=()=>document.body.dataset.activeSub==='analytics'
-let waiting=false,drawnDay=''
-function redraw(){
- if(waiting)return
- waiting=true
- queueMicrotask(()=>{waiting=false;try{drawnDay=localDate();draw()}catch(error){console.warn('[Study] analytics failed to draw',error)}})
-}
+let waiting=false
 // Hidden Analytics is drawn when it is shown (the observer below), not on every write.
-const shownRedraw=()=>{if(visible())redraw()}
-S.on(null,shownRedraw)
-S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],shownRedraw)
-new MutationObserver(()=>{if(visible())redraw()}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
-S.tick(()=>{if(visible()||drawnDay!==localDate())redraw()})
+// Many parts of the app ask for a redraw, so an unchanged page is kept.
+function redraw(){
+ if(waiting||!visible())return
+ waiting=true
+ queueMicrotask(()=>{waiting=false;try{draw(true)}catch(error){console.warn('[Study] analytics failed to draw',error)}})
+}
+S.on(null,redraw)
+S.onRefresh(['study_sessions_v1','settings_v4',DEADLINES,GOALS,'study_week_targets_v1','study_subjects_v1','study_links_v1','distractions_v1'],redraw)
+new MutationObserver(()=>{redraw()}).observe(document.body,{attributes:true,attributeFilter:['data-active-sub']})
+S.tick(redraw)
 matchMedia('(max-width:760px)').addEventListener('change',redraw)
 S.onOpen('analytics',({kind,id})=>{
  if(kind==='deadline'){view.groups.goals=true;if(deadlines().find(d=>d.id===id)?.date<add(localDate(),-7))view.pastDeadlines=true}
@@ -29233,13 +29746,14 @@ window.saveWeeklyGoalsFromModal=()=>{
  /** @param {string} id @returns {number} */
  const value=id=>parseInt((/** @type {HTMLInputElement|null} */(document.getElementById(id)))?.value||'',10)
  const next=Object.fromEntries(Object.entries({tasks:'editTasksGoal',sessions:'editSessionsGoal',streak:'editStreakGoal'}).map(([k,id])=>[k,value(id)]).filter(x=>+x[1]>0))
- if(Object.keys(next).length)saveGoals(next)
+ if(Object.keys(next).length&&saveGoals(next).problem)return
  document.getElementById('weeklyGoalsModal')?.remove()
 }
 window.v7AddDeadline=()=>deadlineForm()
 window.v7DeleteDeadline=deleteDeadline
 S.f09={report,csv:reportCsv,text:reportText}
-draw()
+if(visible())draw()
+else ui.prepare(()=>{if(!drawn)draw()})
 })()
 
 // F10 Logs. The record checks sit above a searchable day-by-day timeline.
@@ -29252,7 +29766,7 @@ const ledger=S.sessions
 const DRAFTS='study_log_drafts_v1',DAILY='dailyReviews_v1',WEEKS='study_week_reviews_v1',CHECKS='study_log_checks_v1',DIST='distractions_v1'
 const ASK=[['workedWell','What worked well this week?'],['improve','What can be improved?'],['focus','Next week’s focus']]
 const DAILY_ASK=[['wentWell','reviewWentWell','What went well today?'],['toImprove','reviewToImprove','What to improve tomorrow?']]
-const state={kind:'all',query:'',subject:'',date:'',days:14,open:null,edit:null,logIt:null,note:'',noteSubject:null,noteFor:null,week:null,drafts:{},daily:{},editWeek:null,flash:null,flashing:0}
+const state={kind:'all',query:'',subject:'',date:'',days:14,open:null,edit:null,logIt:null,note:'',noteSubject:null,noteFor:null,week:null,editWeek:null,flash:null,flashing:0}
 const list=key=>{const v=S.read(key,[]);return Array.isArray(v)?v:[]}
 // Every word has to be there, in any order. Case and accents do not matter.
 const finds=(text,query)=>{const low=ui.fold(text);return ui.fold(query).split(/\s+/).every(w=>low.includes(w))}
@@ -29400,15 +29914,21 @@ function saveLogIt(form){
  const problem=!clock?'Enter a start time':!(min>0&&min<=1440)?'Use 1 to 1440 minutes':start+min*6e4>Date.now()+6e4?'A session cannot be in the future':''
  if(problem){state.logIt={...state.logIt,start:clock,minutes:form.elements.minutes.value,error:problem};return draw()}
  const code=S.subjects.get(c.block.subjectId)?.code||'Other'
- state.logIt=null
- S.undo.run(dur(min*60)+' logged for '+code,()=>{
-  const row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',fromPlan:true,blockId:c.block.id}))
-  state.flash='session:'+row.id
+ let row
+ const done=S.undo.run(dur(min*60)+' logged for '+code,()=>{
+  row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',fromPlan:true,blockId:c.block.id}))
   mark(c.key,'logged')
  })
+ if(refused(done)){state.logIt={...state.logIt,start:clock,minutes:form.elements.minutes.value,error:NO_ROOM};return draw()}
+ state.logIt=null
+ state.flash='session:'+row.id
 }
 
 // ---------- Notices and focus ----------
+
+// A full browser refuses the whole action and its notice says so. The form then keeps its text.
+const NO_ROOM='Not saved, because this browser has no storage left.'
+const refused=done=>!done.ok&&!!done.problem
 
 // A second button on the newest notice leads to the record it names.
 function offerOn(label,run){
@@ -29471,10 +29991,11 @@ function openLog(prefill={}){
   const problem=!(min>0&&min<=1440)?'Enter a length from 1 to 1440 minutes':!d?'Choose a day':!Number.isFinite(start)?'Enter a start time':start+min*6e4>Date.now()+6e4?'A session cannot be in the future':''
   if(problem){f.querySelector('[data-error]').textContent=problem;return f.elements[problem.startsWith('Enter a length')?'minutes':problem.includes('day')?'date':'start'].focus()}
   const code=f.elements.subject.value,task=todos.find(t=>String(t.id)===f.elements.task.value),note=f.elements.note.value.trim()
-  sheet.close()
   let row
   const label=dur(min*60)+' logged for '+code
-  S.undo.run(label,()=>{row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',taskId:task?.id,note,examId:prefill.examId,topicId:prefill.topicId,blockId:prefill.blockId,fromPlan:prefill.fromPlan}))})
+  const done=S.undo.run(label,()=>{row=S.sessions.add(/** @type {any} */({subject:code,durationSec:min*60,start,source:'log',taskId:task?.id,note,examId:prefill.examId,topicId:prefill.topicId,blockId:prefill.blockId,fromPlan:prefill.fromPlan}))})
+  if(refused(done)){f.querySelector('[data-error]').textContent=NO_ROOM;return}
+  sheet.close()
   state.flash='session:'+row.id
   Object.assign(state,{kind:'all',query:'',subject:'',date:''})
   state.days=Math.max(state.days,ui.daysTo(d)*-1+2)
@@ -29537,10 +30058,10 @@ let sheetFor=null
 function startCorrect(id){
  const s=S.sessions.get(id);if(!s)return showToast('This item was removed','info')
  if(narrow()){
-  sheetFor=ui.sheet({title:'Correct session',content:correctForm(s,valuesOf(s)),onClose:()=>sheetFor=null,actions:[{label:'Remove session',danger:true,run:()=>{sheetFor.close();removeSession(id)}}]})
+  sheetFor=ui.sheet({title:'Correct session',content:correctForm(s,valuesOf(s)),onClose:()=>sheetFor=null,actions:[{label:'Remove session',danger:true,run:()=>{if(!sheetFor)return;sheetFor.close();removeSession(id)}}]})
   const form=sheetFor.body.querySelector('form')
-  form.addEventListener('submit',e=>{e.preventDefault();const r=saveCorrection(form);if(r.ok){sheetFor.close();draw()}else form.querySelector('[data-error]').textContent=r.problem})
-  form.querySelector('[data-act]').onclick=()=>sheetFor.close()
+  form.addEventListener('submit',e=>{e.preventDefault();if(!sheetFor)return;const r=saveCorrection(form);if(r.ok){sheetFor.close();draw()}else form.querySelector('[data-error]').textContent=r.problem})
+  form.querySelector('[data-act]').onclick=()=>sheetFor?.close()
   form.elements.minutes.focus();form.elements.minutes.select()
   return
  }
@@ -29552,9 +30073,9 @@ function startCorrect(id){
 }
 function removeSession(id){
  const near=nextTo('session:'+id)
- S.sessions.remove(id)
- state.open=null;state.edit=null
- draw();land(near)
+ const done=S.sessions.remove(id)
+ if(!refused(done)){state.open=null;state.edit=null}
+ draw();land(refused(done)?['session:'+id]:near)
 }
 function restoreSession(id){
  if(!ledger.restore(id).ok)return showToast('This session already counts','info')
@@ -29598,15 +30119,16 @@ function saveNote(){
  const session=state.noteFor&&S.sessions.get(state.noteFor),subject=session?session.subject:noteSubject()
  const id=Math.max(Date.now(),...quickNotes.map(n=>+n.id+1||0))
  const note={id,text:text.slice(0,2000),subject,createdAt:new Date().toISOString(),...(subjectIdOf(subject)&&{subjectId:subjectIdOf(subject)})}
+ const by=hiding(note)
+ const done=S.undo.run('Note saved',()=>{
+  quickNotes.unshift(note);saveNotes()
+  if(session)S.links.add('note-link',{kind:'note',id},{kind:'session',id:session.id})
+ },{message:'Note saved'+hidText(by)})
+ if(refused(done))return
  state.note='';state.noteFor=null;state.flash='note:'+id
  const box=/** @type {HTMLTextAreaElement} */(host.querySelector('[name="f10note"]'))
  if(box)box.value=''
  if(legacy)legacy.value=''
- const by=hiding(note)
- S.undo.run('Note saved',()=>{
-  quickNotes.unshift(note);saveNotes()
-  if(session)S.links.add('note-link',{kind:'note',id},{kind:'session',id:session.id})
- },{message:'Note saved'+hidText(by)})
  if(by.length)offerOn('Show',()=>showNote(id))
  draw()
 }
@@ -29627,8 +30149,8 @@ function editNote(id,fields,message){
 function removeNote(id){
  const i=quickNotes.findIndex(n=>String(n.id)===String(id));if(i<0)return
  const near=nextTo('note:'+id)
- S.undo.run('Note '+quote(quickNotes[i].text)+' removed',()=>{quickNotes.splice(i,1);saveNotes()})
- if(visible()){draw();land(near)}
+ const done=S.undo.run('Note '+quote(quickNotes[i].text)+' removed',()=>{quickNotes.splice(i,1);saveNotes()})
+ if(visible()){draw();land(refused(done)?['note:'+id]:near)}
 }
 const startEdit=(id,part)=>{const el=host.querySelector('[data-edit="'+CSS.escape('note:'+id+':'+part)+'"]');if(el)ui.edit(el)}
 S.ui.editable('note',{
@@ -29648,7 +30170,7 @@ function composer(){
  const s=state.noteFor&&S.sessions.get(state.noteFor)
  return kit.panel('<form class="f10-compose" data-form="note"><textarea class="fx-input" name="f10note" data-draft="note" rows="2" maxlength="2000" aria-label="New note" placeholder="Write a note">'+esc(state.note)+'</textarea>'+
   '<div class="f10-composeBar">'+(s?'<span class="st-chip"><button type="button" data-open="session:'+esc(s.id)+'"><small>Linked to</small> '+esc(short(s))+'</button><button type="button" data-act="unfor" aria-label="Remove link">×</button></span>':select('noteSubject',noteSubjects(noteSubject()),'aria-label="Note subject"'))+
-  '<small class="fx-note" data-count>'+state.note.length+' / 2000</small><button type="submit" class="fx-btn">Save note</button></div></form>',{cls:'f10-composer'})
+  '<small class="fx-note" data-count>'+state.note.length+' / 2000</small><button type="submit" class="fx-btn" data-save="note">Save note</button></div></form>',{cls:'f10-composer'})
 }
 function linkSheet(noteId){
  const has=new Set(S.links.for('note',noteId).map(l=>l.other.kind+':'+l.other.id))
@@ -29674,23 +30196,50 @@ function linkSheet(noteId){
 
 // ---------- Review drafts ----------
 
-// Typed answers that are not saved yet, by date and by week. They stay on this device.
+// Typed answers that are not saved yet, by week and by date. They stay on this device.
+// Storage holds them for every open tab, and each change is merged into it field by field.
+// `held` has the fields that this tab could not store.
+const held={week:{},daily:{}}
+const ASKED={week:ASK,daily:DAILY_ASK}
+const savedAnswers=(kind,key)=>{const row=kind==='week'?weekRow(key)?.answers:dailyFor(key);return Object.fromEntries(ASKED[kind].map(([k])=>[k,row?.[k]||'']))}
 const differs=(a,b,keys)=>keys.some(([k])=>String(a?.[k]||'').trim()!==String(b?.[k]||'').trim())
-const unsaved=from=>!!state.drafts[from]&&differs(state.drafts[from],weekRow(from)?.answers,ASK)
-function storeDrafts(){
- const week=Object.fromEntries(Object.entries(state.drafts).filter(([from])=>unsaved(from)))
- try{
-  if(!Object.keys(week).length&&!Object.keys(state.daily).length)return localStorage.removeItem(DRAFTS)
-  // Clearing all data removes the reviews, which marks these drafts as gone too.
-  if(localStorage.getItem(DAILY)===null)S.write(DAILY,[])
-  localStorage.setItem(DRAFTS,JSON.stringify({week,daily:state.daily}))
- }catch{}
+let lastRead={raw:/** @type {string|null} */(null),week:{},daily:{}}
+function kept(){
+ // Clearing all data removes the reviews, which marks these drafts as gone too.
+ const raw=localStorage.getItem(DAILY)===null?null:localStorage.getItem(DRAFTS)
+ if(raw!==lastRead.raw){const v=raw===null?null:S.read(DRAFTS,null);lastRead={raw,week:v?.week||{},daily:v?.daily||{}}}
+ return lastRead
 }
-function loadDrafts(){
- if(localStorage.getItem(DAILY)===null)return localStorage.removeItem(DRAFTS)
- const v=S.read(DRAFTS,null)
- if(v?.week)state.drafts={...v.week}
- if(v?.daily)state.daily={...v.daily}
+const draftKeys=kind=>Object.keys({...kept()[kind],...held[kind]})
+const draftFor=(kind,key)=>{const own=held[kind][key],was=kept()[kind][key];return own?{...(was||savedAnswers(kind,key)),...own}:was}
+const unsaved=from=>{const draft=draftFor('week',from);return!!draft&&differs(draft,savedAnswers('week',from),ASK)}
+// A draft that equals the saved answers goes away. False means that the browser had no room.
+function storeDrafts(kind='',key=''){
+ const next={week:{...kept().week},daily:{...kept().daily}}
+ const put=()=>{
+  if(!Object.keys(next.week).length&&!Object.keys(next.daily).length)return localStorage.removeItem(DRAFTS)
+  if(localStorage.getItem(DAILY)===null)S.write(DAILY,[])
+  localStorage.setItem(DRAFTS,JSON.stringify(next))
+ }
+ try{
+  if(kind){delete next[kind][key];put()}
+  for(const k of ['week','daily']){
+   for(const x of Object.keys(held[k]))next[k][x]={...(next[k][x]||savedAnswers(k,x)),...held[k][x]}
+   for(const x of Object.keys(next[k]))if(!differs(next[k][x],savedAnswers(k,x),ASKED[k]))delete next[k][x]
+  }
+  put()
+  held.week={};held.daily={}
+  return true
+ }catch{return false}
+}
+function putDraft(kind,key,fields){held[kind][key]={...held[kind][key],...fields};return storeDrafts()}
+function dropDraft(kind,key){delete held[kind][key];return storeDrafts(kind,key)}
+const HELD_NOTE='Not saved, and this browser has no storage left. Your answers stay only while this page is open.'
+// Another tab may have written these answers. The field being typed in keeps its text.
+const typingIn=el=>el===document.activeElement&&document.hasFocus()
+function fillWeek(from,all=true){
+ const now=draftOf(from)
+ for(const el of /** @type {NodeListOf<HTMLTextAreaElement>} */(host.querySelectorAll('[data-draft=week][data-week="'+from+'"]')))if((all||!typingIn(el))&&el.value!==(now[el.name]||''))el.value=now[el.name]||''
 }
 
 // ---------- Daily reviews ----------
@@ -29708,59 +30257,78 @@ let keptNotice
 function openDaily(date=today()){
  if(daily)return
  keptNotice?.remove()
- const origin=document.activeElement,review=dailyFor(date),draft=state.daily[date],from=draft||review
+ const origin=document.activeElement,review=dailyFor(date),draft=draftFor('daily',date),from=draft||review
  const sheet=ui.sheet({title:'Daily review',onClose:()=>{
-   const kept=daily.typed&&!daily.saved&&state.daily[date]
+   const kept=daily.typed&&!daily.saved&&draftFor('daily',date),lost=!!held.daily[date]
    daily=null
    if(origin instanceof HTMLElement&&origin.isConnected&&origin!==document.body)origin.focus()
    else{
     const back=visible()?host.querySelector('.fx-head [data-act=daily]'):document.querySelector('.v8-show h2')
     if(back instanceof HTMLElement){if(!back.matches('button'))back.tabIndex=-1;back.focus({preventScroll:true})}
    }
-   if(kept){showToast(dailyName(date)+' is kept as a draft','info',{label:'Continue',fn:()=>openDaily(date)});keptNotice=[...document.querySelectorAll('#toastContainer .toast')].at(-1)}
+   if(kept){showToast(dailyName(date)+(lost?' has no room to be stored. It stays only while this page is open':' is kept as a draft'),lost?'warning':'info',{label:'Continue',fn:()=>openDaily(date)});keptNotice=[...document.querySelectorAll('#toastContainer .toast')].at(-1)}
    schedule()
   },
-  content:'<p class="f10-facts">'+esc(dayLabel(date)+' · '+dayFacts(date))+'</p><p class="fx-note f10-draft" data-draft-note'+(draft?'':' hidden')+'><span>'+esc(draftText(draft?.at))+'</span> <button type="button" class="f10-link" data-discard>Discard draft</button></p>'+
+  content:'<p class="f10-facts">'+esc(dayLabel(date)+' · '+dayFacts(date))+'</p><p class="fx-note f10-draft" data-draft-note'+(draft?'':' hidden')+'><span>'+esc(held.daily[date]?HELD_NOTE:draftText(draft?.at))+'</span> <button type="button" class="f10-link" data-discard>Discard draft</button></p>'+
    '<form class="f10-form">'+DAILY_ASK.map(([key,id,label])=>field(label,'<textarea class="fx-input" id="'+id+'" rows="3" maxlength="2000">'+esc(from?.[key]||'')+'</textarea>','f10-wide')).join('')+'</form>',
   actions:[review?{label:'Cancel'}:{label:date===today()?'Skip':'Cancel',run:()=>date===today()?window.skipDailyReview():daily.sheet.close()},{label:'Save review',primary:true,run:()=>window.saveDailyReview()}]})
- daily={sheet,date,id:review?.id,typed:false,saved:false}
  const first=sheet.body.querySelector('textarea'),note=/** @type {HTMLElement} */(sheet.body.querySelector('[data-draft-note]'))
- const fill=v=>{for(const[key,id]of DAILY_ASK)sheet.body.querySelector('#'+id).value=v?.[key]||''}
- sheet.body.addEventListener('input',()=>{
-  const now=Object.fromEntries(DAILY_ASK.map(([key,id])=>[key,sheet.body.querySelector('#'+id).value]))
+ const box=id=>/** @type {HTMLTextAreaElement} */(sheet.body.querySelector('#'+id))
+ const signs=()=>{
+  const now=draftFor('daily',date),full=!!held.daily[date]
+  if(!now)note.hidden=true
+  else if(full)note.hidden=false
+  note.classList.toggle('fx-warn',full)
+  note.querySelector('span').textContent=full?HELD_NOTE:draftText(now?.at)
+ }
+ const sync=all=>{
+  const now=draftFor('daily',date)||dailyFor(date)
+  for(const[key,id]of DAILY_ASK)if((all||!typingIn(box(id)))&&box(id).value!==(now?.[key]||''))box(id).value=now?.[key]||''
+  signs()
+ }
+ daily={sheet,date,typed:false,saved:false,sync}
+ sheet.body.addEventListener('input',e=>{
+  const field=DAILY_ASK.find(([,id])=>id===/** @type {HTMLElement} */(e.target).id);if(!field)return
   daily.typed=true
-  if(differs(now,review,DAILY_ASK))state.daily[date]={...now,at:Date.now()}
-  else{delete state.daily[date];note.hidden=true}
-  storeDrafts()
+  putDraft('daily',date,{[field[0]]:box(field[1]).value,at:Date.now()})
+  signs()
  })
  note.querySelector('button').onclick=()=>{
-  const was=state.daily[date]
-  delete state.daily[date];storeDrafts()
-  fill(review);note.hidden=true;first.focus()
+  const was=draftFor('daily',date)
+  dropDraft('daily',date)
+  sync(true);first.focus()
   showToast('Draft for '+ui.date(date)+' discarded','info',{label:'Undo',fn:()=>{
-   state.daily[date]=was;storeDrafts()
-   if(sheet.el.isConnected){fill(was);note.hidden=false;first.focus()}else schedule()
+   putDraft('daily',date,was)
+   if(sheet.el.isConnected){sync(true);note.hidden=false;first.focus()}else schedule()
   }})
  }
+ signs()
  sheet.body.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();window.saveDailyReview()}})
  first.focus()
 }
 function saveDaily(){
- const value=id=>/** @type {any} */(document.getElementById(id))?.value.trim()||''
- const date=daily?.date||today(),id=daily?.id,fields={wentWell:value('reviewWentWell'),toImprove:value('reviewToImprove')}
- if(daily){daily.saved=true;daily.sheet.close()}
- if(date===today())localStorage.setItem('lastDailyReview',date)
- delete state.daily[date];storeDrafts()
- S.undo.run(dailyName(date)+' saved',()=>{
-  const rows=list(DAILY),old=id&&rows.find(r=>r.id===id)
-  if(old){S.write(DAILY,rows.map(r=>r===old?{...r,...fields,editedAt:Date.now()}:r));return}
+ if(!daily)return openDaily()
+ const{date,sheet}=daily,fields=Object.fromEntries(DAILY_ASK.map(([key,id])=>[key,sheet.body.querySelector('#'+id).value.trim()]))
+ let flash=null
+ const done=S.undo.run(dailyName(date)+' saved',()=>{
+  // One review per day, also when another tab saved it first.
+  const rows=list(DAILY),old=dailyFor(date)?.id
+  if(old){S.write(DAILY,rows.map(r=>r.id===old?{...r,...fields,editedAt:Date.now()}:r));return}
   const row={id:S.uid('dr-'),date,...fields,timestamp:date+'T'+new Date().toTimeString().slice(0,8)}
-  state.flash='daily:'+row.id
+  flash='daily:'+row.id
   S.write(DAILY,[...rows,row])
   // Undo gives the text back as a draft.
- },{also:()=>{if(fields.wentWell||fields.toImprove){state.daily[date]={...fields,at:Date.now()};storeDrafts()}}})
+ },{also:()=>{if((fields.wentWell||fields.toImprove)&&!draftFor('daily',date))putDraft('daily',date,{...fields,at:Date.now()});daily?.sync()}})
+ if(refused(done)){daily.typed=true;putDraft('daily',date,{...fields,at:Date.now()});daily.sync();return}
+ daily.saved=true
+ dropDraft('daily',date)
+ sheet.close()
+ if(date===today())asked(date)
+ if(flash)state.flash=flash
  draw()
 }
+// The evening reminder leaves a day alone once it was saved or skipped.
+function asked(date){prompted=date;try{localStorage.setItem('lastDailyReview',date)}catch{}}
 let prompted=''
 function promptDaily(){
  const box=/** @type {HTMLInputElement} */(document.getElementById('autoDailyReview'))
@@ -29828,8 +30396,9 @@ function proposals(from){
  }).join('')+'</div>'
 }
 const answerFields=(from,values)=>ASK.map(([k,label])=>field(label,'<textarea class="fx-input" name="'+k+'" data-draft="week" data-week="'+from+'" rows="2" maxlength="4000">'+esc(values?.[k]||'')+'</textarea>','f10-wide')).join('')
-const draftOf=from=>state.drafts[from]||weekRow(from)?.answers||{}
-const draftNote=(from,saved)=>'<p class="fx-note f10-wide f10-draft" data-draft-note'+((saved?unsaved(from):hasText(draftOf(from)))?'':' hidden')+'><span>Not saved yet. Your answers are kept as a draft.</span>'+(saved?' <button type="button" class="f10-link" data-act="week-discard" data-week="'+from+'">Discard draft</button>':'')+'</p>'
+const draftOf=from=>draftFor('week',from)||weekRow(from)?.answers||{}
+const draftLine=from=>held.week[from]?HELD_NOTE:'Not saved yet. Your answers are kept as a draft.'
+const draftNote=(from,saved)=>'<p class="fx-note f10-wide f10-draft'+(held.week[from]?' fx-warn':'')+'" data-draft-note'+((saved?unsaved(from):hasText(draftOf(from)))?'':' hidden')+'><span>'+esc(draftLine(from))+'</span>'+(saved?' <button type="button" class="f10-link" data-act="week-discard" data-week="'+from+'">Discard draft</button>':'')+'</p>'
 const lastWeek=()=>P.addDays(S.week().from,-7)
 function reviewWeek(){
  if(state.week)return state.week
@@ -29844,11 +30413,12 @@ function reviewPanel(){
  let html=kit.seg('week',weeks,from,'Week to review')+'<p class="fx-note">'+esc(weekName(from))+(saved?' · saved'+(row.savedAt?' '+esc(ui.date(dayKey(row.savedAt))):''):'')+'</p>'+factsHtml(f)+(saved?sinceLine(row)+lackLine(row):'')+
   '<p class="f10-more-links">'+(from===now?'<button type="button" class="f10-link" data-act="analytics">Charts in Analytics</button>':'')+(S.commands.get('f09-report')&&from>=P.addDays(now,-56)?'<button type="button" class="f10-link" data-act="report" data-week="'+from+'">Weekly report</button>':'')+'</p>'+proposals(from)
  if(S.backup?.due())html+='<p class="fx-note fx-warn">No recent backup. <button type="button" class="f10-link" data-open="feature:settings">Open settings</button></p>'
- html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+draftNote(from,saved)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">'+(saved?'Save changes':'Save review')+'</button>'+
+ html+='<form class="f10-form" data-form="week" data-week="'+from+'">'+answerFields(from,draftOf(from))+draftNote(from,saved)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary" data-save="week">'+(saved?'Save changes':'Save review')+'</button>'+
   (saved&&S.replaced.has('F02')?kit.button('Plan next week',{attrs:{'data-act':'plan','data-week':P.addDays(from,7)}}):'')+kit.button('Clear answers',{kind:'quiet',attrs:{'data-act':'week-clear','data-week':from,hidden:!hasText(draftOf(from))}})+'</div></form>'
  return kit.panel(html,{title:'Weekly review',cls:'f10-review',attrs:{'data-review':from}})
 }
-const answersIn=form=>Object.fromEntries(ASK.map(([k])=>[k,form.elements[k].value.trim()]))
+// What was typed on screen, on top of the draft, which can hold answers from another tab.
+const answersIn=(form,from)=>({...draftOf(from),...Object.fromEntries(ASK.map(([k])=>form.elements[k]).filter(el=>el.value!==el.defaultValue).map(el=>[el.name,el.value]))})
 // The older weekly review field stays written for the current week.
 function mirror(from,answers){
  if(from!==S.week().from)return
@@ -29856,52 +30426,61 @@ function mirror(from,answers){
  saveAnalyticsState()
 }
 const putWeek=row=>S.write(WEEKS,[...list(WEEKS).filter(r=>r.id!==row.id),row].sort((a,b)=>a.id<b.id?-1:1))
+let savedJust=0
 function saveWeek(from=reviewWeek(),answers=draftOf(from)){
  const row=weekRow(from),at=Date.now()
  answers=Object.fromEntries(ASK.map(([k])=>[k,String(answers[k]||'').trim()]))
- if(row?.facts&&!differs(answers,row.answers,ASK)){delete state.drafts[from];storeDrafts();return showToast('No answer has changed','info')}
- delete state.drafts[from]
- S.undo.run(!hasText(answers)&&hasText(row?.answers)?'Answers cleared for '+weekName(from):'Weekly review for '+weekName(from)+' saved',()=>{
+ if(row?.facts&&!differs(answers,row.answers,ASK)){dropDraft('week',from);return showToast('No answer has changed','info')}
+ const done=S.undo.run(!hasText(answers)&&hasText(row?.answers)?'Answers cleared for '+weekName(from):'Weekly review for '+weekName(from)+' saved',()=>{
   putWeek({id:from,from,to:P.addDays(from,6),facts:row?.facts?savedFacts(row):facts(from),answers,savedAt:row?.facts&&row.savedAt||at,versions:[...(row?.versions||[]),{at,answers}]})
   mirror(from,answers)
-  // Undo gives the text back as a draft.
- },{also:()=>{if(hasText(answers)){state.drafts[from]=answers;storeDrafts()}}})
- storeDrafts()
+  // Undo gives the text back as a draft, unless a newer one is there.
+ },{also:()=>{if(hasText(answers)&&!draftFor('week',from))putDraft('week',from,answers);fillWeek(from)}})
+ if(refused(done)){putDraft('week',from,answers);keepDraft();return draw()}
+ dropDraft('week',from);savedJust=Date.now()
  state.week=from;state.editWeek=null
  draw()
 }
 // Earlier versions of a saved review keep their text.
 function clearWeek(from){
- const row=weekRow(from),typed=state.drafts[from]&&{...state.drafts[from]},label='Answers cleared for '+weekName(from),at=Date.now()
- const back=()=>{if(typed){state.drafts[from]=typed;storeDrafts()}}
+ // Clear answers stands where Save review was, so the second click of a double click must not reach it.
+ if(Date.now()-savedJust<800)return
+ const row=weekRow(from),was={...draftOf(from)},typed=!!draftFor('week',from),label='Answers cleared for '+weekName(from),at=Date.now()
+ // Answers typed since then stay beside the ones that come back.
+ const back=()=>{
+  const now=draftFor('week',from)
+  if(typed||now)putDraft('week',from,Object.fromEntries(ASK.map(([k])=>[k,now?.[k]?.trim()?now[k]:was[k]||''])))
+  fillWeek(from)
+ }
  clearTimeout(draftTimer)
- delete state.drafts[from]
  const done=S.undo.run(label,()=>{
   if(row?.facts){if(hasText(row.answers))putWeek({...row,answers:{...NONE},versions:[...(row.versions||[]),{at,answers:{...NONE}}]})}
   else if(row)S.write(WEEKS,list(WEEKS).filter(r=>r.id!==from))
   if(row)mirror(from,NONE)
  },{also:back})
- storeDrafts();draw()
+ if(refused(done)){keepDraft();return}
+ dropDraft('week',from);draw()
  if(!done.ok)showToast(label,'success',{label:'Undo',fn:()=>{back();draw()}})
  host.querySelector('[data-review] textarea')?.focus({preventScroll:true})
 }
 function discardWeek(from){
- const was=state.drafts[from],changed=unsaved(from)
- delete state.drafts[from];storeDrafts();draw()
- if(changed)showToast('Changes to the review for '+weekName(from)+' discarded','info',{label:'Undo',fn:()=>{state.drafts[from]=was;storeDrafts();draw()}})
+ const was=draftFor('week',from),changed=unsaved(from)
+ dropDraft('week',from);draw()
+ if(changed)showToast('Changes to the review for '+weekName(from)+' discarded','info',{label:'Undo',fn:()=>{putDraft('week',from,was);fillWeek(from);draw()}})
 }
 // Typing is kept as a draft row for its week until Save stores the facts.
 let draftTimer
 function keepDraft(){
- storeDrafts()
  clearTimeout(draftTimer)
  draftTimer=setTimeout(()=>{
-  for(const[from,answers]of Object.entries(state.drafts)){
-   const row=weekRow(from)
-   if(row?.facts||!row&&!hasText(answers))continue
-   putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:row?.versions||[]})
-   mirror(from,answers)
-  }
+  try{
+   for(const from of draftKeys('week')){
+    const row=weekRow(from),answers=draftOf(from)
+    if(row?.facts||!row&&!hasText(answers))continue
+    putWeek({id:from,from,to:P.addDays(from,6),facts:null,answers:{...answers},savedAt:0,versions:row?.versions||[]})
+    mirror(from,answers)
+   }
+  }catch{}
   storeDrafts()
  },800)
 }
@@ -29922,19 +30501,19 @@ function openReport(from){
 }
 function pastPanel(){
  const rows=weekRows().filter(r=>r.facts||r.id<S.week().from&&hasText(r.answers)).sort((a,b)=>a.id<b.id?1:-1)
- const saved=list(DAILY),waiting=Object.keys(state.daily).filter(date=>!saved.some(r=>r.date===date))
- const days=[...saved,...waiting.map(date=>({date,...state.daily[date]}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+ const saved=list(DAILY),waiting=draftKeys('daily').filter(date=>!saved.some(r=>r.date===date))
+ const days=[...saved,...waiting.map(date=>({date,...draftFor('daily',date)}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)))
  if(!rows.length&&!days.length)return''
  const answer=(label,text)=>text?'<dt>'+esc(label)+'</dt><dd>'+esc(text)+'</dd>':''
  const weeks=rows.map(r=>{
   const editing=state.editWeek===r.id,earlier=(Array.isArray(r.versions)?r.versions:[]).slice(0,-1).reverse(),f=r.facts&&savedFacts(r)
   return'<details class="f10-past" data-key="w-'+r.id+'"'+(editing?' open':'')+'><summary><span>'+esc(weekName(r.id))+'</span><small class="fx-num">'+esc(f?exact(f.totalSec):'no saved totals')+'</small></summary>'+
    (f?factsHtml(f)+sinceLine(r)+lackLine(r):'')+
-   (editing?'<form class="f10-form" data-form="week" data-week="'+r.id+'">'+answerFields(r.id,draftOf(r.id))+draftNote(r.id,true)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary">Save changes</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'week-cancel','data-week':r.id}})+'</div></form>'
+   (editing?'<form class="f10-form" data-form="week" data-week="'+r.id+'">'+answerFields(r.id,draftOf(r.id))+draftNote(r.id,true)+'<div class="f10-wide fx-actions"><button type="submit" class="fx-btn primary" data-save="past">Save changes</button>'+kit.button('Cancel',{kind:'quiet',attrs:{'data-act':'week-cancel','data-week':r.id}})+'</div></form>'
     :'<dl>'+(ASK.map(([k,label])=>answer(label,r.answers?.[k])).join('')||'<dt>No answers written</dt>')+'</dl>'+(unsaved(r.id)?'<p class="fx-note">Unsaved changes are kept as a draft.</p>':'')+kit.button('Edit answers',{small:true,attrs:{'data-act':'week-edit','data-week':r.id,'aria-label':'Edit answers for '+weekName(r.id)}}))+
    (earlier.length?'<details data-key="v-'+r.id+'"><summary>'+esc(ui.plural(earlier.length,'earlier version'))+'</summary>'+earlier.map(v=>'<dl><dt class="fx-num">'+esc(ui.date(dayKey(v.at))+' at '+time(v.at))+'</dt></dl><dl>'+ASK.map(([k,label])=>answer(label,v.answers?.[k])).join('')+'</dl>').join('')+'</details>':'')+'</details>'
  }).join('')
- const dailies=days.map(r=>'<li class="fx-row"><button type="button" class="f10-option" data-act="daily" data-date="'+esc(r.date)+'"><small>'+esc(ui.date(r.date)+(state.daily[r.date]?' · draft, not saved':''))+'</small><span>'+esc([r.wentWell,r.toImprove].filter(Boolean).join(' · ')||'No answers written')+'</span></button></li>').join('')
+ const dailies=days.map(r=>'<li class="fx-row"><button type="button" class="f10-option" data-act="daily" data-date="'+esc(r.date)+'"><small>'+esc(ui.date(r.date)+(draftFor('daily',r.date)?' · draft, not saved':''))+'</small><span>'+esc([r.wentWell,r.toImprove].filter(Boolean).join(' · ')||'No answers written')+'</span></button></li>').join('')
  return kit.panel(weeks+(days.length?'<details class="f10-past" data-key="dailies"><summary><span>Daily reviews</span><small class="fx-num">'+days.length+'</small></summary><ul class="fx-list">'+dailies+'</ul></details>':''),{title:'Past reviews'})
 }
 
@@ -29982,7 +30561,7 @@ function buildDays(){
  const match=text=>!q||finds(text,q)
  const code=state.subject
  if(want('sessions'))for(const s of S.sessions.list()){
-  if(code&&s.subject!==code||!match([s.subject,taskOf(s),examText(s),s.note,source(s),s.subjectText].join(' ')))continue
+  if(code&&s.subject!==code||q&&!match([s.subject,taskOf(s),examText(s),s.note,source(s),s.subjectText].join(' ')))continue
   add(S.sessions.day(s),{type:'session',at:s.start,s})
  }
  if(state.kind!=='notes'&&want('sessions')&&!q)for(const s of S.sessions.list({removed:true}))if(s.removed&&(!code||s.subject===code))add(S.sessions.day(s),{type:'removed',at:0,s})
@@ -30047,7 +30626,7 @@ function noteItem(n,sessions){
 function item(x,sessions){
  if(x.type==='session')return sessionItem(x.s)
  if(x.type==='note')return noteItem(x.n,sessions)
- if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review'+(state.daily[x.r.date]?kit.badge('Unsaved draft'):'')+'</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
+ if(x.type==='daily')return'<li class="f10-item" data-ref="daily:'+esc(x.r.id)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Daily review'+(draftFor('daily',x.r.date)?kit.badge('Unsaved draft'):'')+'</strong><p class="f10-text">'+esc([x.r.wentWell,x.r.toImprove].filter(Boolean).join('\n')||'No answers written')+'</p></div><div class="f10-acts">'+kit.button('Edit',{kind:'quiet',small:true,attrs:{'data-act':'daily','data-date':x.r.date,'aria-label':'Edit daily review'}})+'</div></div></li>'
  if(x.type==='weekly')return'<li class="f10-item"><div class="f10-line"><i class="f10-mark review" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Weekly review, '+esc(weekName(x.r.id))+(x.r.facts?'':kit.badge('Draft'))+'</strong><p class="f10-text">'+esc(ASK.map(([k])=>x.r.answers[k]).filter(Boolean).join('\n'))+'</p></div><div class="f10-acts">'+kit.button('Open',{kind:'quiet',small:true,attrs:{'data-act':'week-open','data-week':x.r.id}})+'</div></div></li>'
  const d=x.d
  return'<li class="f10-item" data-ref="distraction:'+esc(d.id||d.time)+'" tabindex="-1"><div class="f10-line"><i class="f10-mark distraction" aria-hidden="true"></i><div class="grow"><strong class="f10-title">Distraction at '+esc(time(new Date(d.time).getTime()))+'</strong>'+
@@ -30164,13 +30743,18 @@ function schedule(){
  queued=true
  queueMicrotask(()=>{queued=false;if(stale)draw()})
 }
-function draw(){
+let drawn=''
+/** @param {boolean} [arriving] */
+function draw(arriving){
  stale=false
  const week=S.week(),sec=S.sessions.total({from:week.from,to:week.to}),count=ledger.count({from:week.from,to:week.to})
  const top=ui.daysTo(week.to)<=1,review=reviewPanel()
- kit.draw(host,kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
+ const html=kit.head('Logs',{sub:count?'This week: '+exact(sec)+' in '+ui.plural(count,'session'):'Nothing recorded this week yet',
    actionsHtml:kit.button('Weekly review',{kind:'quiet',attrs:{'data-act':'review'}})+kit.button('Daily review',{kind:'quiet',attrs:{'data-act':'daily'}})+kit.button('Log time',{kind:'primary',attrs:{'data-act':'log'}})})+
-  '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>')
+  '<div class="f10-cols"><div class="f10-main">'+checkPanel()+(top?review:'')+composer()+timeline()+'</div><div class="f10-side">'+(top?'':review)+pastPanel()+recordsPanel()+'</div></div>'
+ // Opening the section again keeps the page when nothing has changed.
+ if(arriving&&html===drawn&&!host.dataset.stale&&!state.flash)return
+ if(kit.draw(host,html))drawn=html
  if(chooser&&!chooser.isConnected)host.querySelector('[data-act=choose-checks]')?.replaceWith(chooser)
  if(state.flash){
   const el=host.querySelector('[data-ref="'+CSS.escape(state.flash)+'"]')
@@ -30304,6 +30888,7 @@ for(const key of['Delete','Backspace'])S.keys.register({key,scope:'logs',label:'
 // Typing shows at once that the answers are a draft, without a redraw.
 function draftSigns(form,from){
  const note=form.querySelector('[data-draft-note]'),clear=form.querySelector('[data-act=week-clear]')
+ if(note){note.querySelector('span').textContent=draftLine(from);note.classList.toggle('fx-warn',!!held.week[from])}
  if(note)note.hidden=!(weekRow(from)?.facts?unsaved(from):hasText(draftOf(from)))
  if(clear)clear.hidden=!hasText(draftOf(from))
 }
@@ -30311,7 +30896,7 @@ host.addEventListener('input',e=>{
  const t=/** @type {HTMLInputElement} */(e.target),form=t.closest('form')
  if(t.name==='query'){state.query=t.value;state.days=14;redrawTimeline();return sayFound()}
  if(t.dataset.draft==='note'){state.note=t.value;form.querySelector('[data-count]').textContent=t.value.length+' / 2000'}
- else if(t.dataset.draft==='week'){const from=t.dataset.week;state.drafts[from]={...draftOf(from),[t.name]:t.value};keepDraft();draftSigns(form,from)}
+ else if(t.dataset.draft==='week'){const from=t.dataset.week;putDraft('week',from,{[t.name]:t.value});keepDraft();draftSigns(form,from)}
  else if(form?.dataset.form==='correct'&&state.edit)state.edit.values[t.name]=t.value
  else if(form?.dataset.form==='logit'&&state.logIt)state.logIt[t.name]=t.value
 })
@@ -30327,7 +30912,7 @@ host.addEventListener('submit',e=>{
  const form=/** @type {HTMLFormElement} */(e.target),type=form.dataset.form
  if(type==='note')saveNote()
  else if(type==='logit')saveLogIt(form)
- else if(type==='week'){clearTimeout(draftTimer);saveWeek(form.dataset.week,answersIn(form))}
+ else if(type==='week'){clearTimeout(draftTimer);saveWeek(form.dataset.week,answersIn(form,form.dataset.week))}
  else if(type==='correct'){
   const id=form.dataset.sid,open=state.edit
   state.edit=null
@@ -30370,7 +30955,7 @@ Object.assign(window,{
  checkDailyReview:promptDaily,
  showDailyReviewPrompt:()=>openDaily(),
  saveDailyReview:saveDaily,
- skipDailyReview(){localStorage.setItem('lastDailyReview',today());daily?.sheet.close()},
+ skipDailyReview(){asked(today());daily?.sheet.close()},
  saveQuickNote:saveNote,
  deleteNote:removeNote,
  filterNotesBySubject(subject){state.subject=subject==='all'?'':subject;state.kind='notes';draw()},
@@ -30401,19 +30986,29 @@ if(localStorage.getItem(WEEKS)===null){
   S.write(WEEKS,[{id:from,from,to:P.addDays(from,6),facts:null,answers:{workedWell:old.workedWell||'',improve:old.improve||'',focus:old.focus||''},savedAt:0,versions:[]}])
  }
 }
-loadDrafts()
+if(localStorage.getItem(DAILY)===null)localStorage.removeItem(DRAFTS)
 S.on(null,schedule)
+S.on([DAILY],()=>{if(localStorage.getItem(DAILY)===null){held.week={};held.daily={}}})
+// The reviews of another tab show here at once, so no answer is written over unseen.
+addEventListener('storage',e=>{
+ if(e.key!==null&&![DRAFTS,DAILY,WEEKS].includes(e.key))return
+ for(const from of new Set([...host.querySelectorAll('form[data-form=week]')].map(f=>f.dataset.week)))fillWeek(from,false)
+ daily?.sync()
+ schedule()
+})
 
 // The settings loader merges, so an undone switch would otherwise stay in memory.
 S.onRefresh(['settings_v4'],()=>{if(!S.read('settings_v4',{}).logChecks)delete settings.logChecks})
-document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='logs')draw()})
-new MutationObserver(()=>{if(stale&&visible())draw()}).observe(document.getElementById('logsSection'),{attributes:true,attributeFilter:['class']})
+document.addEventListener('studyview',e=>{if(/** @type {CustomEvent} */(e).detail==='logs')draw(true)})
+new MutationObserver(()=>{if(stale&&visible())draw(true)}).observe(document.getElementById('logsSection'),{attributes:true,attributeFilter:['class']})
 let minute=''
 S.tick(now=>{
  // Planned blocks end and days turn over while the page is open.
  const key=localDate(now)+now.getHours()+':'+Math.floor(now.getMinutes()/5)
  if(key!==minute){minute=key;schedule()}
  promptDaily()
+ // Answers that had no room are stored as soon as there is some.
+ if((Object.keys(held.week).length||Object.keys(held.daily).length)&&storeDrafts()){daily?.sync();schedule()}
 })
 draw()
 })()
@@ -30900,7 +31495,11 @@ function streak(el){
    const n=input.value.trim()===''?undefined:Math.round(+input.value)
    if(input.validity.badInput||n!=null&&!(n>=1&&n<=600)){box.querySelector('.st-error').textContent='Use 1 to 600 min, or leave it empty.';return false}
    box.querySelector('.st-error').textContent=''
-   if((n||0)!==(+settings.streakMinMinutes||0)){S.settings.set('streakMinMinutes',n,n?'Streak counts days from '+n+' min':'Streak uses your daily goal again');window.updateStreak?.();refresh()}
+   if((n||0)!==(+settings.streakMinMinutes||0)){
+    const out=S.settings.set('streakMinMinutes',n,n?'Streak counts days from '+n+' min':'Streak uses your daily goal again')
+    if(out.problem){box.querySelector('.st-error').textContent='Not saved. This browser has no storage left.';return false}
+    window.updateStreak?.();refresh()
+   }
    return true
   }
   input.addEventListener('change',save)
@@ -31076,7 +31675,8 @@ const recent=()=>{if(recentsAt!==S.version()){recentsAt=S.version();const list=S
 function touch(kind,ref){
  if(!learning())return
  const id=kind+':'+ref,old=recent().get(id),list=[{id,kind,ref:String(ref),count:(old?.count||0)+1,lastUsed:Date.now()},...[...recent().values()].filter(x=>x.id!==id)]
- S.quietly(()=>S.write(RECENT,list.sort((a,b)=>b.lastUsed-a.lastUsed).slice(0,60)))
+ // With no storage left, the place is simply not learned.
+ try{S.quietly(()=>S.write(RECENT,list.sort((a,b)=>b.lastUsed-a.lastUsed).slice(0,60)))}catch{}
 }
 const weight=id=>{const x=learning()&&recent().get(id);return x?x.count/(1+(Date.now()-x.lastUsed)/864e5/14):0}
 const forget=(id,name)=>S.undo.run((name?short(name):'One place')+' left the recent places',()=>S.write(RECENT,S.read(RECENT,[]).filter(x=>x.id!==id)))
@@ -31116,11 +31716,13 @@ function examReading(raw){
  return r&&{...r,named:text!==raw}
 }
 // Command words such as "add task" are not part of the title.
-const TASK_WORDS=/^(?:(?:add|new|create)\s+(?:a\s+)?(?:task|todo)|todo:?|task:)\s+(?=\S)/i
-// Without a name, a task keeps the whole line as its title.
-function taskReading(raw){
- const text=raw.replace(TASK_WORDS,''),r=C.read(text,{context:'task'})[0]
- return r&&(!r.title||/^\d+$/.test(r.title))?{...r,title:text,problem:r.chips.find(c=>c.state==='unclear')?.why||''}:r
+const TASK_WORDS=/^(?:(?:add|new|create)\s+(?:a\s+)?(?:task|todo)|todo:?|task:)\s+(?=\S)/i,TASK_MARK=/^(?:todo|task):\s*/i
+// Without a name, a plain line keeps its whole text as the title. After "todo:", or with a marker such as !high or due fri, the name is still missing.
+function taskReading(raw,/** @type {boolean} */told=TASK_MARK.test(raw)||TASK_WORDS.test(raw)){
+ const text=raw.replace(TASK_MARK.test(raw)?TASK_MARK:TASK_WORDS,''),r=C.read(text,{context:'task'})[0]
+ if(!r)return told?{kind:'task',text:raw,title:'',chips:[],problem:'Add a task name'}:r
+ if(!r.title&&(told||r.chips.some(c=>/^(?:!|due\b)/i.test(text.slice(c.from,c.to)))))return{...r,problem:r.problem||'Add a task name'}
+ return!r.title||/^\d+$/.test(r.title)?{...r,title:text,problem:r.chips.find(c=>c.state==='unclear')?.why||''}:r
 }
 // A line without "|" is the question, so the answer is the part still to ask for.
 function cardReading(raw,bare){
@@ -31136,7 +31738,7 @@ function readAs(raw,kind){
  const bare=raw.replace(PREFIX,'')
  if(kind==='exam')return examReading(bare)
  if(kind==='card')return cardReading(raw,bare)
- if(kind==='task')return taskReading(bare)
+ if(kind==='task')return taskReading(bare,TASK_MARK.test(raw)||TASK_WORDS.test(raw))
  return C.read(bare,{context:kind})[0]
 }
 // In "cse205 ete add task notes" the last words name the exam, because a command starts its line.
@@ -31145,18 +31747,20 @@ const NAMED_TASK=/\b(?:add|new|create)\s+(?:a\s+)?(?:task|todo)\b/i
 function readings(raw){
  const out=[],put=(r,sure)=>{if(r&&!out.some(x=>x.kind===r.kind))out.push({...r,sure:!!sure})}
  const list=C.read(raw.replace(/^(?:studied|revised)\s+(?=.*\d)/i,'log ')),lead=list[0]
- if(['log','card'].includes(lead?.kind)||/^todo(?::|\s)/i.test(raw)){put(lead?.kind==='task'?taskReading(raw):lead,true);return out}
+ if(['log','card'].includes(lead?.kind)||/^todo\s/i.test(raw)||TASK_MARK.test(raw)){put(lead?.kind==='task'?taskReading(raw):lead,true);return out}
  if(/^note:?\s+\S/i.test(raw)){put(noteReading(raw),true);return out}
  if(S.attendance)put(attendanceReading(raw),true)
- const start=list.find(r=>r.kind==='start')
- if(start)put(start,start.minutes!=null||start.problem)
+ // A line that opens with a start word means that session, and so does a length. A date or time after the word makes it a task.
+ const start=list.find(r=>r.kind==='start'),go=/^(?:start|focus|study)\s/i.test(raw)
+ if(start)put(start,start.minutes!=null||start.problem||go&&start===lead)
  if(C.savers.exam){
   const r=examReading(raw)
   if(r&&(r.named||has(r,'type')||/\b(exam|test|quiz|viva)\b/i.test(r.title))&&(has(r,'subject')||has(r,'date')))put(r,C.value(r,'subject')&&has(r,'type')&&(NAMED_TASK.test(r.title)&&!TASK_WORDS.test(raw)||!r.problem&&!r.title&&!has(r,'priority')&&!has(r,'repeat')))
  }
  const block=C.read(raw,{context:'block'})[0]
  if(block&&C.value(block,'time')?.end&&(has(block,'subject')||has(block,'type')))put(block,!block.problem&&C.value(block,'subject')&&(!block.title||has(block,'type'))&&!has(block,'priority'))
- put(taskReading(raw))
+ const later=!start&&go&&lead?.kind==='task'&&has(lead,'subject')&&(has(lead,'date')||has(lead,'time'))
+ put(later&&lead.title?lead:taskReading(raw),later)
  return out
 }
 
@@ -31421,7 +32025,7 @@ const caps=key=>key.split(/[+ ]/).filter(Boolean).map(k=>'<kbd>'+esc(k==='Mod'?m
 const capsOf=key=>key===' '?'<kbd>Space</kbd>':caps(key)
 function rowHtml(r,i){
  const on=i===state.at,own=r.kind==='capture'&&(r.chips.length||r.missing||r.ask||r.reading.offer||r.defs.some(c=>c.need)),chips=own||r.defs?.length
- return'<div class="command-item f12-row'+(on?' selected':'')+(r.blocked?' blocked':'')+(r.last?' last':'')+(r.danger?' danger':'')+'" role="row" id="studyCommand'+i+'" data-index="'+i+'" data-row="'+esc(r.id)+'" aria-selected="'+on+'"'+((r.blocked||r.disabled)&&!own?' aria-disabled="true"':'')+'>'+
+ return'<div class="command-item f12-row'+(on?' selected':'')+(r.blocked?' blocked':'')+(r.last?' last':'')+(r.danger?' danger':'')+'" role="row" id="studyCommand'+i+'" data-index="'+i+'" data-row="'+esc(r.id)+'" aria-selected="'+on+'"'+((r.blocked||r.disabled)&&!chips?' aria-disabled="true"':'')+'>'+
   '<span class="f12-icon" role="gridcell">'+(r.letter?'<kbd>'+esc(r.letter)+'</kbd>':icon(r.icon||'arrow-right'))+'</span>'+
   '<span class="f12-text" role="gridcell"><span class="command-item-title">'+esc(r.title)+'</span>'+(r.problem?'<span class="f12-why">'+esc(r.problem)+'</span>':r.detail||r.tag?'<span class="command-item-desc">'+esc([r.tag,r.detail].filter(Boolean).join(' · '))+'</span>':'')+(r.sum?'<span class="command-item-desc f12-sum">'+esc(r.sum)+'</span>':'')+'</span>'+
   (chips?'<span class="f12-chips'+(own?'':' f12-onlyDefs')+'" role="gridcell" data-chips="'+i+'"></span>':'')+
@@ -31539,6 +32143,8 @@ function open(text){
  Object.assign(state,{at:0,all:false,forced:'',actions:null,list:''})
  fit();draw();results.scrollTop=0
  input.focus({preventScroll:true})
+ // While a closing fade still runs, the field has no layout and refuses the focus.
+ if(document.activeElement!==input){for(const a of dialog.getAnimations())a.finish();input.focus({preventScroll:true})}
  if(typeof text==='string')input.setSelectionRange(text.length,text.length);else input.select()
  return true
 }
@@ -31920,7 +32526,7 @@ function reminderState(){
  const on=[settings.notifyBlockStart&&'block starts',settings.reminderBefore>0&&settings.reminderBefore+' min before a block',settings.notifyBreaks&&'breaks',smartFeatures.breakReminders&&'class warnings'].filter(Boolean)
  const now=new Date(),m=now.getHours()*60+now.getMinutes(),plan=(day,after)=>attempt(()=>S.schedule?.reminderPlan?.(day),null)?.find(x=>x.min>after),next=on.length&&plan(localDate(),m),later=on.length&&!next&&plan(P.addDays(localDate(),1),-1)
  const list='Turned on: '+on.join(', ')+'.',off='Every reminder is off in Settings.'
- const text={granted:on.length?['Reminders arrive while this app is open.',list,next?'Next: '+next.at+', '+next.body+'.':later?'No more today. Next: tomorrow '+later.at+', '+later.body+'.':'No reminder is due today or tomorrow.']:['This browser allows notifications, but every reminder is off. Nothing will be sent.'],
+ const text={granted:on.length?['Reminders arrive while this app is open.',list,next?'Next: '+next.at+', '+next.title+'.':later?'No more today. Next: tomorrow '+later.at+', '+later.title+'.':'No reminder is due today or tomorrow.']:['This browser allows notifications, but every reminder is off. Nothing will be sent.'],
   denied:['This browser blocks notifications for this page, so no reminder can arrive. Allow them in the browser’s site settings.',on.length?list:off],
   default:['Nothing is sent yet. Allow notifications to get reminders while this app is open.',on.length?list:off],
   none:['This browser has no notifications, so no reminder can arrive.']}[p]
@@ -32110,3 +32716,282 @@ S.finder={open,close,run:text=>run(rowsFor(text)[0]),
 window['f12']={describe,execute,link,strip,studyCommands,keys(){},wire}
 window.v7Commands=studyCommands()
 })()
+
+// Made-up student for the practice copy. The clock there always starts on Wednesday 13 January 2027, 10:00.
+const DEMO_NOW='2027-01-13T10:00:00'
+function demoData(){
+ const at=(d,t)=>new Date(d+'T'+t+':00').getTime(),iso=(d,t)=>new Date(at(d,t)).toISOString()
+ const task=(id,title,code,more={})=>({id,task:title,subject:code,subjectId:code==='Other'?null:'s-'+code.toLowerCase(),completed:false,priority:'Medium',createdAt:iso('2027-01-08','08:00'),dueDate:null,estimatedMinutes:30,accumulatedSeconds:0,...more})
+ const block=(id,time,activity,type,more={})=>({id,time,activity,type,...more}),lecture=(id,time,code)=>block(id,time,code,'class',{classType:'L'})
+ const session=(id,code,d,t,min)=>({id,subject:code,subjectId:'s-'+code.toLowerCase(),start:at(d,t),durationSec:min*60,source:'timer',createdAt:at(d,t)})
+ const card=(id,front,back,more={})=>({id,front,back,ef:2.5,interval:0,reps:0,lapses:0,due:at('2027-01-13','00:00'),createdAt:1,...more})
+ const parts=(id,list)=>list.map(([label,weight,scored=null,total=null],i)=>({id:id*10+i,label,weight,scored,total}))
+ const course=(id,name,credits,list,more={})=>({id,name,credits,grade:'',reappear:false,reappearMode:false,chancesUsed:0,chancesTotal:5,locked:false,difficulty:3,plannedRetake:null,components:parts(id,list),...more})
+ const theory=(att,ca,mte,ete)=>[['Attendance',5,...att],['CA',25,...ca],['Mid Term',20,...mte],['End Term',50,...ete]]
+ const roll=(id,name,present,total)=>({id,name,present,total,goal:75,currentPresent:present,currentTotal:total,futureTotal:0,history:[]})
+ return{
+  study_subjects_v1:[{id:'s-cse205',code:'CSE205',name:'Data Structures',weeklyHours:6,credits:4,type:'theory'},{id:'s-mth174',code:'MTH174',name:'Engineering Maths',weeklyHours:5,credits:4,type:'theory'},{id:'s-phy110',code:'PHY110',name:'Physics',weeklyHours:3,credits:3,type:'theory_practical'}],
+  settings_v4:{dailyGoal:4,dailyGoalByDay:{0:4,1:4,2:4,3:4,4:4,5:4,6:4},planning:{start:'08:00',end:'22:00'}},
+  study_ledger_meta_v1:{v:1,week:'2027-01-11'},study_task_prefs_v1:{hintSeen:true},study_demos_v1:{v:1,seen:{},shut:{all:1}},
+  scheduleState_v4:{currentDay:'wednesday',slotsByDay:{
+   monday:[lecture('m1','09:00-10:00','CSE205'),lecture('m2','11:00-12:00','MTH174'),block('m3','18:00-19:00','CSE205','study')],
+   tuesday:[lecture('u1','10:00-11:00','PHY110'),block('u2','17:00-18:00','MTH174','study')],
+   wednesday:[lecture('w1','09:00-10:00','CSE205'),lecture('w2','11:00-12:00','MTH174'),block('w3','14:00-16:00','PHY110','class',{classType:'P'}),block('w4','18:00-19:00','CSE205','study')],
+   thursday:[lecture('t1','09:00-10:00','MTH174'),block('t2','17:00-18:00','PHY110','study')],
+   friday:[lecture('f1','09:00-10:00','PHY110'),lecture('f2','10:00-11:00','CSE205')]}},
+  study_term_v1:{current:'t',terms:[{id:'t',name:'Spring',start:'2027-01-04',end:'2027-04-30',holidays:[],overrides:[]}]},
+  attendanceState_v1:{subjects:[roll(1,'CSE205: Data Structures',18,22),roll(2,'MTH174: Engineering Maths',14,20),roll(3,'PHY110: Physics',9,10)],timetable:{},dayLog:{},makeups:{}},
+  todosState_v4:{todos:[task(1,'Linked list practice','CSE205',{dueDate:'2027-01-13',priority:'High',estimatedMinutes:45}),task(2,'Matrices worksheet','MTH174',{dueDate:'2027-01-14',estimatedMinutes:60}),task(3,'Physics lab file','PHY110',{dueDate:'2027-01-11'}),task(4,'Read chapter 3','CSE205'),task(5,'Return library book','Other',{kind:'other'})]},
+  exams_v1:[{id:21,subject:'MTH174',subjectId:'s-mth174',name:'Mid Term (Theory)',date:'2027-01-25',time:'10:00',cat:'regular',kind:'mid',mode:'theory',v:2,topics:[{id:'x1',name:'Matrices',done:true},{id:'x2',name:'Eigenvalues',done:false,confidence:'low'}]},{id:22,subject:'CSE205',subjectId:'s-cse205',name:'CA 1',date:'2027-01-19',time:null,cat:'regular',kind:'ca1',mode:null,v:2,topics:[]}],
+  marksState_v1:{semesters:[{id:1,name:'Term 1',targetSGPA:null,subjects:[course(11,'CSE101: Programming',4,theory([5,5],[20,25],[14,20],[36,50])),course(12,'MTH165: Maths',4,theory([5,5],[15,25],[9,20],[24,50])),course(13,'CHE110: Environment',2,theory([5,5],[20,25],[14,20],[36,50]),{grade:'A'})]},
+   {id:2,name:'Term 2',targetSGPA:null,subjects:[course(21,'CSE205: Data Structures',4,theory([5,5],[20,25],[],[])),course(22,'MTH174: Engineering Maths',4,theory([4,5],[14,25],[],[])),course(23,'PHY110: Physics',3,[['Attendance',5,5,5],['CA',20,16,20],['Mid Term',15],['End Term',35],['Practical End Term',25]])]}],improveThreshold:7},
+  studypro_v7_srs:{CSE205:{c1:card('c1','What does LIFO mean?','Last in, first out'),c2:card('c2','Time to push on a stack?','O(1)',{interval:6,reps:2,lastAt:at('2027-01-07','10:00')}),c4:card('c4','Which traversal sorts a BST?','Inorder')},MTH174:{c3:card('c3','Rank of a 3×3 identity matrix?','3')}},
+  study_reviews_v1:{v:1,rows:[{id:'r1',cardId:'c2',runId:'n1',at:at('2027-01-07','10:00'),rating:3,ms:4000}],runs:[]},
+  study_sessions_v1:[session('s1','CSE205','2027-01-11','18:00',55),session('s2','MTH174','2027-01-12','17:00',50),session('s3','CSE205','2027-01-13','08:00',42),session('s4','PHY110','2027-01-07','17:00',45),session('s5','CSE205','2027-01-08','18:00',60),session('s6','MTH174','2027-01-06','19:00',35)],
+  quickNotes_v1:[{id:31,text:'Ask about AVL rotations',subject:'CSE205',subjectId:'s-cse205',createdAt:iso('2027-01-12','14:35')}],
+  studypro_v7_deadlines:[{id:'d1',label:'Physics report',subject:'PHY110',date:'2027-01-20'}],
+  distractions_v1:{count:0,date:'2027-01-13',log:[]},dailyReviews_v1:[]
+ }
+}
+
+// ---------- Demos ----------
+
+// Each section holds short demos. A demo is a list of steps, and a step is [caption, ...actions].
+// Actions: 'tap SEL', 'look SEL', 'type SEL | text', 'pick SEL | value', 'key NAME', 'wait MS'. 'SEL ~ words' takes the control that shows those words.
+;(()=>{
+const S=Study,inside=!!/** @type {any} */(window).STUDY_DEMO,ui=S.ui,esc=S.esc||(t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')),KEY='study_demos_v1'
+const PLACE={today:'v8Today',schedule:'scheduleSection',todos:'todosSection',timer:'lobdellSection',exams:'examSection',attendance:'attendanceSection',marks:'marksSection',srs:'srsSection',analytics:'analyticsSection',logs:'logsSection',settings:'settingsSection'}
+const sections={}
+/** @type {any} */
+const D=S.demos={sections,add(id,name,list){sections[id]={id,name,list};place()}}
+const nap=ms=>new Promise(r=>setTimeout(r,ms))
+const demo=id=>Object.values(sections).flatMap(s=>s.list).find(d=>d.id===id)
+
+// ---------- Inside the practice copy ----------
+
+if(inside){
+ const tell=m=>window.parent.postMessage({tidyDemo:m},'*')
+ let held=false,manual=false,next=null
+ const pause=async ms=>{for(let left=ms;left>0||held;){await nap(40);if(!held)left-=40}}
+ const dot=document.createElement('i');dot.className='st-demo-dot';dot.setAttribute('aria-hidden','true')
+ const shown=e=>e instanceof HTMLElement&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'
+ async function find(target){
+  const[sel,words]=target.split(' ~ ').map(t=>t.trim())
+  for(let i=0;i<240;i++){
+   const box=[...document.querySelectorAll('dialog[open]')].pop(),all=[...(box?box.querySelectorAll(sel):[]),...document.querySelectorAll(sel)]
+   const hit=all.find(e=>shown(e)&&(!words||((e.getAttribute('aria-label')||'')+' '+e.innerText).toLowerCase().includes(words.toLowerCase())))
+   if(hit)return hit
+   await nap(50)
+  }
+  throw new Error('Nothing on screen matches '+target)
+ }
+ async function reach(target){
+  const el=await find(target)
+  // A sheet covers the page, so the dot has to sit inside it to be seen.
+  const box=el.closest('dialog')||document.body;if(dot.parentElement!==box)box.append(dot)
+  const seen=el.getBoundingClientRect()
+  if(seen.top<60||seen.bottom>innerHeight-60)el.scrollIntoView({block:'center',behavior:manual?'auto':'smooth'}),await pause(manual?60:420)
+  const r=el.getBoundingClientRect(),x=r.left+Math.min(r.width/2,r.width>260?120:r.width/2),y=r.top+Math.min(r.height/2,60)
+  dot.hidden=false;dot.style.transform='translate('+x+'px,'+y+'px)'
+  await pause(manual?60:560)
+  return el
+ }
+ const ring=async(el,ms)=>{el.classList.add('st-demo-ring');await pause(ms);el.classList.remove('st-demo-ring')}
+ const changed=(el,type)=>el.dispatchEvent(new Event(type,{bubbles:true}))
+ async function act(line){
+  const cut=line.indexOf(' '),verb=line.slice(0,cut),[target,value='']=line.slice(cut+1).split(' | ')
+  if(verb==='wait')return pause(+target)
+  if(verb==='key'){(document.activeElement||document.body).dispatchEvent(new window.KeyboardEvent('keydown',{key:target,bubbles:true,cancelable:true}));return pause(350)}
+  const el=await reach(target)
+  if(verb==='look')return ring(el,1100)
+  if(verb==='pick'){el.focus({preventScroll:true});el.value=value;if(el.value!==value)throw new Error('No choice '+value);changed(el,'input');changed(el,'change');return pause(500)}
+  dot.classList.add('press');await pause(140);dot.classList.remove('press')
+  if(verb==='tap'){el.focus({preventScroll:true});el.click();return pause(500)}
+  el.focus({preventScroll:true});if('value'in el)el.value=''
+  for(const c of value){if('value'in el)el.value+=c;else el.textContent+=c;changed(el,'input');await pause(manual?0:42)}
+  changed(el,'change')
+  return pause(450)
+ }
+ async function play({list,view,still}){
+  manual=still;document.body.append(dot);dot.hidden=true
+  jump(view);await nap(350);window.scrollTo(0,0)
+  for(let i=0;i<list.length;i++){
+   const[say,...acts]=list[i],start=performance.now();let paused=0
+   tell({step:i,say});await pause(manual?80:650)
+   for(const a of acts)await act(a)
+   // A caption stays long enough to be read.
+   const left=500+say.split(' ').length*260-(performance.now()-start-paused);if(!manual&&left>0)await pause(left)
+   if(manual&&i<list.length-1){tell({wait:i});await new Promise(r=>{next=r})}
+  }
+  dot.hidden=true;tell({done:true})
+ }
+ addEventListener('message',e=>{
+  if(e.source!==window.parent||!e.data?.tidyDo)return
+  const m=e.data.tidyDo
+  if(m.play)play(m.play).catch(x=>tell({fail:x.message}))
+  if('held'in m)held=m.held
+  if(m.next)next?.()
+ })
+ D.ready=()=>tell({ready:true})
+ setTimeout(D.ready,0)
+}
+
+// ---------- The player ----------
+
+const read=()=>({v:1,seen:{},shut:{},...S.read(KEY,{})})
+const save=fn=>{const v=read();fn(v);S.write(KEY,v)}
+let source=null
+// The practice copy is the same page. Its text comes through the page's own cache, so it also opens offline.
+async function pageText(){
+ if(!/^https?:$/.test(location.protocol))return null
+ return source??=fetch(location.pathname).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>t.replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g,'')).catch(()=>{source=null;return null})
+}
+async function frame(){
+ const f=document.createElement('iframe'),mine=S.read('settings_v4',{}),data=demoData()
+ for(const k of ['accentColor','themeMode','fontSize'])if(mine[k]!=null)data.settings_v4[k]=mine[k]
+ data.settings_v4.reducedMotion=still()
+ data.theme=document.documentElement.dataset.mode||'light'
+ f.setAttribute('sandbox','allow-scripts allow-forms');f.title='Practice copy with made-up data';f.name='tidy-demo:'+JSON.stringify({now:DEMO_NOW,data})
+ const text=await pageText()
+ if(text)f.srcdoc=text;else f.src=location.pathname
+ return f
+}
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||!!S.read('settings_v4',{}).reducedMotion
+let box=null
+D.open=(section,id)=>{
+ const s=sections[section];if(!s||inside||box)return
+ let at=Math.max(0,s.list.findIndex(d=>id?d.id===id:!read().seen[d.id])),f=null,state='load',run=0,timer=0
+ const sheet=ui.sheet({title:'How '+s.name+' works',kind:'sheet',onClose:()=>{box=null;clearTimeout(timer);removeEventListener('message',hear);save(v=>{v.shut[section]=Date.now()});place()},
+  content:'<div class="st-demo-tabs" role="group" aria-label="Demos">'+s.list.map((d,i)=>'<button type="button" data-demo="'+i+'">'+esc(d.title)+'</button>').join('')+'</div><div class="st-demo-stage"><p class="st-demo-wait">Opening the practice copy</p></div><div class="st-demo-bar" aria-hidden="true"></div><p class="st-demo-say" role="status"></p><div class="st-demo-do"></div>'})
+ box=sheet;sheet.el.classList.add('st-demo-sheet')
+ const $=q=>sheet.body.querySelector(q),stage=$('.st-demo-stage'),say=$('.st-demo-say'),bar=$('.st-demo-bar'),act=$('.st-demo-do')
+ const send=m=>f?.contentWindow?.postMessage({tidyDo:m},'*')
+ const button=(label,run,primary)=>{const b=document.createElement('button');b.type='button';b.className='fx-btn'+(primary?' primary':' quiet');b.innerHTML='<span>'+label+'</span>';b.onclick=run;return b}
+ function draw(){
+  const had=act.contains(document.activeElement)
+  sheet.body.querySelectorAll('[data-demo]').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===at));b.classList.toggle('seen',!!read().seen[s.list[i].id])})
+  if(f){f.inert=state!=='try';f.tabIndex=state==='try'?0:-1}
+  stage.classList.toggle('trying',state==='try')
+  const more=at<s.list.length-1&&button('Next: '+esc(s.list[at+1].title),()=>start(at+1),true)
+  act.replaceChildren(...({load:[],play:[button('Pause',()=>{state='held';send({held:true});draw()})],held:[button('Play',()=>{state='play';send({held:false});draw()},true)],
+   step:[button('Next step',()=>{state='play';send({next:true});draw()},true)],fail:[button('Try again',()=>start(at)),more],
+   done:[button('Replay',()=>start(at)),button('Try it yourself',()=>{state='try';say.textContent='Try anything here. Nothing touches your own data.';draw()},!more),more],try:[button('Replay',()=>start(at)),more]}[state]).filter(Boolean))
+  if(had)(act.querySelector('.primary')||act.querySelector('button'))?.focus({preventScroll:true})
+ }
+ async function start(i){
+  const mine=++run;at=i;state='load';clearTimeout(timer);f?.remove();f=null;say.textContent=s.list[at].steps[0][0];bar.innerHTML=s.list[at].steps.map(()=>'<i></i>').join('');draw()
+  const tab=sheet.body.querySelector('[data-demo="'+at+'"]');tab.parentElement.scrollTo({left:tab.offsetLeft-40,behavior:still()?'auto':'smooth'})
+  const made=await frame();if(mine!==run||!box)return
+  f=made;stage.classList.remove('ready');stage.append(f);draw()
+  timer=setTimeout(()=>{if(state==='load'){state='fail';say.textContent='The demo did not open.';draw()}},20000)
+ }
+ function hear(e){
+  if(!f||e.source!==f.contentWindow||!e.data?.tidyDemo)return
+  const m=e.data.tidyDemo,d=s.list[at]
+  if(m.ready){clearTimeout(timer);state='play';stage.classList.add('ready');send({play:{list:d.steps,view:d.view||section,still:still()}})}
+  if('step'in m){say.textContent=m.say;[...bar.children].forEach((b,i)=>b.classList.toggle('on',i<=m.step));return}
+  if('wait'in m)state='step'
+  if(m.fail){state='fail';say.textContent='This step did not play. '+(D.debug?m.fail:'You can try it again.');D.lastFail=m.fail}
+  if(m.done){state='done';save(v=>{v.seen[d.id]=Date.now()})}
+  draw()
+ }
+ addEventListener('message',hear)
+ sheet.body.addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b)start(+b.dataset.demo)})
+ D.state=()=>({at,state,say:say.textContent})
+ start(at)
+}
+
+// ---------- The D button and where it goes afterwards ----------
+
+// The button sits beside the section title until its demos were opened once. After that a quiet line at the end of the section keeps them.
+function place(){
+ if(inside)return
+ const shut=read().shut
+ for(const s of Object.values(sections)){
+  const host=document.getElementById(PLACE[s.id]);if(!host)continue
+  const title=host.querySelector('.fx-head h2,.f01-head h2'),old=host.querySelector('.st-demo-d'),foot=host.querySelector(':scope>.st-demo-foot'),label='Demos: how '+s.name+' works'
+  if(shut[s.id]||!title)old?.remove()
+  else if(!old){const b=document.createElement('button');b.type='button';b.className='st-demo-d';b.dataset.demos=s.id;b.setAttribute('aria-label',label);b.title='See how '+s.name+' works';b.innerHTML='<i aria-hidden="true">D</i>';title.after(b);title.parentElement.classList.add('st-demo-title')}
+  if(!shut[s.id])foot?.remove()
+  else if(!foot){const p=document.createElement('p');p.className='st-demo-foot';p.innerHTML='<button type="button" data-demos="'+s.id+'">How '+esc(s.name)+' works</button>';host.append(p)}
+ }
+}
+if(!inside){
+ document.addEventListener('click',e=>{const b=e.target instanceof Element&&e.target.closest('[data-demos]');if(b instanceof HTMLElement)D.open(b.dataset.demos)})
+ // Sections redraw their title, so the button is put back in the same frame.
+ for(const id of Object.values(PLACE)){const host=document.getElementById(id);if(host)new MutationObserver(list=>{if(list.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n instanceof Element&&!n.matches('.st-demo-d,.st-demo-foot'))))place()}).observe(host,{childList:true,subtree:true})}
+ for(const[id,name]of Object.entries({today:'Today',schedule:'Schedule',todos:'Tasks',timer:'Timer',exams:'Exams',attendance:'Attendance',marks:'Marks',srs:'Flashcards',analytics:'Analytics',logs:'Logs',settings:'Settings'}))
+  S.commands.register({id:'demo-'+id,title:'Demos: '+name,words:['demo','how to use '+name,'help '+name,'tutorial','guide'],icon:'play',preview:()=>'See how '+name+' works',run:()=>D.open(id)})
+}
+})()
+
+Study.demos.add('todos','Tasks',[
+ {id:'todos-add',title:'Add a task',steps:[
+  ['Type a task the way you would say it. Subject, day and length are read for you.','type #todoInput | cse205 stack lab fri 90m'],
+  ['Press Enter to save it.','tap .task-add','look .f03-row ~ stack lab']]}
+])
+
+Study.demos.add('analytics','Analytics',[
+ {id:'analytics-catchup',title:'Catch up fast',steps:[
+  ['The top line says how far behind you are, and in which subject.','look .f09-catch'],
+  ['One tap puts a catch-up block into a free slot, so you need not plan it.','tap [data-f09="accept"]'],
+  ['Changed your mind? Undo takes the block out again.','look .toast-action']]},
+ {id:'analytics-why',title:'Why behind',steps:[
+  ['Tap a subject’s gap to see how it was worked out.','tap [data-f09="formula"][data-id="s-phy110"]'],
+  ['Your weekly target and daily goals decide what should be done by now.','look .f09-pop']]},
+ {id:'analytics-day',title:'Check one day',steps:[
+  ['Each bar is one day. Tap Monday to see what you did then.','tap [data-chart="week"][data-id="2027-01-11"]'],
+  ['The list below now shows only that day’s sessions.','look .f09-session'],
+  ['Switch to Tasks to see how much you finished each day.','tap [data-measure="tasks"]','look [data-measure="tasks"]']]},
+ {id:'analytics-report',title:'Weekly report',steps:[
+  ['Report turns your week into something you can save or send.','tap [data-f09="export"]'],
+  ['Preview lets you read it first.','tap [data-export="preview"]'],
+  ['Copy it, print it or save a file, whichever you need.','look [data-export="copy"]']]},
+ {id:'analytics-hours',title:'Your best hours',steps:[
+  ['Habits shows when you really study. Tap a tall bar to check that hour.','tap [data-chart="hours"][data-id="18"]'],
+  ['Put your hardest subject near the hours that already work for you.','look [data-chart="hours"][data-id="18"]']]}
+])
+
+Study.demos.add('logs','Logs',[
+ {id:'logs-add',title:'Log missed time',steps:[
+  ['Studied without the timer? Add it here so your week stays honest.','tap [data-act="log"]'],
+  ['Pick how long and which subject, then save.','tap [data-min="45"]','pick select[name=subject] | MTH174','tap button ~ Save'],
+  ['Your week total at the top now counts it.','look .fx-head']]},
+ {id:'logs-correct',title:'Fix a session',steps:[
+  ['Wrong length on a session? Open it and correct it.','tap [data-act="correct"][data-sid="s3"]'],
+  ['Change the minutes and save. Your totals and charts follow.','type input[name=minutes] | 30','tap button ~ Save correction'],
+  ['The session now shows the right time.','look [data-act="correct"][data-sid="s3"]']]},
+ {id:'logs-note',title:'Notes and search',steps:[
+  ['Jot down a doubt before you forget it.','type textarea[name=f10note] | Revise heap deletion','tap [data-save="note"]'],
+  ['Later, search finds it along with your sessions and reviews.','type input[name=query] | heap'],
+  ['Only the matching note is left.','look [data-edit] ~ heap deletion']]},
+ {id:'logs-daily',title:'Daily review',steps:[
+  ['Two short lines at night help tomorrow start easier.','tap [data-act="daily"]'],
+  ['Write what worked and what to change, then save.','type #reviewWentWell | Started before lunch','type #reviewToImprove | Phone in another room','tap button ~ Save review'],
+  ['All your reviews are kept under this filter.','tap [data-kind="reviews"]','look [data-kind="reviews"]']]},
+ {id:'logs-weekly',title:'Weekly review',steps:[
+  ['The weekly review suggests next week’s targets from how this one went.','look [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
+  ['Accept one if it feels right.','tap [data-act="accept"][data-key="target:s-cse205:2027-01-18"]'],
+  ['Then name one thing to focus on and save.','type textarea[name=focus] | Physics before Friday','tap [data-save="week"]','look [data-save="week"]']]}
+])
+
+Study.demos.add('settings','Settings',[
+ {id:'settings-subject',title:'Add a subject',steps:[
+  ['Add each subject once and the whole app knows it.','type [data-add="code"] | INT108','type [data-add="hours"] | 3'],
+  ['The hours are your weekly target, so Analytics can tell when you fall behind.','tap [data-act="add"]'],
+  ['You can edit the code or hours right here any time.','look [aria-label="INT108 hours a week"]']]},
+ {id:'settings-look',title:'Make it yours',steps:[
+  ['Pick an accent colour you like looking at.','tap [data-accent="purple"]'],
+  ['Dark is easier on your eyes late at night.','tap [data-seg-theme="dark"]'],
+  ['Compact fits more on a small screen.','tap [data-seg-viewmode="compact"]','look [data-seg-viewmode="compact"]']]},
+ {id:'settings-alerts',title:'Fewer alerts',steps:[
+  ['Jump straight to Reminders from the row at the top.','tap [data-go="alerts"]'],
+  ['One alert for each study block means your phone buzzes less.','tap [data-seg-blockalerts="one"]','look [data-row="blockAlerts"]'],
+  ['Choose how many minutes early you want the warning.','type #f11-reminderBefore | 10','look #f11-reminderBefore']]},
+ {id:'settings-sections',title:'Tidy the sections',steps:[
+  ['Move the sections you use most to the front.','tap [aria-label="Move Tasks up"]'],
+  ['Switch off one you never use. You can bring it back here.','tap .f11-toggleLine ~ Exams','look .f11-toggleLine ~ Exams']]},
+ {id:'settings-backup',title:'Back up data',steps:[
+  ['Your data lives on this device, so keep a copy somewhere safe.','type [data-k="search"] | backup'],
+  ['This saves everything in one file. Do it every couple of weeks.','look [data-act="download"]']]}
+])

@@ -239,7 +239,7 @@ DATA = r"""
         return result;
     }
     function prepare(data) {
-        if (!object(data) || !data.exported) throw new Error('Choose a Study Schedule Pro backup');
+        if (!object(data) || !data.exported) throw new Error('Choose a Tidy backup');
         let values;
         if (data.format === 'study-schedule-pro' && data.version === 6) {
             if (!object(data.storage) || !keys.every(key => newer.includes(key) || Object.hasOwn(data.storage,key))) {
@@ -321,7 +321,7 @@ DATA = r"""
         input.click();
     };
     window.studyClearAllData = function () {
-        if (prompt('Reset all Study Schedule Pro records and settings? A backup will download first. Type DELETE to confirm.') !== 'DELETE') return;
+        if (prompt('Reset all Tidy records and settings? A backup will download first. Type DELETE to confirm.') !== 'DELETE') return;
         try {
             download(payload(),'study-before-reset-' + localDate() + '.json');
             apply(Object.fromEntries(keys.map(key => [key,null])));

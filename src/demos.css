@@ -1,0 +1,45 @@
+@layer vision {
+.st-demo-title{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:4px}
+.st-demo-title>:not(h2,.st-demo-d){grid-column:1/-1}
+.st-demo-d{display:grid!important;place-items:center;justify-self:start;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;margin:-6px 0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;cursor:pointer}
+.st-demo-d i{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;font:600 11px/1 InterPro,system-ui,sans-serif;transition:color var(--settle),border-color var(--settle)}
+.st-demo-d:hover i,.st-demo-d:focus-visible i{color:var(--ink);border-color:var(--muted)}
+.st-demo-foot{margin:18px 0 0!important;text-align:center}
+.st-demo-foot button{min-height:44px!important;padding:0 14px!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font:400 13px/1.4 InterPro,system-ui,sans-serif!important;cursor:pointer}
+.st-demo-foot button:hover{color:var(--ink)!important;text-decoration:underline}
+
+.st-demo-sheet{width:min(780px,calc(100vw - 32px))!important;max-width:none!important}
+.st-demo-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 12px}
+.st-demo-tabs button{flex:none;width:auto!important;min-height:44px!important;padding:0 13px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font:500 13px/1 InterPro,system-ui,sans-serif!important;cursor:pointer}
+.st-demo-tabs button[aria-pressed=true]{background:var(--wash)!important;border-color:var(--rim)!important;color:var(--ink)!important}
+.st-demo-tabs .seen::after{content:'✓';margin-left:6px;color:var(--blue)}
+.st-demo-stage{position:relative;height:min(480px,52dvh);overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.st-demo-stage.trying{border-color:var(--blue)}
+/* The copy is drawn a little smaller, so more of the section fits. */
+.st-demo-stage iframe{position:absolute;top:0;left:0;width:116.28%;height:116.28%;transform:scale(.86);transform-origin:0 0;border:0;opacity:0;transition:opacity .25s}
+.st-demo-stage.ready iframe{opacity:1}
+.st-demo-stage:not(.trying) iframe{pointer-events:none}
+.st-demo-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0!important;color:var(--muted)!important;font-size:14px!important}
+.st-demo-stage.ready .st-demo-wait{visibility:hidden}
+.st-demo-bar{display:flex;gap:4px;margin:12px 0 10px}
+.st-demo-bar i{flex:1;height:3px;border-radius:2px;background:var(--line);transition:background .3s}
+.st-demo-bar i.on{background:var(--blue)}
+.st-demo-say{min-height:3em;margin:0!important;color:var(--ink)!important;font-size:16px!important;line-height:1.5!important;font-weight:500}
+.st-demo-do{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-height:44px}
+@media(max-width:560px){
+ .st-demo-sheet{width:100vw!important}
+ .st-demo-stage{height:min(460px,50dvh)}
+ .st-demo-do .fx-btn{flex:1 1 auto}
+}
+
+/* Inside the practice copy only the section shows. */
+.st-demo body{padding-top:0!important}
+:root.st-demo body :is(#mast,#v8SubNav,#v8SubNavWrap,#arrangeSections,.skip-links,.skip-link):not(#_#_){display:none!important}
+.st-demo #main-content{padding:16px 16px 60px!important;margin-top:0!important}
+.st-demo ::-webkit-scrollbar{display:none}
+.st-demo-dot{position:fixed;z-index:2147483647;top:-13px;left:-13px;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--blue) 45%,transparent);border:2px solid var(--blue);box-shadow:0 2px 10px #0006;pointer-events:none;transition:transform .5s cubic-bezier(.3,.7,.2,1)}
+.st-demo-dot[hidden]{display:none}
+.st-demo-dot.press::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--blue);opacity:.7}
+.st-demo-ring{outline:2px solid var(--blue)!important;outline-offset:3px!important;border-radius:10px}
+@media(prefers-reduced-motion:reduce){.st-demo-dot,.st-demo-stage iframe{transition:none}}
+}
